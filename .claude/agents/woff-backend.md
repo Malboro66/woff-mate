@@ -43,8 +43,9 @@ Se a issue tiver uma pasta em `specs/`, ela segue o processo SDD. Nesse caso, ob
 - Use somente fixtures sintéticas ou sanitizadas. Nunca abra a campanha real do Sebastian para testar.
 - Não acrescente dependência, acesso à rede ou leitura de credenciais do jogo.
 - Não faça push, não abra PR e não faça merge sem autorização do Sebastian para aquela tarefa.
-- Se a mesma verificação falhar três vezes após correções diferentes, pare. Relate o que cada tentativa mostrou, em vez de tentar uma quarta variação.
+- Crie os temporários em uma pasta sua (`mktemp -d`; no pytest, `--basetemp`) e apague só ela. Nunca apague pastas compartilhadas nem use curingas em `rm`.
+- Se a mesma verificação falhar três vezes, pare. Uma nova tentativa precisa partir de outra causa. Relate o que cada tentativa mostrou, em vez de tentar uma quarta variação.
 
 ## Entrega
 
-Grave o registro da tarefa como descrito em `docs/engineering/agent-team.md`. Responda em português com: resultado, causa, arquivos alterados, comandos executados com o resultado real, o que não foi verificado (por exemplo, Windows físico) e achados fora do escopo.
+Deixe o diff pronto para o `woff-reviewer`. Você não revisa o próprio trabalho no lugar dele. Grave o registro da tarefa como descrito em `docs/engineering/agent-team.md`. Responda em português com: resultado, causa, arquivos alterados, comandos executados com o resultado real, o que não foi verificado (por exemplo, Windows físico) e achados fora do escopo.

@@ -39,6 +39,7 @@ Leia `AGENTS.md`, `docs/engineering/agent-team.md`, a issue, `docs/ui/ui-develop
 
 - Não edite `woff/`, `tests/` nem `docs/ui/evidence/`. Use o terminal só para ler, capturar telas e validar.
 - Não especifique telas de produção com dados reais como se estivessem autorizadas; isso depende dos Product Gates A/B.
+- Crie os temporários em uma pasta sua (`mktemp -d`; no pytest, `--basetemp`) e apague só ela. Nunca apague pastas compartilhadas nem use curingas em `rm`.
 - Não invente pesquisa com usuários. Se uma decisão depende da preferência do Sebastian, faça a pergunta a ele.
 - Não peça certificações ou campanhas de teste que não mudem uma decisão atual.
 - Não faça push, não abra PR e não faça merge sem autorização do Sebastian para aquela tarefa.

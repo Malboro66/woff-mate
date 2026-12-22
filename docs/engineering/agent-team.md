@@ -7,7 +7,8 @@
 | [`woff-backend`](../../.claude/agents/woff-backend.md) | Parsers, ingestão, watchdog, SQLite, RPG e CLIs | Código e testes |
 | [`woff-frontend`](../../.claude/agents/woff-frontend.md) | Telas em PySide6/Qt Widgets | Código, testes e capturas |
 | [`woff-ux-designer`](../../.claude/agents/woff-ux-designer.md) | Fluxos, estados, textos e acessibilidade | Especificações e revisões |
-| [`woff-team-monitor`](../../.claude/agents/woff-team-monitor.md) | Progresso, avaliação e substituição dos três acima | Relatório e nova definição |
+| [`woff-reviewer`](../../.claude/agents/woff-reviewer.md) | Defeitos no diff pronto, antes da PR | Lista de defeitos confirmados |
+| [`woff-team-monitor`](../../.claude/agents/woff-team-monitor.md) | Progresso, avaliação e substituição dos quatro acima | Relatório e nova definição |
 
 Estes agentes complementam os perfis em `.github/agents/`, que atendem ao
 processo SDD. Eles não substituem a revisão independente: quem implementou não
@@ -22,8 +23,14 @@ sessão do Claude Code aberta neste repositório, por exemplo:
 ```text
 Use o woff-backend na issue 48.
 Use o woff-ux-designer para revisar a tela de Missões do protótipo.
+Use o woff-reviewer no diff desta branch contra a main.
 Use o woff-team-monitor para revisar a equipe.
 ```
+
+Ciclo de uma tarefa de código: o implementador entrega código e testes, o
+`woff-reviewer` revisa em contexto novo, o implementador corrige e a PR é aberta.
+Faça no máximo duas rodadas de revisão; se ainda houver defeito P1, a tarefa volta
+a ser delimitada com o Sebastian.
 
 Ordem para uma tela nova: `woff-ux-designer` especifica, `woff-frontend`
 implementa. Se faltar um dado, `woff-backend` trata a origem em tarefa separada.
@@ -46,6 +53,7 @@ do trabalho:
 - Causa, se não foi entregue:
 - Evidência: commits, testes e comandos com o resultado
 - Tentativas que falharam e o que mostraram:
+- Revisão: defeitos P1/P2/P3 encontrados pelo woff-reviewer, ou não revisada
 - Aguardando: nada | quem e o quê
 ```
 
@@ -66,6 +74,11 @@ Basta um destes gatilhos, contado desde a versão atual da definição:
 Não conta como pouco progresso: espera por teste, revisão, merge ou aprovação
 humana, por fixture sanitizada ou por outra issue; tarefa encerrada porque a
 `main` já resolvia o problema; e tempo sem ser chamado.
+
+Para o `woff-reviewer`, os sinais são outros: um P1 apontado depois pelo Codex
+Review, pelo CI ou por uma pessoa em código que ele aprovou, ou dois defeitos
+informados por ele que se mostraram falsos na mesma revisão. Um deles basta para
+avaliar.
 
 ## Avaliação
 
@@ -101,6 +114,39 @@ O monitor redige a troca. O Sebastian aprova o merge que a coloca em vigor.
 Se duas substituições seguidas do mesmo papel não melhorarem o resultado, o
 monitor para de trocar e propõe rever a divisão de papéis ou o tamanho das
 tarefas.
+
+## Por que estes papéis
+
+Levantamento de 2026-12-22 sobre o repositório: o revisor automático registrou
+290 comentários em 60 PRs, 80 deles P1. Os maiores grupos
+do programa são watchdog e ingestão (41), persistência e identidade (36),
+interface (32) e parsers (23). Isso justifica um revisor antes da PR.
+
+Não foram criados, por falta de evidência de que ajudariam agora:
+
+| Papel | Motivo |
+|---|---|
+| Testador separado | Quem implementa já tem o contexto; separar cria repasse sem ganho |
+| Arquiteto ou planejador | O perfil Spec Architect já atende às issues do SDD |
+| Segurança | Aplicativo local e sem rede; os testes de privacidade cobrem os contratos atuais. Rever em #154 ou antes de uma distribuição pública |
+| RPG | Depende do Product Gate C; as regras atuais cabem no `woff-backend` |
+| Teste com o jogo real | Exige o WoFF no Windows do Sebastian |
+
+### Teste inicial
+
+Em cópias descartáveis do repositório, um agente genérico seguiu cada definição:
+
+| Agente | Tarefa | Resultado |
+|---|---|---|
+| `woff-reviewer` | Versões das PRs 163 e 205 anteriores ao Codex Review, sem acesso aos comentários | Achou 3 dos 4 problemas do Codex, um deles por outra sequência, e outros ainda não triados. Perdeu o de valores antigos já gravados; a classe foi acrescentada |
+| `woff-backend` | #48 | Entregou código e testes, com a suíte verde. Apagou uma pasta temporária compartilhada; a regra sobre temporários foi acrescentada |
+| `woff-frontend` | Pedido de tela com dados reais | Parou e apontou os Product Gates A/B |
+| `woff-ux-designer` | Missões e estado de erro do protótipo | Sete problemas, a partir de capturas |
+| `woff-team-monitor` | Registros simulados | Manteve o agente que esperava decisão e propôs substituir o que repetia o erro |
+
+As correções feitas depois do teste ainda não foram testadas de novo.
+
+Um papel novo entra quando houver trabalho recorrente que nenhum agente cobre.
 
 ## Histórico
 
