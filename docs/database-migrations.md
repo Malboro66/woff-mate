@@ -77,8 +77,14 @@ Versions from 2026-07-30 to 2026-08-04 declared schema `3.1` without
 preserving IDs, values, compatible indexes/triggers and dependent rows. If a
 wingman references a pilot that does not exist, migration aborts and the
 original database is restored; the row is neither removed nor reassigned.
-Databases written before 2026-07-30 (schema `3.0` or earlier) remain
-unsupported when `diary_entries.pilotId` was created without `NOT NULL`.
+
+Two older layouts still fail certification, with the original restored:
+
+- databases written before 2026-07-30 (schema `3.0` or earlier), whose
+  `diary_entries.pilotId` was created without `NOT NULL`; and
+- databases created up to 2026-08-02 and then opened by the versions of
+  2026-08-02 (`beee509`) to 2026-08-04, whose numeric conversion left other
+  tables referencing dropped `*__text_backup` tables.
 
 Dossier roster metadata now uses payload version 2. Each trusted or candidate
 member is `[wingman_id, first_name, last_name, status]`, sorted by persistent ID

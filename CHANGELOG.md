@@ -21,7 +21,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
-- Databases created by versions from 2026-07-30 to 2026-08-04 open again; the missing link between wingmen and pilots is added after a backup.
+- Databases created by a version from 2026-07-30 to 2026-08-04 open again; the missing link between wingmen and pilots is added after a backup. Some upgraded databases from that period are still rejected; see `docs/database-migrations.md`.
 
 ## [3.2.0]
 
