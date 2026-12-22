@@ -12,6 +12,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 - Stable snapshot ingestion and bounded retry foundations.
 - Open-source project documentation, including contribution and security guidance.
+- Discovery logs are limited to 10 MiB with rotation, and repeated previews are recorded once per segment (#48).
 
 ### Changed
 

@@ -125,6 +125,8 @@ jobs:
           woff/tests/test_issue142_recursive_startup.py
           woff/tests/test_issue142_safety_contract.py
           woff/tests/test_issue142_live_recovery.py
+      - name: Exercise discovery log rotation on Windows
+        run: python -m pytest woff/tests/test_discovery_retention.py -q
       - name: Exercise SQLite worker lifecycle on Windows
         run: >-
           python -m pytest -q

@@ -1,0 +1,9 @@
+- Agente e versão da definição: woff-backend, versão 1
+- Tarefa e critério de aceite: issue #48, limitar tamanho e retenção do log de descoberta
+- Resultado: entregue (código, testes e correções da revisão)
+- Causa, se não foi entregue: não se aplica
+- Evidência: `woff/tests/test_discovery_retention.py` com 14 falhas em 15 testes sem a correção; mais 6 testes escritos para os defeitos da revisão, que falhavam antes de corrigi-los; suíte completa no Linux com Python 3.10: 2935 aprovados e 6 ignorados; Pyright, validador do grafo e `git diff --check` sem erro; não executado em Windows
+- Tentativas que falharam e o que mostraram: a primeira versão do teste de reinício tinha um laço sem limite e não terminava no código antigo; o laço foi limitado
+- Incidente: ao limpar arquivos temporários, o agente apagou três pastas temporárias do pytest em local compartilhado; ao menos uma provavelmente era de outra execução
+- Revisão: primeira rodada com 0 P1, 1 P2 (segmento ilegível impedia o watchdog de iniciar) e 3 P3 (registro parcial se o processo morresse no recorte; documentação prometia um marcador que se perde ao encerrar; avisos ausentes ou incorretos), todos resolvidos na sessão principal, um deles na documentação; segunda rodada sem defeitos. O tipo de agente woff-reviewer não estava disponível na sessão, então um agente genérico seguiu a definição
+- Aguardando: Sebastian, sobre a PR, o limite de 10 MiB e o recorte de logs antigos
