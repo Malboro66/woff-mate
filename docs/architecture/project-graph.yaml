@@ -557,7 +557,7 @@ evals:
   EVAL-CATALOG-STABILITY-001:
     work_items: [issue-98]
     status: implemented
-    evidence: Synthetic rejected empty, short, unsupported, inaccessible and changing generations preserve retained catalog rows; detection limits documented.
+    evidence: Synthetic rejected empty, short, malformed-shape, unsupported, inaccessible and changing generations preserve retained catalog rows; detection limits documented.
     enforced_by: [woff/tests/test_issue98_squadron_catalog.py]
   EVAL-CATALOG-STABILITY-002:
     work_items: [issue-98]

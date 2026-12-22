@@ -24,6 +24,15 @@ log = logging.getLogger("WoFFWatch")
 # validated Scratchpad format; see the Issue #98 contract note.
 _MIN_DECODED_BYTES = 2
 
+# Encoded shape shared by all 504 real Scratchpad files examined for Issue #98:
+# tokens of one or two uppercase hex digits, each ended by one byte in
+# 0x80-0xFF, with CR/LF ignored. The shared decoder stays more permissive for
+# its other callers. Classes: h = hex digit, s = separator, ? = anything else.
+_SHAPE_CLASSES = bytes(
+    ord("h") if byte in HEX_DIGITS else ord("s") if byte >= 0x80 else ord("?")
+    for byte in range(256)
+)
+
 
 class _RejectedGeneration(ValueError):
     def __init__(self, kind: str) -> None:
@@ -39,16 +48,20 @@ class _CatalogEntry:
 
 
 def _decode_validated(encoded: bytes) -> str:
-    if not encoded:
+    """Decode a payload only when it has the encoded shape seen in real files."""
+    shape = encoded.translate(_SHAPE_CLASSES, b"\r\n")
+    if not shape:
         raise _RejectedGeneration("empty")
-    # The shared decoder intentionally maps delimiter-only streams to NUL.
-    # A catalog generation with no hexadecimal evidence is not admissible.
-    if not any(byte in HEX_DIGITS for byte in encoded):
+    if (
+        b"?" in shape  # byte outside the observed alphabet
+        or b"hhh" in shape  # token longer than two digits
+        or shape.startswith(b"s")  # empty first token
+        or b"ss" in shape  # empty token
+    ):
         raise _RejectedGeneration("unsupported")
-    try:
-        decoded = unscramble(encoded)
-    except (ValueError, OverflowError) as exc:
-        raise _RejectedGeneration("unsupported") from exc
+    if not shape.endswith(b"s"):
+        raise _RejectedGeneration("truncated")
+    decoded = unscramble(encoded)
     if len(decoded) < _MIN_DECODED_BYTES:
         raise _RejectedGeneration("truncated")
     return decoded.hex()

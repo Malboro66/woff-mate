@@ -9,9 +9,9 @@ migration, medal catalog changes, or shared SQLite connection-policy changes.
 2. Reject inaccessible, directory, symlink, empty, or unsupported sources.
 3. Acquire two identical nonempty observations with the existing bounded
    `StableSnapshotReader` (metadata, digest and content checks).
-4. Decode using the existing `unscramble` compatibility semantics; reject
-   undecodable input, streams with no uppercase-hex evidence, and decoded
-   payloads shorter than two bytes.
+4. Require the encoded shape described below, then decode with the existing
+   `unscramble` function, which is unchanged. Reject decoded payloads shorter
+   than two bytes.
 5. Stage every validated generation before starting the SQLite write batch.
 6. Within one SQLite transaction, preflight every staged replacement against its
    existing row before writing catalog rows. A nonempty stored TEXT payload
@@ -20,10 +20,31 @@ migration, medal catalog changes, or shared SQLite connection-policy changes.
    payload has an unsupported storage type, reject with `unsupported-stored`
    rather than overwriting unknown data.
 
+### Encoded shape
+
+After CR and LF are ignored, the whole file must be a sequence of tokens of one
+or two uppercase hexadecimal digits, each followed by exactly one separator byte
+in `0x80`-`0xFF`.
+
+| Input | Category |
+|---|---|
+| No bytes other than CR/LF | `empty` |
+| Any other byte, an empty token, or a token of three or more digits | `unsupported` |
+| Last token has no separator | `truncated` |
+
+This shape was observed in all 504 Scratchpad files of one real installation, in
+a read-only check recorded on PR #208 on 2026-10-18. It is an empirical rule, not
+a WoFF specification: a different installation or game version could use another
+shape, and its batch would be rejected with stored rows retained.
+
+### Detection limits
+
+A file cut exactly after a separator is lexically valid. It is admitted when it
+is first seen, or when it is not shorter than the stored row.
+
 Two decoded bytes are a deliberately minimal **provisional** validity floor,
-not a reverse-engineered squadron record schema. Historical separators remain
-permitted by `unscramble`. We cannot identify every longer, stable but
-semantically truncated file without independently verified Scratchpad format
+not a reverse-engineered squadron record schema. We cannot identify every
+longer, stable but semantically truncated file without independently verified Scratchpad format
 markers, length, or checksum. The retained-length guard rejects the concrete
 shorter-than-previously-stored case, but does **not** prove completeness for a
 first-seen record or one that stays the same length or grows. Legitimately

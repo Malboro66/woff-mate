@@ -13,6 +13,14 @@ from ..ingestion.snapshot import StableSnapshotReader, SnapshotFailure, Snapshot
 from ..squadron_cataloger import catalog_squadrons
 
 
+def _scramble(payload_hex: str) -> bytes:
+    """Encode synthetic bytes with the separator class observed in real files."""
+    return b"".join(
+        b"%X%c" % (value, 0x80 + index % 0x80)
+        for index, value in enumerate(bytes.fromhex(payload_hex))
+    )
+
+
 def _seed(db: Path, squad: str = "Esc 15", raw: str = "DEADBEEF") -> None:
     with sqlite3.connect(db) as conn:
         conn.execute(
@@ -59,9 +67,19 @@ def sample(tmp_path):
     ("encoded", "diagnostic"),
     [
         (b"", "empty"),
-        (b"41|", "truncated"),
-        (b"???|", "unsupported"),
-        (b"100|41|", "unsupported"),
+        (b"\r\n", "empty"),
+        (b"41\x80", "truncated"),
+        (b"41\x8042\x8143\x8244\x8345", "truncated"),
+        (b"41\x8042\x8143\x8244\x834\r\n", "truncated"),
+        (b"41|42|43|44|", "unsupported"),
+        (b"41\x8042\x8143\x8244|", "unsupported"),
+        (b"41\x8042\x81\x8243\x8344\x84", "unsupported"),
+        (b"\x8041\x8142\x8243\x8344\x84", "unsupported"),
+        (b"\x80\x81\x82\x83", "unsupported"),
+        (b"41\x80042\x8143\x8244\x83", "unsupported"),
+        (b"41\x80100\x8143\x8244\x83", "unsupported"),
+        (b"de\x80ad\x81be\x82ef\x83", "unsupported"),
+        (b"41 \x8042\x8143\x8244\x83", "unsupported"),
     ],
 )
 def test_invalid_generation_never_overwrites_last_known_good(
@@ -80,7 +98,7 @@ def test_invalid_generation_never_overwrites_last_known_good(
 @pytest.mark.parametrize("failure_kind", [SnapshotFailureKind.CHANGED, SnapshotFailureKind.INACCESSIBLE])
 def test_snapshot_failure_preserves_existing_data(sample, failure_kind, caplog):
     folder, db = sample
-    (folder / "Esc 15.txt").write_bytes(b"41|42|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("4142"))
 
     class FailingReader:
         def acquire(self, _path):
@@ -95,11 +113,11 @@ def test_snapshot_failure_preserves_existing_data(sample, failure_kind, caplog):
 def test_same_size_mutation_during_observation_does_not_commit(sample):
     folder, db = sample
     source = folder / "Esc 15.txt"
-    source.write_bytes(b"41|42|")
+    source.write_bytes(_scramble("4142"))
 
     def mutate_during_read(path: str) -> bytes:
         observed = Path(path).read_bytes()
-        changed = b"43|44|" if observed == b"41|42|" else b"41|42|"
+        changed = _scramble("4344") if observed == _scramble("4142") else _scramble("4142")
         Path(path).write_bytes(changed)
         before = os.stat(path)
         os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
@@ -112,7 +130,7 @@ def test_same_size_mutation_during_observation_does_not_commit(sample):
 def test_truncate_during_observation_does_not_commit(sample):
     folder, db = sample
     source = folder / "Esc 15.txt"
-    source.write_bytes(b"41|42|")
+    source.write_bytes(_scramble("4142"))
 
     def truncate_during_read(path: str) -> bytes:
         observed = Path(path).read_bytes()
@@ -125,7 +143,7 @@ def test_truncate_during_observation_does_not_commit(sample):
 
 def test_stable_generation_upserts_and_replay_does_not_rewrite_row(sample):
     folder, db = sample
-    (folder / "Esc 15.txt").write_bytes(b"41|42|43|44|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
     _catalog(folder, db)
     assert _rows(db) == [("Esc 15", "41424344", "Esc 15.txt")]
     with sqlite3.connect(db) as conn:
@@ -145,7 +163,7 @@ def test_stable_generation_upserts_and_replay_does_not_rewrite_row(sample):
 
 def test_stable_shorter_generation_cannot_replace_retained_payload(sample, caplog):
     folder, db = sample
-    (folder / "Esc 15.txt").write_bytes(b"41|42|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("4142"))
     with caplog.at_level(logging.WARNING):
         _catalog(folder, db)
     assert _rows(db) == [("Esc 15", "DEADBEEF", "Esc 15.txt")]
@@ -156,8 +174,8 @@ def test_stable_shorter_generation_cannot_replace_retained_payload(sample, caplo
 
 def test_shorter_generation_aborts_entire_batch_before_writes(sample, caplog):
     folder, db = sample
-    (folder / "Esc 15.txt").write_bytes(b"41|42|")
-    (folder / "Esc 16.txt").write_bytes(b"43|44|45|46|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("4142"))
+    (folder / "Esc 16.txt").write_bytes(_scramble("43444546"))
     with caplog.at_level(logging.WARNING):
         _catalog(folder, db)
     assert _rows(db) == [("Esc 15", "DEADBEEF", "Esc 15.txt")]
@@ -168,8 +186,8 @@ def test_shorter_generation_aborts_entire_batch_before_writes(sample, caplog):
 def test_later_shorter_member_rejects_earlier_valid_member(sample, caplog):
     folder, db = sample
     _seed(db, squad="Esc 16")
-    (folder / "Esc 15.txt").write_bytes(b"41|42|43|44|")
-    (folder / "Esc 16.txt").write_bytes(b"45|46|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
+    (folder / "Esc 16.txt").write_bytes(_scramble("4546"))
     with caplog.at_level(logging.WARNING):
         _catalog(folder, db)
     assert _rows(db) == [
@@ -184,7 +202,7 @@ def test_unknown_existing_storage_type_is_preserved(sample, caplog):
     folder, db = sample
     with sqlite3.connect(db) as conn:
         conn.execute("UPDATE squadrons SET raw_data = ?", (b"\xde\xad",))
-    (folder / "Esc 15.txt").write_bytes(b"41|42|43|44|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
     with caplog.at_level(logging.WARNING):
         _catalog(folder, db)
     assert _rows(db) == [("Esc 15", b"\xde\xad", "Esc 15.txt")]
@@ -194,17 +212,17 @@ def test_unknown_existing_storage_type_is_preserved(sample, caplog):
 def test_equal_or_larger_stable_generation_can_replace_retained_payload(sample):
     folder, db = sample
     source = folder / "Esc 15.txt"
-    source.write_bytes(b"41|42|43|44|")
+    source.write_bytes(_scramble("41424344"))
     _catalog(folder, db)
     assert _rows(db) == [("Esc 15", "41424344", "Esc 15.txt")]
-    source.write_bytes(b"41|42|43|44|45|")
+    source.write_bytes(_scramble("4142434445"))
     _catalog(folder, db)
     assert _rows(db) == [("Esc 15", "4142434445", "Esc 15.txt")]
 
 
 def test_batch_invalid_member_aborts_all_replacements(sample, caplog):
     folder, db = sample
-    (folder / "Esc 15.txt").write_bytes(b"41|42|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("4142"))
     (folder / "Esc 16.txt").write_bytes(b"")
     with caplog.at_level(logging.WARNING):
         _catalog(folder, db)
@@ -214,8 +232,8 @@ def test_batch_invalid_member_aborts_all_replacements(sample, caplog):
 
 def test_batch_sql_failure_rolls_back_all_changes(sample, caplog):
     folder, db = sample
-    (folder / "Esc 15.txt").write_bytes(b"41|42|43|44|")
-    (folder / "Esc 16.txt").write_bytes(b"43|44|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
+    (folder / "Esc 16.txt").write_bytes(_scramble("4344"))
     with sqlite3.connect(db) as conn:
         conn.execute(
             "CREATE TRIGGER reject_second BEFORE INSERT ON squadrons "
@@ -237,8 +255,8 @@ def test_empty_directory_is_not_a_delete_signal(sample):
 
 def test_multiple_valid_members_commit_as_one_batch(sample):
     folder, db = sample
-    (folder / "Esc 15.txt").write_bytes(b"41|42|43|44|")
-    (folder / "Esc 16.txt").write_bytes(b"43|44|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
+    (folder / "Esc 16.txt").write_bytes(_scramble("4344"))
     _catalog(folder, db)
     assert _rows(db) == [
         ("Esc 15", "41424344", "Esc 15.txt"),
@@ -248,9 +266,47 @@ def test_multiple_valid_members_commit_as_one_batch(sample):
 
 def test_non_regular_source_rejects_whole_batch(sample, monkeypatch, caplog):
     folder, db = sample
-    (folder / "Esc 15.txt").write_bytes(b"41|42|")
+    (folder / "Esc 15.txt").write_bytes(_scramble("4142"))
     (folder / "Esc 16.txt").mkdir()
     with caplog.at_level(logging.WARNING):
         _catalog(folder, db)
     assert _rows(db) == [("Esc 15", "DEADBEEF", "Esc 15.txt")]
     assert "unsupported-file" in caplog.text
+
+
+def test_observed_encoded_shape_is_admitted(sample):
+    folder, db = sample
+    # One- and two-digit tokens, both ends of the separator class, and line
+    # breaks between tokens, inside a token and after the last separator.
+    (folder / "Esc 15.txt").write_bytes(b"0\x80A\xff\r\n4\r\n1\x9cFF\xc3\r\n")
+    _catalog(folder, db)
+    assert _rows(db) == [("Esc 15", "000a41ff", "Esc 15.txt")]
+
+
+def test_first_seen_malformed_generation_is_not_inserted(sample, caplog):
+    folder, db = sample
+    (folder / "Esc 16.txt").write_bytes(b"41|42|")
+    with caplog.at_level(logging.WARNING):
+        _catalog(folder, db)
+    assert _rows(db) == [("Esc 15", "DEADBEEF", "Esc 15.txt")]
+    assert "unsupported" in caplog.text
+
+
+def test_malformed_member_rejects_whole_batch(sample, caplog):
+    folder, db = sample
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
+    (folder / "Esc 16.txt").write_bytes(_scramble("4142434445")[:-1])
+    with caplog.at_level(logging.WARNING):
+        _catalog(folder, db)
+    assert _rows(db) == [("Esc 15", "DEADBEEF", "Esc 15.txt")]
+    assert caplog.text.count("batch rejected") == 1
+    assert "truncated" in caplog.text
+
+
+def test_well_formed_prefix_is_a_documented_detection_limit(sample):
+    """A cut exactly after a separator is lexically valid and still admitted."""
+    folder, db = sample
+    complete = _scramble("414243444546")
+    (folder / "Esc 15.txt").write_bytes(complete[: len(_scramble("4142434445"))])
+    _catalog(folder, db)
+    assert _rows(db) == [("Esc 15", "4142434445", "Esc 15.txt")]
