@@ -19,6 +19,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - README presentation now uses English as the primary project language.
 - Project-facing documentation identifies the product as **WoFF Mate**, with the watchdog described as an application subsystem rather than the product name.
 
+### Fixed
+
+- Databases created by versions from 2026-07-30 to 2026-08-04 open again; the missing link between wingmen and pilots is added after a backup.
+
 ## [3.2.0]
 
 The application currently declares `3.2.0` as its canonical package/runtime version in `woff/version.py`.

@@ -72,6 +72,14 @@ transactional rollback, integrity/FK certification, and reopen remain mandatory.
 Use the retained backup for recovery; do not downgrade by rebuilding
 name uniqueness over the migrated data.
 
+Versions from 2026-07-30 to 2026-08-04 declared schema `3.1` without
+`squad_members.pilotId REFERENCES pilots(id)`. The same rebuild adds that link,
+preserving IDs, values, compatible indexes/triggers and dependent rows. If a
+wingman references a pilot that does not exist, migration aborts and the
+original database is restored; the row is neither removed nor reassigned.
+Databases written before 2026-07-30 (schema `3.0` or earlier) remain
+unsupported when `diary_entries.pilotId` was created without `NOT NULL`.
+
 Dossier roster metadata now uses payload version 2. Each trusted or candidate
 member is `[wingman_id, first_name, last_name, status]`, sorted by persistent ID
 for serialization. IDs must be nonempty, unique within each roster, and owned
