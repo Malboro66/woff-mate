@@ -237,7 +237,7 @@ class WoFFWatchdog:
 
         log.info(f"\nWatchdog activo — {len(valid)} caminho(s) em monitorização")
         log.info(f"Base de Dados: {self.config.export_path}")
-        if self.discovery:
+        if self.discovery and self.discovery.enabled:
             log.info(f"Discovery log: {self.config.discovery_log_path}")
         log.info("Pressiona Ctrl+C para parar.\n")
         return True
