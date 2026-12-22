@@ -49,7 +49,11 @@ from .ingestion.snapshot import (
     StableFileSnapshot,
     StableSnapshotReader,
 )
-from .ingestion.vacancy import DossierVacancyGuard, VacancyState
+from .ingestion.vacancy import (
+    DossierVacancyGuard,
+    UnsettledInventoryError,
+    VacancyState,
+)
 from .identity import (
     PilotIdentityError,
     PilotIdentityEvidence,
@@ -131,6 +135,19 @@ class FileStabilityGuard(StableSnapshotReader):
     """Compatibility name for the generation-verifying snapshot reader."""
 
 
+class _PilotSourceUnsettled(PilotIdentityRejected):
+    """The verified bytes became stale before COMMIT; read the source again."""
+
+
+class _DossierImportRejected(Exception):
+    """Roll back a domain-rejected Dossier import with its typed reason."""
+
+
+# Total attempts for one admitted source that changes while being imported.
+_SOURCE_SETTLE_ATTEMPTS = 3
+_SOURCE_SETTLE_DELAY_SECONDS = 0.05
+
+
 class FileProcessor:
     """
     Pipeline de processamento de ficheiros.
@@ -166,6 +183,27 @@ class FileProcessor:
         # Direct FileProcessor users retain the previous standalone contract.
         self._source_commit_guard: Optional[Callable[..., None]] = None
         self._source_commit_fence: Optional[Callable[..., ContextManager[None]]] = None
+        self._source_unsettled: Optional[Callable[[], None]] = None
+
+    def _until_settled(
+        self, path: str, attempt: Callable[[], ProcessingOutcome]
+    ) -> ProcessingOutcome:
+        """Discard stale attempts and reread, within a fixed attempt budget.
+
+        Every discarded attempt has already rolled back. An exhausted budget
+        is reported as an incomplete inventory, never as accepted data.
+        """
+        for remaining in range(_SOURCE_SETTLE_ATTEMPTS - 1, -1, -1):
+            try:
+                return attempt()
+            except _PilotSourceUnsettled as error:
+                if not remaining:
+                    if self._source_unsettled is not None:
+                        self._source_unsettled()
+                    return self._identity_rejection(path, error)
+                log.debug("Pilot source changed during import; rereading.")
+                self._retry_sleep(_SOURCE_SETTLE_DELAY_SECONDS)
+        raise AssertionError("unreachable")
 
     def _transaction_commit_fence(
         self, snapshot: Optional[StableFileSnapshot], verify_generation: bool
@@ -209,7 +247,9 @@ class FileProcessor:
         # Serialize one logical slot, not every root or all workers. This also
         # covers Dossier aliases in different subdirectories of the same root.
         with self._slot_lock(path):
-            return self._process(path, event_type, previous_generation)
+            return self._until_settled(
+                path, lambda: self._process(path, event_type, previous_generation)
+            )
 
     def _process(
         self,
@@ -314,6 +354,8 @@ class FileProcessor:
             return ProcessingOutcome.permanent(
                 ProcessingReason.SNAPSHOT_REJECTED
             )
+        except _PilotSourceUnsettled:
+            raise
         except PilotIdentityError as error:
             return self._identity_rejection(path, error)
         except Exception:
@@ -405,9 +447,13 @@ class FileProcessor:
             or outcome.retry_input is None
         ):
             raise ValueError("only a transient processing outcome can be replayed")
-        with self._slot_lock(outcome.retry_input.snapshot.path):
-            return self._process_verified(
-                outcome.retry_input, event_type, record_discovery=False
+        retained = outcome.retry_input
+        with self._slot_lock(retained.snapshot.path):
+            return self._until_settled(
+                retained.snapshot.path,
+                lambda: self._process_verified(
+                    retained, event_type, record_discovery=False
+                ),
             )
 
     def replay_dependency(
@@ -415,8 +461,11 @@ class FileProcessor:
     ) -> ProcessingOutcome:
         if outcome.retry_input is None:
             raise ValueError("only a pending dependency can be replayed")
-        with self._slot_lock(outcome.retry_input.snapshot.path):
-            return self._replay_dependency(outcome, event_type)
+        path = outcome.retry_input.snapshot.path
+        with self._slot_lock(path):
+            return self._until_settled(
+                path, lambda: self._replay_dependency(outcome, event_type)
+            )
 
     def _replay_dependency(
         self, outcome: ProcessingOutcome, event_type: str
@@ -504,6 +553,8 @@ class FileProcessor:
             return ProcessingOutcome.permanent(rejection)
         except PilotIdentityUnavailable:
             return self._dependency_pending(retry_input)
+        except _PilotSourceUnsettled:
+            raise
         except PilotIdentityError as error:
             return self._identity_rejection(path, error)
         except WingmanIdentityResolutionError as error:
@@ -778,27 +829,30 @@ class FileProcessor:
                 # The outer transaction is composable with CampaignEngine's
                 # own Dossier transaction, so postflight failure rolls back
                 # the identity, roster and derived diary together.
-                with self.db_manager.transaction(
-                    commit_fence=self._transaction_commit_fence(
-                        snapshot, verify_generation
-                    )
-                ):
-                    if guard is not None and snapshot is not None:
-                        guard(path, snapshot, verify_generation=verify_generation)
-                    real_pilot_id = self.campaign_engine.process_dossier_import(
-                        pilot=parser.pilot,
-                        decorations=parser.decorations,
-                        wingmen=parser.wingmen,
-                        identity=identity,
-                        roster_complete=getattr(parser, "roster_complete", True),
-                    )
-                    if guard is not None and snapshot is not None:
-                        guard(path, snapshot, verify_generation=verify_generation)
-                return (
-                    None
-                    if real_pilot_id
-                    else ProcessingReason.PERSISTENCE_REJECTED
-                )
+                try:
+                    with self.db_manager.transaction(
+                        commit_fence=self._transaction_commit_fence(
+                            snapshot, verify_generation
+                        )
+                    ):
+                        if guard is not None and snapshot is not None:
+                            guard(path, snapshot, verify_generation=verify_generation)
+                        real_pilot_id = self.campaign_engine.process_dossier_import(
+                            pilot=parser.pilot,
+                            decorations=parser.decorations,
+                            wingmen=parser.wingmen,
+                            identity=identity,
+                            roster_complete=getattr(parser, "roster_complete", True),
+                        )
+                        if not real_pilot_id:
+                            # The engine already marked this transaction for
+                            # rollback. Unwind it before reporting the reason.
+                            raise _DossierImportRejected
+                        if guard is not None and snapshot is not None:
+                            guard(path, snapshot, verify_generation=verify_generation)
+                except _DossierImportRejected:
+                    return ProcessingReason.PERSISTENCE_REJECTED
+                return None
             return (
                 ProcessingReason.UNSUPPORTED_LAYOUT
                 if getattr(parser, "validation_status", None)
@@ -914,6 +968,10 @@ class WoFFEventHandler(FileSystemEventHandler):
         self._startup_source_bindings: dict[tuple[str, int, str], str] = {}
         self.processor._source_commit_guard = self._verify_pilot_commit
         self.processor._source_commit_fence = self._pilot_commit_fence
+        self.processor._source_unsettled = lambda: self._invalidate_live_inventory(
+            "unsettled-pilot-source"
+        )
+        self._inventory_recovering = False
 
     def _invalidate_live_inventory(self, reason: str) -> None:
         """Surface incomplete live reconciliation instead of silently losing it."""
@@ -931,6 +989,10 @@ class WoFFEventHandler(FileSystemEventHandler):
         Filesystem writes are not locked by SQLite. Two independent full scans
         plus byte/generation checks before AND after the nested import bound the
         observable races and roll back the entire import on a changed proof.
+
+        A source or directory that merely changed is ordinary simulator output:
+        it discards this attempt for a bounded reread. Only an ambiguous or
+        unverifiable inventory revokes completeness.
         """
         slot = pilot_slot(path)
         if slot is None:
@@ -947,7 +1009,7 @@ class WoFFEventHandler(FileSystemEventHandler):
             root = self.processor._campaign_namespaces.root_for(path)
             inventory = _scan_startup_sources(root)
             if inventory != _scan_startup_sources(root):
-                raise OSError("changed-pilot-inventory")
+                raise UnsettledInventoryError("changed-pilot-inventory")
             canonical = os.path.normcase(os.path.abspath(path))
             matches = [
                 candidate
@@ -957,9 +1019,19 @@ class WoFFEventHandler(FileSystemEventHandler):
                 and os.path.normcase(os.path.abspath(candidate)) == canonical
             ]
             if len(matches) != 1:
+                if not os.path.lexists(path):
+                    raise UnsettledInventoryError("absent-pilot-source")
                 raise OSError("unverified-pilot-source")
-            metadata = os.stat(path, follow_symlinks=False)
             generation = snapshot.generation
+            try:
+                metadata = os.stat(path, follow_symlinks=False)
+                digest = None
+                if verify_generation:
+                    with open(path, "rb") as file:
+                        digest = hashlib.sha256(file.read()).hexdigest()
+            except OSError as error:
+                # Windows writers may briefly deny sharing during a rewrite.
+                raise UnsettledInventoryError("unreadable-pilot-source") from error
             if verify_generation and (
                 metadata.st_dev != generation.device
                 or metadata.st_ino != generation.inode
@@ -967,11 +1039,11 @@ class WoFFEventHandler(FileSystemEventHandler):
                 or metadata.st_mtime_ns != generation.modified_ns
                 or metadata.st_ctime_ns != generation.changed_ns
             ):
-                raise OSError("changed-pilot-generation")
-            if verify_generation:
-                with open(path, "rb") as file:
-                    if hashlib.sha256(file.read()).hexdigest() != generation.digest:
-                        raise OSError("changed-pilot-content")
+                raise UnsettledInventoryError("changed-pilot-generation")
+            if verify_generation and digest != generation.digest:
+                raise UnsettledInventoryError("changed-pilot-content")
+        except (UnsettledInventoryError, FileNotFoundError) as error:
+            raise _PilotSourceUnsettled("changed-pilot-source", slot) from error
         except (OSError, CampaignNamespaceError) as error:
             self._invalidate_live_inventory("ambiguous-or-changed-pilot-source")
             raise PilotIdentityRejected("ambiguous-or-changed-pilot-source", slot) from error
@@ -1008,21 +1080,54 @@ class WoFFEventHandler(FileSystemEventHandler):
         with self._startup_inventory_lock:
             if not self._startup_inventory_active:
                 raise RuntimeError("startup inventory is no longer active")
-            bindings: dict[tuple[str, int, str], str] = {}
-            for inventory in inventories:
-                for pattern, paths in inventory.items():
-                    family = pattern.replace("Pilot*", "").casefold()
-                    for path in paths:
-                        slot = pilot_slot(path)
-                        if slot is None:
-                            raise RuntimeError("invalid startup source slot")
-                        namespace = self.processor._campaign_namespaces.namespace_for(path)
-                        key = (namespace, slot, family)
-                        canonical = os.path.normcase(os.path.abspath(path))
-                        if key in bindings:
-                            raise RuntimeError("duplicate startup binding")
-                        bindings[key] = canonical
-            self._startup_source_bindings = bindings
+            self._startup_source_bindings = self._source_bindings(inventories)
+
+    def _source_bindings(
+        self, inventories: Sequence[dict[str, list[str]]]
+    ) -> dict[tuple[str, int, str], str]:
+        bindings: dict[tuple[str, int, str], str] = {}
+        for inventory in inventories:
+            for pattern, paths in inventory.items():
+                family = pattern.replace("Pilot*", "").casefold()
+                for path in paths:
+                    slot = pilot_slot(path)
+                    if slot is None:
+                        raise RuntimeError("invalid startup source slot")
+                    namespace = self.processor._campaign_namespaces.namespace_for(path)
+                    key = (namespace, slot, family)
+                    canonical = os.path.normcase(os.path.abspath(path))
+                    if key in bindings:
+                        raise RuntimeError("duplicate startup binding")
+                    bindings[key] = canonical
+        return bindings
+
+    @property
+    def inventory_recovery_required(self) -> bool:
+        """True while live pilot admission is closed after a verified startup."""
+        with self._startup_inventory_lock:
+            return (
+                self._startup_inventory_rejected
+                and not self._startup_inventory_active
+                and ".txt" in self.watched_extensions
+            )
+
+    def begin_inventory_recovery(
+        self, expected_epoch: int, inventories: Sequence[dict[str, list[str]]]
+    ) -> bool:
+        """Reopen admission from a fresh proof unless it was already revoked."""
+        with self._startup_inventory_lock:
+            if self._startup_inventory_epoch != expected_epoch:
+                return False
+            self._startup_source_bindings = self._source_bindings(inventories)
+            self._startup_inventory_rejected = False
+            self._startup_inventory_verified = True
+            self._inventory_recovering = True
+            return True
+
+    def finish_inventory_recovery(self) -> bool:
+        with self._startup_inventory_lock:
+            self._inventory_recovering = False
+            return self.reconciliation_complete
 
     def startup_inventory_epoch(self) -> int:
         with self._startup_inventory_lock:
@@ -1032,7 +1137,11 @@ class WoFFEventHandler(FileSystemEventHandler):
     def reconciliation_complete(self) -> bool:
         """Expose a revocable runtime completeness status after startup."""
         with self._startup_inventory_lock:
-            if self._startup_inventory_rejected or self._startup_inventory_active:
+            if (
+                self._startup_inventory_rejected
+                or self._startup_inventory_active
+                or self._inventory_recovering
+            ):
                 return False
             return (
                 ".txt" not in self.watched_extensions
@@ -1054,6 +1163,24 @@ class WoFFEventHandler(FileSystemEventHandler):
             return complete
 
     def _live_pilot_source_unique(self, path: str) -> bool:
+        """Admit one unique source; revoke completeness only for real doubt.
+
+        A name that is absent when its callback arrives, or a tree that is
+        still changing, proves nothing about ambiguity.
+        """
+        for _attempt in range(_SOURCE_SETTLE_ATTEMPTS):
+            try:
+                return self._check_live_pilot_source(path)
+            except (UnsettledInventoryError, FileNotFoundError):
+                if not os.path.lexists(path):
+                    return False
+            except (OSError, CampaignNamespaceError):
+                self._invalidate_live_inventory("ambiguous-or-incomplete-inventory")
+                return False
+        self._invalidate_live_inventory("unsettled-live-inventory")
+        return False
+
+    def _check_live_pilot_source(self, path: str) -> bool:
         """Fail closed for delayed observer delivery of an ambiguous pilot slot.
 
         A previously verified path is not a durable uniqueness proof. Every
@@ -1065,64 +1192,62 @@ class WoFFEventHandler(FileSystemEventHandler):
             return True
         name = _safe_filename(path).casefold()
         family = name[len(f"pilot{slot}") :]
-        try:
-            resolver = self.processor._campaign_namespaces
-            root = resolver.root_for(path)
-            key = (resolver.namespace_for(path), slot, family)
-            canonical = os.path.normcase(os.path.abspath(path))
-            source_info = os.stat(path, follow_symlinks=False)
-            if (
-                not stat.S_ISREG(source_info.st_mode)
-                or getattr(source_info, "st_file_attributes", 0) & 0x400
-            ):
-                raise OSError("invalid-live-pilot-source")
-            known = self._startup_source_bindings.get(key)
-            # A known-path cache is not an inventory validity token: another
-            # source may have appeared since its previous successful import.
-            if known is not None and known != canonical and os.path.exists(known):
-                raise OSError("ambiguous-live-pilot-slot")
-            matches: list[str] = []
+        resolver = self.processor._campaign_namespaces
+        root = resolver.root_for(path)
+        key = (resolver.namespace_for(path), slot, family)
+        canonical = os.path.normcase(os.path.abspath(path))
+        source_info = os.stat(path, follow_symlinks=False)
+        if (
+            not stat.S_ISREG(source_info.st_mode)
+            or getattr(source_info, "st_file_attributes", 0) & 0x400
+        ):
+            raise OSError("invalid-live-pilot-source")
+        known = self._startup_source_bindings.get(key)
+        # A known-path cache is not an inventory validity token: another
+        # source may have appeared since its previous successful import.
+        if known is not None and known != canonical and os.path.exists(known):
+            raise OSError("ambiguous-live-pilot-slot")
+        matches: list[str] = []
 
-            def visit(directory: str) -> None:
-                current = os.stat(directory, follow_symlinks=False)
-                if not stat.S_ISDIR(current.st_mode) or (
-                    getattr(current, "st_file_attributes", 0) & 0x400
-                ):
-                    raise OSError("unverified-live-subtree")
-                with os.scandir(directory) as entries:
-                    for entry in entries:
-                        metadata = entry.stat(follow_symlinks=False)
-                        is_alias = entry.is_symlink() or bool(
-                            getattr(metadata, "st_file_attributes", 0) & 0x400
-                        )
-                        if is_alias and entry.is_dir(follow_symlinks=True):
-                            raise OSError("ambiguous-live-pilot-subtree")
-                        if stat.S_ISDIR(metadata.st_mode):
-                            visit(entry.path)
-                            continue
-                        if (
-                            pilot_slot(entry.name) == slot
-                            and entry.name.casefold().endswith(family)
-                        ):
-                            if is_alias or not stat.S_ISREG(metadata.st_mode):
-                                raise OSError("ambiguous-live-pilot-source")
-                            matches.append(entry.path)
-                            if len(matches) > 1:
-                                raise OSError("ambiguous-live-pilot-slot")
-
-            visit(root)
-            first = tuple(matches)
-            matches.clear()
-            visit(root)
-            if tuple(matches) != first or len(matches) != 1 or (
-                os.path.normcase(os.path.abspath(matches[0])) != canonical
+        def visit(directory: str) -> None:
+            current = os.stat(directory, follow_symlinks=False)
+            if not stat.S_ISDIR(current.st_mode) or (
+                getattr(current, "st_file_attributes", 0) & 0x400
             ):
-                raise OSError("unverified-live-pilot-source")
-            self._startup_source_bindings[key] = canonical
-            return True
-        except (OSError, CampaignNamespaceError):
-            self._invalidate_live_inventory("ambiguous-or-incomplete-inventory")
-            return False
+                raise OSError("unverified-live-subtree")
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    metadata = entry.stat(follow_symlinks=False)
+                    is_alias = entry.is_symlink() or bool(
+                        getattr(metadata, "st_file_attributes", 0) & 0x400
+                    )
+                    if is_alias and entry.is_dir(follow_symlinks=True):
+                        raise OSError("ambiguous-live-pilot-subtree")
+                    if stat.S_ISDIR(metadata.st_mode):
+                        visit(entry.path)
+                        continue
+                    if (
+                        pilot_slot(entry.name) == slot
+                        and entry.name.casefold().endswith(family)
+                    ):
+                        if is_alias or not stat.S_ISREG(metadata.st_mode):
+                            raise OSError("ambiguous-live-pilot-source")
+                        matches.append(entry.path)
+                        if len(matches) > 1:
+                            raise OSError("ambiguous-live-pilot-slot")
+
+        visit(root)
+        first = tuple(matches)
+        matches.clear()
+        visit(root)
+        if tuple(matches) != first:
+            raise UnsettledInventoryError("changed-live-pilot-inventory")
+        if len(matches) != 1 or (
+            os.path.normcase(os.path.abspath(matches[0])) != canonical
+        ):
+            raise OSError("unverified-live-pilot-source")
+        self._startup_source_bindings[key] = canonical
+        return True
 
     def on_modified(self, event):
         if not event.is_directory:

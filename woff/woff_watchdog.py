@@ -66,7 +66,7 @@ try:
     from .config import InvalidConfigurationError, WatchdogConfig, load_config
     from .handler import WoFFEventHandler
     from .identity import dossier_source_name, pilot_slot
-    from .ingestion.vacancy import scan_dossiers
+    from .ingestion.vacancy import UnsettledInventoryError, scan_dossiers
     from .database import DatabaseManager
     from .discovery import DiscoveryLogger
     from .medal_cataloger import catalog_medals
@@ -180,7 +180,7 @@ def _scan_startup_sources(root: str) -> dict[str, list[str]]:
             after.st_mtime_ns,
             after.st_ctime_ns,
         ):
-            raise OSError("changed-startup-inventory")
+            raise UnsettledInventoryError("changed-startup-inventory")
 
     visit(root)
     for pattern, paths in sources.items():
@@ -274,6 +274,7 @@ class WoFFWatchdog:
         )
         self.pilot_id = pilot_id
         self.observers: List[Any] = []
+        self._watched_roots: List[str] = []
         self._handler: Optional[WoFFEventHandler] = None
         self._stop_event = threading.Event()
 
@@ -374,32 +375,8 @@ class WoFFWatchdog:
                 self._reconcile_vacant_slots(valid)
                 log.info("A sincronizar dados iniciais dos pilotos...")
 
-            for file_pattern in (
-                _STARTUP_PILOT_PATTERNS if startup_sources else ()
-            ):
-                phase_files = [
-                    file_path
-                    for inventory in startup_sources
-                    for file_path in inventory[file_pattern]
-                ]
-                for file_path in phase_files:
-                    if not self._handler.submit_initial(file_path):
-                        raise RuntimeError(
-                            "bounded startup admission failed for "
-                            f"{os.path.basename(file_path)}"
-                        )
-                if phase_files:
-                    phase_timeout = self._handler.startup_phase_timeout(
-                        phase_files
-                    )
-                    if not self._handler.wait_initial(
-                        phase_files, phase_timeout
-                    ):
-                        raise RuntimeError(
-                            "bounded startup reconciliation failed for "
-                            f"{file_pattern}"
-                        )
             if startup_sources:
+                self._submit_source_phases(startup_sources)
                 self._wait_startup_observer_idle()
                 # Recheck after all phase waits: changes in a previously
                 # visited child cannot silently complete startup.
@@ -436,6 +413,7 @@ class WoFFWatchdog:
             self._cleanup(suppress_errors=True)
             raise
 
+        self._watched_roots = valid
         log.info(f"\nWatchdog activo — {len(valid)} caminho(s) em monitorização")
         log.info(f"Base de Dados: {self.config.export_path}")
         if self.discovery:
@@ -448,6 +426,62 @@ class WoFFWatchdog:
         """False if cold startup or subsequent admission became incomplete."""
         handler = self._handler
         return bool(handler is not None and handler.reconciliation_complete)
+
+    def _submit_source_phases(self, sources: list[dict[str, list[str]]]) -> None:
+        """Import a verified inventory, Dossiers before their dependents."""
+        handler = self._handler
+        if handler is None:
+            raise RuntimeError("startup reconciliation requires an event handler")
+        for file_pattern in _STARTUP_PILOT_PATTERNS:
+            phase_files = [
+                file_path
+                for inventory in sources
+                for file_path in inventory[file_pattern]
+            ]
+            for file_path in phase_files:
+                if not handler.submit_initial(file_path):
+                    raise RuntimeError(
+                        "bounded startup admission failed for "
+                        f"{os.path.basename(file_path)}"
+                    )
+            if phase_files and not handler.wait_initial(
+                phase_files, handler.startup_phase_timeout(phase_files)
+            ):
+                raise RuntimeError(
+                    f"bounded startup reconciliation failed for {file_pattern}"
+                )
+
+    def recover_reconciliation(self) -> bool:
+        """Rebuild a revoked inventory once its sources are unambiguous again.
+
+        Live pilot events are refused while the inventory is incomplete, so a
+        fresh proof must also replay the current sources and vacancies. Until
+        that proof exists the last accepted rows stay published.
+        """
+        handler = self._handler
+        if handler is None or not handler.inventory_recovery_required:
+            return self.reconciliation_complete
+        epoch = handler.startup_inventory_epoch()
+        try:
+            sources = [_scan_startup_sources(path) for path in self._watched_roots]
+            if sources != [
+                _scan_startup_sources(path) for path in self._watched_roots
+            ]:
+                return False
+        except OSError as error:
+            log.debug("Pilot reconciliation still incomplete: %s", type(error).__name__)
+            return False
+        if not handler.begin_inventory_recovery(epoch, sources):
+            return False
+        try:
+            self._reconcile_vacant_slots(self._watched_roots)
+            self._submit_source_phases(sources)
+        except RuntimeError:
+            handler._invalidate_live_inventory("recovery-incomplete")
+        recovered = handler.finish_inventory_recovery()
+        if recovered:
+            log.warning("Pilot reconciliation recovered from a verified inventory.")
+        return recovered
 
     def _wait_startup_observer_idle(self) -> None:
         """Bound the handoff by waiting for dispatched Observer events to settle.
@@ -513,6 +547,8 @@ class WoFFWatchdog:
         try:
             while not self._stop_event.is_set():
                 self._stop_event.wait(1)
+                if not self._stop_event.is_set():
+                    self.recover_reconciliation()
         except KeyboardInterrupt:
             pass
         finally:
