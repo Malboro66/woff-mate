@@ -119,6 +119,8 @@ jobs:
         run: python -m pytest woff/tests/test_pilot_vacancy.py -q
       - name: Exercise output-path isolation on Windows
         run: python -m pytest woff/tests/test_output_path_isolation.py -q
+      - name: Exercise discovery log rotation on Windows
+        run: python -m pytest woff/tests/test_discovery_retention.py -q
       - name: Exercise SQLite worker lifecycle on Windows
         run: >-
           python -m pytest -q

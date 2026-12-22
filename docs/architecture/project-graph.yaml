@@ -727,8 +727,9 @@ evals:
     evidence: Derived fatigue, morale, and stress remain within their documented bounds for every accepted input.
   EVAL-DISC-001:
     work_items: [issue-48]
-    status: planned
+    status: implemented
     evidence: Discovery logging respects total size and retention across sessions.
+    enforced_by: [woff/tests/test_discovery_retention.py]
   EVAL-DECODE-001:
     work_items: [issue-47]
     status: implemented
