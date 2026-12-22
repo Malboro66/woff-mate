@@ -304,3 +304,129 @@ def test_default_budget_is_ten_mebibytes(monkeypatch: pytest.MonkeyPatch) -> Non
     assert DiscoveryLogger.MAX_FILE_BYTES * (DiscoveryLogger.BACKUP_COUNT + 1) == (
         10 * 1024 * 1024
     )
+
+
+def _old_version_log(log_path: Path, source: Path) -> bytes:
+    header = f"\n{'═' * 60}\nSESSÃO DE DESCOBERTA — 2026-01-01T00:00:00\n{'═' * 60}\n"
+    record = (
+        "\n[2026-01-01T00:00:00.000001] Evento: MODIFIED\n"
+        f"Ficheiro: {source}\nTamanho: 10 bytes | Extensão: .txt\n"
+        f"{'─' * 40} Conteúdo (10/10B) {'─' * 10}\n{_body(1)}\n{'─' * 60}\n"
+    )
+    log_path.write_text(header + record * 100, encoding="utf-8")
+    return log_path.read_bytes()
+
+
+def test_trimming_an_old_log_is_published_only_when_complete(
+    tmp_path: Path, log_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = _old_version_log(log_path, _source(tmp_path, 1, _body(1)))
+    temporary = Path(f"{log_path}.tmp")
+    # Leftover of a process that died while writing the trimmed copy.
+    temporary.write_text("\nSESSÃO DE DESCOBERTA — cut\nBEGIN-1\n", encoding="utf-8")
+    real_replace = os.replace
+    seen = []
+
+    def checked_replace(source, target) -> None:
+        if Path(source) == temporary:
+            assert log_path.read_bytes() == original
+            assert _segments(log_path) == [log_path, temporary]
+            seen.append(target)
+        real_replace(source, target)
+
+    monkeypatch.setattr(os, "replace", checked_replace)
+    DiscoveryLogger(str(log_path))
+
+    assert seen == [log_path]
+    assert _segments(log_path) == [log_path, Path(f"{log_path}.1")]
+    _assert_complete_records(log_path)
+
+
+def test_failed_trim_keeps_the_old_log_untouched(
+    tmp_path: Path, log_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = _old_version_log(log_path, _source(tmp_path, 1, _body(1)))
+
+    def full(_descriptor: int) -> None:
+        raise OSError("synthetic disk full")
+
+    monkeypatch.setattr(os, "fsync", full)
+    DiscoveryLogger(str(log_path))
+    assert _segments(log_path) == [log_path]
+    assert log_path.read_bytes() == original
+
+
+@pytest.mark.parametrize("suffix", ["", ".2"])
+def test_unreadable_segment_disables_logging_instead_of_failing_startup(
+    tmp_path: Path, log_path: Path, monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture, suffix: str,
+) -> None:
+    DiscoveryLogger(str(log_path))
+    locked = Path(f"{log_path}{suffix}")
+    locked.write_bytes(log_path.read_bytes())
+    before = [path.read_bytes() for path in _segments(log_path)]
+    real_open = open
+
+    def locked_open(path, *args, **kwargs):
+        if Path(path) == locked:
+            raise PermissionError("synthetic sharing violation")
+        return real_open(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr("woff.discovery.open", locked_open, raising=False)
+        logger = DiscoveryLogger(str(log_path))
+        logger.log_file(str(_source(tmp_path, 1, _body(1))), "created")
+    assert logger.enabled is False
+    assert [path.read_bytes() for path in _segments(log_path)] == before
+    assert any(r.levelno == logging.ERROR for r in caplog.records)
+
+
+def test_blocked_rotation_at_start_delays_the_session_header(
+    tmp_path: Path, log_path: Path, monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    DiscoveryLogger(str(log_path))
+    with open(log_path, "ab") as target:
+        target.write(b"x" * (MAX_FILE - log_path.stat().st_size - 300))
+    before = log_path.read_bytes()
+
+    def locked(*_args: object) -> None:
+        raise PermissionError("synthetic sharing violation")
+
+    caplog.clear()
+    caplog.set_level(logging.INFO, logger="WoFFWatch")
+    source = _source(tmp_path, 1, "")
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", locked)
+        logger = DiscoveryLogger(str(log_path))
+        logger.log_file(str(source), "created")
+        assert log_path.read_bytes() == before
+    assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == 1
+    assert "Modo descoberta ativo" not in caplog.text
+
+    logger.log_file(str(source), "created")
+    text = log_path.read_text(encoding="utf-8")
+    assert "Limites: " in text
+    assert "1 evento(s) não registado(s)" in text
+    assert text.index("Limites: ") < text.index("Evento: ")
+
+
+def test_blocked_rotation_warns_even_after_a_write_error(
+    tmp_path: Path, log_path: Path, monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    logger = DiscoveryLogger(str(log_path))
+    source = _source(tmp_path, 1, _body(1))
+
+    def failed(*_args: object) -> None:
+        raise OSError("synthetic failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(logger, "_write", failed)
+        logger.log_file(str(source), "created")
+    with open(log_path, "ab") as target:
+        target.write(b"x" * (MAX_FILE - log_path.stat().st_size))
+    monkeypatch.setattr(os, "replace", failed)
+    logger.log_file(str(source), "created")
+    logger.log_file(str(source), "created")
+    assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == 1

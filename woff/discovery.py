@@ -93,38 +93,54 @@ class DiscoveryLogger:
 
     def __init__(self, log_path: str):
         self.log_path = Path(log_path)
-        # Rotation must rename the real file, never a link that points to it.
-        self._active = self.log_path.resolve()
+        self._active = self.log_path
         self._lock = threading.Lock()
         # Preview digest and record time per source, for the active segment only.
         self._logged_previews: dict[str, tuple[bytes, str]] = {}
         self._oldest_removed = False
         self._omitted_events = 0
-        self._enabled = True
-
-        for segment in (self._active, *self._backups()):
-            if not _is_discovery_log(segment):
-                self._enabled = False
-                log.error(
-                    "Modo descoberta sem registo: %s já existe e não é um log de "
-                    "descoberta. Mova esse ficheiro ou altere discovery_log_path.",
-                    segment,
-                )
-                return
-
+        self._omission_warned = False
         limits = (
             f"preview até {self.PREVIEW_LIMIT} caracteres por ficheiro; "
             f"até {self.MAX_FILE_BYTES} bytes por segmento e "
             f"{self.MAX_FILE_BYTES * (self.BACKUP_COUNT + 1)} bytes no total "
             f"({self.BACKUP_COUNT + 1} segmentos)"
         )
-        with self._lock:
-            self._append(lambda _: self._header(f"\nLimites: {limits}"), is_header=True)
-        log.info(f"Modo descoberta ativo — log: {self.log_path} ({limits})")
+        # Written with the first record that fits, so no event joins an old session.
+        self._pending_session = f"\nLimites: {limits}"
+        self.enabled = False
+
+        try:
+            # Rotation must rename the real file, never a link that points to it.
+            self._active = self.log_path.resolve()
+            for segment in (self._active, *self._backups(), self._temporary()):
+                if not _is_discovery_log(segment):
+                    log.error(
+                        "Modo descoberta sem registo: %s já existe e não é um log de "
+                        "descoberta. Mova esse ficheiro ou altere discovery_log_path.",
+                        segment,
+                    )
+                    return
+            with self._lock:
+                started = self._append(lambda _: "")
+        except OSError as error:
+            # Discovery is optional: it must never stop ingestion from starting.
+            log.error(
+                "Modo descoberta sem registo: não foi possível abrir o log (%s). Feche "
+                "programas que usem %s ou os segmentos numerados e reinicie.",
+                error, self._active,
+            )
+            return
+
+        self.enabled = True
+        if started:
+            log.info(f"Modo descoberta ativo — log: {self.log_path} ({limits})")
+        else:
+            self._omitted_events = 0  # Only the header was held back, not an event.
 
     def log_file(self, path: str, event_type: str):
         """Regista metadados e, quando permitido, preview local do conteúdo."""
-        if not self._enabled:
+        if not self.enabled:
             return
         try:
             p = Path(path)
@@ -193,6 +209,9 @@ class DiscoveryLogger:
             for number in range(1, self.BACKUP_COUNT + 1)
         ]
 
+    def _temporary(self) -> Path:
+        return self._active.with_name(f"{self._active.name}.tmp")
+
     @staticmethod
     def _header(detail: str = "") -> str:
         rule = "═" * 60
@@ -201,12 +220,12 @@ class DiscoveryLogger:
             f"{detail}\n{rule}\n"
         )
 
-    def _append(self, render: Callable[[bool], str], *, is_header: bool = False) -> bool:
+    def _append(self, render: Callable[[bool], str]) -> bool:
         """Write one whole record within budget. The caller holds the lock."""
         size = self._active.stat().st_size if self._active.exists() else 0
         if size == 0:
             self._logged_previews.clear()
-        data = self._compose(render, size, is_header, omit_preview=False)
+        data = self._compose(render, size, omit_preview=False)
         if size and size + len(data) > self.MAX_FILE_BYTES:
             try:
                 self._rotate(size)
@@ -215,9 +234,9 @@ class DiscoveryLogger:
             size = 0
             # The new segment must not refer to a preview kept in another one.
             self._logged_previews.clear()
-            data = self._compose(render, size, is_header, omit_preview=False)
+            data = self._compose(render, size, omit_preview=False)
         if size + len(data) > self.MAX_FILE_BYTES:
-            data = self._compose(render, size, is_header, omit_preview=True)
+            data = self._compose(render, size, omit_preview=True)
         if size + len(data) > self.MAX_FILE_BYTES:
             return self._omit("o registo não cabe num segmento")
 
@@ -228,22 +247,23 @@ class DiscoveryLogger:
             raise
         self._oldest_removed = False
         self._omitted_events = 0
+        self._omission_warned = False
+        self._pending_session = ""
         return True
 
     def _compose(
-        self, render: Callable[[bool], str], size: int, is_header: bool,
-        *, omit_preview: bool,
+        self, render: Callable[[bool], str], size: int, *, omit_preview: bool,
     ) -> bytes:
-        header = self._header(" (continuação)") if size == 0 and not is_header else ""
+        detail = self._pending_session or (" (continuação)" if size == 0 else "")
+        # The header must stay first: it identifies the segment.
+        header = self._header(detail) if detail else ""
         notices = _OLDEST_REMOVED if self._oldest_removed else ""
         if self._omitted_events:
             notices += (
                 f"\n[REGISTO INCOMPLETO] {self._omitted_events} evento(s) não "
                 "registado(s) antes deste ponto.\n"
             )
-        record = render(omit_preview)
-        # A header must stay first: it identifies the segment.
-        return _encode(record + notices if is_header else header + notices + record)
+        return _encode(header + notices + render(omit_preview))
 
     def _write(self, data: bytes) -> None:
         with open(self._active, "ab", buffering=0) as target:
@@ -257,7 +277,8 @@ class DiscoveryLogger:
 
     def _omit(self, reason: str) -> bool:
         self._omitted_events += 1
-        if self._omitted_events == 1:
+        if not self._omission_warned:
+            self._omission_warned = True
             log.warning(
                 "Discovery log: eventos não registados porque %s. Feche programas "
                 "que usem %s; o registo recomeça quando for possível.",
@@ -271,6 +292,8 @@ class DiscoveryLogger:
         An interrupted rotation leaves a gap that the next attempt reuses, so a
         retry never removes a second segment.
         """
+        if size > self.MAX_FILE_BYTES:
+            self._trim_active(size)
         backups = self._backups()
         free = next((i for i, path in enumerate(backups) if not path.exists()), None)
         if free is None:
@@ -279,25 +302,29 @@ class DiscoveryLogger:
             self._warn_oldest_removed()
         for index in range(free, 0, -1):
             os.replace(backups[index - 1], backups[index])
-        if size > self.MAX_FILE_BYTES:
-            self._keep_newest_records(size, backups[0])
-        else:
-            os.replace(self._active, backups[0])
+        os.replace(self._active, backups[0])
 
-    def _keep_newest_records(self, size: int, target: Path) -> None:
-        """Trim a log written before the limit existed to its newest records."""
+    def _trim_active(self, size: int) -> None:
+        """Trim a log written before the limit existed to its newest records.
+
+        The copy replaces the log only once complete, so a process that dies here
+        leaves the original intact and the next start overwrites the leftover.
+        """
         header = _encode(self._header(" (recortada)") + _OLDEST_REMOVED)
         with open(self._active, "rb") as source:
             source.seek(size - (self.MAX_FILE_BYTES - len(header)))
             tail = source.read(self.MAX_FILE_BYTES - len(header))
         boundary = _EVENT_BOUNDARY.search(tail)
         kept = tail[boundary.start():] if boundary else b""
+        temporary = self._temporary()
         try:
-            target.write_bytes(header + kept)
-            self._active.unlink(missing_ok=True)
+            with open(temporary, "wb") as target:
+                target.write(header + kept)
+                target.flush()
+                os.fsync(target.fileno())
+            os.replace(temporary, self._active)
         except BaseException:
-            # The original is still intact, so discard only the copy.
-            target.unlink(missing_ok=True)
+            temporary.unlink(missing_ok=True)
             raise
         self._warn_oldest_removed()
 

@@ -108,13 +108,13 @@ Files of 1,000,000 bytes or more remain preview-disabled. Approved previews rema
 
 ### Discovery log size and retention
 
-The log is limited to 10 MiB across all sessions: the active file at `discovery_log_path` plus up to four rotated segments beside it, `.1` (newest) to `.4` (oldest), of at most 2 MiB each. The active limits are shown when discovery mode starts and in each session header.
+The log is limited to 10 MiB across all sessions: the active file at `discovery_log_path` plus up to four rotated segments beside it, `.1` (newest) to `.4` (oldest), of at most 2 MiB each. Trimming an older log briefly uses a `.tmp` file beside it. The active limits are shown when discovery mode starts and in each session header.
 
 - Event records are never split between segments. When all segments are full, the oldest is deleted, a warning is shown and the new segment records the removal. To keep a segment, stop discovery mode and copy it elsewhere.
 - Every event keeps its metadata. If the preview is identical to the last one recorded for the same file, the record refers to that earlier preview instead. The full preview is written again in each new segment and session, so removing an old segment never removes the only copy that a newer record refers to.
-- If rotation is blocked, for example because another program holds the file, events are omitted instead of exceeding the limit. A warning is shown and the next record states how many events were omitted.
+- If rotation is blocked, for example because another program holds the file, events are omitted instead of exceeding the limit. A warning is shown and the next record written in the same session states how many events were omitted. If the session ends first, the warning is the only notice.
 - A larger log left by an earlier version is trimmed to its newest complete records the first time discovery mode runs. Copy it first if older records matter.
-- If a file at any of these paths is not a discovery log, it is left untouched and discovery logging stays off, with an error that names the file.
+- If a file at any of these paths is not a discovery log, it is left untouched and discovery logging stays off, with an error that names the file. The same happens if one of these files cannot be read at startup. Ingestion continues either way.
 
 Run only one discovery session per log path; the limit is not coordinated between processes.
 
