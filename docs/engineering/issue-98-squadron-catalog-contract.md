@@ -8,12 +8,13 @@ migration, medal catalog changes, or shared SQLite connection-policy changes.
 1. Enumerate selected `*.txt` files in deterministic filename order.
 2. Reject inaccessible, directory, symlink, empty, or unsupported sources.
 3. Acquire two identical nonempty observations with the existing bounded
-   `StableSnapshotReader` (metadata, digest and content checks).
+   `StableSnapshotReader` (metadata and digest checks). The whole batch shares
+   each wait, so watchdog startup does not slow down with the number of files.
 4. Require the encoded shape described below, then decode with the existing
    `unscramble` function, which is unchanged. Reject decoded payloads shorter
    than two bytes.
 5. Stage every validated generation before starting the SQLite write batch.
-6. Within one SQLite transaction, preflight every staged replacement against its
+6. Within one SQLite transaction that takes the write lock first, preflight every staged replacement against its
    existing row before writing catalog rows. A nonempty stored TEXT payload
    is retained when the new decoded hexadecimal string is shorter; reject
    the **entire batch** with `shorter-than-stored`. If an existing non-NULL
@@ -40,7 +41,10 @@ shape, and its batch would be rejected with stored rows retained.
 ### Detection limits
 
 A file cut exactly after a separator is lexically valid. It is admitted when it
-is first seen, or when it is not shorter than the stored row.
+is first seen, or when it is not shorter than the stored row. The maintainer
+delegated this decision on 2026-12-22, and the limit was accepted: the issue is
+P3, no runtime code read `squadrons.raw_data` when it was filed, and closing the
+gap needs a record grammar that is not known. This is not merge approval.
 
 Two decoded bytes are a deliberately minimal **provisional** validity floor,
 not a reverse-engineered squadron record schema. We cannot identify every
@@ -63,7 +67,8 @@ source-level truncation detection.
   An SQL error also rolls back all candidates.
 - An unchanged row is not rewritten on replay (`ON CONFLICT DO UPDATE WHERE`).
 - One bounded warning/error records the **category only** (empty, truncated,
-  shorter-than-stored, unsupported-stored, unsupported, inaccessible,
+  shorter-than-stored, unsupported-stored, unsupported, unsupported-name,
+  unsupported-file, inaccessible,
   changed-generation, timeout or sqlite-write).
   It does not include paths, source names, original bytes or payload content.
 - A later successful run may apply data after a rejection; rejected input

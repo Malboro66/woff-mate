@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1, seguida por um agente genérico em contexto novo
+- Tarefa e critério de aceite: revisar a PR 208 (issue 98) no commit `134c552`
+- Resultado: entregue
+- Causa, se não foi entregue: não se aplica
+- Evidência: medição sintética da inicialização, reprodução de escrita concorrente e de nome de arquivo inválido
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: um P2 (espera de 0,15 s por arquivo na inicialização) e dois P3 (transação deferred; exceção com nome não codificável). Os três foram corrigidos na mesma branch, com testes de regressão. As correções não passaram por segunda revisão
+- Aguardando: decisão de merge do Sebastian

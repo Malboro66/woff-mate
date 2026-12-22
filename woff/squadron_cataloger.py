@@ -75,7 +75,7 @@ def catalog_squadrons(
 ) -> None:
     """All-or-nothing per selected .txt batch; rejected input retains every row.
 
-    Snapshot acquisition has a bounded retry budget. No catalog entries are
+    Snapshot acquisition has one bounded retry budget for the whole batch. No catalog entries are
     persisted until every selected file supplies one validated generation.
     Reprocessing identical values performs no SQL UPDATE. Existing separate
     connection ownership is intentionally deferred to Issue #29.
@@ -94,8 +94,14 @@ def catalog_squadrons(
         return
 
     snapshots = reader if reader is not None else StableSnapshotReader()
-    entries: list[_CatalogEntry] = []
+    paths: dict[str, str] = {}
     for filename in filenames:
+        try:
+            filename.encode("utf-8")
+        except UnicodeEncodeError:
+            # SQLite cannot store a name that holds a lone surrogate.
+            log.warning("squadron-catalog batch rejected: unsupported-name")
+            return
         path = os.path.join(scratchpad_dir, filename)
         try:
             metadata = os.lstat(path)
@@ -108,16 +114,25 @@ def catalog_squadrons(
         if metadata.st_size == 0:
             log.warning("squadron-catalog batch rejected: empty")
             return
-        try:
-            observed = snapshots.acquire(path)
-            raw_hex = _decode_validated(observed.data)
-        except SnapshotFailure as exc:
-            log.warning("squadron-catalog batch rejected: snapshot-%s", exc.kind.value)
-            return
-        except _RejectedGeneration as exc:
-            log.warning("squadron-catalog batch rejected: %s", exc.kind)
-            return
-        entries.append(_CatalogEntry(os.path.splitext(filename)[0], filename, raw_hex))
+        paths[path] = filename
+
+    entries: list[_CatalogEntry] = []
+    try:
+        for observed in snapshots.iter_stable(paths):
+            filename = paths[observed.path]
+            entries.append(
+                _CatalogEntry(
+                    os.path.splitext(filename)[0],
+                    filename,
+                    _decode_validated(observed.data),
+                )
+            )
+    except SnapshotFailure as exc:
+        log.warning("squadron-catalog batch rejected: snapshot-%s", exc.kind.value)
+        return
+    except _RejectedGeneration as exc:
+        log.warning("squadron-catalog batch rejected: %s", exc.kind)
+        return
 
     if not entries:
         return
@@ -125,7 +140,10 @@ def catalog_squadrons(
     try:
         with closing(sqlite3.connect(db_path)) as conn:
             try:
-                conn.execute("BEGIN")
+                # Take the write lock before the preflight reads. A deferred
+                # transaction fails at once if another connection commits
+                # between those reads and the first write.
+                conn.execute("BEGIN IMMEDIATE")
                 conn.execute(
                     "CREATE TABLE IF NOT EXISTS squadrons ("
                     "id TEXT PRIMARY KEY, name TEXT, raw_data TEXT, source_file TEXT)"

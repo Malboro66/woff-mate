@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Callable, Optional, Protocol
+from typing import Callable, Iterable, Iterator, Optional, Protocol
 
 
 class StatMetadata(Protocol):
@@ -136,6 +136,64 @@ class StableSnapshotReader:
             raise _GenerationChanged()
         return data
 
+    def _observe(self, path: str) -> tuple[FileGeneration, bytes]:
+        metadata = self._stat(path)
+        data = self._read(path)
+        current = self._stat(path)
+        if (
+            self._identity(metadata) != self._identity(current)
+            or len(data) != metadata.st_size
+        ):
+            raise _GenerationChanged()
+        generation = FileGeneration(
+            *self._identity(current), hashlib.sha256(data).hexdigest()
+        )
+        return generation, data
+
+    def iter_stable(self, paths: Iterable[str]) -> Iterator[StableFileSnapshot]:
+        """Yield each path once it is stable, sharing one wait per round.
+
+        The attempt budget covers the whole batch, so the waiting time does not
+        grow with the number of files. Paths can be yielded out of order.
+        ``SnapshotFailure`` is raised if any path never settles.
+        """
+        pending: dict[str, Optional[FileGeneration]] = dict.fromkeys(paths)
+        final_kind = SnapshotFailureKind.TIMEOUT
+        delays = self.retry_delays
+        attempts = len(delays) + 1
+        for attempt in range(1, attempts + 1):
+            for path, previous in list(pending.items()):
+                try:
+                    generation, data = self._observe(path)
+                except _GenerationChanged:
+                    pending[path] = None
+                    final_kind = SnapshotFailureKind.CHANGED
+                    continue
+                except OSError:
+                    pending[path] = None
+                    final_kind = SnapshotFailureKind.INACCESSIBLE
+                    continue
+                if not data:
+                    pending[path] = None
+                    final_kind = SnapshotFailureKind.TIMEOUT
+                elif previous == generation:
+                    del pending[path]
+                    yield StableFileSnapshot(
+                        data=data,
+                        path=path,
+                        name=Path(path).name,
+                        generation=generation,
+                        attempts=attempt,
+                    )
+                else:
+                    pending[path] = generation
+                    final_kind = SnapshotFailureKind.CHANGED
+            if not pending:
+                return
+            if attempt < attempts:
+                self._sleep(delays[attempt - 1])
+        raise SnapshotFailure(final_kind, attempts)
+
     def acquire(self, path: str) -> StableFileSnapshot:
         previous: Optional[tuple[FileGeneration, bytes]] = None
         final_kind = SnapshotFailureKind.TIMEOUT
@@ -143,17 +201,7 @@ class StableSnapshotReader:
         attempts = len(delays) + 1
         for attempt in range(1, attempts + 1):
             try:
-                metadata = self._stat(path)
-                data = self._read(path)
-                current = self._stat(path)
-                if (
-                    self._identity(metadata) != self._identity(current)
-                    or len(data) != metadata.st_size
-                ):
-                    raise _GenerationChanged()
-                generation = FileGeneration(
-                    *self._identity(current), hashlib.sha256(data).hexdigest()
-                )
+                generation, data = self._observe(path)
                 if not data:
                     previous = None
                     final_kind = SnapshotFailureKind.TIMEOUT

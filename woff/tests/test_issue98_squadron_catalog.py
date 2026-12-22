@@ -101,7 +101,7 @@ def test_snapshot_failure_preserves_existing_data(sample, failure_kind, caplog):
     (folder / "Esc 15.txt").write_bytes(_scramble("4142"))
 
     class FailingReader:
-        def acquire(self, _path):
+        def iter_stable(self, _paths):
             raise SnapshotFailure(failure_kind, 2)
 
     with caplog.at_level(logging.WARNING):
@@ -301,6 +301,86 @@ def test_malformed_member_rejects_whole_batch(sample, caplog):
     assert _rows(db) == [("Esc 15", "DEADBEEF", "Esc 15.txt")]
     assert caplog.text.count("batch rejected") == 1
     assert "truncated" in caplog.text
+
+
+def test_observation_wait_does_not_grow_with_file_count(tmp_path):
+    folder = tmp_path / "Scratchpad"
+    folder.mkdir()
+    for number in range(40):
+        (folder / f"Esc {number}.txt").write_bytes(_scramble("41424344"))
+    waits: list[float] = []
+    database = tmp_path / "catalog.db"
+    _catalog(folder, database, reader=StableSnapshotReader(sleep=waits.append))
+    assert waits == [0.15]
+    assert len(_rows(database)) == 40
+
+
+def test_late_settling_member_is_retried_without_losing_the_batch(sample):
+    folder, db = sample
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
+    late = folder / "Esc 16.txt"
+    late.write_bytes(_scramble("4142"))
+    waits: list[float] = []
+
+    def finish_writing(duration: float) -> None:
+        if not waits:
+            late.write_bytes(_scramble("414243"))
+        waits.append(duration)
+
+    _catalog(folder, db, reader=StableSnapshotReader(sleep=finish_writing))
+    assert _rows(db) == [
+        ("Esc 15", "41424344", "Esc 15.txt"),
+        ("Esc 16", "414243", "Esc 16.txt"),
+    ]
+    assert len(waits) == 2
+
+
+def test_concurrent_writer_cannot_invalidate_the_batch(sample, monkeypatch):
+    folder, db = sample
+    with sqlite3.connect(db) as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("CREATE TABLE other (value INTEGER)")
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
+    (folder / "Esc 16.txt").write_bytes(_scramble("43444546"))
+    real_connect = sqlite3.connect
+    attempts: list[str] = []
+
+    def write_during_preflight(statement: str) -> None:
+        if not statement.startswith("SELECT raw_data"):
+            return
+        other = real_connect(db, timeout=0)
+        try:
+            other.execute("INSERT INTO other VALUES (1)")
+            other.commit()
+            attempts.append("written")
+        except sqlite3.OperationalError:
+            attempts.append("blocked")
+        finally:
+            other.close()
+
+    def traced_connect(*args, **kwargs):
+        conn = real_connect(*args, **kwargs)
+        conn.set_trace_callback(write_during_preflight)
+        return conn
+
+    monkeypatch.setattr("woff.squadron_cataloger.sqlite3.connect", traced_connect)
+    _catalog(folder, db)
+    monkeypatch.undo()
+    assert attempts == ["blocked", "blocked"]
+    assert [row[1] for row in _rows(db)] == ["41424344", "43444546"]
+
+
+def test_unencodable_name_rejects_batch_without_escaping(sample, monkeypatch, caplog):
+    folder, db = sample
+    (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
+    monkeypatch.setattr(
+        "woff.squadron_cataloger.os.listdir",
+        lambda _path: ["Esc 15.txt", "Esc\udcff.txt"],
+    )
+    with caplog.at_level(logging.WARNING):
+        _catalog(folder, db)
+    assert _rows(db) == [("Esc 15", "DEADBEEF", "Esc 15.txt")]
+    assert "unsupported-name" in caplog.text
 
 
 def test_well_formed_prefix_is_a_documented_detection_limit(sample):
