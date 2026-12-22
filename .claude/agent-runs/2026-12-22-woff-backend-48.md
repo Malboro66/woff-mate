@@ -1,0 +1,9 @@
+- Agente e versão da definição: woff-backend, versão 1
+- Tarefa e critério de aceite: issue #48, limitar tamanho e retenção do log de descoberta
+- Resultado: parcial (código e testes prontos; Pyright completo sem confirmação neste ambiente)
+- Causa, se não foi entregue: o ambiente não tem PySide6, e o Pyright do repositório acusa 22 erros também sem esta mudança
+- Evidência: `woff/tests/test_discovery_retention.py` com 13 falhas em 14 testes antes da correção e 15 aprovados depois; suíte completa com 2911 aprovados e 15 ignorados; validador do grafo e `git diff --check` sem erro; Pyright sem erro nos dois arquivos Python alterados
+- Tentativas que falharam e o que mostraram: a primeira versão do teste de reinício tinha um laço sem limite e não terminava no código antigo; o laço foi limitado
+- Incidente: ao limpar arquivos temporários, o agente apagou três pastas temporárias do pytest em local compartilhado; ao menos uma provavelmente era de outra execução
+- Revisão: não revisada
+- Aguardando: woff-reviewer; decisão do Sebastian sobre o limite de 10 MiB e o recorte de logs antigos
