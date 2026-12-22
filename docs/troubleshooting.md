@@ -393,3 +393,7 @@ program after that check, but before `COMMIT` returns, has the same result as on
 created just after the commit: the published career is the source that was
 verified as unique, the duplicate is never imported, and its event pauses live
 imports as described above.
+
+The maintainer accepted this boundary for Issue #142 on 2026-12-22, in place of the
+strict writer-exclusion rule proposed in PR #203. It does not approve any
+Product Gate.
