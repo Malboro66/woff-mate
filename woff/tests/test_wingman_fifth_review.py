@@ -18,6 +18,8 @@ from .test_roster_identity import _ids, _import, _member, _roster
 from .test_wingman_review_regressions import _field, _submit
 from . import test_wingman_identity_migration as migration
 
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
+
 
 @pytest.mark.parametrize("rank", ["Lieutenan", "", "Air Commodore", "Lieutenant???"])
 @pytest.mark.parametrize("candidate", [False, True])

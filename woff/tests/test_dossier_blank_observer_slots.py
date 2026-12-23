@@ -14,6 +14,8 @@ from .test_dossier_parser import _encode_dossier
 from .test_dossier_transactions import dossier_runtime  # noqa: F401
 from .test_issue96_observed_partial_roster import _member, _physical_lines
 
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
+
 BLANK: str = ";;;0;0;;0;0;0;0;0;0;0;0;0;0;;;;;0;0;0;0;;;;;;;;"
 
 

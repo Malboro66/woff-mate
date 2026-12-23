@@ -6,6 +6,8 @@ relationships are tested without committing any real WoFF career content.
 
 from __future__ import annotations
 
+import pytest
+
 from .dossier_support import CompleteRosterDomainHarness
 
 import json
@@ -17,6 +19,8 @@ from ..parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 from .test_dossier_parser import _encode_dossier
 from .test_dossier_transactions import _dossier_bytes, dossier_runtime
 from .test_issue96_observed_partial_roster import _member, _physical_lines
+
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 
 
 def _observed(*, second: bool = True, day: int = 10) -> bytes:

@@ -16,6 +16,8 @@ from .test_dossier_transactions import (
     _wingman,
 )
 
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
+
 
 def _member(label: str, status: str = "In Service") -> str:
     fields = _wingman("John", "Smith", status=status).split(";")

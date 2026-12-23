@@ -27,6 +27,16 @@ def db_manager():
             os.unlink(path)
 
 @pytest.fixture
+def no_arrival_entry(monkeypatch):
+    """Isola testes de outros eventos: sem ela, todo piloto novo já tem a chegada.
+
+    A chegada em si é verificada em ``test_issue76_life_events.py``.
+    """
+    monkeypatch.setattr(
+        CampaignEngine, "_plan_arrival_effects", staticmethod(lambda *_args: [])
+    )
+
+@pytest.fixture
 def campaign_engine(db_manager):
     """Instancia o CampaignEngine com a DB temporária."""
     return CampaignEngine(db_manager)

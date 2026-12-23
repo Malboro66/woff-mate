@@ -871,6 +871,20 @@ condition passes.
   to one compatible same-source row with a validated stable source key, so the
   stable victory identity is preserved without rewriting unrelated records.
 
+### Implemented life-event and derived RPG evals
+
+- `EVAL-RPG-DOMAIN-001` is enforced by
+  `woff/tests/test_issue76_life_events.py` through the production file
+  processor. The first Dossier import of a career writes one arrival entry
+  dated with the career start date. It names the rank only while the Dossier
+  reports zero missions, because the current rank does not prove the rank held
+  at arrival. Without a valid start date the career is stored and the entry is
+  omitted. A rank learned for the first time is not a promotion. Careers
+  already stored receive no retroactive arrival entry.
+- `EVAL-RPG-DOMAIN-002` is enforced by the same module. Negative
+  `enemyContacts` count as zero, and fatigue, morale, and stress stay within
+  their documented bounds.
+
 ### Implemented confirmation and duration semantic evals
 
 - `EVAL-PARSE-SEM-001` is enforced by

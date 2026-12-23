@@ -16,6 +16,8 @@ from ..parsers.dossier_parser import WoFFDossierParser
 from .test_dossier_parser import _dossier_fixture, _encode_dossier
 from .dossier_support import complete_roster_domain, CompleteRosterDomainHarness
 
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
+
 
 def _wingman(
     first_name: str,
