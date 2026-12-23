@@ -705,7 +705,7 @@ def test_nonempty_shrunk_roster_requires_confirmation_before_missing(
     ).fetchall()
     assert len(narratives) == 1
     assert "Robert Baker" in narratives[0][0]
-    assert "Perdi o contacto" in narratives[0][0]
+    assert "I lost contact" in narratives[0][0]
     with database.transaction():
         confirmed = database.load_dossier_state(
             "James Hartley",
@@ -778,11 +778,11 @@ def test_equal_size_replacement_requires_confirmation_before_roster_events(
     ]
     assert len(narratives) == 2
     assert any(
-        "Robert Baker" in narrative and "Perdi o contacto" in narrative
+        "Robert Baker" in narrative and "I lost contact" in narrative
         for narrative in narratives
     )
     assert any(
-        "Charles Clark" in narrative and "novo elemento" in narrative
+        "Charles Clark" in narrative and "new member" in narrative
         for narrative in narratives
     )
 
@@ -872,7 +872,7 @@ def test_same_squadron_empty_roster_keeps_last_trusted_comparison_state(
     ).fetchall()
     assert len(narratives) == 1
     assert "Robert Baker" in narratives[0][0]
-    assert "Perdi o contacto" in narratives[0][0]
+    assert "I lost contact" in narratives[0][0]
 
 
 def test_transfer_preserves_historical_wingman_personality_and_memory(
@@ -1041,19 +1041,19 @@ def test_confirmed_same_squadron_roster_diff_commits_each_event_once(
     ]
     assert len(narratives) == 4
     assert any(
-        "Arthur Able" in narrative and "abatido" in narrative
+        "Arthur Able" in narrative and "shot down" in narrative
         for narrative in narratives
     )
     assert any(
-        "Robert Baker" in narrative and "Perdi o contacto" in narrative
+        "Robert Baker" in narrative and "I lost contact" in narrative
         for narrative in narratives
     )
     assert any(
-        "Charles Clark" in narrative and "ferido" in narrative
+        "Charles Clark" in narrative and "wounded" in narrative
         for narrative in narratives
     )
     assert any(
-        "David Dover" in narrative and "novo elemento" in narrative
+        "David Dover" in narrative and "new member" in narrative
         for narrative in narratives
     )
 

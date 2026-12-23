@@ -306,7 +306,7 @@ def test_explicit_active_transition_writes_one_life_event(tmp_path):
             "SELECT narrative FROM diary_entries"
         ).fetchall()
         assert len(rows) == 1
-        assert "alta médica" in rows[0][0]
+        assert "discharged me" in rows[0][0]
 
         replayed = processor.process(str(dossier_path), "modified")
         assert replayed.status is ProcessingStatus.SUCCESS

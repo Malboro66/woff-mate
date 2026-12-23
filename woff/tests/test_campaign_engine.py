@@ -226,7 +226,7 @@ class TestCampaignEngine(unittest.TestCase):
         
         self.assertIsNotNone(row)
         narrative = row[0].lower()
-        self.assertIn("promovido", narrative)
+        self.assertIn("promoted", narrative)
         self.assertIn("captain", narrative)
         
         conn.close()

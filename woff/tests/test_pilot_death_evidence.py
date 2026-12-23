@@ -126,11 +126,11 @@ def _narrate(result: str, **changes) -> str:
 def test_fatal_mission_is_not_told_by_the_dead_pilot(result: str) -> None:
     text = _narrate(result, woundsReceived=1, damageReceived=1)
     assert text.startswith("1916-09-21\n")
-    assert "Fictional Aviator" in text and "morreu em serviço" in text.lower()
+    assert "Fictional Aviator" in text and "died in the line of duty" in text.lower()
     # XML maps every "killed" to "Shot Down — KIA", which does not prove how.
-    assert ("abatido" in text.lower()) is (result == "Shot Down — Died in Line of Duty")
-    assert "não regressou" not in text
-    for claim in ("voámos", "Aterrei", "sem incidentes", "vou sobreviver", "Regressei"):
+    assert ("shot down" in text.lower()) is (result == "Shot Down — Died in Line of Duty")
+    assert "did not return" not in text
+    for claim in ("Today's mission", "I landed", "uneventful", "I will survive", "I returned"):
         assert claim not in text
 
 
@@ -138,8 +138,8 @@ def test_fatal_mission_is_not_told_by_the_dead_pilot(result: str) -> None:
 @pytest.mark.parametrize("contacts", [0, 3])
 def test_shot_down_mission_does_not_claim_a_safe_landing(result: str, contacts: int) -> None:
     text = _narrate(result, enemyContacts=contacts)
-    assert "Fui abatido" in text
-    assert "Aterrei" not in text and "sem incidentes" not in text
+    assert "I was shot down" in text
+    assert "I landed" not in text and "uneventful" not in text
 
 
 @pytest.mark.parametrize(
@@ -159,7 +159,7 @@ def test_being_shot_down_is_as_stressful_as_a_crash(result: str, stress: int) ->
 
 def test_uneventful_mission_narrative_is_unchanged() -> None:
     text = _narrate("Completed")
-    assert "sem incidentes" in text and "Aterrei em segurança" in text
+    assert "uneventful" in text and "I landed safely" in text
 
 
 def test_fatal_log_reaches_the_diary(dossier_runtime) -> None:  # noqa: F811
@@ -176,4 +176,4 @@ def test_fatal_log_reaches_the_diary(dossier_runtime) -> None:  # noqa: F811
     ((narrative,),) = connection.execute(
         "SELECT narrative FROM diary_entries WHERE missionId IS NOT NULL"
     ).fetchall()
-    assert "morreu em serviço" in narrative and "Aterrei" not in narrative
+    assert "died in the line of duty" in narrative and "I landed" not in narrative
