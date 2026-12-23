@@ -92,12 +92,12 @@ Result classification is case-insensitive and applies the first matching rule:
    does not state whether the pilot survived.
 3. The notes start with `Final Status: You landed at your home field`:
    `Completed`.
-4. The notes contain `killed`, unless they start with
-   `Final Status: You were forced to land`: the existing `Shot Down — KIA` label.
+4. The notes contain `killed`: the existing `Shot Down — KIA` label. When the
+   notes start with `Final Status:`, only that first sentence is examined.
 5. The notes contain `crash`: `Crash Landing — Survived`.
 6. Anything else: `Completed`.
 
-The fixed wording was observed in one real career and is matched at fixed
+The fixed wording was observed in real logs and is matched at fixed
 positions, because later report text may describe other airmen. Reimporting a log
 corrects stored results, but only the latest mission's diary entry is rewritten:
 older entries may have been edited by the user. A mission result never changes the pilot's status, which comes only from the Dossier.

@@ -92,6 +92,11 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:  # n
         (LANDED + " Kommandant Report: One machine crashed.", "", "Completed"),
         (FORCED + " Kommandant Report: Leutnant Example was killed.", "", "Completed"),
         (FORCED + " Your machine crashed.", "", "Crash Landing — Survived"),
+        (
+            "Final Status: You landed on the ground within friendly lines. "
+            "Leutnant Example was killed.", "", "Completed",
+        ),
+        ("Final Status: You were killed in the crash.", "", "Shot Down — KIA"),
         # The simulator marks the player's own death at index 9, not here.
         (SHOT + " Kommandant Report: Leutnant Example was killed.", "", "Shot Down"),
         (SHOT + " The aircraft crashed.", "", "Shot Down"),
