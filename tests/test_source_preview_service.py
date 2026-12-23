@@ -90,6 +90,22 @@ def test_parser_fallbacks_and_missing_fields_are_unavailable(dataset):
         assert getattr(preview, name).evidence is FieldEvidence.UNAVAILABLE
 
 
+@pytest.mark.parametrize("prelude", [
+    "2026/01/01 10:00:00 SIM MAIN\n",
+    '2026/01/01 10:00:00 loading <Mission><Params Date="1/1/1915"/></Mission>\n',
+    "2026/01/01 10:00:00 loading <Mission> now\n",
+])
+@pytest.mark.parametrize("opening", [b"<Mission>", b'<Mission Version="1">'])
+def test_engine_lines_do_not_change_the_mission_preview(dataset, prelude, opening):
+    expected = query(SourcePreviewService(str(dataset)), "M-01").payload
+    assert isinstance(expected, MissionLogPreview)
+    log = prelude.encode() + b"2026/01/01 10:00:00 " + mission().replace(b"<Mission>", opening)
+    replace_source(dataset, "M-01", log)
+    preview = query(SourcePreviewService(str(dataset)), "M-01").payload
+    assert isinstance(preview, MissionLogPreview)
+    assert replace(preview, selection=expected.selection) == expected
+
+
 def test_dossier_guard_and_claims_incomplete_semantics(dataset, monkeypatch):
     from woff import source_preview_service as module
     original = module.WoFFDossierParser.parse_bytes
