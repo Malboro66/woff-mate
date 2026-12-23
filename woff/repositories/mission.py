@@ -15,7 +15,7 @@ import ntpath
 import re
 import sqlite3
 import logging
-from typing import List, Dict, Any, Optional, Tuple
+from typing import Collection, List, Dict, Any, Optional, Tuple
 
 from ..models import WoFFMission, WoFFVictory, WoFFDecoration
 from ..normalization import (
@@ -42,6 +42,7 @@ class MissionMergeCounts:
     updated: int = 0
     unchanged: int = 0
     updated_mission_ids: frozenset[str] = frozenset()
+    inserted_mission_ids: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -1009,6 +1010,7 @@ class MissionRepository(BaseRepository):
         rejected_mission_ids: set[str] = set()
         changed_mission_ids: set[str] = set()
         updated_mission_ids: set[str] = set()
+        inserted_mission_ids: set[str] = set()
         inserted_m = 0
         updated_m = 0
         unchanged_m = 0
@@ -1091,6 +1093,7 @@ class MissionRepository(BaseRepository):
                 m.source_file
             ))
             inserted_m += 1
+            inserted_mission_ids.add(str(m.id))
             identity_index[identity] = m.id
             changed_mission_ids.add(str(m.id))
 
@@ -1112,6 +1115,7 @@ class MissionRepository(BaseRepository):
                 updated_m,
                 unchanged_m,
                 frozenset(updated_mission_ids),
+                frozenset(inserted_mission_ids),
             ),
             victory_counts,
             decoration_counts,
@@ -1141,6 +1145,33 @@ class MissionRepository(BaseRepository):
                 return []
             finally:
                 conn.row_factory = None
+
+    def get_missions_by_ids(
+        self, pilot_id: str, mission_ids: Collection[str]
+    ) -> List[Dict[str, Any]]:
+        """Return one pilot's selected missions, oldest first, with ``pilotName``.
+
+        Database errors propagate so a caller's transaction can roll back.
+        """
+        with self._lock:
+            cursor = self._conn.cursor()
+            cursor.row_factory = sqlite3.Row
+            ordered = []
+            for row in cursor.execute(
+                """
+                SELECT missions.*, pilots.name AS pilotName
+                FROM missions JOIN pilots ON pilots.id = missions.pilotId
+                WHERE missions.pilotId = ?
+                """,
+                (pilot_id,),
+            ):
+                if row["id"] not in mission_ids:
+                    continue
+                canonical = canonicalized_mission_mapping(dict(row))
+                if canonical is not None:
+                    ordered.append(canonical)
+            ordered.sort(key=lambda item: item[0])
+            return [mission for _, mission in ordered]
 
     def get_id_by_natural_key(
         self, pilot_id: str, mission: WoFFMission
