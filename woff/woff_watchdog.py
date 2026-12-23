@@ -32,6 +32,7 @@ import argparse
 import logging
 import threading
 import time
+from contextlib import nullcontext
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Optional, List, Any, TextIO
@@ -219,6 +220,29 @@ def _scan_startup_sources(root: str) -> dict[str, list[str]]:
     return sources
 
 
+def _source_generation(path: str) -> tuple[object, ...]:
+    """Read one regular file's path, metadata and content digest coherently."""
+    before = os.stat(path, follow_symlinks=False)
+    if not stat.S_ISREG(before.st_mode) or (
+        getattr(before, "st_file_attributes", 0) & 0x400
+    ):
+        raise OSError("unverified-startup-generation")
+    with open(path, "rb") as source:
+        digest = hashlib.sha256(source.read()).hexdigest()
+    after = os.stat(path, follow_symlinks=False)
+    identity_before = (
+        before.st_dev, before.st_ino, before.st_size,
+        before.st_mtime_ns, before.st_ctime_ns,
+    )
+    identity_after = (
+        after.st_dev, after.st_ino, after.st_size,
+        after.st_mtime_ns, after.st_ctime_ns,
+    )
+    if identity_before != identity_after:
+        raise OSError("changed-startup-generation")
+    return (os.path.normcase(os.path.abspath(path)), *identity_after, digest)
+
+
 def _startup_source_generations(
     inventories: list[dict[str, list[str]]],
 ) -> tuple[tuple[object, ...], ...]:
@@ -227,25 +251,7 @@ def _startup_source_generations(
     for inventory in inventories:
         for paths in inventory.values():
             for path in paths:
-                before = os.stat(path, follow_symlinks=False)
-                if not stat.S_ISREG(before.st_mode) or (
-                    getattr(before, "st_file_attributes", 0) & 0x400
-                ):
-                    raise OSError("unverified-startup-generation")
-                with open(path, "rb") as source:
-                    digest = hashlib.sha256(source.read()).hexdigest()
-                after = os.stat(path, follow_symlinks=False)
-                identity_before = (
-                    before.st_dev, before.st_ino, before.st_size,
-                    before.st_mtime_ns, before.st_ctime_ns,
-                )
-                identity_after = (
-                    after.st_dev, after.st_ino, after.st_size,
-                    after.st_mtime_ns, after.st_ctime_ns,
-                )
-                if identity_before != identity_after:
-                    raise OSError("changed-startup-generation")
-                evidence.append((os.path.normcase(os.path.abspath(path)), *identity_after, digest))
+                evidence.append(_source_generation(path))
     return tuple(sorted(evidence))
 
 
@@ -371,7 +377,15 @@ class WoFFWatchdog:
                 )
                 if startup_sources != repeat_sources or epoch_changed:
                     raise RuntimeError("startup recursive inventory changed")
-                startup_evidence = _startup_source_generations(repeat_sources)
+                # This is the first read of each source. Callbacks caused by it
+                # wait until the evidence they are compared with is recorded.
+                capture = getattr(self._handler, "startup_evidence_capture", None)
+                capture_scope: Any = (
+                    capture() if callable(capture) else nullcontext(lambda _: None)
+                )
+                with capture_scope as record_evidence:
+                    startup_evidence = _startup_source_generations(repeat_sources)
+                    record_evidence(startup_evidence)
                 self._reconcile_vacant_slots(valid)
                 log.info("A sincronizar dados iniciais dos pilotos...")
 

@@ -966,6 +966,7 @@ class WoFFEventHandler(FileSystemEventHandler):
         self._startup_inventory_epoch = 0
         self._startup_inventory_verified = False
         self._startup_source_bindings: dict[tuple[str, int, str], str] = {}
+        self._startup_generations: dict[object, tuple[object, ...]] = {}
         self.processor._source_commit_guard = self._verify_pilot_commit
         self.processor._source_commit_fence = self._pilot_commit_fence
         self.processor._source_unsettled = lambda: self._invalidate_live_inventory(
@@ -1072,6 +1073,39 @@ class WoFFEventHandler(FileSystemEventHandler):
             self._startup_inventory_epoch = 0
             self._startup_inventory_verified = False
             self._startup_source_bindings.clear()
+            self._startup_generations.clear()
+
+    @contextmanager
+    def startup_evidence_capture(
+        self,
+    ) -> Iterator[Callable[[Sequence[tuple[object, ...]]], None]]:
+        """Hold callbacks while startup reads its sources for the first time."""
+        def record(evidence: Sequence[tuple[object, ...]]) -> None:
+            self._startup_generations = {entry[0]: entry for entry in evidence}
+
+        with self._startup_inventory_lock:
+            yield record
+
+    def _is_startup_access_echo(self, path: str, event_type: str) -> bool:
+        """Recognize a callback for a source that is still exactly as recorded.
+
+        Windows reports a refreshed last-access time as ``modified``, so reading
+        a source during startup produces a callback although nothing changed.
+        Metadata alone is not proof: the content digest must match as well.
+        """
+        if event_type != "modified":
+            return False
+        recorded = self._startup_generations.get(
+            os.path.normcase(os.path.abspath(path))
+        )
+        if recorded is None:
+            return False
+        from .woff_watchdog import _source_generation
+
+        try:
+            return _source_generation(path) == recorded
+        except OSError:
+            return False
 
     def record_startup_sources(
         self, inventories: Sequence[dict[str, list[str]]]
@@ -1319,6 +1353,8 @@ class WoFFEventHandler(FileSystemEventHandler):
                     self.discovery.log_file(path, event_type)
                 return False
             if self._startup_inventory_active and ext == ".txt":
+                if self._is_startup_access_echo(path, event_type):
+                    return False
                 self._startup_inventory_epoch += 1
                 self._startup_inventory_rejected = True
                 return False
