@@ -67,6 +67,30 @@ class WoFFPilotDataParser:
         return parts
 
     @staticmethod
+    def _mission_result(marker: str, notes: str) -> str:
+        """Classify one mission, preferring the simulator's own fixed wording.
+
+        The death marker and the opening of the report were observed in a real
+        fatal mission. They are matched exactly, because the rest of the report
+        may describe other airmen or be written by the player.
+        """
+        died = marker.casefold() == "died in line of duty"
+        shot_down = notes.casefold().startswith("final status: you were shot down")
+        if died:
+            return (
+                "Shot Down — Died in Line of Duty" if shot_down
+                else "Died in Line of Duty"
+            )
+        notes_lower = notes.lower()
+        if "killed" in notes_lower:
+            return "Shot Down — KIA"
+        if shot_down:
+            return "Shot Down"
+        if "crash" in notes_lower:
+            return "Crash Landing — Survived"
+        return "Completed"
+
+    @staticmethod
     def _is_zero_mission_header(parts: List[str]) -> bool:
         expected = ("day", "month", "year", "hour", "minute")
         return len(parts) == 10 and tuple(value.lower() for value in parts[:5]) == expected
@@ -282,8 +306,7 @@ class WoFFPilotDataParser:
                     m.damageReceived = False
                     m.woundsReceived = False
                     m.notes = ";".join(parts[19:])[:500]
-                    notes_lower = m.notes.lower()
-                    m.result = "Shot Down — KIA" if "killed" in notes_lower else "Crash Landing — Survived" if "crash" in notes_lower else "Completed"
+                    m.result = self._mission_result(parts[9], m.notes)
                     self.missions.append(m)
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1

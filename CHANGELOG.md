@@ -19,6 +19,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - README presentation now uses English as the primary project language.
 - Project-facing documentation identifies the product as **WoFF Mate**, with the watchdog described as an application subsystem rather than the product name.
 
+### Fixed
+
+- A pilot's death is recorded: the Dossier status `Deceased` is recognized, and missions in which the pilot was shot down or died are no longer stored as `Completed` or narrated as a safe landing.
+
 ## [3.2.0]
 
 The application currently declares `3.2.0` as its canonical package/runtime version in `woff/version.py`.

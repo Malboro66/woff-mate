@@ -47,7 +47,7 @@ Names intentionally remain generic where the evidence is incomplete.
 | 6 | text | base | High |
 | 7 | text | mission type | High |
 | 8 | text | aircraft display name | High |
-| 9 | text, possibly empty | claim-related text | Observed |
+| 9 | text, possibly empty | claim-related text, or the exact marker `Died in line of duty` | Observed |
 | 10 | text/numeric | duration-like value | Observed |
 | 11 | text/numeric | unverified numeric value | Observed |
 | 12 | text | aircraft identifier | Observed |
@@ -84,10 +84,19 @@ automatic extended-layout detection is intentionally disabled.
 
 ## Mission results
 
-Result classification examines notes case-insensitively. `killed` produces the
-existing `Shot Down — KIA` label and takes precedence if `crash` is also present.
-Otherwise, `crash` produces `Crash Landing — Survived`; all other notes produce
-`Completed`.
+Result classification is case-insensitive and applies the first matching rule:
+
+1. Index 9 is exactly `Died in line of duty`: `Died in Line of Duty`, or
+   `Shot Down — Died in Line of Duty` when the notes also match rule 3.
+2. The notes contain `killed`: the existing `Shot Down — KIA` label.
+3. The notes start with `Final Status: You were shot down`: `Shot Down`. This
+   does not state whether the pilot survived.
+4. The notes contain `crash`: `Crash Landing — Survived`.
+5. Anything else: `Completed`.
+
+Rules 1 and 3 use wording observed in one real fatal mission. They are matched at
+fixed positions because later report text may describe other airmen. A mission
+result never changes the pilot's status, which comes only from the Dossier.
 
 ## Claim confirmations and rejected records
 

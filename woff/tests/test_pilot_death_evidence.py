@@ -1,0 +1,142 @@
+"""Pilot death and shoot-down evidence observed in one real BH&H II career.
+
+After a fatal mission the simulator wrote ``Deceased`` in the Dossier, and in
+the PilotLog ``Died in line of duty`` (index 9) with a report that starts with
+``Final Status: You were shot down``. Everything else here is synthetic.
+"""
+from __future__ import annotations
+
+import pytest
+
+from ..narrative_generator import NarrativeGenerator
+from ..parsers.dossier_parser import WoFFDossierParser
+from ..parsers.pilot_data_parser import WoFFPilotDataParser
+from .test_dossier_parser import _encode_dossier
+from .test_dossier_transactions import dossier_runtime  # noqa: F401
+from .test_issue96_observed_partial_roster import _member, _physical_lines
+
+LANDED = "Final Status: You landed at your home field."
+SHOT = "Final Status: You were shot down by direct enemy action.  Aircraft Destroyed"
+DIED = "Died in line of duty"
+
+
+def _dossier(status: str, day: int, missions: int) -> bytes:
+    lines = _physical_lines(second_pilot=False)
+    lines[1], lines[2], lines[3] = "Germany", "Jasta 2", "Feldwebel"
+    lines[4], lines[5], lines[83] = "Fictional", "Aviator", "Jasta 2"
+    lines[6], lines[7], lines[8] = str(day), "9", "1916"
+    lines[34], lines[46] = status, str(missions)
+    lines[63] = _member("Rittmeister", "Emil", "Example")
+    lines[81] = "1"
+    lines[113:129] = ["N/A"] * 16
+    return _encode_dossier(lines, "Pilot1Dossier.txt")
+
+
+def _log(report: str, marker: str = "", day: int = 21) -> str:
+    fields = [
+        f"{day}/", "9/", "1916", "11h", "49", "Flanders", "Bertincourt",
+        "Balloon Busting", "Albatros DI", marker, "13", "100", "AlbDI", "Jasta 2",
+        "obsballoons", "Synthetic target", "N50", "E2", "", report,
+    ]
+    return "1\n" + ";".join(fields) + ";\n"
+
+
+def _result(tmp_path, report: str, marker: str = "") -> str:
+    path = tmp_path / "Pilot1Log.txt"
+    path.write_text(_log(report, marker), encoding="cp1252")
+    parser = WoFFPilotDataParser()
+    assert parser.parse(str(path))
+    return parser.missions[0].result
+
+
+def test_deceased_dossier_status_is_recognized() -> None:
+    parser = WoFFDossierParser()
+    assert parser.parse_bytes(
+        _dossier("Deceased", 23, 8), "Pilot1Dossier.txt", require_verified_layout=True
+    )
+    assert parser.pilot is not None
+    assert parser.pilot.status == "Deceased"
+
+
+def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:  # noqa: F811
+    db, processor, path = dossier_runtime
+    for status, day, missions in (("In Service", 21, 7), ("Deceased", 23, 8)):
+        path.write_bytes(_dossier(status, day, missions))
+        assert processor.process(str(path), "modified").acknowledged_generation
+        assert db._get_conn().execute(
+            "SELECT status, missions FROM pilots"
+        ).fetchall() == [(status, missions)]
+
+
+@pytest.mark.parametrize(
+    ("report", "marker", "expected"),
+    [
+        (SHOT, DIED, "Shot Down — Died in Line of Duty"),
+        (SHOT, "", "Shot Down"),
+        (LANDED, DIED, "Died in Line of Duty"),
+        (LANDED, "", "Completed"),
+        (LANDED, "Claims Submitted", "Completed"),
+        # Another airman's fate or a pilot's own prose is not this evidence.
+        (LANDED + " Kommandant Report: Two of our men were shot down.", "", "Completed"),
+        ("My report says you were shot down.", "", "Completed"),
+        (LANDED + " He Died in line of duty.", "", "Completed"),
+        (LANDED, "Nearly died in line of duty", "Completed"),
+        # Existing documented classification is unchanged.
+        ("The pilot was killed.", "", "Shot Down — KIA"),
+        ("A crash occurred.", "", "Crash Landing — Survived"),
+    ],
+)
+def test_mission_result_uses_only_attested_evidence(
+    tmp_path, report: str, marker: str, expected: str
+) -> None:
+    assert _result(tmp_path, report, marker) == expected
+
+
+def _narrate(result: str, **changes) -> str:
+    mission = {
+        "date": "1916-09-21", "missionType": "Balloon Busting",
+        "aircraft": "Albatros DI", "result": result, **changes,
+    }
+    return NarrativeGenerator().generate("Fictional Aviator", mission)
+
+
+@pytest.mark.parametrize(
+    "result", ["Shot Down — Died in Line of Duty", "Died in Line of Duty"]
+)
+def test_fatal_mission_is_not_told_by_the_dead_pilot(result: str) -> None:
+    text = _narrate(result, woundsReceived=1, damageReceived=1)
+    assert text.startswith("1916-09-21\n")
+    assert "Fictional Aviator" in text and "morreu em serviço" in text.lower()
+    assert ("abatido" in text.lower()) is ("Shot Down" in result)
+    for claim in ("voámos", "Aterrei", "sem incidentes", "vou sobreviver", "Regressei"):
+        assert claim not in text
+
+
+@pytest.mark.parametrize("result", ["Shot Down", "Shot Down — Survived", "Shot Down — KIA"])
+@pytest.mark.parametrize("contacts", [0, 3])
+def test_shot_down_mission_does_not_claim_a_safe_landing(result: str, contacts: int) -> None:
+    text = _narrate(result, enemyContacts=contacts)
+    assert "Fui abatido" in text
+    assert "Aterrei" not in text and "sem incidentes" not in text
+
+
+def test_uneventful_mission_narrative_is_unchanged() -> None:
+    text = _narrate("Completed")
+    assert "sem incidentes" in text and "Aterrei em segurança" in text
+
+
+def test_fatal_log_reaches_the_diary(dossier_runtime) -> None:  # noqa: F811
+    db, processor, path = dossier_runtime
+    path.write_bytes(_dossier("Deceased", 23, 8))
+    assert processor.process(str(path), "modified").acknowledged_generation
+    log_path = path.with_name("Pilot1Log.txt")
+    log_path.write_text(_log(SHOT, DIED), encoding="cp1252")
+    assert processor.process(str(log_path), "modified").acknowledged_generation
+    connection = db._get_conn()
+    assert connection.execute("SELECT result FROM missions").fetchall() == [
+        ("Shot Down — Died in Line of Duty",)
+    ]
+    ((narrative,),) = connection.execute(
+        "SELECT narrative FROM diary_entries WHERE missionId IS NOT NULL"
+    ).fetchall()
+    assert "morreu em serviço" in narrative and "Aterrei" not in narrative
