@@ -63,7 +63,8 @@ def test_mission_independence_and_current_fixture_counts(dataset):
     assert before.payload.date.value.value == "1917-04-02"
     assert before.payload.time.value.value == "08:25"
     assert before.payload.weather.value.value == "Dynamic"
-    assert before.payload.result.value.value == "Completed"
+    # The end of the simulation does not say what happened to the pilot.
+    assert before.payload.result.evidence is FieldEvidence.UNAVAILABLE
     assert before.payload.formation_count == 5 and before.payload.waypoint_count == 6
     assert type(before.payload.formation_entries) is tuple
     for index in range(1, 7):
