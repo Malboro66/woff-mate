@@ -5,12 +5,13 @@ Payloads are stored as the exact decoded bytes.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import sqlite3
 import stat
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Iterable, Optional
 
 from .decode.common import HEX_DIGITS, unscramble
 from .ingestion.snapshot import SnapshotFailure, StableSnapshotReader
@@ -24,6 +25,11 @@ log = logging.getLogger("WoFFWatch")
 # never authoritative. No stronger structural claims are made without a
 # validated Scratchpad format; see the Issue #98 contract note.
 _MIN_DECODED_BYTES = 2
+
+# Identifies the folder of the last committed batch and its files by name, size
+# and time. Raise the version when admission or decoding changes, so every file
+# is read again.
+_CATALOGED_FILES_KEY = "squadron_catalog_files:v1"
 
 # Encoded shape shared by all 504 real Scratchpad files examined for Issue #98:
 # tokens of one or two uppercase hex digits, each ended by one byte in
@@ -46,6 +52,31 @@ class _CatalogEntry:
     squad_id: str
     filename: str
     payload: bytes
+
+
+def _listing_digest(folder: str, files: dict[str, tuple[int, int]]) -> str:
+    """Return one digest for a folder and its {filename: (size, mtime_ns)}."""
+    digest = hashlib.sha256()
+    digest.update(os.path.normcase(os.path.abspath(folder)).encode("utf-8", "surrogatepass"))
+    for filename, (size, modified_ns) in sorted(files.items()):
+        digest.update(f"\0{filename}\0{size}\0{modified_ns}".encode("utf-8"))
+    return digest.hexdigest()
+
+
+def _is_cataloged(conn: sqlite3.Connection, digest: str, filenames: Iterable[str]) -> bool:
+    """Tell whether this listing is the last one and all its rows still exist."""
+    remembered = conn.execute(
+        "SELECT value FROM meta WHERE key = ?", (_CATALOGED_FILES_KEY,)
+    ).fetchone()
+    if remembered is None or remembered[0] != digest:
+        return False
+    stored = {
+        row[0]
+        for row in conn.execute(
+            "SELECT source_file FROM squadrons WHERE typeof(raw_data) = 'blob'"
+        )
+    }
+    return stored.issuperset(filenames)
 
 
 def _decode_validated(encoded: bytes) -> bytes:
@@ -78,6 +109,8 @@ def catalog_squadrons(
 
     Snapshot acquisition has one bounded retry budget for the whole batch. No catalog entries are
     persisted until every selected file supplies one validated generation.
+    Files whose name, size and modification time match the last committed
+    batch are not read again.
     Reprocessing identical values performs no SQL UPDATE. The caller owns
     ``db_manager`` and closes it.
     """
@@ -96,6 +129,7 @@ def catalog_squadrons(
 
     snapshots = reader if reader is not None else StableSnapshotReader()
     paths: dict[str, str] = {}
+    listing: dict[str, tuple[int, int]] = {}
     for filename in filenames:
         try:
             filename.encode("utf-8")
@@ -116,11 +150,31 @@ def catalog_squadrons(
             log.warning("squadron-catalog batch rejected: empty")
             return
         paths[path] = filename
+        listing[filename] = (metadata.st_size, metadata.st_mtime_ns)
+
+    if not paths:
+        return
+    try:
+        with db_manager.transaction() as conn:
+            unchanged = _is_cataloged(
+                conn, _listing_digest(scratchpad_dir, listing), listing
+            )
+    except sqlite3.Error:
+        log.error("squadron-catalog batch rejected: sqlite-read")
+        return
+    if unchanged:
+        log.info("squadron-catalog unchanged: %d files", len(paths))
+        return
 
     entries: list[_CatalogEntry] = []
     try:
         for observed in snapshots.iter_stable(paths):
             filename = paths[observed.path]
+            # Remember the generation that was read, not the one listed above.
+            listing[filename] = (
+                observed.generation.size,
+                observed.generation.modified_ns,
+            )
             entries.append(
                 _CatalogEntry(
                     os.path.splitext(filename)[0],
@@ -133,9 +187,6 @@ def catalog_squadrons(
         return
     except _RejectedGeneration as exc:
         log.warning("squadron-catalog batch rejected: %s", exc.kind)
-        return
-
-    if not entries:
         return
 
     try:
@@ -174,6 +225,10 @@ def catalog_squadrons(
                     (entry.squad_id, entry.squad_id, entry.payload, entry.filename),
                 )
                 changes += cursor.rowcount
+            conn.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                (_CATALOGED_FILES_KEY, _listing_digest(scratchpad_dir, listing)),
+            )
     except _RejectedGeneration as exc:
         log.warning("squadron-catalog batch rejected: %s", exc.kind)
         return

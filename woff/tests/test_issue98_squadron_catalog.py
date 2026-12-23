@@ -160,6 +160,8 @@ def test_stable_generation_upserts_and_replay_does_not_rewrite_row(sample):
             "CREATE TRIGGER squadron_update AFTER UPDATE ON squadrons "
             "BEGIN UPDATE audit SET counter=counter+1; END"
         )
+    # A new modification time makes the cataloger read the same bytes again.
+    os.utime(folder / "Esc 15.txt", (1, 1))
     _catalog(folder, db)
     assert _rows(db) == [("Esc 15", "41424344", "Esc 15.txt")]
     with sqlite3.connect(db) as conn:
