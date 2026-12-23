@@ -55,6 +55,20 @@ class RpgRepository(BaseRepository):
                 (pilot_id, mission_id),
             ) is not None
 
+    def replace_mission_diary_text(
+        self, pilot_id: str, mission_id: str, expected: str, narrative: str
+    ) -> bool:
+        """Replace one entry only while it still holds the expected text."""
+        with self._db.transaction():
+            updated = self._query(
+                """
+                UPDATE diary_entries SET narrative = ?
+                WHERE pilotId = ? AND missionId = ? AND narrative = ?
+                """,
+                (narrative, pilot_id, mission_id, expected),
+            )
+            return updated.rowcount > 0
+
     def save_diary_entry(
         self,
         pilot_id: str,

@@ -7,7 +7,8 @@ nos dados exatos extraídos da missão, eventos de vida e wingmen.
 ══════════════════════════════════════════════════════════════════
 """
 import logging
-from typing import Optional, Dict, Any
+from collections import Counter
+from typing import Optional, Dict, Any, Sequence
 
 log = logging.getLogger("WoFFWatch")
 
@@ -19,13 +20,14 @@ class NarrativeGenerator:
         """
         Gera uma narrativa baseada nos dados da missão.
         mission_data: dicionário com chaves como date, missionType, aircraft, etc.
+        A chave "victories" contém as vitórias ligadas à missão, se houver.
         """
         date = mission_data.get("date", "Unknown date")
         mission_type = mission_data.get("missionType", "patrol")
         aircraft = str(mission_data.get("aircraft", "unknown aircraft").replace("_", " "))
         weather = str(mission_data.get("weather", "")).lower()
         claims = mission_data.get("claimsCount", 0)
-        enemy_type = mission_data.get("enemyType", "")
+        victories = mission_data.get("victories") or ()
         result = str(mission_data.get("result", "")).lower()
         wounds = int(mission_data.get("woundsReceived", 0))
         damage = int(mission_data.get("damageReceived", 0))
@@ -57,14 +59,17 @@ class NarrativeGenerator:
         contacts = mission_data.get("enemyContacts", 0)
         if contacts not in (0, "0", ""):
             narrative += f"We met {contacts} enemy aircraft. "
-            if claims not in (0, "0", ""):
-                enemy_text = f"an enemy {enemy_type}" if enemy_type else "an enemy aircraft"
+            if victories:
+                narrative += self._claims_text(victories, claims)
+            elif claims not in (0, "0", ""):
                 if claims in (1, "1"):
-                    narrative += f"I managed to corner {enemy_text} and shoot it down. It was a hard-won victory, but one the squadron needed to keep its spirits up.\n"
+                    narrative += "I managed to corner an enemy aircraft and shoot it down. It was a hard-won victory, but one the squadron needed to keep its spirits up.\n"
                 else:
                     narrative += f"Luck was with me today: I shot down {claims} enemy aircraft. The sky was ours.\n"
             else:
                 narrative += "Despite the dogfights, I could not confirm a single kill. They are as slippery as eels.\n"
+        elif victories:
+            narrative += self._claims_text(victories, claims)
         elif not shot_down:
             narrative += "The patrol was uneventful. The sky was peaceful, though the guns below never stop thundering.\n"
 
@@ -81,6 +86,35 @@ class NarrativeGenerator:
             narrative += "\nI landed safely at base. One more day in this war that seems to have no end."
 
         return narrative
+
+    @staticmethod
+    def _claims_text(victories: Sequence[Dict[str, Any]], claims: Any) -> str:
+        """Describe the submitted claims without anticipating their outcome.
+
+        The game confirms or rejects a claim days later, so the entry written
+        on the day of the mission states only what the pilot reported.
+        """
+        types = Counter(
+            str(victory.get("enemyType") or "").strip() for victory in victories
+        )
+        unknown = types.pop("", 0)
+        try:
+            unknown += max(0, int(claims or 0) - len(victories))
+        except (TypeError, ValueError):
+            pass
+        total = unknown + sum(types.values())
+        if total == 1:
+            enemy = f"an enemy {next(iter(types))}" if types else "an enemy aircraft"
+            return f"I submitted a claim for {enemy}.\n"
+        if not types:
+            return f"I submitted claims for {total} enemy aircraft.\n"
+        parts = [f"{count} {name}" for name, count in types.items()]
+        if unknown:
+            parts.append(f"{unknown} of unknown type")
+        listed = (
+            f"{', '.join(parts[:-1])} and {parts[-1]}" if len(parts) > 1 else parts[0]
+        )
+        return f"I submitted claims for {total} enemy aircraft: {listed}.\n"
 
     def generate_arrival_event(self, rank: Optional[str]) -> str:
         """Gera a chegada de um piloto novo. ``rank`` só quando é o da chegada."""

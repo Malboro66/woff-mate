@@ -135,7 +135,13 @@ richer stored values. An ambiguous cross-source match is reported as
 `ambiguous-occurrence` and is not guessed.
 
 Mission `claimsCount` remains source evidence; victory ingestion does not
-rewrite it. An unlinked victory is associated automatically only when exactly
+rewrite it. Observed PilotClaims rows repeat fields 0-8 of their mission in
+PilotLog, including its start minute and aircraft. A PilotClaims victory is
+therefore associated with the only mission of the pilot that has the same date,
+start minute, and aircraft, whichever file is imported first. Two or more such
+missions are ambiguous and the victory stays unlinked. PilotLog states no claim
+count, so none is required for this rule. Any other unlinked victory, or a
+PilotClaims victory without such a mission, is associated only when exactly
 one mission for the pilot and canonical date has a positive claim count and a
 compatible start time. Existing explicit associations are preserved. When the
 stored claim count and associated victory-row count differ, WoFF Mate retains
