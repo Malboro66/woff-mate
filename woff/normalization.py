@@ -292,7 +292,7 @@ def normalize_coordinates(raw: str) -> Optional[float]:
     # Exemplo de match: N50*23'34.6102" ou E2*36'50.609
     match = re.match(r"^([NSEW])(\d{1,3})\*(\d{1,2})'(\d{1,2}(?:\.\d+)?)[\"\u201d]?$", raw)
     if not match:
-        log.debug(f"Coordenada não reconhecida: '{raw}'")
+        log.debug(f"Unrecognized coordinate: '{raw}'")
         return None
         
     direction, deg_str, min_str, sec_str = match.groups()
@@ -312,5 +312,5 @@ def normalize_coordinates(raw: str) -> Optional[float]:
         return round(decimal_degrees, 6) # Precisão de 6 casas é suficiente para mapas
         
     except ValueError as e:
-        log.warning(f"Erro ao converter coordenada '{raw}': {e}")
+        log.warning(f"Could not convert coordinate '{raw}': {e}")
         return None

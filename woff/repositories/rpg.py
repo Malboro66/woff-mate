@@ -44,7 +44,7 @@ class RpgRepository(BaseRepository):
                     (pilot_id, fatigue, morale, stress, datetime.now().isoformat()),
                 )
         except sqlite3.Error:
-            log.exception("Erro ao salvar RPG stats")
+            log.exception("Could not save RPG stats")
             raise
 
     def mission_has_diary(self, pilot_id: str, mission_id: str) -> bool:
@@ -97,8 +97,8 @@ class RpgRepository(BaseRepository):
                 ) is not None
                 if not duplicate:
                     raise
-                log.info(f"  ⏭ Entrada duplicada ignorada: missão {mission_id}.")
+                log.info(f"  ⏭ Duplicate entry ignored: mission {mission_id}.")
                 return False
             except Exception:
-                log.exception("Erro ao salvar diário")
+                log.exception("Could not save the diary")
                 raise

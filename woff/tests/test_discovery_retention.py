@@ -14,7 +14,7 @@ from woff.discovery import DiscoveryLogger
 
 MAX_FILE = 4_000
 BACKUPS = 2
-EVENT = re.compile(r"^\[[^\]\n]+\] Evento: ", re.MULTILINE)
+EVENT = re.compile(r"^\[[^\]\n]+\] Evento?: ", re.MULTILINE)
 
 
 @pytest.fixture(autouse=True)
@@ -55,9 +55,9 @@ def _texts(log_path: Path) -> list[str]:
 def _assert_complete_records(log_path: Path) -> None:
     """Every segment starts with a header and holds only whole event records."""
     for text in _texts(log_path):
-        assert "SESSÃO DE DESCOBERTA" in text[:200]
+        assert "DISCOVERY SESSION" in text[:200]
         for record in EVENT.split(text)[1:]:
-            assert "Tamanho: " in record
+            assert "Size: " in record or "Tamanho: " in record  # older logs
             begins = re.findall(r"^BEGIN-(\d+)$", record, re.MULTILINE)
             assert len(begins) <= 1
             assert re.findall(r"^END-(\d+)$", record, re.MULTILINE) == begins
@@ -78,9 +78,9 @@ def test_many_small_files_stay_within_budget_with_marker_and_warning(
     assert len(_segments(log_path)) == BACKUPS + 1
     _assert_complete_records(log_path)
     assert "END-100" in log_path.read_text(encoding="utf-8")
-    assert "registos mais antigos foram removidos" in log_path.read_text(encoding="utf-8")
+    assert "oldest records were removed" in log_path.read_text(encoding="utf-8")
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert any("limite" in message and "copie" in message for message in warnings)
+    assert any("limit" in message and "copy" in message for message in warnings)
 
 
 def test_repeated_sessions_stay_within_budget(tmp_path: Path, log_path: Path) -> None:
@@ -143,7 +143,7 @@ def test_unchanged_preview_is_coalesced_until_content_changes(
     text = log_path.read_text(encoding="utf-8")
     assert len(EVENT.findall(text)) == 3
     assert text.count("END-1\n") == 1
-    assert text.count("Preview inalterado") == 2
+    assert text.count("Preview unchanged") == 2
 
     logger.log_file(str(twin), "modified")
     source.write_text("CHANGED\n", encoding="utf-8")
@@ -176,7 +176,7 @@ def test_record_larger_than_a_segment_keeps_metadata_and_marks_omission(
     text = "".join(_texts(log_path))
     assert "Pilot1Log.txt" in text
     assert "BEGIN-1" not in text
-    assert "Preview omitido" in text
+    assert "Preview omitted" in text
     assert _total(log_path) <= MAX_FILE * (BACKUPS + 1)
 
 
@@ -184,7 +184,7 @@ def test_large_source_remains_preview_free(tmp_path: Path, log_path: Path) -> No
     source = _source(tmp_path, 1, "RAW" + "x" * 1_000_000)
     DiscoveryLogger(str(log_path)).log_file(str(source), "created")
     text = log_path.read_text(encoding="utf-8")
-    assert "muito grande — sem preview" in text
+    assert "too large — no preview" in text
     assert "RAW" not in text
 
 
@@ -206,7 +206,7 @@ def test_oversized_log_from_older_version_is_trimmed_to_whole_records(
     _assert_complete_records(log_path)
     kept = Path(f"{log_path}.1").read_text(encoding="utf-8")
     assert "NEWEST" in kept
-    assert "registos mais antigos foram removidos" in kept
+    assert "oldest records were removed" in kept
     assert any(r.levelno == logging.WARNING for r in caplog.records)
 
 
@@ -245,7 +245,7 @@ def test_blocked_rotation_omits_events_then_recovers_with_marker(
     logger.log_file(str(_source(tmp_path, 60, _body(60))), "created")
     _assert_complete_records(log_path)
     text = log_path.read_text(encoding="utf-8")
-    assert f"{59 - written} evento(s) não registado(s)" in text
+    assert f"{59 - written} event(s) not recorded" in text
     assert "END-60" in text
 
 
@@ -283,7 +283,7 @@ def test_failed_write_leaves_no_partial_record(
 
     logger.log_file(str(_source(tmp_path, 1, _body(1))), "created")
     text = log_path.read_text(encoding="utf-8")
-    assert "1 evento(s) não registado(s)" in text
+    assert "1 event(s) not recorded" in text
     assert text.count("END-1\n") == 1
 
 
@@ -406,9 +406,9 @@ def test_blocked_rotation_at_start_delays_the_session_header(
 
     logger.log_file(str(source), "created")
     text = log_path.read_text(encoding="utf-8")
-    assert "Limites: " in text
-    assert "1 evento(s) não registado(s)" in text
-    assert text.index("Limites: ") < text.index("Evento: ")
+    assert "Limits: " in text
+    assert "1 event(s) not recorded" in text
+    assert text.index("Limits: ") < text.index("Event: ")
 
 
 def test_blocked_rotation_warns_even_after_a_write_error(

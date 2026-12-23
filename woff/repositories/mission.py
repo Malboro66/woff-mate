@@ -1141,7 +1141,7 @@ class MissionRepository(BaseRepository):
                 ordered.sort(key=lambda item: item[0], reverse=True)
                 return [mission for _, mission in ordered[:max(0, limit)]]
             except sqlite3.Error:
-                log.exception("Erro ao buscar missões")
+                log.exception("Could not load missions")
                 return []
             finally:
                 conn.row_factory = None
@@ -1197,5 +1197,5 @@ class MissionRepository(BaseRepository):
                 )
                 return row[0] if row else 0
             except sqlite3.Error:
-                log.exception("Erro ao contar missões")
+                log.exception("Could not count missions")
                 return 0
