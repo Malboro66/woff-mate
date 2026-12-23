@@ -1120,3 +1120,213 @@ assert 'Synthetic Pilot Aster' not in [l.text() for l in w.page.findChildren(QLa
 assert not w.page.findChildren(QFrame, 'field') and not w.page.findChildren(QFrame, 'panel')
 w.close()
 ''')
+
+
+_MISSION_LOG = _WITH_MISSIONS + '''
+from woff.p0_desktop.missions import MissionLog, MissionTable
+def table(w): return w.page.findChild(MissionTable)
+def picked(w):
+    rows = table(w).selectionModel().selectedRows()
+    return table(w).mission(rows[0].row()).mission_id.value if rows else None
+def panel(w): return [l.text() for l in w.page.findChild(MissionLog).panel.findChildren(QLabel) if l.isVisibleTo(w)]
+def row_on_screen(w):
+    view = w.scroll_area.viewport(); row = table(w).selected_rect()
+    return view.rect().contains(row.translated(table(w).mapTo(view, QPoint(0, 0))))
+'''
+
+
+@needs_qt
+@pytest.mark.parametrize('size', ('1440, 900', '680, 520'))
+def test_offscreen_open_mission_follows_the_id_among_identical_flights(size: str) -> None:
+    _run_offscreen(_MISSION_LOG + f'size = ({size})' + '''
+twins = [flight(owner, f'm-{number:02}', 17, (6, 10), claims=number) for number in range(1, 41)]
+fixtures = Demo(); fixtures.log = twins; fixtures.recent = (twins[29],)
+w = P0Window(fixtures); w.show(); w.resize(*size); w.activateWindow(); settle()
+seen = []; app.focusChanged.connect(lambda old, new: seen.append(new))
+for screen in ('OPR-01', 'DOS-01'):
+    w.navigate(screen); settle(); seen.clear()
+    button(w, 'Open mission').click(); settle()
+    assert w.destination == 'MIS-01' and picked(w) == 'm-30' and table(w).hasFocus()
+    assert w.heading not in seen and row_on_screen(w), (screen, seen)
+    assert 'Dawn patrol' in panel(w) and '30' in panel(w)
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_open_mission_reports_an_id_that_the_log_lacks() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+spoken = listen()
+fixtures = Demo(); fixtures.recent = (flight(owner, 'm-9', 17, (6, 10)),)
+fixtures.log = [flight(owner, 'm-1', 17, (6, 10)), flight(owner, 'm-2', 17, (6, 10))]
+w = P0Window(fixtures); w.show(); w.activateWindow(); settle()
+button(w, 'Open mission').click(); settle()
+assert [l.text() for l in notice(w).findChildren(QLabel) if l.text()] == [
+    'Mission not found in the log', 'The overview lists it, but this log does not.']
+assert notice(w).property('tone') == 'warning' and w.heading.hasFocus() and len(spoken) == 1
+button(w, 'View data status')
+assert picked(w) is None and panel(w) == ['Select a mission to see its details.']
+# Focus alone is not a choice; the first key press takes the first row.
+table(w).setFocus(); settle(); assert picked(w) is None
+QTest.keyClick(table(w), Qt.Key.Key_Down); settle(); assert picked(w) == 'm-1'
+# The request was used once: a later visit opens normally.
+w.navigate('OPR-01'); w.navigate('MIS-01'); settle()
+assert picked(w) == 'm-1' and not w.page.findChildren(QFrame, 'notice')
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_two_thousand_missions_cost_the_same_as_twenty() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+from woff.p0_desktop import missions as log_module
+asked = set(); original = log_module.MissionModel.data
+def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+    if role == Qt.ItemDataRole.DisplayRole: asked.add(index.row())
+    return original(self, index, role)
+log_module.MissionModel.data = data
+counts = {}
+for amount in (20, 2000):
+    fixtures = Demo()
+    fixtures.log = [flight(owner, f'm-{n:04}', 1 + n % 28, (n % 24, n % 60)) for n in range(amount)]
+    w = P0Window(fixtures); w.show(); w.resize(1440, 900); settle(); asked.clear()
+    w.navigate('MIS-01'); settle()
+    view = table(w); visible = view.viewport().height() // 48 + 1
+    assert view.accessibleName() == f'Mission log, {amount} missions'
+    assert 6 <= len(asked) <= visible + 4, (amount, len(asked), visible)
+    counts[amount] = len(w.page.findChildren(QWidget))
+    w.close()
+assert counts[20] == counts[2000], counts
+''')
+
+
+@needs_qt
+def test_offscreen_mission_rows_keep_order_wording_and_identity() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+def gap(name): return FieldValue.unavailable(UnavailableReason(name))
+long = 'Reconnaissance escort far beyond the fictional lines near the synthetic river ' * 2
+fixtures = Demo(); fixtures.log = [
+    flight(owner, 'm-1', 1, (6, 30)), flight(owner, 'm-2', 1, (6, 0)), flight(owner, 'm-3', 1, (6, 0), claims=7),
+    flight(owner, 'm-4', 9, (9, 5), long, gap('source_conflict'), gap('redacted'), gap('unknown')),
+    flight(owner, 'm-5', 2, (0, 0), claims=gap('not_supplied'), confirmed=gap('truncated'), month=5)]
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.navigate('MIS-01'); settle()
+view = table(w); model = view.model()
+def cells(row, role=Qt.ItemDataRole.DisplayRole): return [model.index(row, c).data(role) for c in range(6)]
+assert [model.headerData(c, Qt.Orientation.Horizontal) for c in range(6)] == [
+    'Date', 'Time', 'Mission', 'Result', 'Claims', 'Confirmed']
+assert [view.mission(row).mission_id.value for row in range(5)] == ['m-5', 'm-4', 'm-1', 'm-2', 'm-3']
+assert cells(0) == ['2 May 1917', '00:00', 'Dawn patrol', 'Returned', 'N/A', 'N/A']
+assert cells(1)[4:] == ['Unknown', 'Hidden'] and cells(2)[:2] == ['1 Apr 1917', '06:30']
+assert cells(1, Qt.ItemDataRole.ToolTipRole)[2:] == [long, 'Unknown', 'Unknown — source conflict', 'Hidden']
+assert cells(1, Qt.ItemDataRole.AccessibleTextRole)[4] == 'Claims: Unknown — source conflict'
+assert cells(0, Qt.ItemDataRole.AccessibleTextRole)[5] == 'Confirmed: Not available — incomplete'
+widths = [view.columnWidth(c) for c in range(6)]
+assert [widths[c] for c in (0, 1, 3, 4, 5)] == [126, 84, 110, 88, 112] and widths[2] >= 200
+assert picked(w) == 'm-5' and w.heading.hasFocus()  # Selected without taking the focus.
+view.selectRow(3); assert picked(w) == 'm-2' and '1' in panel(w)
+view.selectRow(4); assert picked(w) == 'm-3' and '7' in panel(w)
+view.selectRow(1); assert long in panel(w) and 'Unknown — source conflict' in panel(w)
+assert w.page.findChild(MissionLog).panel.accessibleName() == f'Selected mission: {long}, 9 Apr 1917 at 09:05'
+# The same career keeps the ID across pages; another career forgets it.
+view.selectRow(3); w.navigate('DOS-01'); w.navigate('MIS-01'); settle(); assert picked(w) == 'm-2'
+fixtures.log = [flight(owner, 'm-0', 28, (5, 0)), *fixtures.log]
+w.navigate('MIS-01'); settle(); assert picked(w) == 'm-2'
+fixtures.log = [item for item in fixtures.log if item.mission_id.value != 'm-2']
+w.navigate('MIS-01'); settle(); assert picked(w) == 'm-5'
+table(w).selectRow(3); w.career.setCurrentIndex(1); settle()
+assert table(w) is None and w.page.findChild(MissionLog) is None
+w.career.setCurrentIndex(0); settle(); assert picked(w) == 'm-5'
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_mission_keys_move_the_selection_and_tab_leaves_once() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+fixtures = Demo(); fixtures.log = [flight(owner, f'm-{n:02}', 28, (6, 0)) for n in range(40)]
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.activateWindow(); w.navigate('MIS-01'); settle()
+w.state_picker.setFocus(); view = table(w); steps = 0
+while not view.hasFocus():
+    QTest.keyClick(app.focusWidget(), Qt.Key.Key_Tab); steps += 1; assert steps < 5
+assert picked(w) == 'm-00'
+def press(key): QTest.keyClick(view, key); return int(picked(w)[2:])
+keys = Qt.Key
+assert press(keys.Key_Down) == 1 and press(keys.Key_Down) == 2 and press(keys.Key_Up) == 1
+page = press(keys.Key_PageDown); assert page > 5
+assert press(keys.Key_PageUp) < page and press(keys.Key_End) == 39 and row_on_screen(w)
+assert press(keys.Key_Home) == 0 and row_on_screen(w)
+before = w.destination, picked(w), panel(w)
+QTest.keyClick(view, keys.Key_Return); settle(); assert (w.destination, picked(w), panel(w)) == before
+QTest.keyClick(view, keys.Key_Tab); assert not view.hasFocus()
+QTest.keyClick(app.focusWidget(), keys.Key_Backtab); assert view.hasFocus() and picked(w) == 'm-00'
+QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier,
+                 view.visualRect(view.model().index(0, 2)).center())
+assert picked(w) == 'm-00'
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_panel_quotes_only_the_diary_entry_linked_by_id() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+from woff.ui_contracts import DiaryEntryId, DiaryEntryView
+def entry(name, mission, narrative, who=owner):
+    said = narrative if isinstance(narrative, FieldValue) else FieldValue.known(narrative)
+    return DiaryEntryView(DiaryEntryId(name), who, FieldValue.known(MissionId(mission)),
+                          FieldValue.known(datetime(1917, 4, 17, 6, 10, tzinfo=timezone.utc)), said)
+class Diary(Demo):
+    entries = (); diary_owner = owner; diary_state = 'ready'; reads = 0
+    def snapshot(self, screen, career_id, state='ready'):
+        if screen != 'JRN-01': return super().snapshot(screen, career_id, state)
+        self.reads += 1
+        case, value = super().snapshot(screen, career_id, self.diary_state)
+        if self.diary_state == 'ready': value = replace(value, pilot_id=self.diary_owner, entries=self.entries)
+        return case, value
+words = ('synthetic cloud ' * 30).strip()
+fixtures = Diary(); fixtures.log = [flight(owner, f'm-{n}', 17, (6, 10)) for n in range(1, 5)]
+fixtures.entries = (entry('d-9', 'm-1', 'A later note.'), entry('d-1', 'm-1', words),
+                    entry('d-2', 'm-2', FieldValue.unavailable(UnavailableReason.REDACTED)),
+                    entry('d-3', 'm-4', 'A short fictional note.'), *(entry(f'e-{n}', f'x-{n}', 'Filler.') for n in range(20)))
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.activateWindow(); w.navigate('MIS-01'); settle()
+assert fixtures.reads == 1
+def links(): return [b.text() for b in w.page.findChildren(QPushButton) if b.isVisible()]
+def said(row): table(w).selectRow(row); settle(); return panel(w)[-1]
+quote = said(0); assert 260 < len(quote) <= 281 and quote.endswith(('cloud…', 'synthetic…')) and words.startswith(quote[:-1])
+assert links() == ['Open diary entry']
+assert said(1) == 'Hidden' and links() == ['Open diary entry']
+assert said(2) == 'No diary entry is linked to this mission.' and links() == []
+assert said(3) == 'A short fictional note.' and fixtures.reads == 1  # Same date and title, own entry.
+button(w, 'Open diary entry').click(); settle()
+target = app.focusWidget()
+assert w.destination == 'JRN-01' and 'A short fictional note.' in [l.text() for l in target.findChildren(QLabel)]
+assert on_screen(w, target)
+other = PilotId('synthetic-career-03')
+fixtures.diary_owner, fixtures.entries = other, (entry('d-1', 'm-1', 'A foreign secret.', other),)
+w.navigate('MIS-01'); assert said(0) == 'The war diary is not available.' and links() == []
+assert not any('foreign' in text for text in labels(w))
+fixtures.diary_owner = owner
+for state, expected in (('error', 'The war diary is not available.'), ('missing', 'The war diary is not available.'),
+                        ('empty', 'No diary entry is linked to this mission.')):
+    fixtures.diary_state = state; w.navigate('MIS-01'); assert said(0) == expected and links() == []
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_narrow_mission_log_moves_the_counts_to_the_panel() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+fixtures = Demo(); fixtures.log = [flight(owner, f'm-{n:02}', 28, (6, 0)) for n in range(9)]
+hint = 'Claims and confirmed victories are shown below for the selected mission.'
+w = P0Window(fixtures); w.show(); w.navigate('MIS-01')
+for width, hidden, beside in ((1440, False, True), (1200, False, False), (680, True, False)):
+    w.resize(width, 700); settle(); view = table(w); log = w.page.findChild(MissionLog)
+    assert [view.isColumnHidden(c) for c in range(6)] == [False] * 4 + [hidden] * 2
+    assert next(l for l in w.page.findChildren(QLabel) if l.text() == hint).isVisible() is hidden
+    left = view.mapTo(log, QPoint(0, 0)); right = log.panel.pos()
+    assert (right.x() > left.x() + view.width() if beside else right.y() > left.y() + view.height())
+    if beside: assert log.panel.width() == 312
+    else: assert view.viewport().height() == 6 * 48
+    assert view.horizontalScrollBar().maximum() == 0 and picked(w) == 'm-00'
+assert [view.columnWidth(c) for c in (0, 1, 3)] == [104, 60, 88]
+w.close()
+''')

@@ -85,7 +85,7 @@ Front view, line only, drawn by the toolkit; no caption, marking, nationality or
 - **Demonstration strip:** full width under rail and content, graphite, `type.small`, 32-pixel selector. Text: `{screen ID} · Synthetic · {case ID} · {state} · {freshness}`. It keeps the selector labelled `P0 FIXTURE STATE` and replaces the line under the title and the second row of the context bar. It is visible in every state.
 - **Page spacing:** margins `space.8`, gaps `space.6`, card padding `space.6`, radius `radius.card`. Opening size 1440 x 900, limited to the available screen.
 
-**Coverage line** (`envelope.completeness`, `envelope.observed_at`): `Complete record.` or `Partial record.`, then `Observed 1 Jan 2026, 11:59 UTC.` or `Observation time unknown.` Omit it in `loading`, `missing` and `error`.
+**Coverage line** (`envelope.completeness`, `envelope.observed_at`): `Complete record.` or `Partial record.`, then `Observed 1 Jan 2026, 11:59 UTC.` or `Observation time unknown.` Omit it in `loading`, `missing` and `error`, and in `stale/unavailable` when no record is retained: there is nothing that could be complete.
 
 ### Focus and keyboard
 
@@ -94,6 +94,8 @@ Tab order: skip to content, career, six destinations, Data & System Status, fixt
 - `Skip to content` stays first and is painted only while focused, over the brand row. It takes no layout space and moves focus to the page heading.
 - Up and Down move within the rail; Space activates. Escape closes a selector.
 - Navigation, career change and `Retry view` move focus to the page heading once. Changing the fixture state keeps focus on that selector.
+- One exception: when a return to a page restores a scroll position that hides the heading, focus goes to the scroll area instead, named `{title} content`, so that the outline stays on screen.
+- A link that opens one record (`Open mission`, `Open diary entry`) moves focus to that record instead of the heading.
 - Focus is a 2-pixel outline: `color.focus.outer` on dark, `color.focus.inner` on paper. It is separate from the selected-row marker.
 - Keep the existing accessible names, including `Select synthetic career` and `P0 fixture state`. Each field reads as `{label}: {value}`.
 
@@ -103,7 +105,7 @@ Widths are logical. "Content" is the window minus rail and margins.
 
 | Condition | Change |
 |---|---|
-| Window under 1000 | Rail 184 or the brand width if larger; margins `space.6`; the system item wraps to two lines; the closed selector shows only `{display_name} (WoFF Pilot {slot})`, its list shows everything; the strip may take two rows. |
+| Window under 1000 | Rail 184 or the brand width if larger; margins `space.6`; the system item wraps to two lines; the closed selector shows only `{display_name} (WoFF Pilot {slot})`, its list shows everything; the bar drops `Synthetic data, read-only`, which the strip still states; the strip may take two rows. |
 | Content under 1056 | Dossier statistics in 3 columns; mission panel below the table. |
 | Content under 720 | One column; statistics in 2 columns; portrait 104 x 130; `Claims` and `Confirmed` columns hidden. |
 
@@ -125,9 +127,9 @@ Zero, unknown and unavailable are three different messages.
 A shortened cell carries the full text as accessible text and tooltip. The panel also shows it in full. Unavailable statistics use `type.body`, not `type.stat`.
 
 - **Dates:** `17 Apr 1917` and `06:10`, English month names regardless of system language. Mission times are shown as supplied, never converted to local time.
-- **Flight time:** 0 is `0 min`, 45 is `45 min`, 90 is `1 h 30 min`.
+- **Flight time:** 0 is `0 min`, 45 is `45 min`, 65 is `1 h 5 min`, 90 is `1 h 30 min`.
 - **Claims phrase:** `1 claim, 0 confirmed`; plural `2 claims`. If either count is unavailable: `Claims: {text}. Confirmed: {text}.`
-- **Service** (`affiliation`): `RFC` is `Royal Flying Corps (RFC)`, `RNAS` is `Royal Naval Air Service (RNAS)`, `RAF` is `Royal Air Force (RAF)`. With a nation but no service: `Germany, service unknown`. With neither: `Unknown`. Never print `None`.
+- **Service** (`affiliation`): `RFC` is `Royal Flying Corps (RFC)`, `RNAS` is `Royal Naval Air Service (RNAS)`, `RAF` is `Royal Air Force (RAF)`. With a nation but no service: `Germany, service unknown`. With neither: `Unknown`. An unsupported nation: `Not available — unsupported`. Never print `None`.
 
 ## 5. State notices
 
@@ -243,7 +245,7 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 | Claims, right-aligned | 88 | `claims` |
 | Confirmed, right-aligned | 112 | `confirmed_victories` |
 
-**Table.** One native table view over a read-only model that holds `MissionsSnapshot.missions`. No widget per row or cell, fixed row height `size.row`, fixed column widths, nothing measured from all rows. Keep the contract order; headers do not sort. The selected row has raised paper, a marker and weight 600. Cell padding is `space.4`. Under 720, Date, Time and Result become 104, 60 and 88 with `space.2`, the Mission minimum no longer applies, and a line below the table says `Claims and confirmed victories are shown below for the selected mission.` Long titles end in an ellipsis and appear in full in the panel.
+**Table.** One native table view over a read-only model that holds `MissionsSnapshot.missions`. No widget per row or cell, fixed row height `size.row`, fixed column widths, nothing measured from all rows. Cells use `type.body`; unavailable counts, and every cell under 720 except the title, use `type.small` so that no word is cut. Keep the contract order; headers do not sort. The selected row has raised paper, a marker and weight 600. Cell padding is `space.4`. Under 720, Date, Time and Result become 104, 60 and 88 with `space.2`, the Mission minimum no longer applies, and a line below the table says `Claims and confirmed victories are shown below for the selected mission.` Long titles end in an ellipsis and appear in full in the panel.
 
 **Selection.** The first row starts selected, without taking focus. Selection is a `MissionId` held by the view, not a row number: two missions may share date, time and title. Leave the contract's `selected_mission_id` empty, because it means a detail view. A new snapshot of the same career keeps the ID if present, otherwise the first row. Changing career clears it.
 

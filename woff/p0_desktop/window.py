@@ -1,7 +1,7 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from typing import Callable, Optional, Protocol
+from typing import Callable, Optional, Protocol, Union
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import (
@@ -13,21 +13,23 @@ from PySide6.QtWidgets import (
 )
 
 from ..ui_contracts import (
-    MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot, PilotId,
-    ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
+    DiaryEntryId, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
+    PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
 )
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
 from .formatting import (
-    coverage_text, date_text, field_text as _field_text, mission_text, slot_text,
+    coverage_text, date_text, field_text as _field_text, slot_text,
 )
-from .notices import Action, notice_for
+from .missions import Diary, MissionLog, MissionTable, index_diary
+from .notices import Action, mission_not_found, notice_for
 from .overview import IdentityCard, OperationsCard, dossier_footer, dossier_statistics, operations_statistics
 from .painting import ASSETS, heading_families, svg_pixmap
 from .widgets import (
     Adaptive, Columns, FocusReveal, NoticeFrame, Page, action_row, card, restyle, text,
 )
 
+_Record = Union[MissionId, DiaryEntryId]
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
 _PURPOSES = {
     "OPR-01": "Where this career stands.",
@@ -127,6 +129,11 @@ class P0Window(QMainWindow):
         self._image_ratio = 0.0
         # Page parts that change their layout with the content width.
         self._page_parts: list[Adaptive] = []
+        # The selected mission belongs to the active career, not to one page.
+        self._mission_id: Optional[MissionId] = None
+        # A link asks for one record; the next page takes the request and the focus.
+        self._requested: Optional[_Record] = None
+        self._arrival: Optional[QWidget] = None
         self.setWindowTitle("WoFF Mate — Synthetic P0")
         self.setWindowIcon(QIcon(str(ASSETS / "branding/woff_mate_app.ico")))
         self.resize(1440, 900)
@@ -395,6 +402,7 @@ class P0Window(QMainWindow):
         self.current_case_id = ""
         self._rendered = None
         self._scroll_offsets.clear()
+        self._mission_id = None
         self.active_career_id = selected
         self.fixture_state = "ready"
         self.state_picker.blockSignals(True)
@@ -435,6 +443,7 @@ class P0Window(QMainWindow):
         self._page_images.clear()
         self._page_parts.clear()
         self.page.drawing = None
+        self._arrival = None
         while self.page_layout.count():
             item = self.page_layout.takeAt(0)
             if item is not None and item.widget() is not None:
@@ -451,8 +460,10 @@ class P0Window(QMainWindow):
         if isinstance(widget, Adaptive):
             self._page_parts.append(widget)
 
-    def _card(self, title: str, lines: list[str]) -> None:
-        self._place(card(title, lines))
+    def _card(self, title: str, lines: list[str]) -> QWidget:
+        sheet = card(title, lines)
+        self._place(sheet)
+        return sheet
 
     def _remember_scroll(self) -> None:
         if self._rendered is not None:
@@ -521,14 +532,21 @@ class P0Window(QMainWindow):
             button.setChecked(screen == self.destination)
         self._draw_navigation(self.devicePixelRatioF())
         self._page_header(envelope, retained)
+        requested, self._requested = self._requested, None
         notice = notice_for(self.destination, envelope, retained)
+        lost = (isinstance(snapshot, MissionsSnapshot) and envelope.state is ScreenState.READY
+                and isinstance(requested, MissionId)
+                and all(mission.mission_id != requested for mission in snapshot.missions))
+        if lost:
+            notice = mission_not_found(tuple(warning.message for warning in envelope.warnings))
         if notice is not None:
             self._place(NoticeFrame(notice, self._page_image))
         if retained:
-            self._content(snapshot)
+            self._content(snapshot, requested, lost)
         if notice is not None and notice.actions:
             self._place(action_row(notice.actions, self._run_action, self._page_image))
-        self.page_layout.addStretch(1)
+        # The mission log uses the free height itself.
+        self.page_layout.addStretch(0 if retained and self.destination == "MIS-01" else 1)
         if envelope.state is ScreenState.ERROR:
             self.page.drawing = COLORS["color.border.dark"]
         elif self.destination == "OPR-01" and envelope.state is ScreenState.READY:
@@ -536,6 +554,9 @@ class P0Window(QMainWindow):
         self._adapt_page()
         self._restore_scroll((self.destination, envelope.state))
         self.scroll_area.setAccessibleName(f"{screen_title} content")
+        if focus and self._arrival is not None:
+            self._arrive(self._arrival)
+            focus = restore_focus = False
         if (focus or restore_focus) and not self._heading_is_visible():
             # The restored position wins; focus stays where its ring can be seen.
             self.scroll_area.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -544,12 +565,51 @@ class P0Window(QMainWindow):
             self.heading.setFocus(Qt.FocusReason.OtherFocusReason)
         if restore_focus and not focus:
             self._focus_heading()
-        if notice is not None and envelope.state is not ScreenState.READY:
+        if notice is not None and (lost or envelope.state is not ScreenState.READY):
             # After any focus change, which would otherwise interrupt the speech.
             self._announce(notice.spoken, urgent=envelope.state is ScreenState.ERROR)
 
     def _open_mission(self, mission_id: MissionId) -> None:
+        self._requested = mission_id
         self.navigate("MIS-01")
+
+    def _open_diary_entry(self, entry_id: DiaryEntryId) -> None:
+        self._requested = entry_id
+        self.navigate("JRN-01")
+
+    def _select_mission(self, mission_id: Optional[MissionId]) -> None:
+        self._mission_id = mission_id
+
+    def _arrive(self, target: QWidget) -> None:
+        """Bring the record that a link asked for into view and focus it."""
+        if isinstance(target, MissionTable):
+            target.show_selected()
+            row = target.selected_rect()
+            center = target.mapTo(self.page, row.center())
+            self.scroll_area.ensureVisible(0, center.y(), 0, row.height())
+        else:
+            self.scroll_area.ensureWidgetVisible(target, 0, SIZES["space.6"])
+        target.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _diary(self, log: MissionsSnapshot) -> Optional[Diary]:
+        """Linked entries of this career only, or None when the diary cannot be used."""
+        if log.envelope.state is not ScreenState.READY:
+            return None
+        _, diary = self.fixtures.snapshot("JRN-01", self.active_career_id, "ready")
+        if (not isinstance(diary, WarDiarySnapshot)
+                or diary.envelope.state not in {ScreenState.READY, ScreenState.EMPTY}
+                or not self.active_career_id == log.pilot_id == diary.pilot_id):
+            return None
+        return index_diary(diary.entries)
+
+    def _mission_log(self, snapshot: MissionsSnapshot, requested: bool, lost: bool) -> None:
+        log = MissionLog(snapshot.missions, self._diary(snapshot), self._select_mission,
+                         self._open_diary_entry)
+        if not lost and not log.table.select(self._mission_id):
+            log.table.select(snapshot.missions[0].mission_id)
+        self._place(log, stretch=1)
+        if requested and not lost:
+            self._arrival = log.table
 
     def _latest_mission(self, dossier: PilotDossierSnapshot) -> Optional[MissionSummary]:
         """The dossier has no missions; use the overview only when both describe this career."""
@@ -562,7 +622,8 @@ class P0Window(QMainWindow):
             return None
         return overview.recent_missions[0] if overview.recent_missions else None
 
-    def _content(self, snapshot: Snapshot) -> None:
+    def _content(self, snapshot: Snapshot,
+                 requested: Optional[_Record], lost: bool) -> None:
         if isinstance(snapshot, OperationsSnapshot):
             if (snapshot.pilot is not None or snapshot.recent_missions
                     or snapshot.envelope.state is ScreenState.READY):
@@ -578,8 +639,9 @@ class P0Window(QMainWindow):
             if snapshot.envelope.state is ScreenState.READY:
                 self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission))
         elif isinstance(snapshot, MissionsSnapshot):
-            for mission in snapshot.missions:
-                self._card(_field_text(mission.title), [mission_text(mission)])
+            if isinstance(requested, MissionId):
+                self._mission_id = None if lost else requested
+            self._mission_log(snapshot, isinstance(requested, MissionId), lost)
         elif isinstance(snapshot, SquadronSnapshot):
             if snapshot.squadron:
                 self._card("Squadron", [_field_text(snapshot.squadron.display_name)])
@@ -588,10 +650,15 @@ class P0Window(QMainWindow):
                     f"Role: {_field_text(member.role)} · Transfer status: {_field_text(member.transfer_status)}"])
         elif isinstance(snapshot, WarDiarySnapshot):
             for entry in snapshot.entries:
-                self._card("War Diary entry", [
+                sheet = self._card("War Diary entry", [
                     f"{date_text(entry.occurred_at)} · Mission {_field_text(entry.mission_id)}",
                     _field_text(entry.narrative),
                 ])
+                if entry.diary_entry_id == requested:
+                    # A one-time target, like the page heading; Tab never stops here.
+                    sheet.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+                    sheet.setAccessibleName(f"War Diary entry, {date_text(entry.occurred_at)}")
+                    self._arrival = sheet
         elif isinstance(snapshot, ReportsView):
             for report in snapshot.reports:
                 self._card(_field_text(report.title), [_field_text(report.summary)])
