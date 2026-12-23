@@ -144,7 +144,7 @@ def squadron_period_cards(period: Optional[SquadronPeriod]) -> list[tuple[str, l
         f"Personnel: {period.personnel or unknown}",
         "From the simulator's squadron files, which are the same in every campaign.",
     ]
-    pilots = [", ".join(period.pilots)] if period.pilots else []
+    pilots = list(period.pilots)
     if period.unnamed_pilots:
         noun = "pilot has" if period.unnamed_pilots == 1 else "pilots have"
         pilots.append(f"{period.unnamed_pilots} listed {noun} no name in the simulator's files.")
