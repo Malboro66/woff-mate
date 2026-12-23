@@ -300,6 +300,9 @@ class P0Window(QMainWindow):
         brand_width = self.brand_name.fontMetrics().horizontalAdvance(self.brand_name.text())
         for button in self.nav_buttons.values():
             button.ensurePolished()
+        # The style's 40 px floor lets a short window squeeze the two-line label.
+        status = self.nav_buttons["SYS-01"]
+        status.setMinimumHeight(status.minimumSizeHint().height())
         button_width = max(button.sizeHint().width() for button in self.nav_buttons.values())
         spacing = SIZES["space.2"] + 2 * SIZES["space.4"] + SIZES["border.focus"]
         self.skip.ensurePolished()
