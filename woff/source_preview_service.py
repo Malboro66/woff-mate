@@ -14,7 +14,7 @@ from typing import Iterator
 import xml.etree.ElementTree as ET
 
 from .parsers.dossier_parser import WoFFDossierParser
-from .parsers.mission_log_parser import WoFFMissionLogParser
+from .parsers.mission_log_parser import WoFFMissionLogParser, split_mission_document
 from .parsers.pilot_data_parser import WoFFPilotDataParser
 from .source_preview_inputs import CopyInputError, CopySource, VerifiedCopyInputs
 from .source_preview_contracts import (
@@ -81,10 +81,8 @@ def _mission_presence(data: bytes) -> tuple[ET.Element, ET.Element | None, ET.El
     content = data.decode("utf-8", errors="replace")
     if re.search(r"<!\s*(?:DOCTYPE|ENTITY)", content, re.IGNORECASE):
         raise CopyInputError("limit")
-    xml = re.search(r"<Mission>(.*?)</Mission>", content, re.DOTALL)
-    if xml is None:
-        raise ValueError("Unsupported mission")
-    root = ET.fromstring("<Mission>" + xml.group(1) + "</Mission>")
+    # The same boundary as the parser, so presence and values share one mission.
+    root = ET.fromstring(split_mission_document(content)[0])
     if sum(1 for _ in root.iter()) > 2000:
         raise CopyInputError("limit")
     params = root.find("Params")

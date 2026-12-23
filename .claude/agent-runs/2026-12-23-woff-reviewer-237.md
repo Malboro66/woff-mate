@@ -1,0 +1,9 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar a issue 237 (linhas do motor antes de `<Mission>`) no commit `bda1d10`
+- Resultado: entregue; conclusão "precisa de correção"
+- Causa, se não foi entregue: não se aplica
+- Evidência: entradas sintéticas no parser e no preview, 13 mutações e entradas de 5 MB
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: um P2 (o preview localizava a missão por outra regra) e dois P3 (BOM na primeira linha com carimbo; ramos sem teste). Os três foram corrigidos na mesma branch, com testes
+- Segunda rodada, no commit `0b5641c`: "pronto para PR". Resta um P3 aceito: arquivo que começa com um CR isolado é recusado, sem dado errado
+- Aguardando: CI e a comparação com um `mission.log` real

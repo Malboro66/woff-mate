@@ -3,11 +3,13 @@
 Parser de Logs de Missão (parsers/mission_log_parser.py)
 ══════════════════════════════════════════════════════════════════
 Extrai dados ricos do ficheiro de log gerado pelo WoFF durante o voo.
-Lê o bloco XML <Mission> no início do ficheiro e o log textual no final.
+Lê o bloco XML <Mission>, depois das linhas de log do motor que o precedem,
+e o log textual no final.
 ══════════════════════════════════════════════════════════════════
 """
 
 import os
+import re
 import logging
 import xml.etree.ElementTree as ET
 from xml.parsers import expat
@@ -26,8 +28,35 @@ class _MissionRootClosed(Exception):
     """Internal sentinel: stop Expat exactly after the XML document root."""
 
 
-def _split_mission_document(content: str) -> tuple[str, str]:
+# The first line that begins with markup, after the engine's optional timestamp.
+_FIRST_MARKUP_LINE = re.compile(
+    r"^[ \t]*(?:\d{4}/\d{1,2}/\d{1,2}[ \t]+\d{1,2}:\d{2}:\d{2}(?:[.,]\d+)?[ \t]+)?(?=<)",
+    re.MULTILINE,
+)
+
+
+def _skip_engine_lines(content: str) -> str:
+    """Return the content from the mission data on, without the engine log.
+
+    WoFF writes log lines before the mission data. Markup counts as the start
+    only at the beginning of a line, so a ``<Mission>`` quoted inside a message
+    is ignored. The first such line is final: whatever it holds, Expat must
+    accept it as a Mission, and no later candidate is tried.
+    """
+    content = content.removeprefix("\ufeff")
+    start = _FIRST_MARKUP_LINE.search(content)
+    if start is None:
+        raise ValueError("no mission data found")
+    engine_lines = content[: start.end()]
+    if "<!DOCTYPE" in engine_lines or "<!ENTITY" in engine_lines:
+        raise ValueError("DTD and entity declarations are not supported")
+    return content[start.end() :]
+
+
+def split_mission_document(content: str) -> tuple[str, str]:
     """Return real Mission XML and trailing debrief using Expat's element stack.
+
+    Engine log lines before the mission data are left out.
 
     Expat validates comments, CDATA, nested elements and root attributes. Its
     byte index points to the actual root end tag, not a lookalike in text.
@@ -36,7 +65,7 @@ def _split_mission_document(content: str) -> tuple[str, str]:
     DTDs and custom/external entities are not part of the supported WoFF
     format and must be rejected before ElementTree materializes content.
     """
-    document = content.encode("utf-8")
+    document = _skip_engine_lines(content).encode("utf-8")
     # The legacy decoder has already converted source bytes to Unicode;
     # the normalized UTF-8 buffer must not be reinterpreted by an XML
     # declaration naming another source encoding.
@@ -128,7 +157,7 @@ class WoFFMissionLogParser:
         # 1. Extract the validated root boundary, not a textual closing-tag
         # match that may appear inside a comment or CDATA section.
         try:
-            xml_str, text_after_xml = _split_mission_document(content)
+            xml_str, text_after_xml = split_mission_document(content)
             root = ET.fromstring(xml_str)
         except (expat.ExpatError, ET.ParseError, ValueError) as error:
             log.error("  Invalid Mission XML document: %s", error)
