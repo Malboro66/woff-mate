@@ -222,7 +222,7 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 | 5 | Decorations | No contract |
 
 - **Latest mission** is not in the Dossier contract. Read the Operations snapshot for the same `pilot_id`, only when both are `ready` and both owners equal the active career. Otherwise omit the block; Operations explains the gap.
-- **Decorations** appears once: `Not available. The current source does not provide this record.` It stays because a player expects medals here, and silence would read as "none". Do not add blocks for rank, aircraft or career events, and never write `None recorded` for any of them.
+- **Decorations** appears once: `Not available. The current source does not provide this record.` It stays because a player expects medals here, and silence would read as "none". Do not add blocks for rank, aircraft or career events, and never write `None recorded` for any of them. A stored career ([career desktop](career-desktop.md)) lists its imported awards here, or says `No decoration in the imported record.`
 - Decorations and Latest mission appear only in `ready`. If one is omitted, the other takes the full width. `empty` shows only the identity card.
 - Portrait accessible name: `Portrait of {display_name}` or `Portrait unavailable`. The portrait is not a focus stop.
 
@@ -241,7 +241,7 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 | Date | 126 | `occurred_at` |
 | Time | 84 | `occurred_at` |
 | Mission, `type.heading-2` | Rest, at least 200 | `title` |
-| Result | 110 | `result` |
+| Result | 132, so that the recorded `Completed` fits | `result` |
 | Claims, right-aligned | 88 | `claims` |
 | Confirmed, right-aligned | 112 | `confirmed_victories` |
 

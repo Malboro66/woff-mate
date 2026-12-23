@@ -39,6 +39,7 @@ The goal is a companion that makes a WOFF career easier to explore without takin
 |---|---|---|
 | **Campaign core and CLI** | File monitoring, stable-source ingestion, pilot/career records, missions, victories, awards, squadron context, local SQLite, queries/reports and diary/RPG foundations are implemented code paths. | Real-data reliability, recovery and full-app review remain subject to **Product Gate A**. |
 | **Desktop P0** | Navigable PySide6/Qt Widgets prototype with synthetic careers and fixture-backed screens. | **Fixture-only**; no production live WOFF/SQLite binding. |
+| **Experimental career window** | [Read-only window over the local database](docs/ui/career-desktop.md), started from the source folder with `python woff_desktop.py`. | Shows stored careers only; approves no Product Gate and does **not** complete P1. |
 | **UI V2** | [Published visual design reference](https://woff-mate-ui-v2.pilotohans.chatgpt.site/) with Operations, Pilot Dossier, Missions, Squadron, War Diary and Reports. | A design site, **not** a production application or a game-connected demo. |
 | **Experimental source preview** | [R0.3 immutable-copy diagnostic desktop preview](docs/ui/real-source-preview.md). | Explicitly selected **local copies** only; not a live database, sync or public product. |
 | **Future product** | Retained desktop toolkit, planned read-only P1, installable companion, launcher and persistent social/RPG systems. | Separate scope, evidence and maintainer approvals required. |
@@ -230,6 +231,7 @@ revision-bound historical evidence.
 - [Read-only UI foundation](docs/ui/read-only-foundation.md)
 - [Shared screen-state matrix](docs/ui/screen-state-matrix.md)
 - [Immutable UI application contracts](docs/ui/application-contracts.md)
+- [Experimental career window](docs/ui/career-desktop.md)
 - [UI/UX development standard](docs/ui/ui-development-standard.md)
 - [Synthetic UI fixture inventory](woff/tests/fixtures/ui_states/README.md)
 - [Published UI V2 design reference](https://woff-mate-ui-v2.pilotohans.chatgpt.site/)

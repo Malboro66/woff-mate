@@ -13,13 +13,14 @@ from PySide6.QtWidgets import (
 )
 
 from ..ui_contracts import (
-    DiaryEntryId, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
+    DiaryEntryId, DiaryEntryView, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
     PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
 )
+from ..career_views import CareerNotes
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
 from .formatting import (
-    coverage_text, date_text, field_text as _field_text, slot_text,
+    coverage_text, date_text, field_text as _field_text, observed_text, slot_text,
 )
 from .missions import Diary, MissionLog, MissionTable, index_diary
 from .notices import Action, mission_not_found, notice_for
@@ -38,6 +39,7 @@ _PURPOSES = {
 }
 _ON_DARK, _BRASS = COLORS["color.text.on-dark"], COLORS["color.accent.brass"]
 _CAREER_PARTS = Qt.ItemDataRole.UserRole + 1
+_DIARY_PAGE = 50  # Entries built at once; hundreds of cards take seconds to lay out.
 _SHORT_NAME = 12  # Approximate characters of a name kept before the details shorten.
 
 
@@ -49,6 +51,12 @@ class Presentation(Protocol):
 
     def snapshot(self, screen: str, career_id: Optional[PilotId],
                  state: str = "ready") -> tuple[str, Snapshot]: ...
+
+
+class LivePresentation(Presentation, Protocol):
+    """Stored careers instead of the synthetic catalog; still closed values only."""
+
+    def notes(self, career_id: PilotId) -> CareerNotes: ...
 
 
 def _career_parts(option: CareerOption) -> list[str]:
@@ -126,9 +134,11 @@ class _ResizeWatch(QObject):
 
 
 class P0Window(QMainWindow):
-    def __init__(self, fixtures: Optional[Presentation] = None) -> None:
+    def __init__(self, fixtures: Optional[Presentation] = None,
+                 live: Optional[LivePresentation] = None) -> None:
         super().__init__()
-        self.fixtures: Presentation = fixtures or FixturePresentation()
+        self._live = live
+        self.fixtures: Presentation = live or fixtures or FixturePresentation()
         self.active_career_id: Optional[PilotId] = self.fixtures.careers[0].pilot_id
         self.destination = "OPR-01"
         self.fixture_state = "ready"
@@ -144,6 +154,7 @@ class P0Window(QMainWindow):
         self._page_parts: list[Adaptive] = []
         # The selected mission belongs to the active career, not to one page.
         self._mission_id: Optional[MissionId] = None
+        self._diary_page = 0
         # A link asks for one record; the next page takes the request and the focus.
         self._requested: Optional[_Record] = None
         self._arrival: Optional[QWidget] = None
@@ -153,7 +164,8 @@ class P0Window(QMainWindow):
         # The strip may wrap only after the window resize, which shortens the page once more.
         self._resized = QTimer(self, singleShot=True, interval=0)
         self._resized.timeout.connect(self._keep_row_on_screen)
-        self.setWindowTitle("WoFF Mate — Synthetic P0")
+        self.setWindowTitle("WoFF Mate — Synthetic P0" if live is None else
+                            "WoFF Mate — Experimental, read-only")
         self.setWindowIcon(QIcon(str(ASSETS / "branding/woff_mate_app.ico")))
         self.resize(1440, 900)
         self.setMinimumSize(680, 520)
@@ -224,7 +236,8 @@ class P0Window(QMainWindow):
         self._describe_careers()
         self._context_layout.addWidget(selector, 1)
         self._context_layout.addStretch()
-        self._data_class = text("Synthetic data, read-only")
+        self._data_class = text("Synthetic data, read-only" if live is None else
+                                "Your campaign data, read-only")
         self._data_class.setWordWrap(False)
         self._context_layout.addWidget(self._data_class)
         right_layout.addWidget(context)
@@ -240,7 +253,11 @@ class P0Window(QMainWindow):
         self.page_layout.setSpacing(0)
         scroll.setWidget(self.page)
         right_layout.addWidget(scroll, 1)
-        shell_layout.addWidget(self._demonstration_strip())
+        strip = self._demonstration_strip()
+        shell_layout.addWidget(strip)
+        if live is not None:
+            strip.hide()  # Scenarios exist only in the synthetic catalog.
+            self._name_live_controls()
         self._render(focus=False)
         # Structural tab order: skip, selector, navigation, status, page controls.
         QWidget.setTabOrder(self.skip, self.career)
@@ -249,6 +266,9 @@ class P0Window(QMainWindow):
             QWidget.setTabOrder(previous, self.nav_buttons[screen])
             previous = self.nav_buttons[screen]
         QWidget.setTabOrder(previous, self.state_picker)
+
+    def _name_live_controls(self) -> None:
+        self.career.setAccessibleName("Select career")
 
     def _lift_skip(self, rail_layout: QVBoxLayout) -> None:
         """Keep the skip control first in the Tab order, over the brand and out of the layout."""
@@ -463,6 +483,7 @@ class P0Window(QMainWindow):
         self._rendered = None
         self._scroll_offsets.clear()
         self._mission_id = None
+        self._diary_page = 0
         self.active_career_id = selected
         self.fixture_state = "ready"
         self.state_picker.blockSignals(True)
@@ -596,7 +617,7 @@ class P0Window(QMainWindow):
         self._draw_navigation(self.devicePixelRatioF())
         self._page_header(envelope, retained)
         requested, self._requested = self._requested, None
-        notice = notice_for(self.destination, envelope, retained)
+        notice = notice_for(self.destination, envelope, retained, synthetic=self._live is None)
         # Any log with records, a retained one included, may lack the requested ID.
         lost = (retained and isinstance(snapshot, MissionsSnapshot) and isinstance(requested, MissionId)
                 and all(mission.mission_id != requested for mission in snapshot.missions))
@@ -604,6 +625,8 @@ class P0Window(QMainWindow):
             notice = mission_not_found(notice)
         if notice is not None:
             self._place(NoticeFrame(notice, self._page_image))
+        if self.destination in ("OPR-01", "MIS-01"):
+            self._undated_line()
         if retained:
             self._content(snapshot, requested, lost)
         if notice is not None and notice.actions:
@@ -691,6 +714,72 @@ class P0Window(QMainWindow):
             return None
         return overview.recent_missions[0] if overview.recent_missions else None
 
+    def _notes(self) -> Optional[CareerNotes]:
+        if self._live is None or self.active_career_id is None:
+            return None
+        return self._live.notes(self.active_career_id)
+
+    def _undated_line(self) -> None:
+        """Name the flights that no list can place, instead of leaving them out in silence."""
+        notes = self._notes()
+        count = notes.undated_missions if notes is not None else None
+        if count:
+            subject, them = ("mission has", "it") if count == 1 else ("missions have", "them")
+            self._place(text(f"{count} recorded {subject} no complete date and time, "
+                             f"so the mission log cannot list {them}."))
+
+    def _decorations(self) -> Optional[list[str]]:
+        """Stored awards with their dates, or None when this source has no such record."""
+        notes = self._notes()
+        if notes is None:
+            return None
+        if notes.decorations is None:
+            return ["Could not be read. Your records were not changed."]
+        return [f"{award.name}, {date_text(award.awarded_on)}" if award.awarded_on.value is not None
+                else award.name for award in notes.decorations]
+
+    def _mission_titles(self) -> dict[MissionId, str]:
+        """Titles for the diary of a stored career, whose mission IDs mean nothing to a reader."""
+        _, log = self.fixtures.snapshot("MIS-01", self.active_career_id, "ready")
+        if not isinstance(log, MissionsSnapshot):
+            return {}
+        return {mission.mission_id: _field_text(mission.title) for mission in log.missions}
+
+    def _diary_line(self, entry: DiaryEntryView, titles: Optional[dict[MissionId, str]]) -> str:
+        if titles is None:
+            return f"{date_text(entry.occurred_at)} · Mission {_field_text(entry.mission_id)}"
+        if entry.mission_id.value is None:
+            return f"{date_text(entry.occurred_at)} · Career event"
+        return f"{date_text(entry.occurred_at)} · {titles.get(entry.mission_id.value, 'Mission not in the log')}"
+
+    def _diary_entries(self, diary: WarDiarySnapshot,
+                       requested: Optional[_Record]) -> tuple[DiaryEntryView, ...]:
+        """One page of the diary: the one with the requested entry, or the one last read."""
+        for index, entry in enumerate(diary.entries):
+            if entry.diary_entry_id == requested:
+                self._diary_page = index // _DIARY_PAGE
+        self._diary_page = min(self._diary_page, max(0, len(diary.entries) - 1) // _DIARY_PAGE)
+        first = self._diary_page * _DIARY_PAGE
+        return diary.entries[first:first + _DIARY_PAGE]
+
+    def _diary_pager(self, total: int) -> None:
+        if total <= _DIARY_PAGE:
+            return
+        first = self._diary_page * _DIARY_PAGE
+        last = min(first + _DIARY_PAGE, total)
+        self._place(text(f"Entries {first + 1} to {last} of {total}."))
+        for label, step, offered in (("Previous entries", -1, first > 0), ("Next entries", 1, last < total)):
+            if offered:
+                button = QPushButton(label)
+                button.clicked.connect(lambda checked=False, by=step: self._turn_diary(by))
+                self._place(button, gap="space.2")
+
+    def _turn_diary(self, step: int) -> None:
+        self._diary_page += step
+        self._render(focus=False)
+        self._scroll_to_top()
+        self._focus_heading()
+
     def _content(self, snapshot: Snapshot,
                  requested: Optional[_Record], lost: bool) -> None:
         # An empty view shows only the supplied identity, whatever else the contract holds.
@@ -708,7 +797,8 @@ class P0Window(QMainWindow):
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
-                self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission))
+                self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission,
+                                           self._decorations()))
         elif isinstance(snapshot, MissionsSnapshot):
             if isinstance(requested, MissionId):
                 self._mission_id = None if lost else requested
@@ -716,13 +806,21 @@ class P0Window(QMainWindow):
         elif isinstance(snapshot, SquadronSnapshot):
             if snapshot.squadron:
                 self._card("Squadron", [_field_text(snapshot.squadron.display_name)])
+            notes = self._notes()
+            status = dict(notes.member_status or ()) if notes is not None else {}
             for member in snapshot.members:
+                if self._live is not None:
+                    # The simulator record has a status, and neither a role nor a transfer.
+                    self._card(_field_text(member.display_name),
+                               [f"Status: {status.get(member.member_id, 'Not available')}"])
+                    continue
                 self._card(_field_text(member.display_name), [
                     f"Role: {_field_text(member.role)} · Transfer status: {_field_text(member.transfer_status)}"])
         elif isinstance(snapshot, WarDiarySnapshot):
-            for entry in snapshot.entries:
+            titles = self._mission_titles() if self._live is not None else None
+            for entry in self._diary_entries(snapshot, requested):
                 sheet = self._card("War Diary entry", [
-                    f"{date_text(entry.occurred_at)} · Mission {_field_text(entry.mission_id)}",
+                    self._diary_line(entry, titles),
                     _field_text(entry.narrative),
                 ])
                 if entry.diary_entry_id == requested:
@@ -730,12 +828,18 @@ class P0Window(QMainWindow):
                     sheet.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
                     sheet.setAccessibleName(f"War Diary entry, {date_text(entry.occurred_at)}")
                     self._arrival = sheet
+            self._diary_pager(len(snapshot.entries))
         elif isinstance(snapshot, ReportsView):
             for report in snapshot.reports:
                 self._card(_field_text(report.title), [_field_text(report.summary)])
         elif isinstance(snapshot, SystemStatusSnapshot):
             if snapshot.profile:
                 self._card("Read-only profile", [_field_text(snapshot.profile),
-                    "Live installation, database, watchdog and last sync: Not available in P0."])
+                    "Live installation, database, watchdog and last sync: Not available in P0."]
+                    if self._live is None else
+                    [_field_text(snapshot.profile),
+                     f"Newest career update. {observed_text(snapshot.envelope)}",
+                     "This window only reads the local database. The watchdog imports new flights; "
+                     "open a view again to see them."])
             for diagnostic in snapshot.diagnostics:
                 self._card("Diagnostic", [diagnostic.message])

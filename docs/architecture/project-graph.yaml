@@ -125,6 +125,7 @@ modules:
       - woff_query.py
       - woff_watchdog_entry.py
       - woff/career_selection.py
+      - woff/career_views.py
       - woff/gerar_relatorio.py
       - woff/ui_contracts.py
       - woff/ui_theme.py
@@ -149,6 +150,36 @@ modules:
       - foundation
       - domain
       - presentation
+    forbidden_dependencies:
+      - persistence
+      - ingestion
+      - application
+      - platform
+
+  career_queries:
+    responsibility: Read-only screen snapshots of stored careers for the experimental desktop; no ingestion, writes or toolkit.
+    paths:
+      - woff/career_queries.py
+    may_depend_on:
+      - foundation
+      - domain
+      - persistence
+      - presentation
+    forbidden_dependencies:
+      - ingestion
+      - application
+      - platform
+      - p0_desktop
+
+  career_desktop:
+    responsibility: Explicit command that opens the experimental window over the local database; approves no Product Gate and does not complete P1.
+    paths:
+      - woff_desktop.py
+    may_depend_on:
+      - foundation
+      - presentation
+      - career_queries
+      - p0_desktop
     forbidden_dependencies:
       - persistence
       - ingestion

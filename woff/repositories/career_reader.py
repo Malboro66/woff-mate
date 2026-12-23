@@ -1,0 +1,85 @@
+"""Read-only queries for one stored career; the caller owns the connection."""
+from __future__ import annotations
+
+import sqlite3
+from typing import Optional
+
+from .wingman import WingmanRepository
+
+Row = dict[str, object]
+
+
+class CareerReader:
+    """Plain rows from an open connection. Nothing here writes, migrates or repairs."""
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self._connection = connection
+
+    def _rows(self, sql: str, *parameters: str) -> list[Row]:
+        cursor = self._connection.execute(sql, parameters)
+        names = [column[0] for column in cursor.description]
+        return [dict(zip(names, row)) for row in cursor.fetchall()]
+
+    def pilots(self) -> list[Row]:
+        return self._rows("SELECT id, name, nation, squadron, last_updated FROM pilots ORDER BY id")
+
+    def pilot(self, pilot_id: str) -> Optional[Row]:
+        rows = self._rows(
+            """
+            SELECT id, name, nation, squadron, status, missions, claimsCount, killsCount,
+                   skill, reputation, last_updated
+            FROM pilots WHERE id = ?
+            """, pilot_id)
+        return rows[0] if rows else None
+
+    def _has_bindings(self) -> bool:
+        """An older database that the watchdog has not migrated yet has no slot bindings."""
+        return bool(self._rows(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pilot_slot_bindings'"))
+
+    def slot(self, pilot_id: str) -> Optional[int]:
+        if not self._has_bindings():
+            return None
+        value = self._rows(
+            "SELECT MIN(slot) AS slot FROM pilot_slot_bindings WHERE pilotId = ?", pilot_id)[0]["slot"]
+        return value if isinstance(value, int) else None
+
+    def missions(self, pilot_id: str) -> list[Row]:
+        return self._rows(
+            "SELECT id, date, time, missionType, duration, result, claimsCount FROM missions WHERE pilotId = ?",
+            pilot_id)
+
+    def claims(self, pilot_id: str) -> list[Row]:
+        return self._rows("SELECT missionId, date, confirmed FROM victories WHERE pilotId = ?", pilot_id)
+
+    def decorations(self, pilot_id: str) -> list[Row]:
+        return self._rows(
+            "SELECT name, date FROM decorations WHERE pilotId = ? ORDER BY date, name", pilot_id)
+
+    def diary(self, pilot_id: str) -> list[Row]:
+        """Newest first; a life event has no mission and follows the missions of its day."""
+        return self._rows(
+            """
+            SELECT d.id, d.missionId, d.entry_date, d.narrative, m.time AS mission_time
+            FROM diary_entries AS d
+            LEFT JOIN missions AS m ON m.id = d.missionId AND m.pilotId = d.pilotId
+            WHERE d.pilotId = ?
+            ORDER BY d.entry_date DESC, m.time DESC, d.id
+            """, pilot_id)
+
+    def members(self, pilot_id: str) -> list[Row]:
+        retired = WingmanRepository.load_retired_wingman_ids(self._connection, pilot_id)
+        rows = self._rows(
+            """
+            SELECT id, rank, fName, sName, status FROM squad_members
+            WHERE pilotId = ? ORDER BY sName, fName, id
+            """, pilot_id)
+        return [row for row in rows if row["id"] not in retired]
+
+    def roster_is_partial(self, pilot_id: str) -> bool:
+        """Whether the Dossier now bound to this career listed only part of its squadron."""
+        return self._has_bindings() and bool(self._rows(
+            """
+            SELECT 1 FROM meta JOIN pilot_slot_bindings AS binding ON binding.dossier_digest = meta.value
+            WHERE meta.key = ? AND binding.pilotId = ?
+            """, "dossier_partial_digest:" + pilot_id, pilot_id))
