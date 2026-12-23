@@ -52,6 +52,19 @@ def test_engine_lines_do_not_change_the_mission(start: str, newline: str) -> Non
     assert _values(_parse(text)) == expected
 
 
+@pytest.mark.parametrize("text", [
+    MISSION,
+    "\n  " + MISSION,
+    f"<?xml version='1.0'?>\n{MISSION}",
+    STAMP + MISSION,
+    ENGINE + STAMP + MISSION,
+])
+def test_byte_order_mark_does_not_change_the_mission(text: str) -> None:
+    expected = _values(_parse(MISSION + DEBRIEF))
+    assert _values(_parse(text + DEBRIEF)) == expected
+    assert _values(_parse("\ufeff" + text + DEBRIEF)) == expected
+
+
 @pytest.mark.parametrize("opening", [
     '<Mission Version="1" Mode="sim">',
     "<Mission\n  Version='1'>",
@@ -105,6 +118,12 @@ REJECTED = {
     "misleading line start": f"{STAMP}<Mission> loading\n" + ENGINE + "</Mission>\n",
     "doctype line": ENGINE + STAMP + DOCTYPE + "\n" + MISSION,
     "doctype inside a message": f"{STAMP}note {DOCTYPE}\n" + ENGINE + STAMP + MISSION,
+    "entity inside a message": (
+        f"{STAMP}note <!ENTITY x 'unsafe'>\n" + ENGINE + STAMP + MISSION
+    ),
+    "doctype name inside a message": (
+        f"{STAMP}note <!DOCTYPE Mission>\n" + ENGINE + STAMP + MISSION
+    ),
     "doctype before the root": ENGINE + STAMP + DOCTYPE + MISSION,
 }
 
