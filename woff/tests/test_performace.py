@@ -39,7 +39,7 @@ def _generate_large_encoded_dossier(filename: str, num_lines: int = 50000) -> by
             line = f"Line_{i}_data_string_for_testing_performance_and_memory_usage"
         key_index = 0
         counter = 0x80
-        
+
         for char in line:
             val = ord(char)
             k_char = ord(current_key[key_index])
@@ -48,19 +48,19 @@ def _generate_large_encoded_dossier(filename: str, num_lines: int = 50000) -> by
             raw_data.append(counter)
             counter = 0x80 + ((counter - 0x80 + 1) % 128)
             key_index = (key_index + 1) % len(current_key)
-            
+
         raw_data.extend(b"\r\n")
         current_key = current_key[::-1]
-        
+
     return bytes(raw_data)
 
 
 class TestPerformance(unittest.TestCase):
-    
+
     # FIX: Anotações de tipo para o Pyright não se queixar do None no tearDown
     db: DatabaseManager
     tmp_db: Any
-    
+
     @classmethod
     def setUpClass(cls):
         import logging
@@ -89,16 +89,16 @@ class TestPerformance(unittest.TestCase):
         filename = "Pilot1Dossier.txt"
         # Gerar ~5MB de dados ofuscados
         large_mock_data = _generate_large_encoded_dossier(filename, 50000)
-        
+
         parser = WoFFDossierParser()
-        
+
         start_time = time.time()
-        
+
         with patch("builtins.open", mock_open(read_data=large_mock_data)):
             ok = parser.parse(filename)
-            
+
         elapsed = time.time() - start_time
-        
+
         self.assertTrue(ok)
         # FIX: Limite generoso para evitar flaky test em hardware variável
         self.assertLess(elapsed, 5.0, f"Parsing demorou {elapsed:.2f}s, esperado < 5.0s")
@@ -112,7 +112,7 @@ class TestPerformance(unittest.TestCase):
         self.db.merge_and_write(
             pilot, [], [], [], identity=dossier_evidence(1, "performance")
         )
-        
+
         # Criar 1000 missões únicas com datas e horas reais, atravessando a meia-noite.
         first_mission = datetime(1917, 4, 6, 10, 0)
         missions = [
@@ -124,16 +124,16 @@ class TestPerformance(unittest.TestCase):
                 aircraft="SE.5a"
             ) for i in range(1000)
         ]
-        
+
         start_time = time.time()
         ok = self.db.merge_and_write(None, missions, [], [])
         elapsed = time.time() - start_time
-        
+
         self.assertTrue(ok)
         # SQLite com WAL deve inserir 1000 linhas em frações de segundo
         self.assertLess(elapsed, 2.0, f"Merge de 1000 missões demorou {elapsed:.2f}s, esperado < 2.0s")
         print(f"\n  [Perf] DB Merge 1000 missões: {elapsed:.3f}s")
-        
+
         # Validar que todas foram inseridas
         import sqlite3
         conn = sqlite3.connect(self.tmp_db.name)
@@ -148,19 +148,19 @@ class TestPerformance(unittest.TestCase):
             import psutil
         except ImportError:
             self.skipTest("psutil não instalado. Instale com 'pip install psutil' para correr este teste.")
-            
+
         process = psutil.Process(os.getpid())
         before = process.memory_info().rss
-        
+
         # Operação pesada: Gerar e fazer parse de um ficheiro grande
         large_mock_data = _generate_large_encoded_dossier("Pilot1Dossier.txt", 20000)
         parser = WoFFDossierParser()
         with patch("builtins.open", mock_open(read_data=large_mock_data)):
             parser.parse("Pilot1Dossier.txt")
-            
+
         after = process.memory_info().rss
         diff_mb = (after - before) / (1024 * 1024)
-        
+
         # O aumento de memória não deve exceder 50MB (Python tem overhead, mas não deve vazar)
         self.assertLess(diff_mb, 50.0, f"Aumento de memória foi {diff_mb:.2f}MB, esperado < 50MB")
         print(f"\n  [Perf] Aumento de memória (20k linhas): {diff_mb:.2f} MB")

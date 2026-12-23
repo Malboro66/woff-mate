@@ -200,7 +200,7 @@ def _encoded_dossier(
 
 class TestHandlerIntegration(unittest.TestCase):
     """Testa o handler com ficheiros reais temporários."""
-    
+
     @classmethod
     def setUpClass(cls):
         # Desativar logs durante os testes para não poluir o terminal
@@ -217,19 +217,19 @@ class TestHandlerIntegration(unittest.TestCase):
         self.db_path = os.path.join(self.tmp_dir, "test.db")
         self.db = DatabaseManager(self.db_path)
         self.engine = CampaignEngine(self.db)
-        
+
         self.config = WatchdogConfig(
             watch_paths=[self.tmp_dir],
             stability_timeout_sec=1.0, # Reduzir timeout para testes rápidos
             stability_check_interval_sec=0.05
         )
-        
+
         self.handler = WoFFEventHandler(
             config=self.config,
             db_manager=self.db,
             campaign_engine=self.engine
         )
-    
+
     def tearDown(self):
         try:
             self.handler.shutdown()

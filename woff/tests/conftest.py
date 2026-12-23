@@ -17,9 +17,9 @@ def db_manager():
     tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
     tmp.close()
     db = DatabaseManager(tmp.name)
-    
+
     yield db
-    
+
     db = None
     if os.path.exists(tmp.name):
         os.unlink(tmp.name)
@@ -52,10 +52,10 @@ def test_pilot():
 def test_mission(test_pilot):
     """Cria um objeto WoFFMission padrão associado ao piloto de teste."""
     return WoFFMission(
-        id="M_TEST", 
-        pilotId=test_pilot.id, 
-        date="1917-04-06", 
-        time="10:30", 
+        id="M_TEST",
+        pilotId=test_pilot.id,
+        date="1917-04-06",
+        time="10:30",
         missionType="OP"
     )
 

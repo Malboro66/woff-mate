@@ -6,7 +6,7 @@ from unittest.mock import Mock
 from ..rpg_system import RPGSystem
 
 class TestRPGSystem(unittest.TestCase):
-    
+
     def setUp(self):
         self.rng = Mock()
         self.rng.random.return_value = 1.0
@@ -17,13 +17,13 @@ class TestRPGSystem(unittest.TestCase):
         missions = [{"date": "1917-04-06", "woundsReceived": False, "damageReceived": False}]
         # 15 (base) + 0 (ferido) + 0 (danos) = 15
         self.assertEqual(self.rpg.calculate_fatigue(missions), 15)
-    
+
     def test_fatigue_wounded(self):
         """Testa que ferimentos aumentam a fadiga."""
         missions = [{"date": "1917-04-06", "woundsReceived": True, "damageReceived": False}]
         # 25 (base ferido) + 0 (danos) = 25
         self.assertEqual(self.rpg.calculate_fatigue(missions), 25)
-        
+
     def test_fatigue_damaged(self):
         """Testa que danos na aeronave aumentam a fadiga."""
         missions = [{"date": "1917-04-06", "woundsReceived": False, "damageReceived": True}]
@@ -46,19 +46,19 @@ class TestRPGSystem(unittest.TestCase):
         ]
 
         self.assertEqual(self.rpg.calculate_fatigue(missions), 15)
-    
+
     def test_morale_victory_boost(self):
         """Testa que vitórias aumentam a moral."""
         missions = [{"claimsCount": "2", "woundsReceived": False, "damageReceived": False}]
         # 75 (base) + 5 (vitória) = 80
         self.assertEqual(self.rpg.calculate_morale(missions, "Active"), 80)
-    
+
     def test_morale_wounded_penalty(self):
         """Testa que ferimentos baixam a moral."""
         missions = [{"claimsCount": "0", "woundsReceived": True, "damageReceived": False}]
         # 75 (base) - 10 (ferido) = 65
         self.assertEqual(self.rpg.calculate_morale(missions, "Active"), 65)
-        
+
     def test_morale_damaged_penalty(self):
         """Testa que danos baixam a moral."""
         missions = [{"claimsCount": "0", "woundsReceived": False, "damageReceived": True}]
@@ -84,13 +84,13 @@ class TestRPGSystem(unittest.TestCase):
         # 75 base + 10 vitórias recentes * 5. A penalização da 11ª missão
         # antiga não deve ser considerada.
         self.assertEqual(self.rpg.calculate_morale(missions, "Active"), 100)
-    
+
     def test_stress_combat_contacts(self):
         """Testa cálculo de stress baseado em contactos inimigos."""
         missions = [{"enemyContacts": "3", "result": ""}]
         # 3 contactos * 4 = 12
         self.assertEqual(self.rpg.calculate_stress(missions), 12)
-        
+
     def test_stress_forced_landing(self):
         """Testa que aterragens forçadas aumentam o stress."""
         missions = [{"enemyContacts": "0", "result": "Forced Landing"}]

@@ -2,7 +2,7 @@
 """
 Sistema de RPG (rpg_system.py)
 ══════════════════════════════════════════════════════════════════
-Contém as regras de cálculo para o estado RPG do piloto e a geração 
+Contém as regras de cálculo para o estado RPG do piloto e a geração
 de personalidades únicas para os Wingmen (Sistema 3P).
 ══════════════════════════════════════════════════════════════════
 """
@@ -37,9 +37,9 @@ class RPGSystem:
         """Calcula a fadiga atual (0-100) com base no histórico recente."""
         if not missions:
             return 0
-        
+
         fatigue = 0
-        
+
         dated_missions = []
         for mission in missions:
             canonical_date = normalize_date(str(mission.get("date", "")))
@@ -72,7 +72,7 @@ class RPGSystem:
                 fatigue -= 10  # Sorte, descansou bem apesar de tudo
             else:
                 fatigue += 15  # Azar, insónias ou stress extra
-                
+
         return max(0, min(fatigue, self.MAX_FATIGUE))
 
     def calculate_morale(
@@ -84,7 +84,7 @@ class RPGSystem:
         mais antiga. Apenas as 10 missões mais recentes são consideradas.
         """
         morale = 75
-        
+
         for m in missions[:10]:
             if m.get("claimsCount", 0) not in (0, "0", ""):
                 morale += 5
@@ -92,17 +92,17 @@ class RPGSystem:
                 morale -= 10
             elif m.get("damageReceived", False):
                 morale -= 3
-                
+
         if pilot_status is not None and pilot_status.lower() in [
             "wounded", "hospital", "leave", "invalided"
         ]:
             morale -= 20
-            
+
         # Variável Estocástica: Notícias de casa, clima de humor na esquadrilha
         event_roll = self.rng.random()
         if event_roll < 0.15:  # 15% de chance de flutuação de humor
             morale += self.rng.randint(-10, 10)
-            
+
         return max(0, min(morale, self.MAX_MORALE))
 
     def calculate_stress(self, missions: List[Dict[str, Any]]) -> int:
@@ -112,13 +112,13 @@ class RPGSystem:
         mais antiga. Apenas as 5 missões mais recentes são consideradas.
         """
         stress = 0
-        
+
         for m in missions[:5]:
             try:
                 # Uma contagem negativa é inválida e não alivia outras missões.
                 contacts = max(0, int(m.get("enemyContacts", 0) or 0))
                 stress += contacts * 4
-                
+
                 result = str(m.get("result", "")).lower()
                 if any(word in result for word in ("force", "crash", "shot down")):
                     stress += 20
@@ -129,7 +129,7 @@ class RPGSystem:
         event_roll = self.rng.random()
         if event_roll < 0.1:  # 10% de chance de flashback traumático
             stress += 15
-            
+
         return max(0, min(stress, self.MAX_STRESS))
 
     def generate_personality(self) -> Dict[str, Any]:
@@ -142,7 +142,7 @@ class RPGSystem:
             "physicality": self.rng.randint(30, 95),
             "professionalism": self.rng.randint(15, 95)
         }
-        
+
         traits = []
         if attributes["aggression"] > 75:
             traits.append("Reckless")
@@ -158,7 +158,7 @@ class RPGSystem:
             traits.append("Analytical")
 
         trait = self.rng.choice(traits) if traits else "Standard"
-        
+
         return {
             **attributes,
             "personality_trait": trait

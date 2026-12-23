@@ -52,7 +52,7 @@ class NarrativeGenerator:
                        "The sky was clear, a rarity these days." if "clear" in weather else \
                        "Visibility was poor in the mist and rain." if "rain" in weather or "fog" in weather else \
                        "The weather was typical for the season."
-        
+
         narrative = f"{date}\nToday's mission: {mission_type}, in my {aircraft}. {weather_text}\n\n"
 
         # 2. Ação (Contactos e Vitórias)
@@ -124,11 +124,11 @@ class NarrativeGenerator:
     def generate_life_event(self, new_status: Optional[str], old_status: Optional[str], new_rank: str, old_rank: Optional[str]) -> Optional[str]:
         """Gera texto para eventos de vida (ferimentos, promoções, etc.)"""
         event_text = ""
-        
+
         # Se o piloto é novo (old_status é None)
         if old_status is None and new_status is not None:
             return self.generate_arrival_event(new_rank)
-        
+
         # Mudança de Status (Ferimentos / Hospital / Licença)
         if (
             new_status is not None
@@ -137,7 +137,7 @@ class NarrativeGenerator:
         ):
             new_s = new_status.lower()
             old_s = old_status.lower()
-            
+
             if "wound" in new_s or "hospital" in new_s:
                 event_text += "I woke up in searing pain. The doctor said I was hit and will need weeks to recover. I am stuck in this hospital bed while my comrades fight on in the sky.\n"
             elif "leave" in new_s:
@@ -147,13 +147,13 @@ class NarrativeGenerator:
                     event_text += "The doctors have discharged me at last! It is good to be back with the squadron. Oil and canvas never smelled so good. I am ready to fly again.\n"
                 elif "leave" in old_s:
                     event_text += "I am back from leave. The peace and quiet are over, but it is good to be with the lads again.\n"
-                    
+
         # Promoção: sem posto anterior conhecido não há mudança a narrar.
         if old_rank and new_rank and old_rank != new_rank:
             if event_text:
                 event_text += "\n"
             event_text += f"I was promoted to {new_rank}! It is an honour, but also an extra weight on my shoulders. My comrades celebrated in the mess tonight."
-            
+
         return event_text if event_text else None
 
     def generate_wingman_event(self, wingman_name: str, event_type: str) -> Optional[str]:

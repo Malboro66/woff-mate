@@ -2,8 +2,8 @@
 """
 Tabelas de Mapeamento (maps.py)
 ══════════════════════════════════════════════════════════════════
-Contém todas as tabelas de tradução, dicionários e expressões 
-regulares estáticas usadas para normalizar os dados extraídos 
+Contém todas as tabelas de tradução, dicionários e expressões
+regulares estáticas usadas para normalizar os dados extraídos
 dos ficheiros do WoFF BHaH II.
 ══════════════════════════════════════════════════════════════════
 """
@@ -119,7 +119,7 @@ DEBRIEF_REGEX = {
     "SECTOR": re.compile(r"(?:sector|area|region|front)[:\s]+([\w\s\-]+?)(?:\n|,|\.)", re.IGNORECASE),
     "CONTACTS": re.compile(r"(?:enemy\s*contact|hostile|encountered?)[:\s]+(\d+)", re.IGNORECASE),
     "CLAIMS": re.compile(r"(?:claim|kill|victory|abschuss)[:\s]+(\d+)", re.IGNORECASE),
-    
+
     # Regex para vitórias em texto (quantificador {3,50} corrigido)
     "KILL": re.compile(
         r"(?:destroyed|shot\s+down|forced\s+to\s+land|out\s+of\s+control|OOC|driven\s+down)"

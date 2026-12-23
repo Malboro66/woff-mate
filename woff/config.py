@@ -2,11 +2,11 @@
 """
 Módulo de Configuração (config.py)
 ══════════════════════════════════════════════════════════════════
-Responsável por definir, carregar e validar a configuração do 
+Responsável por definir, carregar e validar a configuração do
 WoFF Watchdog.
 
-Utiliza Dataclasses para garantir um esquema rígido e seguro, 
-evitando erros de KeyErrors caso o utilizador apague acidentalmente 
+Utiliza Dataclasses para garantir um esquema rígido e seguro,
+evitando erros de KeyErrors caso o utilizador apague acidentalmente
 campos do ficheiro config.json.
 
 Inclui Auto-Deteção do caminho do jogo via Registo do Windows.
@@ -207,11 +207,11 @@ class WatchdogConfig:
         valid_keys = cls.__dataclass_fields__.keys()
         legacy_keys = {"export_schema_version", "app_version"}
         unknown_keys = [k for k in d.keys() if k not in valid_keys and k not in legacy_keys]
-        
+
         if unknown_keys:
             log.warning(f"⚠ Unknown keys in config.json ignored: {unknown_keys}")
             log.warning("Check the configuration file for typing mistakes.")
-            
+
         config_version = d.get("config_version", CONFIG_VERSION)
         if not isinstance(config_version, str) or config_version != CONFIG_VERSION:
             raise UnsupportedConfigVersion(
@@ -245,7 +245,7 @@ def load_config(path: str) -> WatchdogConfig:
     ou inválidos falham sem serem substituídos.
     """
     p = Path(path)
-    
+
     if p.exists():
         try:
             with open(p, "r", encoding="utf-8") as f:
@@ -259,7 +259,7 @@ def load_config(path: str) -> WatchdogConfig:
             raise InvalidConfigurationError(f"Could not read config: {e}") from e
     else:
         log.info("config.json not found. Trying auto-detection...")
-        
+
     # Tenta Auto-Deteção via Registo do Windows
     try:
         from .win_registry import get_woff_install_path
@@ -272,28 +272,28 @@ def load_config(path: str) -> WatchdogConfig:
         if woff_path:
             default_cfg = WatchdogConfig()
             base_path = Path(woff_path)
-            
+
             # Configura os caminhos automaticamente
             pilots_path = base_path / "campaigns" / "CampaignData" / "Pilots"
-            
+
             # Corrigido: Os Logs costumam estar uma pasta acima do caminho base do jogo
             logs_path = base_path.parent / "Logs"
             if not logs_path.exists():
                 logs_path = base_path / "Logs"
-            
+
             # Validação: Será que os caminhos realmente existem no disco?
             valid_pilots = pilots_path.exists()
             valid_logs = logs_path.exists()
-            
+
             default_cfg.watch_paths = [str(pilots_path), str(logs_path)]
             default_cfg.export_path = str(Path.home() / "Documents" / "WoFFBase" / "woff_data.db")
 
             default_cfg.validate()
-            
+
             # Guarda o config para o utilizador poder editar no futuro
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(default_cfg.to_dict(), f, indent=2, ensure_ascii=False)
-                
+
             # Feedback inteligente ao utilizador
             if valid_pilots and valid_logs:
                 log.info(f"✓ Auto-detection succeeded! config.json created at: {p}")
@@ -304,7 +304,7 @@ def load_config(path: str) -> WatchdogConfig:
                 if not valid_logs:
                     log.warning(f"  -> Logs not found at: {logs_path}")
                 log.warning("Edit config.json manually with the correct paths.")
-                
+
             return default_cfg
     except ImportError:
         log.warning("Registry module unavailable. Using default values.")
@@ -312,7 +312,7 @@ def load_config(path: str) -> WatchdogConfig:
         raise
     except Exception as e:
         log.error(f"Auto-detection failed: {e}")
-        
+
     # Fallback final se a auto-deteção falhar
     log.warning("Using default values. Edit config.json manually.")
     return WatchdogConfig()
