@@ -3,7 +3,7 @@ r"""
 Parser de Dossier Binário (parsers/dossier_parser.py)
 ══════════════════════════════════════════════════════════════════
 Faz a leitura e desencriptação do ficheiro Pilot{N}Dossier.txt.
-Implementação baseada na engenharia reversa do código Java do 
+Implementação baseada na engenharia reversa do código Java do
 Pilot Log Editor (JJJ65).
 
 O WoFF ofusca este ficheiro com:
@@ -228,10 +228,12 @@ class WoFFDossierParser:
         plainkey = "78CrztPRVzYQpYu90MnyW"
 
         pos = sum_val % 10
-        if pos == 0: pos = 9
+        if pos == 0:
+            pos = 9
 
         length = sum_val % 12
-        if length == 0: length = 4
+        if length == 0:
+            length = 4
 
         prekey = ""
         ind = pos
@@ -514,7 +516,7 @@ class WoFFDossierParser:
             self.pilot = WoFFPilot()
             self.pilot.source_file = fname
             self.pilot.last_updated = datetime.now().isoformat()
-            
+
             def safe_get(idx):
                 value = (
                     player_data[idx]
@@ -538,7 +540,7 @@ class WoFFDossierParser:
                         exc,
                     )
                     return None
-            
+
             # 1. Índices fixos para estatísticas (confirmados no Java)
             self.pilot.fName = first_name
             self.pilot.sName = last_name
@@ -569,28 +571,28 @@ class WoFFDossierParser:
                 52, "reputation", _DOSSIER_SIGNED_INTEGER
             )
             self.pilot.birthPlace = safe_get(92)
-            
+
             # Extração do ID da Foto centralizada (Índice 100)
             photo_id = safe_get(100)
             if photo_id and photo_id.isascii() and photo_id.isdigit():
                 self.pilot.photo = photo_id
-            
+
             # Datas: 6-8 é a data atual da campanha, que avança com o jogo;
             # 12-14 é o alistamento, a chegada ao esquadrão.
             d, m, y = safe_get(6), safe_get(7), safe_get(8)
             if d and m and y:
                 self.pilot.startDate = normalize_date(f"{d}/{m}/{y}")
-            
+
             d, m, y = safe_get(12), safe_get(13), safe_get(14)
             if d and m and y:
                 self.pilot.enlisted = normalize_date(f"{d}/{m}/{y}")
-            
+
             # 2. Heurísticas Dinâmicas com 'break' (para não capturar valores errados)
             for s in player_data:
                 s_clean = s.strip()
                 if not s_clean:
                     continue
-                
+
                 if self.pilot.status is None and s_clean in (
                     "Active", "In Service", "Wounded", "KIA", "Leave",
                     "Prisoner", "Dead", "Deceased", "Retired",
@@ -604,20 +606,20 @@ class WoFFDossierParser:
                 if not self.pilot.notes and ("joined" in s_clean.lower() or "enlisted" in s_clean.lower()):
                     self.pilot.notes = s_clean
                     continue
-            
+
             self.raw_strings = player_data
-            
+
             # 3. Extrair Membros do Esquadrão (AI Wingmen)
             self.wingmen = []
             # Verified detailed-member slots are NOT a complete active roster.
             # Neither legacy diagnostics nor observed detail slots prove a census.
             self.roster_complete = False
-            
+
             # FIX: Lista de patentes expandida para cobrir Britânicos, Franceses e Alemães
             wingmen_ranks = [
                 # British (RFC/RNAS/RAF)
-                "Lieutenant", "2nd Lieutenant", "Captain", "Major", "Colonel", 
-                "Flight Lieutenant", "Flight Sergeant", "Sergeant", "Corporal", 
+                "Lieutenant", "2nd Lieutenant", "Captain", "Major", "Colonel",
+                "Flight Lieutenant", "Flight Sergeant", "Sergeant", "Corporal",
                 "Private", "Air Mechanic",
                 # French. Q2 evidence also confirms source spelling variants
                 # without punctuation and with the historical "Adjutant" form.
@@ -625,10 +627,10 @@ class WoFFDossierParser:
                 "Adjudant", "Adjutant", "Sergent", "Caporal",
                 "Maréchal-des-logis", "Brigadier",
                 # German
-                "Hauptmann", "Oberleutnant", "Leutnant", "Rittmeister", 
+                "Hauptmann", "Oberleutnant", "Leutnant", "Rittmeister",
                 "Vizefeldwebel", "Feldwebel", "Unteroffizier", "Gefreiter"
             ]
-            
+
             observed_pilot_ranks, observed_observer_ranks = (
                 _observed_rank_profile(
                     self.pilot.nation_code,
@@ -771,7 +773,7 @@ class WoFFDossierParser:
                             and parts[25].casefold() not in _DOSSIER_MISSING_TOKENS
                         ):
                             w.evidenceLocation = parts[25]
-                        
+
                         # Biography is field 19 in the supported roster layout.
                         # Empty is authoritative; Null/absent is unavailable.
                         if (
@@ -780,7 +782,7 @@ class WoFFDossierParser:
                         ):
                             w.bio = source_parts[19]
                             present_fields.add("bio")
-                        
+
                         if "missions" in wingman_numeric:
                             w.missions = wingman_numeric["missions"]
                             present_fields.add("missions")
@@ -788,7 +790,7 @@ class WoFFDossierParser:
                             w.flminutes = wingman_numeric["flminutes"]
                             present_fields.add("flminutes")
                         w.present_fields = frozenset(present_fields)
-                            
+
                         self.wingmen.append(w)
                     else:
                         # A recognized occurrence cannot become absence evidence.
@@ -811,7 +813,7 @@ class WoFFDossierParser:
                         d.date = normalize_date(parts[1]) if len(parts) > 1 else ""
                         d.source_file = fname
                         self.decorations.append(d)
-            
+
             self.has_verified_structure = observed_layout
             self.validation_status = (
                 DossierValidationStatus.SUPPORTED_FULL
@@ -828,7 +830,7 @@ class WoFFDossierParser:
                 "runtime" if require_verified_layout else "diagnostic",
             )
             return True
-            
+
         return self._reject(
             DossierValidationStatus.TRUNCATED,
             fname,

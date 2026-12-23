@@ -44,7 +44,7 @@ def export_diary_to_file(conn, pilot_id: str, filepath: str):
         ORDER BY d.entry_date ASC
     """, (pilot_id,))
     entries = cursor.fetchall()
-    
+
     with open(filepath, "w", encoding="utf-8") as f:
         f.write(f"DIARY OF {pilot_name.upper()}\n")
         f.write(f"CAREER ID: {pilot_id}\n")
@@ -277,7 +277,7 @@ def open_editor(filepath: str):
         subprocess.call(["open", filepath])
     else: # Linux
         subprocess.call(["xdg-open", filepath])
-    
+
     input("\nPress ENTER when you have finished editing and saved the file...")
 
 def _has_unsaved_edits(filepath: str, exported: Optional[bytes]) -> bool:
@@ -333,7 +333,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
         print("Opening the text editor...")
         open_editor(tmp_path)
-        
+
         print("Importing the changes from the file...")
         try:
             backup_path = import_diary_from_file(conn, tmp_path, career.pilot_id)

@@ -13,21 +13,21 @@ from ..models import WoFFPilot, WoFFMission, WoFFVictory, WoFFDecoration, WoFFWi
 from .identity_support import dependent_evidence, dossier_evidence
 
 class TestDatabaseManager(unittest.TestCase):
-    
+
     # Anotações de tipo para o Pyright
     db: DatabaseManager
     tmp_db: Any
-    
+
     def setUp(self):
         self.tmp_db = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         self.tmp_db.close()
         self.db = DatabaseManager(self.tmp_db.name)
-    
+
     def tearDown(self):
         # Forçar garbage collection para libertar os locks do SQLite no Windows
         self.db = None  # type: ignore[assignment]
         gc.collect()
-        
+
         for ext in ["", "-wal", "-shm"]:
             path = self.tmp_db.name + ext
             if os.path.exists(path):
@@ -35,7 +35,7 @@ class TestDatabaseManager(unittest.TestCase):
                     os.unlink(path)
                 except PermissionError:
                     pass
-    
+
     def test_merge_new_pilot(self):
         """Insere piloto novo sem fabricar um estado autoritativo."""
         pilot = WoFFPilot(
@@ -47,10 +47,10 @@ class TestDatabaseManager(unittest.TestCase):
             pilot, [], [], [], identity=dossier_evidence(1)
         )
         self.assertTrue(ok)
-        
+
         status, rank = self.db.get_pilot_state("John Doe")
         self.assertIsNone(status)
-    
+
     def test_merge_existing_pilot_by_name(self):
         """Atualiza piloto existente pelo nome, garantindo que o COALESCE preserva dados antigos."""
         p1 = WoFFPilot(
@@ -62,7 +62,7 @@ class TestDatabaseManager(unittest.TestCase):
         self.db.merge_and_write(
             p1, [], [], [], identity=dossier_evidence(1, "initial")
         )
-        
+
         p2 = WoFFPilot(
             name="John Doe",
             squadron="No. 60 Sqn",
@@ -71,15 +71,15 @@ class TestDatabaseManager(unittest.TestCase):
         self.db.merge_and_write(
             p2, [], [], [], identity=dossier_evidence(1, "updated")
         )
-        
+
         pilot_dict, _, _ = self.db.get_mission_and_history("John Doe", "")
-        
+
         self.assertIsNotNone(pilot_dict)
-        assert pilot_dict is not None 
-        
+        assert pilot_dict is not None
+
         self.assertEqual(pilot_dict["squadron"], "No. 60 Sqn")
         self.assertEqual(pilot_dict["rank"], "2nd Lieutenant")
-    
+
     def test_merge_pilot_by_source_file_glob(self):
         """Testa fallback GLOB para resolver "Pilot 1" -> "Pilot1Dossier.txt"."""
         real = WoFFPilot(
@@ -95,17 +95,17 @@ class TestDatabaseManager(unittest.TestCase):
         self.db.merge_and_write(
             real, [], [], [], identity=dossier_evidence(1)
         )
-        
+
         generic = WoFFPilot(name="Pilot 1", squadron="No. 56 Sqn", source_file="Pilot1Log.txt")
         self.db.merge_and_write(
             generic, [], [], [], identity=dependent_evidence(1)
         )
-        
+
         pilot_dict, _, _ = self.db.get_mission_and_history("James Hartley", "")
-        
+
         self.assertIsNotNone(pilot_dict)
         assert pilot_dict is not None
-        
+
         self.assertEqual(pilot_dict["squadron"], "No. 56 Sqn")
         self.assertEqual(
             tuple(
@@ -121,10 +121,10 @@ class TestDatabaseManager(unittest.TestCase):
             ),
             (12, 845, 7, 5, 68, 420),
         )
-        
+
         ghost, _, _ = self.db.get_mission_and_history("Pilot 1", "")
         self.assertIsNone(ghost)
-    
+
     def test_mission_foreign_key_constraint(self):
         """Testa que missão com pilotId inválido é rejeitada pela DB."""
         mission = WoFFMission(pilotId="INVALID_ID", date="1917-04-06")
@@ -132,12 +132,12 @@ class TestDatabaseManager(unittest.TestCase):
             PilotIdentityRejected, match="unknown-explicit-pilot-id"
         ):
             self.db.merge_and_write(None, [mission], [], [])
-        
+
         conn = sqlite3.connect(self.tmp_db.name)
         cursor = conn.execute("SELECT COUNT(*) FROM missions WHERE pilotId = ?", ("INVALID_ID",))
         self.assertEqual(cursor.fetchone()[0], 0)
         conn.close()
-    
+
     def test_rpg_stats_update(self):
         """Testa UPSERT de stats RPG."""
         pilot = WoFFPilot(
@@ -146,26 +146,26 @@ class TestDatabaseManager(unittest.TestCase):
         self.db.merge_and_write(
             pilot, [], [], [], identity=dossier_evidence(1)
         )
-        
+
         self.db.update_pilot_rpg_stats(pilot.id, 50, 80, 30)
-        
+
         conn = sqlite3.connect(self.tmp_db.name)
         cursor = conn.execute("SELECT fatigue, morale, stress FROM pilot_rpg_stats WHERE pilotId = ?", (pilot.id,))
         row = cursor.fetchone()
         conn.close()
-        
+
         self.assertIsNotNone(row)
         self.assertEqual(row[0], 50)
         self.assertEqual(row[1], 80)
         self.assertEqual(row[2], 30)
-        
+
         self.db.update_pilot_rpg_stats(pilot.id, 90, 20, 10)
-        
+
         conn = sqlite3.connect(self.tmp_db.name)
         cursor = conn.execute("SELECT fatigue, morale, stress FROM pilot_rpg_stats WHERE pilotId = ?", (pilot.id,))
         row = cursor.fetchone()
         conn.close()
-        
+
         self.assertEqual(row[0], 90)
 
     def test_mission_deduplication(self):
@@ -176,19 +176,19 @@ class TestDatabaseManager(unittest.TestCase):
         self.db.merge_and_write(
             pilot, [], [], [], identity=dossier_evidence(1)
         )
-        
+
         m1 = WoFFMission(pilotId=pilot.id, date="1917-04-06", time="10:30", missionType="OP", aircraft="SE.5a")
         m2 = WoFFMission(pilotId=pilot.id, date="1917-04-06", time="10:30", missionType="OP", aircraft="SE.5a") # Duplicada
         m3 = WoFFMission(pilotId=pilot.id, date="1917-04-09", time="14:00", missionType="Art.Obs.", aircraft="SE.5a") # Única
-        
+
         ok = self.db.merge_and_write(None, [m1, m2, m3], [], [])
         self.assertTrue(ok)
-        
+
         conn = sqlite3.connect(self.tmp_db.name)
         cursor = conn.execute("SELECT COUNT(*) FROM missions WHERE pilotId = ?", (pilot.id,))
         count = cursor.fetchone()[0]
         conn.close()
-        
+
         self.assertEqual(count, 2)
 
     def test_merge_and_write_persists_all_entities(self):

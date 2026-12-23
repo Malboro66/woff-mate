@@ -55,9 +55,9 @@ print("\n" + "═" * 60)
 print("3. CONSISTENCY: Orphan missions (pilotId missing from pilots)")
 print("─" * 60)
 c.execute("""
-    SELECT m.id, m.pilotId, m.date 
-    FROM missions m 
-    LEFT JOIN pilots p ON m.pilotId = p.id 
+    SELECT m.id, m.pilotId, m.date
+    FROM missions m
+    LEFT JOIN pilots p ON m.pilotId = p.id
     WHERE p.id IS NULL
 """)
 orphans = c.fetchall()

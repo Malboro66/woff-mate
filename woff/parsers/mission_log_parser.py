@@ -171,7 +171,7 @@ class WoFFMissionLogParser:
         if params is None:
             log.warning("  <Params> tag not found in the log XML. Parsing stopped.")
             return False
-            
+
         date_str = params.get("Date", "")  # Formato confirmado: 9/20/1915
         time_str = params.get("Time", "")
         canonical_date = normalize_date(date_str, numeric_order="month-first")
@@ -194,7 +194,7 @@ class WoFFMissionLogParser:
             time=canonical_time,
             source_file=os.path.basename(source_name),
         )
-        
+
         self.mission.weather = params.get("Weather", "Unknown").replace("OFFDynamicMissionWeather.xml", "Dynamic")
 
         overview = root.find("Overview")
@@ -217,11 +217,11 @@ class WoFFMissionLogParser:
                     formation.get("Country", "")
                 )
                 self.pilot.squadron = formation.get("SquadName", "")
-                
+
                 if self.mission:
                     self.mission.sector = self.pilot.squadron
                     self.mission.aircraft = player_unit.get("Type", "")
-                    
+
                 # Extrai membros do esquadrão (AI)
                 for u in formation.findall("Unit"):
                     ac_type = u.get("Type", "")
@@ -232,7 +232,7 @@ class WoFFMissionLogParser:
                         self.squad_members.append(f"{role}: {fname} {lname} ({ac_type})")
                     else:
                         self.squad_members.append(f"{role}: [Player] ({ac_type})")
-                    
+
                 # Extrai Plano de Voo (Waypoints) com Coordenadas Decimais
                 route = formation.find("Route")
                 if route is not None:
@@ -241,11 +241,11 @@ class WoFFMissionLogParser:
                         alt = wp.get("Alt", "0")
                         lat_raw = wp.get("Lat", "")
                         lon_raw = wp.get("Lon", "")
-                        
+
                         # Converte as coordenadas para decimal
                         lat_dec = normalize_coordinates(lat_raw)
                         lon_dec = normalize_coordinates(lon_raw)
-                        
+
                         # Guarda como dicionário para a Fase 3 (Mapas)
                         self.flight_plan.append({
                             "type": wp_type,
@@ -258,7 +258,7 @@ class WoFFMissionLogParser:
                 break # Já processámos a formação do jogador, podemos sair do ciclo
 
         # 4. Extrair Debriefing do texto pós-XML
-        
+
         if "forced landing on friendly field" in text_after_xml.lower():
             self.debriefing = "Forced landing on friendly field"
             if self.mission:

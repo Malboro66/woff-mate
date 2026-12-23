@@ -5,8 +5,8 @@ Gestor de Base de Dados (database.py)
 Responsável por armazenar e gerir os dados extraídos dos ficheiros
 do WoFF BHaH II usando SQLite.
 
-Inclui tabelas para dados do jogo (Pilotos, Missões, etc.), 
-tabelas para a camada de RPG (Estados, Diário) e tabelas para 
+Inclui tabelas para dados do jogo (Pilotos, Missões, etc.),
+tabelas para a camada de RPG (Estados, Diário) e tabelas para
 o Sistema 3P (Personalidades e Memória de Wingmen).
 ══════════════════════════════════════════════════════════════════
 """

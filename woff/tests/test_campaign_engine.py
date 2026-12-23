@@ -17,19 +17,19 @@ class TestCampaignEngine(unittest.TestCase):
     db: DatabaseManager
     engine: CampaignEngine
     tmp_db: Any
-    
+
     def setUp(self):
         self.tmp_db = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         self.tmp_db.close()
         self.db = DatabaseManager(self.tmp_db.name)
         self.engine = CampaignEngine(self.db)
-    
+
     def tearDown(self):
         # FIX: Ignorar o erro de tipo ao atribuir None, pois é intencional para o GC
         self.engine = None  # type: ignore[assignment]
         self.db = None      # type: ignore[assignment]
         gc.collect()
-        
+
         for ext in ["", "-wal", "-shm"]:
             path = self.tmp_db.name + ext
             if os.path.exists(path):
@@ -37,7 +37,7 @@ class TestCampaignEngine(unittest.TestCase):
                     os.unlink(path)
                 except PermissionError:
                     pass
-    
+
     def test_process_mission_end_race_condition_mocked(self):
         """
         Testa a Race Condition de forma determinística.
@@ -48,20 +48,20 @@ class TestCampaignEngine(unittest.TestCase):
         self.db.merge_and_write(
             pilot, [], [], [], identity=dossier_evidence(1)
         )
-        
+
         with patch.object(self.db, 'get_mission_and_history', return_value=(None, None, [])):
             result = self.engine.process_mission_end(pilot.id, "M_RACE")
-        
+
         self.assertIsNone(result)
-        
+
         conn = sqlite3.connect(self.tmp_db.name)
         cursor = conn.execute("SELECT COUNT(*) FROM diary_entries")
         self.assertEqual(cursor.fetchone()[0], 0)
-        
+
         cursor = conn.execute("SELECT COUNT(*) FROM pilot_rpg_stats")
         self.assertEqual(cursor.fetchone()[0], 0)
         conn.close()
-    
+
     def test_process_mission_end_success(self):
         """Testa processamento completo de missão (RPG Stats e Diário)."""
         pilot = WoFFPilot(
@@ -71,19 +71,19 @@ class TestCampaignEngine(unittest.TestCase):
         self.db.merge_and_write(
             pilot, [mission], [], [], identity=dossier_evidence(1)
         )
-        
+
         self.engine.process_mission_end(pilot.id, "M001")
-        
+
         conn = sqlite3.connect(self.tmp_db.name)
-        
+
         cursor = conn.execute("SELECT * FROM pilot_rpg_stats WHERE pilotId = ?", (pilot.id,))
         self.assertIsNotNone(cursor.fetchone())
-        
+
         cursor = conn.execute("SELECT * FROM diary_entries WHERE missionId = ?", ("M001",))
         diary_row = cursor.fetchone()
         self.assertIsNotNone(diary_row)
-        self.assertIn("1917-04-06", diary_row[4]) 
-        
+        self.assertIn("1917-04-06", diary_row[4])
+
         conn.close()
 
     def _mission_fixture(self, suffix):
@@ -202,7 +202,7 @@ class TestCampaignEngine(unittest.TestCase):
         self.assertEqual(self.db._get_conn().execute(
             "SELECT narrative FROM diary_entries WHERE missionId = ?", (mission.id,)
         ).fetchall(), [("Existing narrative",)])
-    
+
     def test_process_life_events_promotion(self):
         """Testa deteção de promoção e geração de entrada de diário."""
         pilot = WoFFPilot(
@@ -214,21 +214,21 @@ class TestCampaignEngine(unittest.TestCase):
         self.db.merge_and_write(
             pilot, [], [], [], identity=dossier_evidence(1)
         )
-        
+
         self.engine.process_life_events(
             pilot.id, "Active", "Captain", "Active", "Lieutenant",
             event_date="1917-06-01",
         )
-        
+
         conn = sqlite3.connect(self.tmp_db.name)
         cursor = conn.execute("SELECT narrative FROM diary_entries WHERE pilotId = ?", (pilot.id,))
         row = cursor.fetchone()
-        
+
         self.assertIsNotNone(row)
         narrative = row[0].lower()
         self.assertIn("promoted", narrative)
         self.assertIn("captain", narrative)
-        
+
         conn.close()
 
     def test_life_event_without_a_game_date_is_not_persisted(self):

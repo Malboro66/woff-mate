@@ -3,7 +3,9 @@
 Parser de Dados do Piloto (parsers/pilot_data_parser.py)
 ══════════════════════════════════════════════════════════════════
 """
-import os, re, logging
+import logging
+import os
+import re
 from typing import List, Optional
 from ..models import (
     WoFFMission,
@@ -198,18 +200,23 @@ class WoFFPilotDataParser:
         """Parse verified bytes without reopening their source path."""
         self._reset_parse_status()
         fname = os.path.basename(source_name).lower()
-        if "dossier" in fname: return False
+        if "dossier" in fname:
+            return False
 
         pilot_match = re.match(r"(pilot\d+)", fname, re.I)
-        if not pilot_match: return False
-        
+        if not pilot_match:
+            return False
+
         pilot_name = pilot_match.group(1).replace("pilot", "Pilot ")
-        
+
         content = data.decode("cp1252", errors="replace") if isinstance(data, bytes) else data
         lines = content.splitlines(keepends=True)
-        if "squads" in fname: return self._parse_squads(lines, source_name, pilot_name)
-        elif "log" in fname: return self._parse_log(lines, source_name, pilot_name)
-        elif "claims" in fname: return self._parse_claims(lines, source_name, pilot_name)
+        if "squads" in fname:
+            return self._parse_squads(lines, source_name, pilot_name)
+        elif "log" in fname:
+            return self._parse_log(lines, source_name, pilot_name)
+        elif "claims" in fname:
+            return self._parse_claims(lines, source_name, pilot_name)
         return False
 
     def _parse_squads(self, lines: List[str], path: str, pilot_name: str) -> bool:
@@ -262,7 +269,8 @@ class WoFFPilotDataParser:
                 self.pilot = latest_pilot
             return latest_pilot is not None
         except Exception as e:
-            log.error(f"  Could not read {path}: {e}"); return False
+            log.error(f"  Could not read {path}: {e}")
+            return False
 
     def _parse_log(self, lines: List[str], path: str, pilot_name: str) -> bool:
         log.info(f"[TXT] Parsing mission log: {os.path.basename(path)}")
@@ -321,7 +329,7 @@ class WoFFPilotDataParser:
                     )
 
             self._log_count_mismatch(path, "PilotLog")
-            
+
             # FIX: Criar placeholder pilot se não existir para que o handler e DB o possam usar
             if not self.pilot:
                 self.pilot = WoFFPilot(name=pilot_name, source_file=os.path.basename(path))
@@ -334,7 +342,8 @@ class WoFFPilotDataParser:
             )
             return bool(self.missions)
         except Exception as e:
-            log.error(f"  Could not read {path}: {e}"); return False
+            log.error(f"  Could not read {path}: {e}")
+            return False
 
     def _parse_claims(self, lines: List[str], path: str, pilot_name: str) -> bool:
         log.info(f"[TXT] Parsing victories (claims): {os.path.basename(path)}")
@@ -409,7 +418,8 @@ class WoFFPilotDataParser:
                             os.path.basename(path),
                             line_number,
                         )
-                    if len(parts) > 20: v.witnesses = f"{parts[18]} - {parts[19]} {parts[20]}".strip()
+                    if len(parts) > 20:
+                        v.witnesses = f"{parts[18]} - {parts[19]} {parts[20]}".strip()
                     self.victories.append(v)
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1
@@ -435,4 +445,5 @@ class WoFFPilotDataParser:
             )
             return bool(self.victories)
         except Exception as e:
-            log.error(f"  Could not read {path}: {e}"); return False
+            log.error(f"  Could not read {path}: {e}")
+            return False

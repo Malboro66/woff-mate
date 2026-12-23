@@ -126,7 +126,7 @@ class TestWoFFXMLParser(unittest.TestCase):
         self.tmp_file = tempfile.NamedTemporaryFile(
             mode="w", suffix=".xml", delete=False, encoding="utf-8"
         )
-        
+
     def tearDown(self):
         # Fecha e apaga o ficheiro temporário após cada teste
         self.tmp_file.close()
@@ -154,11 +154,11 @@ class TestWoFFXMLParser(unittest.TestCase):
         """Testa se os dados do piloto são normalizados corretamente."""
         self._write_and_parse(MOCK_XML_VALID)
         p = self.parser.pilot
-        
+
         # FIX: Type narrowing para o Pyright compreender que não é None
         self.assertIsNotNone(p)
         assert p is not None
-        
+
         self.assertIsInstance(p, WoFFPilot)
         self.assertEqual(p.name, "James Percival Hartley")
         self.assertEqual(p.nation_code, "GB")
@@ -183,7 +183,7 @@ class TestWoFFXMLParser(unittest.TestCase):
         self._write_and_parse(MOCK_XML_VALID)
         # Testamos a primeira missão do Mock
         m = self.parser.missions[0]
-        
+
         self.assertIsInstance(m, WoFFMission)
         self.assertEqual(m.date, "1917-04-06")
         self.assertEqual(m.time, "10:30")
@@ -390,7 +390,7 @@ class TestWoFFXMLParser(unittest.TestCase):
         self._write_and_parse(MOCK_XML_VALID)
         # Testamos a primeira vitória do Mock
         v = self.parser.victories[0]
-        
+
         self.assertIsInstance(v, WoFFVictory)
         self.assertEqual(v.date, "1917-04-06")
         self.assertEqual(v.time, "10:35")
@@ -420,7 +420,7 @@ class TestWoFFXMLParser(unittest.TestCase):
         """Testa se a data da condecoração é normalizada para ISO 8601."""
         self._write_and_parse(MOCK_XML_VALID)
         d = self.parser.decorations[0]
-        
+
         self.assertIsInstance(d, WoFFDecoration)
         self.assertEqual(d.name, "Military Cross (MC)")
         self.assertEqual(d.date, "1917-04-15") # Normalizado de "April 15, 1917"
@@ -430,22 +430,22 @@ class TestWoFFXMLParser(unittest.TestCase):
     def test_status_kia_normalization(self):
         """Testa se 'Killed in Action' vira 'KIA'."""
         self._write_and_parse(MOCK_XML_KIA)
-        
+
         # FIX: Type narrowing para o Pyright compreender que não é None
         self.assertIsNotNone(self.parser.pilot)
         assert self.parser.pilot is not None
-        
+
         self.assertEqual(self.parser.pilot.status, "KIA")
         self.assertEqual(self.parser.pilot.nation_code, "US")
 
     def test_status_severe_wound_normalization(self):
         """Testa se 'In Hospital' + 'Serious' vira 'Seriously Wounded'."""
         self._write_and_parse(MOCK_XML_WOUNDED)
-        
+
         # FIX: Type narrowing para o Pyright compreender que não é None
         self.assertIsNotNone(self.parser.pilot)
         assert self.parser.pilot is not None
-        
+
         self.assertEqual(self.parser.pilot.status, "Seriously Wounded")
         self.assertEqual(self.parser.pilot.service_code, "RNAS")
 
@@ -464,23 +464,23 @@ class TestWoFFXMLParser(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIsNone(self.parser.pilot)
         self.assertEqual(len(self.parser.missions), 0)
-        
+
     def test_parse_multiple_missions_victories(self):
         """Testa extração de múltiplas missões e vitórias (incluindo duplicadas no XML)."""
         ok = self._write_and_parse(MOCK_XML_VALID)
         self.assertTrue(ok)
-        
+
         # O Parser deve extrair TODOS os elementos do XML (3 missões, 2 vitórias)
         # A deduplicação será responsabilidade do DatabaseManager
         self.assertEqual(len(self.parser.missions), 3)
         self.assertEqual(len(self.parser.victories), 2)
         self.assertEqual(len(self.parser.decorations), 1)
-        
+
         # Verifica se a segunda missão foi lida corretamente (a duplicada)
         m2 = self.parser.missions[1]
         self.assertEqual(m2.date, "1917-04-06")
         self.assertEqual(m2.time, "10:30") # Hora extraída
-        
+
         # Verifica a terceira missão (única)
         m3 = self.parser.missions[2]
         self.assertEqual(m3.date, "1917-04-09")
