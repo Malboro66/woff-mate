@@ -143,8 +143,8 @@ class StatPanel(QFrame):
         if columns == self.columns:
             return
         for index in range(max(columns, self.columns)):
-            # In a row of six, the flight time needs more room than a count to stay on one line.
-            wide = 3 if columns > 4 and index == 1 else 2
+            # In a single row, the flight time needs more room than a count to stay on one line.
+            wide = 3 if columns >= 4 and index == 1 else 2
             self._grid.setColumnStretch(index, wide if index < columns else 0)
         self.columns = columns
         for index, cell in enumerate(self._cells):
