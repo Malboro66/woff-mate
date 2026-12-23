@@ -518,7 +518,7 @@ evals:
   EVAL-PERSIST-RETRY-003:
     work_items: [issue-95]
     status: implemented
-    evidence: A partially committed generation completes before a pending correction of the same mission identity, and the correction atomically aligns the core mission, diary narrative, and RPG state.
+    evidence: A retained transient generation completes before a pending correction of the same mission identity, and the correction atomically aligns the core mission, diary narrative, and RPG state.
     enforced_by: [woff/tests/test_persistence_retry.py]
   EVAL-PERSIST-RETRY-004:
     work_items: [issue-95]
@@ -903,8 +903,9 @@ evals:
       - woff/tests/test_ui_v2_evidence.py
   EVAL-DERIVED-RECOVERY-001:
     work_items: [issue-146]
-    status: planned
-    evidence: A permanent derived-state failure or process exit after mission persistence has an explicit atomic or durable reconciliation path that converges idempotently without duplicate mission, diary, or RPG effects.
+    status: implemented
+    evidence: Newly stored missions commit atomically with their diary entries and the latest mission's RPG state, so a permanent derived-state failure or process exit leaves no partial import and the next import of the source converges without duplicate mission, diary, or RPG effects.
+    enforced_by: [woff/tests/test_issue146_mission_diary_atomicity.py]
   EVAL-SNAPSHOT-BOUNDS-001:
     work_items: [issue-147]
     status: planned

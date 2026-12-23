@@ -849,6 +849,7 @@ def test_merge_rejection_retries_same_generation_then_acknowledges_once(monkeypa
 
     database.merge_and_write.side_effect = merge
     database.get_mission_id_by_natural_key.return_value = "m1"
+    database.mission_has_diary.return_value = False
     engine = cast(Any, MagicMock())
     engine.process_mission_end.return_value = True
     monkeypatch.setattr("woff.handler.WoFFPilotDataParser", Parser)
@@ -897,6 +898,7 @@ def test_explicit_derived_failure_does_not_acknowledge_generation(monkeypatch):
     database.get_slot_epoch.return_value = 0
     database.merge_and_write.return_value = "pilot-id"
     database.get_mission_id_by_natural_key.return_value = "m1"
+    database.mission_has_diary.return_value = False
     engine = cast(Any, MagicMock())
     engine.process_mission_end.return_value = False
     processor = FileProcessor(database, engine)
@@ -1191,23 +1193,27 @@ def test_mission_retry_uses_persisted_natural_identity_and_acknowledges_once(
     try:
         first = processor.process(path, "created")
         assert first.status is ProcessingStatus.PERMANENT_REJECTION
+        # The rejected derivation rolled back its mission as well.
+        assert database._get_conn().execute(
+            "SELECT COUNT(*) FROM missions"
+        ).fetchone() == (0,)
         recovered = processor.process(path, "modified")
         assert recovered.status is ProcessingStatus.SUCCESS
         assert recovered.generation == generation
         persisted = database._get_conn().execute(
             "SELECT id FROM missions"
         ).fetchall()
-        assert persisted == [("provisional-1",)]
+        assert persisted == [("provisional-2",)]
         assert parsed_ids == ["provisional-1", "provisional-2"]
         assert engine.calls == [
-            (pilot.id, "provisional-1"), (pilot.id, "provisional-1")
+            (pilot.id, "provisional-1"), (pilot.id, "provisional-2")
         ]
         assert database._get_conn().execute(
             "SELECT COUNT(*) FROM pilot_rpg_stats"
         ).fetchone() == (1,)
         assert database._get_conn().execute(
             "SELECT COUNT(*), MIN(missionId) FROM diary_entries"
-        ).fetchone() == (1, "provisional-1")
+        ).fetchone() == (1, "provisional-2")
 
         unchanged = processor.process(
             path, "modified", previous_generation=generation

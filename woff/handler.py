@@ -526,8 +526,8 @@ class FileProcessor:
                 rejection = self._process_xml(path, snapshot)
             elif ext in SUPPORTED_WATCHED_EXTENSIONS:
                 # The pilot-family commit fence lives inside the actual
-                # SQLite write transactions. Do not extend it across the
-                # separate, post-commit mission-derivation replay contract.
+                # SQLite write transactions, which include every
+                # mission-derived diary and RPG write.
                 if self._source_commit_guard is not None:
                     rejection = self._process_text(
                         path, filename, snapshot,
@@ -672,8 +672,14 @@ class FileProcessor:
         source_snapshot: Optional[StableFileSnapshot] = None,
         verify_generation: bool = True,
     ) -> Optional[str]:
+        """Commit one source's missions together with their derived state.
+
+        Every newly stored mission gets its diary entry, and the latest one
+        also refreshes the RPG state, inside the mission transaction. Any
+        failure rolls back the whole source, so a mission can never remain
+        without its diary; the unacknowledged source file is the retry input.
+        """
         latest_mission = get_latest_mission(parser)
-        mission_id = None
         try:
             with self.db_manager.transaction(
                 commit_fence=self._transaction_commit_fence(
@@ -699,9 +705,11 @@ class FileProcessor:
                 if isinstance(merge_result, MergeWriteOutcome):
                     pilot_id = merge_result.pilot_id
                     updated_mission_ids = merge_result.updated_mission_ids
+                    inserted_mission_ids = merge_result.inserted_mission_ids
                 else:
                     pilot_id = merge_result
                     updated_mission_ids = frozenset()
+                    inserted_mission_ids = frozenset()
 
                 if latest_mission is not None:
                     mission_id = self.db_manager.get_mission_id_by_natural_key(
@@ -709,35 +717,52 @@ class FileProcessor:
                     )
                     if not mission_id:
                         raise _MissionDerivedWriteRejected
-                    if mission_id in updated_mission_ids:
-                        derived_result = self.campaign_engine.process_mission_end(
-                            pilot_id,
-                            mission_id,
-                            replace_existing_diary=True,
-                        )
-                        if derived_result is not True:
-                            raise _MissionDerivedWriteRejected
-                        if guard is not None and source_snapshot is not None:
-                            guard(
-                                source_snapshot.path, source_snapshot,
-                                verify_generation=verify_generation,
-                            )
-                        return pilot_id
+                    self._write_mission_derived_state(
+                        pilot_id,
+                        mission_id,
+                        inserted_mission_ids,
+                        refreshed=mission_id in updated_mission_ids,
+                    )
                 if guard is not None and source_snapshot is not None:
                     guard(
                         source_snapshot.path, source_snapshot,
                         verify_generation=verify_generation,
                     )
         except _MissionDerivedWriteRejected:
-            return None
-
-        if mission_id is not None:
-            derived_result = self.campaign_engine.process_mission_end(
-                pilot_id, mission_id
+            log.error(
+                "Mission import rolled back: category=%s",
+                ProcessingReason.PERSISTENCE_REJECTED.value,
             )
-            if derived_result is not True:
-                return None
+            return None
         return pilot_id
+
+    def _write_mission_derived_state(
+        self,
+        pilot_id: str,
+        latest_mission_id: str,
+        inserted_mission_ids: frozenset[str],
+        *,
+        refreshed: bool,
+    ) -> None:
+        """Derive diary and RPG state inside the caller's mission transaction."""
+        earlier = inserted_mission_ids - {latest_mission_id}
+        if earlier and self.campaign_engine.record_mission_diaries(
+            pilot_id, earlier
+        ) is not True:
+            raise _MissionDerivedWriteRejected
+        if refreshed:
+            derived_result = self.campaign_engine.process_mission_end(
+                pilot_id, latest_mission_id, replace_existing_diary=True
+            )
+        elif self.db_manager.mission_has_diary(pilot_id, latest_mission_id):
+            # An unchanged replay is already complete, not a rejected write.
+            return
+        else:
+            derived_result = self.campaign_engine.process_mission_end(
+                pilot_id, latest_mission_id
+            )
+        if derived_result is not True:
+            raise _MissionDerivedWriteRejected
 
     def _dependent_identity(
         self, path: str, source_name: str, slot_epoch: Optional[int] = None

@@ -251,6 +251,19 @@ the existing value until a higher-authority or same-source correction arrives.
 of currently associated victory rows; neither record is deleted or rewritten.
 Report only the category and counters, never the claim text or database.
 
+### Mission and diary commit boundary
+
+New missions, their diary entries, and the pilot's RPG state commit in one
+transaction. If any of them fails permanently, or WoFF Mate stops before the
+commit, nothing from that source generation is stored. The next change to the
+file, or the next start, imports it again without duplicates. While a diary
+entry keeps failing, newer missions in the same file also stay out, and the log
+reports `Mission import rolled back`, `Persistence rejected`, or
+`Erro no pipeline de processamento` for that attempt.
+
+Missions stored without a diary by earlier versions are not filled in, except
+that the latest mission in the file still receives a missing diary entry.
+
 ### Future schema
 
 A **future schema** error means the database was created by a newer, incompatible application version. WoFF Mate rejects it before migration or backup. Do not edit its version or attempt a downgrade. Install a compatible newer application and keep the database unchanged.

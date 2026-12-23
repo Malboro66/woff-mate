@@ -313,7 +313,7 @@ def test_r1_follow_ups_are_registered_without_implicit_cycle_membership() -> Non
             {"issue-34", "issue-39", "issue-95"},
             {"EVAL-DERIVED-RECOVERY-001"},
             "backlog",
-            "planned",
+            "implemented",
         ),
         "issue-147": (
             {"issue-27", "issue-42"},
