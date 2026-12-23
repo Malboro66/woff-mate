@@ -14,7 +14,7 @@ from ..source_preview_contracts import (
     DiagnosticPreview, MissionLogPreview, PilotSquadsPreview, PreviewFailure,
     PreviewField, PreviewRequest, PreviewSnapshot, SourceSelection,
 )
-from ..ui_contracts import RequestId, ScreenState
+from ..ui_contracts import RequestId
 
 _STYLE = """
 QMainWindow, QWidget { background: #18231F; color: #F4EFE2; font-family: 'Segoe UI'; font-size: 14px; }

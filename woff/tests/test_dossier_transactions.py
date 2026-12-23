@@ -14,7 +14,7 @@ from ..identity import PilotIdentityEvidence, PilotIdentityKind
 from ..ingestion.outcome import ProcessingReason, ProcessingStatus
 from ..parsers.dossier_parser import WoFFDossierParser
 from .test_dossier_parser import _dossier_fixture, _encode_dossier
-from .dossier_support import complete_roster_domain, CompleteRosterDomainHarness
+from .dossier_support import CompleteRosterDomainHarness
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 
@@ -71,20 +71,6 @@ def _dossier_bytes(
         lines[index] = decoration
     lines.extend(wingmen)
     return _encode_dossier(lines, "Pilot1Dossier.txt")
-
-
-@pytest.fixture
-def dossier_runtime(tmp_path):
-    database = DatabaseManager(str(tmp_path / "dossier.sqlite"))
-    processor = FileProcessor(
-        database,
-        CampaignEngine(database),
-        stability_timeout=0.1,
-        stability_interval=0.001,
-    )
-    dossier_path = tmp_path / "Pilot1Dossier.txt"
-    yield database, processor, dossier_path
-    database.close()
 
 
 def _process(processor: FileProcessor, path, data: bytes, event_type: str):

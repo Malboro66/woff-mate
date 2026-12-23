@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar o primeiro lote da issue 30 (regras do Ruff) no commit `6fd98ef`
+- Resultado: entregue; "pronto para PR"
+- Causa, se não foi entregue: não se aplica
+- Evidência: árvores sintáticas comparadas, 3449 testes coletados antes e depois, trava de dependências gerada de novo com o mesmo resultado
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: três P3 de documentação e política (exceções antigas sem motivo, critério ausente no Q1, regra rígida demais). Os três foram corrigidos na mesma branch
+- Aguardando: CI

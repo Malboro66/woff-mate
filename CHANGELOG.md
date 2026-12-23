@@ -20,7 +20,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - Squadron data is stored in half the space. The database moves to schema 3.6 on first start, after a backup, and older versions of the application no longer open it (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).
 - New diary entries are written in English. Entries already stored are not changed.
-- The first import of a career now writes the pilot's arrival in the diary, dated with the career start. Careers already stored are not changed (#76).
+- The first import of a career now writes the pilot's arrival in the diary, dated with the enlistment. Careers already stored are not changed (#76).
 - The journal editor keeps the edited text file, and shows its path, when the import is not completed.
 - Every newly imported mission now gets a diary entry, saved together with the mission. Missions already stored without one are not changed (#146).
 - Command-line output, the journal editor, the extraction report and log messages are in English. Diary text files and discovery logs created by earlier versions are still accepted.
@@ -31,6 +31,9 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 - A watched file above 32 MiB is refused before its content is read, so an unexpected file can no longer use up the memory (#147).
 - A `mission.log` that begins with engine log lines is read again, also in the source preview (#237).
+- Flight minutes are the sum of the imported mission durations, or `Unknown` while a flight is missing. The value shown before was the seconds of the campaign clock.
+- The arrival entry of a newly imported career is dated with the enlistment instead of the current campaign date. Entries already stored are not changed.
+- A claim the game rejected is stored as not confirmed instead of undecided. Claims already stored are corrected when the Claims file is read again.
 - Squadron files are cataloged from the simulator's `Squadrons` folder. Only a `Scratchpad` folder was looked for before. Files that did not change since the last start are not read again.
 - Combat stress can no longer become negative, and a rank read for the first time is no longer narrated as a promotion (#76).
 - A database error while live imports are being recovered no longer stops the monitoring or passes as a finished recovery; it is retried (#142).

@@ -54,7 +54,8 @@ def parse_confirmation(
 
     A Claims record combines the victory description and confirmation marker
     in one field.  The supported text layout places ``Confirmed`` or
-    ``Unconfirmed`` at the end of that field.  Other non-empty structured
+    ``Unconfirmed`` at the end of that field, or ``Status : Rejected`` for a
+    claim the game turned down.  Other non-empty structured
     values are unknown; ordinary Claims descriptions without a marker are
     missing confirmation evidence.
     """
@@ -67,7 +68,7 @@ def parse_confirmation(
         if re.search(r"(?:^|\s)not\s+confirmed\Z", normalized):
             return ConfirmationState.UNKNOWN
         negative = re.search(
-            r"(?:^|\s)(?:unconfirmed|\(unconfirmed\))\Z",
+            r"(?:^|\s)(?:unconfirmed|\(unconfirmed\)|status\s*:\s*rejected)\Z",
             normalized,
         )
         if negative is not None:

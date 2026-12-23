@@ -1,7 +1,6 @@
 import unittest
 import tempfile
 import os
-import xml.etree.ElementTree as ET
 
 # O pytest (com a ajuda do conftest.py na pasta woff/) resolve os imports automaticamente.
 from ..parsers.xml_parser import WoFFXMLParser

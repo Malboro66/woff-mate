@@ -116,8 +116,8 @@ the separate claims parser are outside the historical PilotLog format change.
 
 The separate PilotClaims parser treats confirmation as independent source
 evidence. A verified trailing `Confirmed` marker is authoritative positive and
-a trailing `Unconfirmed` marker is authoritative negative. A victory
-description without either marker has missing confirmation; confirmation-like
+a trailing `Unconfirmed` marker, or a trailing `Status : Rejected`, is
+authoritative negative. A victory description without any of these markers has missing confirmation; confirmation-like
 text in any other form is unknown. Missing and unknown values remain
 non-authoritative and are never promoted through substring matching.
 

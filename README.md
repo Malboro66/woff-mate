@@ -191,7 +191,7 @@ a supported career identity.
 
 ## Compatibility
 
-The project targets Windows 10/11 and Python `>=3.10,<3.15`. CI currently exercises Python 3.10 and 3.14 on Linux, performs type checking with Pyright, and runs a Windows smoke/build path with Python 3.10.
+The project targets Windows 10/11 and Python `>=3.10,<3.15`. CI currently exercises Python 3.10 and 3.14 on Linux, performs lint with Ruff, type checking with Pyright, and runs a Windows smoke/build path with Python 3.10.
 
 WOFF BH&H II format support is limited to behavior confirmed by sanitized samples and regression tests. The exact WOFF build represented by the current sanitized samples has not yet been confirmed. See [compatibility and safe reporting](docs/compatibility.md) for the current support boundaries.
 
@@ -261,6 +261,7 @@ pip install --require-hashes -r requirements/dev.txt
 pip install --no-build-isolation --no-deps -e .
 python scripts/validate_project_graph.py
 python -m pytest -q
+ruff check .
 pyright
 ```
 

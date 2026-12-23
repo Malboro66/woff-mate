@@ -11,7 +11,6 @@ import pytest
 from ..ingestion.outcome import ProcessingStatus
 from ..parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 from .test_dossier_parser import _encode_dossier
-from .test_dossier_transactions import dossier_runtime  # noqa: F401
 from .test_issue96_observed_partial_roster import _member, _physical_lines
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
@@ -88,7 +87,7 @@ def test_any_other_blank_like_record_is_rejected(
     assert parser.wingmen == []
 
 
-def test_runtime_imports_career_without_inventing_members(dossier_runtime) -> None:  # noqa: F811
+def test_runtime_imports_career_without_inventing_members(dossier_runtime) -> None:
     db, processor, path = dossier_runtime
     path.write_bytes(_scout_dossier())
     for _ in range(2):

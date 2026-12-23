@@ -5,7 +5,6 @@ Completeness is stipulated by the test domain, never by v1.38 Dossier details.
 
 from __future__ import annotations
 
-from .dossier_support import complete_roster_domain
 
 import sqlite3
 

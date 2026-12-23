@@ -7,7 +7,9 @@ import tempfile
 
 from ..database import DatabaseManager
 from ..campaign_engine import CampaignEngine
+from ..handler import FileProcessor
 from ..models import WoFFPilot, WoFFMission
+from .dossier_support import CompleteRosterDomainHarness
 
 @pytest.fixture
 def db_manager():
@@ -56,3 +58,27 @@ def test_mission(test_pilot):
         time="10:30", 
         missionType="OP"
     )
+
+
+@pytest.fixture
+def complete_roster_domain(tmp_path):
+    db = DatabaseManager(str(tmp_path / "complete-domain.sqlite"))
+    harness = CompleteRosterDomainHarness(
+        db, CampaignEngine(db), stability_timeout=0.1, stability_interval=0.001,
+    )
+    yield db, harness, tmp_path / "Pilot1Dossier.txt"
+    db.close()
+
+
+@pytest.fixture
+def dossier_runtime(tmp_path):
+    database = DatabaseManager(str(tmp_path / "dossier.sqlite"))
+    processor = FileProcessor(
+        database,
+        CampaignEngine(database),
+        stability_timeout=0.1,
+        stability_interval=0.001,
+    )
+    dossier_path = tmp_path / "Pilot1Dossier.txt"
+    yield database, processor, dossier_path
+    database.close()

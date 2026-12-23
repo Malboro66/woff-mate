@@ -12,7 +12,7 @@ from ..campaign_namespace import campaign_namespace_for_root
 from ..ingestion.outcome import ProcessingReason, ProcessingStatus
 from ..parsers.dossier_parser import WoFFDossierParser
 from .test_dossier_parser import _dossier_fixture, _encode_dossier
-from .test_dossier_transactions import _dossier_bytes, dossier_runtime
+from .test_dossier_transactions import _dossier_bytes
 from .test_issue96_codex_exception_regressions import _observed
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")

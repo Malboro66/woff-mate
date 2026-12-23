@@ -1244,7 +1244,7 @@ def test_dossier_life_event_receives_original_optional_prior_state(
     database = DatabaseManager(str(tmp_path / f"prior-{seed_existing}.db"))
     pilot = WoFFPilot(
         id="pilot-1", name="State Pilot", rank="Captain", status="Active",
-        startDate="1917-04-30",
+        startDate="1917-04-30", enlisted="1917-04-30",
         source_file="Pilot1Dossier.txt",
     )
     if seed_existing:

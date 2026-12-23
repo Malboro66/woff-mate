@@ -11,7 +11,6 @@ import pytest
 from ..parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 from ..campaign_namespace import campaign_namespace_for_root
 from .test_dossier_parser import _encode_dossier
-from .test_dossier_transactions import dossier_runtime
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 
