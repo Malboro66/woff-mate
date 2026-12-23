@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar a issue 46 no commit `7c8e04d`, contra os critérios da issue e as normas do projeto
+- Resultado: entregue; conclusão "pronto para PR"
+- Causa, se não foi entregue: não se aplica
+- Evidência: bancos criados com o código das versões 3.1 a 3.5, falha injetada em cada um dos 17 comandos SQL da migração, texto inválido comparado byte a byte e app antigo recusando o banco 3.6 sem alterá-lo
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: nenhum P1 ou P2; um P3 aceito e registrado na PR (trigger externo em outra tabela que cita `squadrons` impede a migração; o banco volta intacto e o app não cria esses triggers)
+- Aguardando: CI
