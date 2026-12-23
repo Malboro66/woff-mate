@@ -57,6 +57,21 @@ def test_startup_catalogs_squadrons_beside_the_pilots_folder(
     assert rows == [("Esc 15", "Esc 15.txt")]
 
 
+def test_startup_prefers_squadrons_when_both_folders_exist(
+    campaign_data: Path, tmp_path: Path
+) -> None:
+    for folder, squadron in (("Squadrons", "Esc 15"), ("Scratchpad", "Esc 99")):
+        (campaign_data / folder).mkdir()
+        (campaign_data / folder / f"{squadron}.txt").write_bytes(ENCODED)
+    path = tmp_path / "out" / "woff.sqlite"
+    _start(str(campaign_data / "Pilots"), path)
+    connection = sqlite3.connect(path)
+    try:
+        assert connection.execute("SELECT id FROM squadrons").fetchall() == [("Esc 15",)]
+    finally:
+        connection.close()
+
+
 def test_squadrons_is_preferred_and_scratchpad_is_still_accepted(
     campaign_data: Path, tmp_path: Path
 ) -> None:
@@ -152,6 +167,33 @@ def test_a_change_of_name_size_or_time_is_read_again(starts: _Starts) -> None:
     assert starts.reads()
     assert "Esc 17" in starts.payloads()
     assert not starts.reads()
+
+
+def test_file_renamed_to_a_cataloged_name_is_read(starts: _Starts) -> None:
+    # Same size and time everywhere, and every name already has its row.
+    starts.write("Esc 16.txt", b"44\x8045\x8146\x82", 10**18 + 100)
+    assert starts.reads()
+    (starts.folder / "Esc 15.txt").unlink()
+    starts.write("Esc 16.txt", b"44\x8045\x8146\x82")
+    assert starts.reads()
+    (starts.folder / "Esc 16.txt").rename(starts.folder / "Esc 15.txt")
+    assert starts.reads()
+    assert starts.payloads()["Esc 15"] == b"DEF"
+
+
+def test_unreadable_catalog_is_reported_without_escaping(
+    starts: _Starts, caplog: pytest.LogCaptureFixture
+) -> None:
+    database = DatabaseManager(str(starts.path))
+    try:
+        with database.transaction() as connection:
+            connection.execute("ALTER TABLE squadrons RENAME TO moved")
+        catalog_squadrons(str(starts.folder), database, reader=starts.reader)
+        with database.transaction() as connection:
+            assert connection.execute("SELECT COUNT(*) FROM moved").fetchone() == (2,)
+    finally:
+        database.close()
+    assert "squadron-catalog batch rejected: sqlite-read" in caplog.text
 
 
 @pytest.mark.parametrize("damage", [

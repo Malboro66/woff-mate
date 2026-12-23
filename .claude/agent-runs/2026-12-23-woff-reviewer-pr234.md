@@ -5,4 +5,5 @@
 - Evidência: linhas apagadas do banco, troca de conteúdo entre o `lstat` e a leitura, troca de pasta e sete mutações do código contra os testes
 - Tentativas que falharam e o que mostraram: nenhuma relatada
 - Revisão: dois P2 (linhas perdidas não voltavam; atomicidade do registro sem teste) e três P3 (registro do `lstat`, pasta não identificada, documentação). Os cinco foram corrigidos na mesma branch, com testes
-- Aguardando: segunda rodada
+- Segunda rodada, no commit `0fe64e9`: nenhum defeito no código; faltavam testes para o nome na listagem (P2), a preferência por `Squadrons` no início real e a categoria `sqlite-read` (P3). Os três foram acrescentados e cada um falha com a mutação correspondente
+- Aguardando: CI
