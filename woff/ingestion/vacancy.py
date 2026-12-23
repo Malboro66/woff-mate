@@ -13,6 +13,10 @@ from ..identity import is_dossier_source, pilot_slot
 from .snapshot import StableSnapshotReader
 
 
+class UnsettledInventoryError(OSError):
+    """A source or directory changed while observed; this is not ambiguity."""
+
+
 @dataclass(frozen=True)
 class DossierInventory:
     root_identity: tuple[int, int]

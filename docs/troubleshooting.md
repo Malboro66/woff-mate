@@ -368,3 +368,37 @@ Never share:
 - personal paths, user names, or other personal information.
 
 See [Compatibility](compatibility.md) for the full safe-reporting contract.
+
+## Incomplete pilot reconciliation
+
+`Pilot reconciliation incomplete: category=...` means that live pilot `.txt`
+imports are paused and the last accepted careers stay published. The usual cause
+is two copies of the same `Pilot{N}` source under one watched root, for example
+a backup folder inside `CampaignData/Pilots`. Move the extra copy outside every
+watched path.
+
+While running, WoFF Mate rechecks the watched roots about once per second. When
+the inventory is unambiguous again it replays the current sources and vacancies,
+then logs `Pilot reconciliation recovered from a verified inventory`. No restart
+is needed. An ambiguity that already exists at launch still makes startup fail.
+
+A file that is merely rewritten during an import is not an ambiguity. That
+attempt is rolled back and the file is read again, at most three times.
+
+During startup, Windows may report a source as modified only because WoFF Mate
+read it and its last-access time was refreshed. When the file's metadata and
+content are still identical to those recorded before the import, startup
+continues and the file is read once more as soon as startup completes. Any other change during startup still makes startup fail.
+
+### Commit boundary
+
+SQLite cannot lock the campaign directory. WoFF Mate verifies that the source is
+unique and unchanged immediately before `COMMIT`. A duplicate created by another
+program after that check, but before `COMMIT` returns, has the same result as one
+created just after the commit: the published career is the source that was
+verified as unique, the duplicate is never imported, and its event pauses live
+imports as described above.
+
+The maintainer accepted this boundary for Issue #142 on 2026-12-22, in place of the
+strict writer-exclusion rule proposed in PR #203. It does not approve any
+Product Gate.

@@ -22,6 +22,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 ### Fixed
 
 - A pilot's death is recorded: the Dossier status `Deceased` is recognized, and missions in which the pilot was shot down or died are no longer stored as `Completed` or, in newly generated diary entries, narrated as a safe landing. Being shot down now adds stress like a crash. Diary entries already written for earlier missions are kept.
+- Dossiers whose unused observer slots hold the simulator's blank record are no longer rejected as `invalid-roster`.
 
 ## [3.2.0]
 
