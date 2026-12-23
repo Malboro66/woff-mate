@@ -131,7 +131,7 @@ def _version_tuple(version: str) -> Tuple[int, ...]:
         return tuple(int(part) for part in version.split("."))
     except ValueError as exc:
         raise UnsupportedSchemaVersion(
-            f"Versão de schema SQLite inválida: {version!r}."
+            f"Invalid SQLite schema version: {version!r}."
         ) from exc
 
 # ── Whitelist de migrações schema (proteção contra SQL Injection) ──
@@ -307,8 +307,8 @@ class DatabaseManager:
             stored_version = self._read_schema_version()
             if stored_version is not None and _version_tuple(stored_version) > _version_tuple(SCHEMA_VERSION):
                 raise UnsupportedSchemaVersion(
-                    f"Banco usa schema futuro {stored_version}; "
-                    f"esta aplicação suporta até {SCHEMA_VERSION}."
+                    f"Database uses future schema {stored_version}; "
+                    f"this application supports up to {SCHEMA_VERSION}."
                 )
 
             try:
@@ -320,8 +320,8 @@ class DatabaseManager:
                     if self._migration_backup_path is not None:
                         if not isinstance(restore_error, MigrationBackupUnavailableError):
                             log.error(
-                                "Migração falhou e a restauração automática também falhou. "
-                                "Backup preservado em: %s",
+                                "Migration failed and the automatic restore failed too. "
+                                "Backup kept at: %s",
                                 self._migration_backup_path,
                             )
                     raise
@@ -670,9 +670,9 @@ class DatabaseManager:
                 )
             """)
 
-            log.info(f"Base de dados SQLite pronta: {self.db_path}")
+            log.info(f"SQLite database ready: {self.db_path}")
         except Exception:
-            log.exception("Erro ao inicializar base de dados")
+            log.exception("Could not initialize the database")
             raise
         # Nota: não fechamos conn aqui — thread-local permanece aberta
 
@@ -739,7 +739,7 @@ class DatabaseManager:
             dest.close()
             source.close()
         self._fsync_directory(backup_dir)
-        log.info("Backup de migração criado: %s", backup_path)
+        log.info("Migration backup created: %s", backup_path)
         return backup_path
 
     def _run_sqlite_backup(self, source: sqlite3.Connection, dest: sqlite3.Connection) -> None:
@@ -832,7 +832,7 @@ class DatabaseManager:
                         self._fsync_directory(backup_dir)
                     except OSError as error:
                         log.warning(
-                            "Falha ao remover a cópia de rollback não utilizada "
+                            "Could not remove the unused rollback copy "
                             "%s: %s",
                             rollback_path,
                             error,
@@ -843,8 +843,8 @@ class DatabaseManager:
                     pass
                 if recovery_error is not None:
                     log.error(
-                        "Falha ao restaurar o backup anterior; snapshot preservado "
-                        "em %s: %s",
+                        "Could not restore the previous backup; snapshot kept "
+                        "at %s: %s",
                         rollback_path,
                         recovery_error,
                     )
@@ -856,13 +856,13 @@ class DatabaseManager:
                         self._fsync_directory(backup_dir)
                     except OSError as error:
                         log.warning(
-                            "Backup publicado, mas a cópia anterior não pôde ser "
-                            "removida com durabilidade confirmada (%s): %s",
+                            "Backup published, but the previous copy could not be "
+                            "removed with confirmed durability (%s): %s",
                             rollback_path,
                             error,
                         )
 
-        log.info("Backup de exportação criado: %s", backup_path)
+        log.info("Export backup created: %s", backup_path)
         return backup_path
 
     def _copy_export_backup_for_rollback(self, backup_path: Path) -> Path:
@@ -918,7 +918,7 @@ class DatabaseManager:
             source.close()
         self._fsync_directory(self.db_path.parent)
         log.error(
-            "Migração falhou. Restauração automática concluída a partir de: %s",
+            "Migration failed. Automatic restore completed from: %s",
             backup_path,
         )
 
@@ -927,7 +927,7 @@ class DatabaseManager:
         backup_path: Path, cause: Optional[BaseException] = None
     ) -> NoReturn:
         message = (
-            "Migração falhou e o backup de migração registrado está indisponível em: "
+            "Migration failed and the recorded migration backup is unavailable at: "
             f"{backup_path}"
         )
         log.error(message)
@@ -1013,8 +1013,8 @@ class DatabaseManager:
                     and _version_tuple(str(stored_version[0])) > _version_tuple(SCHEMA_VERSION)
                 ):
                     raise UnsupportedSchemaVersion(
-                        f"Banco usa schema futuro {stored_version[0]}; "
-                        f"esta aplicação suporta até {SCHEMA_VERSION}."
+                        f"Database uses future schema {stored_version[0]}; "
+                        f"this application supports up to {SCHEMA_VERSION}."
                     )
 
                 user_objects = cursor.execute(
@@ -1060,7 +1060,7 @@ class DatabaseManager:
                     for col, typ in cols.items():
                         if col not in existing_columns:
                             cursor.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
-                            log.info(f"  [Migração] Coluna '{col}' adicionada a '{table}'.")
+                            log.info(f"  [Migration] Column '{col}' added to '{table}'.")
                             existing_columns.add(col)
 
                 self._migrate_numeric_column_types(cursor)
@@ -1101,7 +1101,7 @@ class DatabaseManager:
                 )
                 conn.commit()
             except Exception:
-                log.exception("Erro na migração de schema")
+                log.exception("Schema migration failed")
                 conn.rollback()
                 raise
             finally:
@@ -1474,7 +1474,7 @@ class DatabaseManager:
             for sql in dependent_sql:
                 cursor.execute(sql)
             log.info(
-                f"  [Migração] Tabela '{table}' convertida para colunas numéricas INTEGER: "
+                f"  [Migration] Table '{table}' converted to INTEGER numeric columns: "
                 f"{', '.join(text_numeric)}."
             )
 
@@ -1714,13 +1714,13 @@ class DatabaseManager:
             for sql in compatible_sql:
                 cursor.execute(sql)
             log.info(
-                "  [Migração] Chave de vitórias por minuto removida; IDs preservados."
+                "  [Migration] Per-minute victory key removed; IDs kept."
             )
 
         if not aliases_exist:
             self._create_victory_source_records_table(cursor)
             log.info(
-                "  [Migração] Identidades de origem para vitórias habilitadas."
+                "  [Migration] Source identities for victories enabled."
             )
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_victories_pilot "
@@ -1933,12 +1933,12 @@ class DatabaseManager:
                 cursor.execute(sql)
             if forbidden_indexes:
                 log.info(
-                    "  [Migração] Unicidade por nome de wingman removida; IDs preservados."
+                    "  [Migration] Unique wingman name rule removed; IDs kept."
                 )
             if add_foreign_key:
                 log.info(
-                    "  [Migração] Ligação entre wingmen e pilotos adicionada; "
-                    "IDs preservados."
+                    "  [Migration] Link between wingmen and pilots added; "
+                    "IDs kept."
                 )
 
         if not self._has_canonical_squad_index(cursor):
@@ -2137,7 +2137,7 @@ class DatabaseManager:
         for sql in dependent_sql:
             cursor.execute(sql)
         log.info(
-            "  [Migração] Bindings de slot separados por namespace de campanha."
+            "  [Migration] Slot bindings separated by campaign namespace."
         )
 
     def _reconcile_legacy_campaign_namespace(
@@ -2174,7 +2174,7 @@ class DatabaseManager:
             (target, LEGACY_CAMPAIGN_NAMESPACE),
         )
         log.info(
-            "  [Migração] Namespace legado associado à única raiz configurada."
+            "  [Migration] Legacy namespace linked to the only configured root."
         )
 
     def _migrate_pilot_identity_schema(self, cursor: sqlite3.Cursor) -> None:
@@ -2234,7 +2234,7 @@ class DatabaseManager:
         for sql in compatible_sql:
             cursor.execute(sql)
         log.info(
-            "  [Migração] Unicidade de nome removida; IDs de carreira preservados."
+            "  [Migration] Unique name rule removed; career IDs kept."
         )
 
     def _remove_inline_unique(self, definition: str) -> str:
@@ -3183,9 +3183,9 @@ class DatabaseManager:
                     or added_w
                 ):
                     log.info(
-                        f"  + {victory_counts.inserted} vitórias, "
-                        f"{decoration_counts.inserted} condecorações, "
-                        f"{added_w} wingmen inseridos."
+                        f"  + {victory_counts.inserted} victories, "
+                        f"{decoration_counts.inserted} decorations, "
+                        f"{added_w} wingmen inserted."
                     )
                 self._get_conn().execute(
                     "INSERT OR REPLACE INTO meta (key, value) VALUES ('last_updated', ?)",
@@ -3199,7 +3199,7 @@ class DatabaseManager:
                     )
                 return pilot_id
         except sqlite3.IntegrityError as e:
-            log.error(f"Erro de integridade na base de dados: {e}")
+            log.error(f"Database integrity error: {e}")
             return None
         except (PilotIdentityError, WingmanIdentityResolutionError):
             # The application boundary emits one sanitized identity diagnostic.
@@ -3209,7 +3209,7 @@ class DatabaseManager:
             # The application boundary classifies and reports SQLite failures.
             raise
         except Exception:
-            log.exception("Erro ao escrever na base de dados")
+            log.exception("Could not write to the database")
             raise
 
     def get_pilot_id_by_name(self, pilot_name: str) -> Optional[str]:

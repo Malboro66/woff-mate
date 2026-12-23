@@ -15,6 +15,8 @@ from .identity_support import dependent_evidence, dossier_evidence
 from .test_dossier_parser import _encode_dossier
 from .dossier_support import verified_fixture
 
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
+
 
 STATUS_STATS = (12, 845, 7, 5, 68, 420)
 LOG_DATA = (
@@ -304,7 +306,7 @@ def test_explicit_active_transition_writes_one_life_event(tmp_path):
             "SELECT narrative FROM diary_entries"
         ).fetchall()
         assert len(rows) == 1
-        assert "alta médica" in rows[0][0]
+        assert "discharged me" in rows[0][0]
 
         replayed = processor.process(str(dossier_path), "modified")
         assert replayed.status is ProcessingStatus.SUCCESS

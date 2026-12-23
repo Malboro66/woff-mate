@@ -192,7 +192,7 @@ class WatchdogConfig:
         if self.log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise InvalidConfigurationError("log_level is not supported")
         if not isinstance(self.config_version, str) or self.config_version != CONFIG_VERSION:
-            raise UnsupportedConfigVersion(f"Versão de configuração {self.config_version!r} inválida ou não suportada; esta aplicação requer {CONFIG_VERSION!r}.")
+            raise UnsupportedConfigVersion(f"Configuration version {self.config_version!r} is invalid or unsupported; this application requires {CONFIG_VERSION!r}.")
 
     @staticmethod
     def _validate_strings(values: List[str], name: str) -> None:
@@ -209,18 +209,18 @@ class WatchdogConfig:
         unknown_keys = [k for k in d.keys() if k not in valid_keys and k not in legacy_keys]
         
         if unknown_keys:
-            log.warning(f"⚠ Chaves desconhecidas no config.json ignoradas: {unknown_keys}")
-            log.warning("Verifica se há erros de digitação no ficheiro de configuração.")
+            log.warning(f"⚠ Unknown keys in config.json ignored: {unknown_keys}")
+            log.warning("Check the configuration file for typing mistakes.")
             
         config_version = d.get("config_version", CONFIG_VERSION)
         if not isinstance(config_version, str) or config_version != CONFIG_VERSION:
             raise UnsupportedConfigVersion(
-                f"Versão de configuração {config_version!r} inválida ou não suportada; "
-                f"esta aplicação requer {CONFIG_VERSION!r}."
+                f"Configuration version {config_version!r} is invalid or unsupported; "
+                f"this application requires {CONFIG_VERSION!r}."
             )
 
         if "export_schema_version" in d:
-            log.info("Campo legado 'export_schema_version' ignorado.")
+            log.info("Legacy field 'export_schema_version' ignored.")
 
         valid = {k: v for k, v in d.items() if k in valid_keys}
         valid["config_version"] = config_version
@@ -251,14 +251,14 @@ def load_config(path: str) -> WatchdogConfig:
             with open(p, "r", encoding="utf-8") as f:
                 data = json.load(f)
             cfg = WatchdogConfig.from_dict(data)
-            log.info(f"Configuração carregada: {path}")
+            log.info(f"Configuration loaded: {path}")
             return cfg
         except (InvalidConfigurationError, UnsupportedConfigVersion):
             raise
         except (OSError, UnicodeError, json.JSONDecodeError) as e:
-            raise InvalidConfigurationError(f"Erro ao ler config: {e}") from e
+            raise InvalidConfigurationError(f"Could not read config: {e}") from e
     else:
-        log.info("config.json não encontrado. A tentar auto-deteção...")
+        log.info("config.json not found. Trying auto-detection...")
         
     # Tenta Auto-Deteção via Registo do Windows
     try:
@@ -296,21 +296,21 @@ def load_config(path: str) -> WatchdogConfig:
                 
             # Feedback inteligente ao utilizador
             if valid_pilots and valid_logs:
-                log.info(f"✓ Auto-deteção bem-sucedida! config.json criado em: {p}")
+                log.info(f"✓ Auto-detection succeeded! config.json created at: {p}")
             else:
-                log.warning("⚠ Auto-deteção encontrou o jogo no Registo, mas as pastas padrão não existem:")
-                if not valid_pilots: log.warning(f"  -> Pilots não encontrado em: {pilots_path}")
-                if not valid_logs: log.warning(f"  -> Logs não encontrado em: {logs_path}")
-                log.warning("Por favor, edite o ficheiro config.json manualmente com os caminhos corretos.")
+                log.warning("⚠ Auto-detection found the game in the Registry, but the default folders do not exist:")
+                if not valid_pilots: log.warning(f"  -> Pilots not found at: {pilots_path}")
+                if not valid_logs: log.warning(f"  -> Logs not found at: {logs_path}")
+                log.warning("Edit config.json manually with the correct paths.")
                 
             return default_cfg
     except ImportError:
-        log.warning("Módulo de registo não disponível. A usar valores padrão.")
+        log.warning("Registry module unavailable. Using default values.")
     except InvalidConfigurationError:
         raise
     except Exception as e:
-        log.error(f"Falha na auto-deteção: {e}")
+        log.error(f"Auto-detection failed: {e}")
         
     # Fallback final se a auto-deteção falhar
-    log.warning("A usar valores padrão. Edita o config.json manualmente.")
+    log.warning("Using default values. Edit config.json manually.")
     return WatchdogConfig()

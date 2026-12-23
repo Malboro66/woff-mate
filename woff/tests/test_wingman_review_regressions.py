@@ -19,6 +19,8 @@ from .test_roster_identity import _ids, _import, _member, _roster
 from .test_wingman_identity_evidence import _parse_single_wingman
 from .test_wingman_identity_migration import _legacy_database
 
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
+
 
 def _field(member, index, value):
     fields = member.split(";")
@@ -212,7 +214,7 @@ def test_transfer_bypasses_legacy_candidates_and_retains_history(
         migrated_runtime, [_member("a")], generation=5, squadron="New Squadron"
     ).acknowledged_generation
     assert len(_stored_state(db)["diary"]) == 1
-    assert "Perdi o contacto" in _stored_state(db)["diary"][0][-1]
+    assert "I lost contact" in _stored_state(db)["diary"][0][-1]
     assert (
         db._get_conn()
         .execute("SELECT * FROM squad_members WHERE id='wingman-a'")

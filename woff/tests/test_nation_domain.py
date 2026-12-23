@@ -180,10 +180,10 @@ def test_missing_partial_input_preserves_service_and_failed_write_rolls_back(tmp
 
 @pytest.mark.parametrize("raw,nation_label,service_label", [
     ("RFC", "Britain", "RFC"), ("RNAS", "Britain", "RNAS"),
-    ("RAF", "Britain", "RAF"), ("French", "France", "Vazio"),
-    ("Britain", "Britain", "Vazio"), ("", "Vazio", "Vazio"),
-    ("Martian", "Unsupported nation", "Vazio"),
-    (r"C:\Private\Campaign\Pilot.txt", "Unsupported nation", "Vazio"),
+    ("RAF", "Britain", "RAF"), ("French", "France", "Empty"),
+    ("Britain", "Britain", "Empty"), ("", "Empty", "Empty"),
+    ("Martian", "Unsupported nation", "Empty"),
+    (r"C:\Private\Campaign\Pilot.txt", "Unsupported nation", "Empty"),
 ])
 def test_cli_and_report_consume_separate_safe_labels(tmp_path, capsys, raw, nation_label, service_label):
     from woff_query import Colors, show_pilot_details
@@ -201,8 +201,8 @@ def test_cli_and_report_consume_separate_safe_labels(tmp_path, capsys, raw, nati
         conn.row_factory = sqlite3.Row
         assert show_pilot_details(conn, CareerSelection("sample", "Sample Pilot", 1), Colors(False))
     output = capsys.readouterr().out
-    assert f"Nação: {nation_label}" in output
-    assert f"Serviço: {service_label}" in output
+    assert f"Nation: {nation_label}" in output
+    assert f"Service: {service_label}" in output
     assert "Private" not in output
 
     lines = _dossier_fixture("current_full_sanitized.txt")

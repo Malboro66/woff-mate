@@ -20,9 +20,9 @@ class NarrativeGenerator:
         Gera uma narrativa baseada nos dados da missão.
         mission_data: dicionário com chaves como date, missionType, aircraft, etc.
         """
-        date = mission_data.get("date", "Data desconhecida")
-        mission_type = mission_data.get("missionType", "patrulha")
-        aircraft = str(mission_data.get("aircraft", "aeronave desconhecida").replace("_", " "))
+        date = mission_data.get("date", "Unknown date")
+        mission_type = mission_data.get("missionType", "patrol")
+        aircraft = str(mission_data.get("aircraft", "unknown aircraft").replace("_", " "))
         weather = str(mission_data.get("weather", "")).lower()
         claims = mission_data.get("claimsCount", 0)
         enemy_type = mission_data.get("enemyType", "")
@@ -36,51 +36,56 @@ class NarrativeGenerator:
         # "Shot Down — KIA" abrange qualquer morte e não prova que foi abatido.
         if "died in line of duty" in result or "kia" in result:
             fate = (
-                "Foi abatido pelo inimigo e morreu"
-                if shot_down and "kia" not in result else "Morreu"
+                "Shot down by the enemy and died"
+                if shot_down and "kia" not in result else "Died"
             )
             return (
-                f"{date}\n{pilot_name} partiu hoje numa {mission_type} no seu "
-                f"{aircraft}. {fate} em serviço.\n\n"
-                "A esquadrilha despede-se de um camarada. Este diário termina aqui."
+                f"{date}\n{pilot_name} took off today. Mission: {mission_type}. "
+                f"Aircraft: {aircraft}. {fate} in the line of duty.\n\n"
+                "The squadron bids farewell to a comrade. This diary ends here."
             )
 
         # 1. Introdução (Data e Clima)
-        weather_text = "O tempo estava instável, com nuvens pesadas." if "cloud" in weather or "overcast" in weather else \
-                       "O céu estava limpo, uma raridade nestes dias de outono." if "clear" in weather else \
-                       "A visibilidade era reduzida devido à neblina e chuva." if "rain" in weather or "fog" in weather else \
-                       "As condições meteorológicas eram típicas para a época."
+        weather_text = "The weather was unsettled, with heavy clouds." if "cloud" in weather or "overcast" in weather else \
+                       "The sky was clear, a rarity these days." if "clear" in weather else \
+                       "Visibility was poor in the mist and rain." if "rain" in weather or "fog" in weather else \
+                       "The weather was typical for the season."
         
-        narrative = f"{date}\nHoje voámos numa {mission_type} no meu {aircraft}. {weather_text}\n\n"
+        narrative = f"{date}\nToday's mission: {mission_type}, in my {aircraft}. {weather_text}\n\n"
 
         # 2. Ação (Contactos e Vitórias)
         contacts = mission_data.get("enemyContacts", 0)
         if contacts not in (0, "0", ""):
-            narrative += f"Encontrámos {contacts} aeronaves inimigas. "
+            narrative += f"We met {contacts} enemy aircraft. "
             if claims not in (0, "0", ""):
-                enemy_text = f"um {enemy_type}" if enemy_type else "uma aeronave inimiga"
+                enemy_text = f"an enemy {enemy_type}" if enemy_type else "an enemy aircraft"
                 if claims in (1, "1"):
-                    narrative += f"Consegui encurralar {enemy_text} e abatê-lo. Foi uma vitória suada, mas necessária para manter a moral da esquadrilha alta.\n"
+                    narrative += f"I managed to corner {enemy_text} and shoot it down. It was a hard-won victory, but one the squadron needed to keep its spirits up.\n"
                 else:
-                    narrative += f"Hoje tive um dia de sorte, abati {claims} aeronaves inimigas. O céu pertenceu-nos hoje.\n"
+                    narrative += f"Luck was with me today: I shot down {claims} enemy aircraft. The sky was ours.\n"
             else:
-                narrative += "Apesar dos combates aéreos, não consegui confirmar nenhum abate. Eles são escorregadios como enguias.\n"
+                narrative += "Despite the dogfights, I could not confirm a single kill. They are as slippery as eels.\n"
         elif not shot_down:
-            narrative += "A patrulha decorreu sem incidentes. O espaço aéreo estava pacífico, embora a artilharia terrestre nunca pare de trovejar lá em baixo.\n"
+            narrative += "The patrol was uneventful. The sky was peaceful, though the guns below never stop thundering.\n"
 
         # 3. Conclusão (Danos e Resultado)
         if wounds > 0:
-            narrative += "\nO meu avião foi atingido e eu fui ferido. Sinto uma dor lancinante, mas os médicos dizem que vou sobreviver. Preciso de descanso."
+            narrative += "\nMy aircraft was hit and I was wounded. The pain is searing, but the doctors say I will survive. I need rest."
         elif shot_down:
-            narrative += "\nFui abatido pelo inimigo. O meu avião não regressou à base."
+            narrative += "\nI was shot down by the enemy. My aircraft did not return to base."
         elif "force" in result:
-            narrative += "\nO motor começou a falhar e tive de fazer uma aterragem forçada. Foi um milagre ter saído ileso da máquina destroçada."
+            narrative += "\nThe engine began to fail and I had to make a forced landing. It was a miracle that I walked away from the wreck unhurt."
         elif damage > 0:
-            narrative += "\nRegressei à base com o avião crivado de balas. A oficina vai ter trabalho nos próximos dias, mas estou vivo para contar a história."
+            narrative += "\nI returned to base with my aircraft riddled with bullets. The workshop will be busy for days, but I am alive to tell the tale."
         else:
-            narrative += "\nAterrei em segurança na base. Mais um dia nesta guerra que parece não ter fim."
+            narrative += "\nI landed safely at base. One more day in this war that seems to have no end."
 
         return narrative
+
+    def generate_arrival_event(self, rank: Optional[str]) -> str:
+        """Gera a chegada de um piloto novo. ``rank`` só quando é o da chegada."""
+        role = f" as {rank}" if rank else ""
+        return f"I joined the squadron{role}. I feel a mixture of nerves and patriotism. My journey in these skies begins here."
 
     def generate_life_event(self, new_status: Optional[str], old_status: Optional[str], new_rank: str, old_rank: Optional[str]) -> Optional[str]:
         """Gera texto para eventos de vida (ferimentos, promoções, etc.)"""
@@ -88,7 +93,7 @@ class NarrativeGenerator:
         
         # Se o piloto é novo (old_status é None)
         if old_status is None and new_status is not None:
-            return f"Cheguei à esquadrilha como {new_rank}. Sinto uma mistura de ansiedade e patriotismo. É o início da minha jornada nestes céus."
+            return self.generate_arrival_event(new_rank)
         
         # Mudança de Status (Ferimentos / Hospital / Licença)
         if (
@@ -100,33 +105,33 @@ class NarrativeGenerator:
             old_s = old_status.lower()
             
             if "wound" in new_s or "hospital" in new_s:
-                event_text += "Acordei com dores lancinantes. O médico disse que fui atingido e vou precisar de semanas para recuperar. Fico preso nesta cama de hospital enquanto os meus camaradas continuam a lutar no céu.\n"
+                event_text += "I woke up in searing pain. The doctor said I was hit and will need weeks to recover. I am stuck in this hospital bed while my comrades fight on in the sky.\n"
             elif "leave" in new_s:
-                event_text += "Recebi autorização para ir de licença. Vou aproveitar este tempo longe da frente para limpar a mente destes meses de combate interminável.\n"
+                event_text += "My leave has been granted. I will use this time away from the front to clear my mind of these months of endless combat.\n"
             elif "in service" in new_s or "active" in new_s:
                 if "wound" in old_s or "hospital" in old_s:
-                    event_text += "Finalmente recebi alta médica! É bom estar de volta à esquadrilha. O cheiro a óleo e lona nunca cheirou tão bem. Estou pronto para voltar a voar.\n"
+                    event_text += "The doctors have discharged me at last! It is good to be back with the squadron. Oil and canvas never smelled so good. I am ready to fly again.\n"
                 elif "leave" in old_s:
-                    event_text += "Regressei da licença. A paz e o sossego acabaram, mas é bom estar de volta com os rapazes.\n"
+                    event_text += "I am back from leave. The peace and quiet are over, but it is good to be with the lads again.\n"
                     
-        # Promoção
-        if old_rank != new_rank and new_rank:
+        # Promoção: sem posto anterior conhecido não há mudança a narrar.
+        if old_rank and new_rank and old_rank != new_rank:
             if event_text:
                 event_text += "\n"
-            event_text += f"Fui promovido a {new_rank}! É uma honra, mas também traz um peso extra nos ombros. Os camaradas festejaram no mess esta noite."
+            event_text += f"I was promoted to {new_rank}! It is an honour, but also an extra weight on my shoulders. My comrades celebrated in the mess tonight."
             
         return event_text if event_text else None
 
     def generate_wingman_event(self, wingman_name: str, event_type: str) -> Optional[str]:
         """Gera texto para eventos de vida de wingmen (mortes, ferimentos, chegadas)."""
         if event_type == "wounded":
-            return f"O meu camarada {wingman_name} foi ferido em combate e evacuado para o hospital. O esquadrão sente a sua falta."
+            return f"My comrade {wingman_name} was wounded in combat and taken to hospital. The squadron feels the absence."
         elif event_type == "kia":
-            return f"Recebi a notícia de que {wingman_name} foi abatido sobre as linhas inimigas. Era um bom piloto e sentir-lhe-ei a falta no mess esta noite."
+            return f"Word has come that {wingman_name} was shot down over enemy lines. A fine pilot, who will be missed in the mess tonight."
         elif event_type == "missing":
-            return f"Perdi o contacto com {wingman_name} durante a confusão no ar. Temendo o pior para o seu destino."
+            return f"I lost contact with {wingman_name} in the confusion of the air. I fear the worst."
         elif event_type == "new":
-            return f"Recebemos um novo elemento na esquadrilha: {wingman_name}. Espero que esteja à altura do que o céu de Flandres nos reserva."
+            return f"A new member has joined the squadron: {wingman_name}. I hope the newcomer is equal to what the skies of Flanders hold for us."
         return None
 
 # Instância global

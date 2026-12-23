@@ -115,7 +115,8 @@ class RPGSystem:
         
         for m in missions[:5]:
             try:
-                contacts = int(m.get("enemyContacts", 0) or 0)
+                # Uma contagem negativa é inválida e não alivia outras missões.
+                contacts = max(0, int(m.get("enemyContacts", 0) or 0))
                 stress += contacts * 4
                 
                 result = str(m.get("result", "")).lower()
@@ -129,7 +130,7 @@ class RPGSystem:
         if event_roll < 0.1:  # 10% de chance de flashback traumático
             stress += 15
             
-        return min(stress, self.MAX_STRESS)
+        return max(0, min(stress, self.MAX_STRESS))
 
     def generate_personality(self) -> Dict[str, Any]:
         """Gera uma personalidade única para um Wingman AI baseada no modelo 3P."""

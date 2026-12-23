@@ -190,7 +190,7 @@ class WoFFPilotDataParser:
             with open(path, "rb") as source:
                 data = source.read()
         except Exception as e:
-            log.error(f"  Falha ao ler {path}: {e}")
+            log.error(f"  Could not read {path}: {e}")
             return False
         return self.parse_bytes(data, os.path.basename(path))
 
@@ -213,7 +213,7 @@ class WoFFPilotDataParser:
         return False
 
     def _parse_squads(self, lines: List[str], path: str, pilot_name: str) -> bool:
-        log.info(f"[TXT] Analisando Esquadrões: {os.path.basename(path)}")
+        log.info(f"[TXT] Parsing squadrons: {os.path.basename(path)}")
         try:
             latest_pilot: Optional[WoFFPilot] = None
             for line_number, raw_line in enumerate(lines, start=1):
@@ -262,10 +262,10 @@ class WoFFPilotDataParser:
                 self.pilot = latest_pilot
             return latest_pilot is not None
         except Exception as e:
-            log.error(f"  Falha ao ler {path}: {e}"); return False
+            log.error(f"  Could not read {path}: {e}"); return False
 
     def _parse_log(self, lines: List[str], path: str, pilot_name: str) -> bool:
-        log.info(f"[TXT] Analisando Log de Missões: {os.path.basename(path)}")
+        log.info(f"[TXT] Parsing mission log: {os.path.basename(path)}")
         try:
             self.declared_records = self._declared_record_count(lines)
             saw_zero_header = False
@@ -334,10 +334,10 @@ class WoFFPilotDataParser:
             )
             return bool(self.missions)
         except Exception as e:
-            log.error(f"  Falha ao ler {path}: {e}"); return False
+            log.error(f"  Could not read {path}: {e}"); return False
 
     def _parse_claims(self, lines: List[str], path: str, pilot_name: str) -> bool:
-        log.info(f"[TXT] Analisando Vitórias (Claims): {os.path.basename(path)}")
+        log.info(f"[TXT] Parsing victories (claims): {os.path.basename(path)}")
         try:
             self.declared_records = self._declared_record_count(lines)
             # Metadata admission is restricted to the first two nonempty
@@ -435,4 +435,4 @@ class WoFFPilotDataParser:
             )
             return bool(self.victories)
         except Exception as e:
-            log.error(f"  Falha ao ler {path}: {e}"); return False
+            log.error(f"  Could not read {path}: {e}"); return False

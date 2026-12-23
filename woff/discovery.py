@@ -56,11 +56,13 @@ def is_preview_allowed(path: str | Path) -> bool:
 
 # Every discovery segment starts with this text. It is also how an existing file
 # is recognised as ours before it may be rotated or removed.
-_SESSION_TITLE = "SESSÃO DE DESCOBERTA"
-_EVENT_BOUNDARY = re.compile(rb"\n\[\d{4}-\d\d-\d\dT[^\]\r\n]{8,40}\] Evento: ")
+_SESSION_TITLE = "DISCOVERY SESSION"
+# Logs written before the messages were in English must still be recognised.
+_LEGACY_SESSION_TITLE = "SESSÃO DE DESCOBERTA"
+_EVENT_BOUNDARY = re.compile(rb"\n\[\d{4}-\d\d-\d\dT[^\]\r\n]{8,40}\] Evento?: ")
 _OLDEST_REMOVED = (
-    "\n[LIMITE DE ARMAZENAMENTO] Os registos mais antigos foram removidos "
-    "para respeitar o limite total.\n"
+    "\n[STORAGE LIMIT] The oldest records were removed "
+    "to respect the total limit.\n"
 )
 
 
@@ -76,7 +78,10 @@ def _is_discovery_log(path: Path) -> bool:
         return False
     with open(path, "rb") as source:
         start = source.read(512)
-    return not start or _SESSION_TITLE.encode("utf-8") in start
+    return not start or any(
+        title.encode("utf-8") in start
+        for title in (_SESSION_TITLE, _LEGACY_SESSION_TITLE)
+    )
 
 
 class DiscoveryLogger:
@@ -101,13 +106,13 @@ class DiscoveryLogger:
         self._omitted_events = 0
         self._omission_warned = False
         limits = (
-            f"preview até {self.PREVIEW_LIMIT} caracteres por ficheiro; "
-            f"até {self.MAX_FILE_BYTES} bytes por segmento e "
-            f"{self.MAX_FILE_BYTES * (self.BACKUP_COUNT + 1)} bytes no total "
-            f"({self.BACKUP_COUNT + 1} segmentos)"
+            f"preview up to {self.PREVIEW_LIMIT} characters per file; "
+            f"up to {self.MAX_FILE_BYTES} bytes per segment and "
+            f"{self.MAX_FILE_BYTES * (self.BACKUP_COUNT + 1)} bytes in total "
+            f"({self.BACKUP_COUNT + 1} segments)"
         )
         # Written with the first record that fits, so no event joins an old session.
-        self._pending_session = f"\nLimites: {limits}"
+        self._pending_session = f"\nLimits: {limits}"
         self.enabled = False
 
         try:
@@ -116,8 +121,8 @@ class DiscoveryLogger:
             for segment in (self._active, *self._backups(), self._temporary()):
                 if not _is_discovery_log(segment):
                     log.error(
-                        "Modo descoberta sem registo: %s já existe e não é um log de "
-                        "descoberta. Mova esse ficheiro ou altere discovery_log_path.",
+                        "Discovery mode is not recording: %s already exists and is not a "
+                        "discovery log. Move that file or change discovery_log_path.",
                         segment,
                     )
                     return
@@ -126,15 +131,15 @@ class DiscoveryLogger:
         except OSError as error:
             # Discovery is optional: it must never stop ingestion from starting.
             log.error(
-                "Modo descoberta sem registo: não foi possível abrir o log (%s). Feche "
-                "programas que usem %s ou os segmentos numerados e reinicie.",
+                "Discovery mode is not recording: could not open the log (%s). Close "
+                "programs that use %s or the numbered segments and restart.",
                 error, self._active,
             )
             return
 
         self.enabled = True
         if started:
-            log.info(f"Modo descoberta ativo — log: {self.log_path} ({limits})")
+            log.info(f"Discovery mode active — log: {self.log_path} ({limits})")
         else:
             self._omitted_events = 0  # Only the header was held back, not an event.
 
@@ -147,9 +152,9 @@ class DiscoveryLogger:
             size = p.stat().st_size if p.exists() else 0
             now = datetime.now().isoformat()
             metadata = (
-                f"\n[{now}] Evento: {event_type.upper()}\n"
-                f"Ficheiro: {path}\n"
-                f"Tamanho: {size} bytes | Extensão: {p.suffix.lower()}\n"
+                f"\n[{now}] Event: {event_type.upper()}\n"
+                f"File: {path}\n"
+                f"Size: {size} bytes | Extension: {p.suffix.lower()}\n"
             )
             content = None
             note = ""
@@ -158,13 +163,13 @@ class DiscoveryLogger:
                     with open(p, "r", encoding="utf-8", errors="replace") as src:
                         content = src.read(self.PREVIEW_LIMIT)
                 except Exception as e:
-                    note = f"Erro ao ler conteúdo: {e}\n"
+                    note = f"Could not read content: {e}\n"
             elif size >= 1_000_000:
-                note = "[Ficheiro muito grande — sem preview]\n"
+                note = "[File too large — no preview]\n"
             elif size > 0:
-                note = "[Preview bloqueado pela política de privacidade]\n"
+                note = "[Preview blocked by the privacy policy]\n"
             else:
-                note = "[Ficheiro vazio — sem preview]\n"
+                note = "[Empty file — no preview]\n"
 
             key = os.path.normcase(path)
             digest = (
@@ -178,14 +183,14 @@ class DiscoveryLogger:
                 previous = self._logged_previews.get(key)
                 if previous is not None and previous[0] == digest:
                     return metadata + (
-                        f"[Preview inalterado — igual ao registo de {previous[1]}]\n"
+                        f"[Preview unchanged — same as the record of {previous[1]}]\n"
                     )
                 if omit_preview:
                     return metadata + (
-                        "[Preview omitido — não cabe no limite por segmento]\n"
+                        "[Preview omitted — does not fit the segment limit]\n"
                     )
                 return metadata + (
-                    f"{'─'*40} Conteúdo "
+                    f"{'─'*40} Content "
                     f"({min(size, self.PREVIEW_LIMIT)}/{size}B) {'─'*10}\n"
                     f"{content}\n{'─'*60}\n"
                 )
@@ -201,7 +206,7 @@ class DiscoveryLogger:
             log.info(f"[DISCOVER] {event_type}: {p.name} ({size}B)")
 
         except Exception as e:
-            log.error(f"Erro no discovery log: {e}")
+            log.error(f"Discovery log error: {e}")
 
     def _backups(self) -> list[Path]:
         return [
@@ -230,7 +235,7 @@ class DiscoveryLogger:
             try:
                 self._rotate(size)
             except OSError as error:
-                return self._omit(f"não foi possível rodar o log ({error})")
+                return self._omit(f"the log could not be rotated ({error})")
             size = 0
             # The new segment must not refer to a preview kept in another one.
             self._logged_previews.clear()
@@ -238,7 +243,7 @@ class DiscoveryLogger:
         if size + len(data) > self.MAX_FILE_BYTES:
             data = self._compose(render, size, omit_preview=True)
         if size + len(data) > self.MAX_FILE_BYTES:
-            return self._omit("o registo não cabe num segmento")
+            return self._omit("the record does not fit in one segment")
 
         try:
             self._write(data)
@@ -254,14 +259,14 @@ class DiscoveryLogger:
     def _compose(
         self, render: Callable[[bool], str], size: int, *, omit_preview: bool,
     ) -> bytes:
-        detail = self._pending_session or (" (continuação)" if size == 0 else "")
+        detail = self._pending_session or (" (continued)" if size == 0 else "")
         # The header must stay first: it identifies the segment.
         header = self._header(detail) if detail else ""
         notices = _OLDEST_REMOVED if self._oldest_removed else ""
         if self._omitted_events:
             notices += (
-                f"\n[REGISTO INCOMPLETO] {self._omitted_events} evento(s) não "
-                "registado(s) antes deste ponto.\n"
+                f"\n[INCOMPLETE RECORD] {self._omitted_events} event(s) not "
+                "recorded before this point.\n"
             )
         return _encode(header + notices + render(omit_preview))
 
@@ -270,7 +275,7 @@ class DiscoveryLogger:
             start = target.seek(0, os.SEEK_END)
             try:
                 if target.write(data) != len(data):
-                    raise OSError("escrita incompleta no log de descoberta")
+                    raise OSError("incomplete write to the discovery log")
             except BaseException:
                 target.truncate(start)
                 raise
@@ -280,8 +285,8 @@ class DiscoveryLogger:
         if not self._omission_warned:
             self._omission_warned = True
             log.warning(
-                "Discovery log: eventos não registados porque %s. Feche programas "
-                "que usem %s; o registo recomeça quando for possível.",
+                "Discovery log: events not recorded because %s. Close programs "
+                "that use %s; recording resumes when possible.",
                 reason, self._active,
             )
         return False
@@ -310,7 +315,7 @@ class DiscoveryLogger:
         The copy replaces the log only once complete, so a process that dies here
         leaves the original intact and the next start overwrites the leftover.
         """
-        header = _encode(self._header(" (recortada)") + _OLDEST_REMOVED)
+        header = _encode(self._header(" (trimmed)") + _OLDEST_REMOVED)
         with open(self._active, "rb") as source:
             source.seek(size - (self.MAX_FILE_BYTES - len(header)))
             tail = source.read(self.MAX_FILE_BYTES - len(header))
@@ -331,8 +336,8 @@ class DiscoveryLogger:
     def _warn_oldest_removed(self) -> None:
         self._oldest_removed = True
         log.warning(
-            "Discovery log atingiu o limite de %d bytes: os registos mais antigos "
-            "foram removidos. Para conservar os restantes, pare o modo descoberta "
-            "e copie %s e os segmentos numerados para outra pasta.",
+            "Discovery log reached the limit of %d bytes: the oldest records "
+            "were removed. To keep the others, stop discovery mode "
+            "and copy %s and the numbered segments to another folder.",
             self.MAX_FILE_BYTES * (self.BACKUP_COUNT + 1), self._active,
         )

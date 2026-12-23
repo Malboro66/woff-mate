@@ -138,7 +138,7 @@ class TestCampaignEngine(unittest.TestCase):
             "SELECT 1 FROM pilot_rpg_stats WHERE pilotId = ?", (pilot.id,)
         ).fetchone())
         messages = "\n".join(captured.output)
-        for success_message in ("RPG Atualizado", "RPG Stats", "📝 Diário:"):
+        for success_message in ("RPG updated", "RPG Stats", "📝 Diary"):
             self.assertNotIn(success_message, messages)
 
     def test_process_mission_end_success_commits_rpg_and_diary_together(self):
@@ -157,7 +157,7 @@ class TestCampaignEngine(unittest.TestCase):
             return save(*args, **kwargs)
 
         def observed_log(message, *args, **kwargs):
-            if "RPG Atualizado" in message:
+            if "RPG updated" in message:
                 success_log_state.append(self.db._get_conn().in_transaction)
 
         with patch(
@@ -197,7 +197,7 @@ class TestCampaignEngine(unittest.TestCase):
 
         self.assertFalse(result)
         messages = "\n".join(captured.output)
-        for success_message in ("RPG Atualizado", "RPG Stats", "📝 Diário:"):
+        for success_message in ("RPG updated", "RPG Stats", "📝 Diary"):
             self.assertNotIn(success_message, messages)
         self.assertEqual(self.db._get_conn().execute(
             "SELECT narrative FROM diary_entries WHERE missionId = ?", (mission.id,)
@@ -226,7 +226,7 @@ class TestCampaignEngine(unittest.TestCase):
         
         self.assertIsNotNone(row)
         narrative = row[0].lower()
-        self.assertIn("promovido", narrative)
+        self.assertIn("promoted", narrative)
         self.assertIn("captain", narrative)
         
         conn.close()

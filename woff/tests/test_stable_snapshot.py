@@ -1234,7 +1234,7 @@ def test_mission_retry_uses_persisted_natural_identity_and_acknowledges_once(
 @pytest.mark.parametrize(
     ("seed_existing", "expected_old", "expected_narratives"),
     [
-        (False, [], []),
+        (False, [], [("arrival",)]),
         (True, [("Active", "Lieutenant")], [("promotion",)]),
     ],
 )
@@ -1284,6 +1284,9 @@ def test_dossier_life_event_receives_original_optional_prior_state(
 
     monkeypatch.setattr("woff.handler.WoFFDossierParser", Parser)
     monkeypatch.setattr(narrative_generator, "generate_life_event", narrative)
+    monkeypatch.setattr(
+        narrative_generator, "generate_arrival_event", lambda _rank: "arrival"
+    )
     processor = FileProcessor(database, CampaignEngine(database))
     path = str(tmp_path / "Pilot1Dossier.txt")
     processor.guard = cast(Any, MagicMock())

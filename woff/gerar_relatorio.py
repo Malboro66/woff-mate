@@ -37,7 +37,7 @@ class ReportGenerationError(RuntimeError):
 def _display_value(value: object) -> object:
     """Preserve valid falsey values while labelling actually missing fields."""
 
-    return "Vazio" if value is None or value == "" else value
+    return "Empty" if value is None or value == "" else value
 
 
 def _write_report(report: TextIO, valid_paths: list[str]) -> None:
@@ -59,7 +59,7 @@ def _write_report(report: TextIO, valid_paths: list[str]) -> None:
             mission_log_path = potential_log
 
     report.write("═" * 60 + "\n")
-    report.write("RELATÓRIO DE EXTRAÇÃO DE DADOS - WoFF BHaH II Watchdog\n")
+    report.write("DATA EXTRACTION REPORT - WoFF BHaH II Watchdog\n")
     report.write("═" * 60 + "\n\n")
 
     for pilot_file in sorted(pilot_files):
@@ -67,45 +67,45 @@ def _write_report(report: TextIO, valid_paths: list[str]) -> None:
 
         if fnmatchcase(filename, PILOT_DOSSIER_PATTERN):
             report.write(
-                f"📦 FONTE: {filename} (Ficheiro Binário Encriptado)\n"
+                f"📦 SOURCE: {filename} (Encrypted Binary File)\n"
             )
             report.write("-" * 60 + "\n")
             parser = WoFFDossierParser()
             if not parser.parse(pilot_file):
                 raise ReportGenerationError(
-                    f"Falha ao processar o dossier {filename}."
+                    f"Could not process the dossier {filename}."
                 )
             pilot = parser.pilot
             report.write(
-                "Diagnóstico não autoritativo: estrutura "
-                + ("verificada" if parser.has_verified_structure else "legada não verificada")
-                + "; membros detalhados não constituem um censo completo.\n"
+                "Non-authoritative diagnostic: "
+                + ("verified" if parser.has_verified_structure else "unverified legacy")
+                + " structure; detailed members are not a complete roster.\n"
             )
             if pilot:
                 affiliation = pilot.affiliation.presentation()
                 data = [
-                    ("Nome Completo", pilot.name, "Índices 4, 5"),
-                    ("Nação", affiliation.nation_label, "Índice 1"),
-                    ("Serviço", affiliation.service_label, "Índice 1"),
-                    ("Patente", pilot.rank, "Índice 3"),
-                    ("Status RPG", pilot.status, "Mapeamento Dinâmico"),
-                    ("Data de Nascimento", pilot.birthDate, "Mapeamento Dinâmico"),
-                    ("Local de Nascimento", pilot.birthPlace, "Índice 92"),
-                    ("Foto ID", pilot.photo, "Índice 100"),
-                    ("Esquadrão Atual", pilot.squadron, "Índice 83"),
-                    ("Aeronave Atual", pilot.aircraft, "Índice 84"),
-                    ("Minutos de Voo", pilot.flminutes, "Índice 11"),
-                    ("Nº Total de Missões", pilot.missions, "Índice 46"),
-                    ("Vitórias Confirmadas", pilot.killsCount, "Índice 17"),
-                    ("Skill", pilot.skill, "Índice 41"),
+                    ("Full Name", pilot.name, "Indexes 4, 5"),
+                    ("Nation", affiliation.nation_label, "Index 1"),
+                    ("Service", affiliation.service_label, "Index 1"),
+                    ("Rank", pilot.rank, "Index 3"),
+                    ("RPG Status", pilot.status, "Dynamic Mapping"),
+                    ("Date of Birth", pilot.birthDate, "Dynamic Mapping"),
+                    ("Place of Birth", pilot.birthPlace, "Index 92"),
+                    ("Photo ID", pilot.photo, "Index 100"),
+                    ("Current Squadron", pilot.squadron, "Index 83"),
+                    ("Current Aircraft", pilot.aircraft, "Index 84"),
+                    ("Flight Minutes", pilot.flminutes, "Index 11"),
+                    ("Total Missions", pilot.missions, "Index 46"),
+                    ("Confirmed Victories", pilot.killsCount, "Index 17"),
+                    ("Skill", pilot.skill, "Index 41"),
                 ]
                 for name, value, origin in data:
                     report.write(
                         f"  -> {name}: {_display_value(value)} "
-                        f"(Origem: {origin})\n"
+                        f"(Source: {origin})\n"
                     )
                 if parser.decorations:
-                    report.write("  -> Medalhas:\n")
+                    report.write("  -> Medals:\n")
                     for decoration in parser.decorations:
                         report.write(f"     - {decoration.name}\n")
                 if parser.wingmen:
@@ -119,7 +119,7 @@ def _write_report(report: TextIO, valid_paths: list[str]) -> None:
             continue
 
         if any(fnmatchcase(filename, pattern) for pattern in PILOT_TEXT_PATTERNS):
-            report.write(f"📦 FONTE: {filename} (Ficheiro Texto Delimitado)\n")
+            report.write(f"📦 SOURCE: {filename} (Delimited Text File)\n")
             report.write("-" * 60 + "\n")
             parser = WoFFPilotDataParser()
             parsed = parser.parse(pilot_file)
@@ -127,27 +127,27 @@ def _write_report(report: TextIO, valid_paths: list[str]) -> None:
                 not parsed and not parser.valid_empty
             ):
                 raise ReportGenerationError(
-                    f"Falha ao processar o ficheiro de piloto {filename}."
+                    f"Could not process the pilot file {filename}."
                 )
             if parser.pilot:
-                report.write(f"  -> Esquadrão: {parser.pilot.squadron}\n")
+                report.write(f"  -> Squadron: {parser.pilot.squadron}\n")
                 report.write(f"  -> Base: {parser.pilot.aerodrome}\n")
-            report.write(f"  -> Missões extraídas: {len(parser.missions)}\n")
-            report.write(f"  -> Vitórias extraídas: {len(parser.victories)}\n\n")
+            report.write(f"  -> Missions extracted: {len(parser.missions)}\n")
+            report.write(f"  -> Victories extracted: {len(parser.victories)}\n\n")
 
     if mission_log_path:
-        report.write("🛫 FONTE: mission.log (Plano de Voo)\n")
+        report.write("🛫 SOURCE: mission.log (Flight Plan)\n")
         report.write("=" * 60 + "\n")
         parser = WoFFMissionLogParser()
         if not parser.parse(mission_log_path):
-            raise ReportGenerationError("Falha ao processar mission.log.")
+            raise ReportGenerationError("Could not process mission.log.")
         mission = parser.mission
         if mission:
-            report.write(f"  -> Data: {mission.date}\n")
-            report.write(f"  -> Aeronave: {mission.aircraft}\n")
+            report.write(f"  -> Date: {mission.date}\n")
+            report.write(f"  -> Aircraft: {mission.aircraft}\n")
             if parser.pilot:
-                report.write(f"  -> Esquadrão: {parser.pilot.squadron}\n")
-            report.write(f"  -> Waypoints Extraídos: {len(parser.flight_plan)}\n")
+                report.write(f"  -> Squadron: {parser.pilot.squadron}\n")
+            report.write(f"  -> Waypoints extracted: {len(parser.flight_plan)}\n")
             for waypoint in parser.flight_plan[:3]:
                 report.write(
                     f"     -> {waypoint['type']} "
@@ -156,30 +156,30 @@ def _write_report(report: TextIO, valid_paths: list[str]) -> None:
         report.write("\n")
 
     report.write("═" * 60 + "\n")
-    report.write("FIM DO RELATÓRIO\n")
+    report.write("END OF REPORT\n")
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Gera um relatório auditável dos ficheiros WoFF configurados."
+        description="Generate an auditable report from the configured WoFF files."
     )
     parser.add_argument(
         "--config",
         default="config.json",
-        help="Caminho para config.json (padrão: config.json)",
+        help="Path to config.json (default: config.json)",
     )
     args = parser.parse_args(argv)
 
-    log.info("A iniciar geração de relatório...")
+    log.info("Starting report generation...")
     try:
         config = load_config(args.config)
     except InvalidConfigurationError as error:
-        log.error("Configuração inválida: %s", error)
+        log.error("Invalid configuration: %s", error)
         return int(ExitCode.USAGE_ERROR)
 
     valid_paths = [path for path in config.watch_paths if os.path.isdir(path)]
     if not valid_paths:
-        log.error("Nenhum caminho válido encontrado na configuração selecionada.")
+        log.error("No valid path found in the selected configuration.")
         return int(ExitCode.USAGE_ERROR)
 
     output_path = Path.cwd() / OUTPUT_FILE
@@ -204,10 +204,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                 temporary_path.unlink()
             except FileNotFoundError:
                 pass
-        log.error("Falha ao gerar relatório: %s", error)
+        log.error("Could not generate the report: %s", error)
         return int(ExitCode.RUNTIME_ERROR)
 
-    log.info("Relatório gerado com sucesso: %s", output_path.resolve())
+    log.info("Report generated: %s", output_path.resolve())
     return int(ExitCode.SUCCESS)
 
 

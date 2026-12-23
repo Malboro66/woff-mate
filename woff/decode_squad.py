@@ -15,14 +15,14 @@ def hexdump(data: bytes, width: int = 16) -> str:
 
 if __name__ == '__main__':
     if len(sys.argv) < 2:
-        print("Uso: python decode_squad.py <caminho_para_o_ficheiro>")
-        print('Exemplo: python decode_squad.py "A:\\OBDSoftware\\WOFF\\...\\Scratchpad\\Esc 15.txt"')
+        print("Usage: python decode_squad.py <path_to_file>")
+        print('Example: python decode_squad.py "A:\\OBDSoftware\\WOFF\\...\\Scratchpad\\Esc 15.txt"')
         sys.exit(1)
         
     path = sys.argv[1]
     
     if not os.path.exists(path):
-        print(f"[ERRO] Ficheiro não encontrado: {path}")
+        print(f"[ERROR] File not found: {path}")
         sys.exit(1)
         
     with open(path, 'rb') as f:
@@ -30,6 +30,6 @@ if __name__ == '__main__':
         
     data = unscramble(raw)
 
-    print(f'{path}: {len(raw)} bytes ofuscados -> {len(data)} bytes reais\n')
+    print(f'{path}: {len(raw)} obfuscated bytes -> {len(data)} decoded bytes\n')
     print(hexdump(data[:256]))
     print('...\n')

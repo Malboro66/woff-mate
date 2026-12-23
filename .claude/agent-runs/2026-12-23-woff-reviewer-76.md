@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: issue #76, eventos de vida e limites das estatísticas de RPG
+- Resultado: entregue
+- Causa, se não foi entregue: não se aplica
+- Evidência: `woff/tests/test_issue76_life_events.py` com 11 falhas em 12 testes sem a correção; suíte completa no Linux com Python 3.10: 3110 aprovados e 7 ignorados; Pyright e validador do grafo sem erro; não executado em Windows
+- Tentativas que falharam e o que mostraram: nenhuma na revisão
+- Revisão: nenhum defeito P1, P2 ou P3 em uma rodada. A implementação foi feita na sessão principal, sem o woff-backend. Problemas antigos listados e não alterados: rebaixamento narrado como promoção; morte, prisão e reforma sem narrativa
+- Aguardando: Sebastian, sobre a PR
