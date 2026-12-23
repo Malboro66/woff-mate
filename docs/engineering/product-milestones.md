@@ -171,9 +171,9 @@ PySide6 + Qt Widgets 6.11.2 on 2026-10-05. Scope-impact may cover only unrelated
 The [2026-09-10 Security Baseline](security-baseline-2026-09-10.md) adds those
 focused Gate A guardrails without creating a separate milestone or changing the
 existing P1 correction order. #153 supply-chain hardening and #154 permanent
-security-governance work remain staged P3 items; neither blocks current Gate A,
-P0, or the toolkit-retention decision. #153 becomes required before
-release-oriented product work is active. #155 remains pre-release work required
+security-governance work are implemented. They approve no Product Gate, and
+[`SEC-GATE`](quality-gates.md#sec-gate-security-and-data-safety-evidence) applies
+to every later Gate A-D decision. #155 remains pre-release work required
 before the first public binary distribution, not a current development priority.
 
 #82 produces feasibility evidence; P0 proves the fixture-backed product
@@ -240,10 +240,11 @@ The existing Product Gates remain authoritative:
 - **Gate D — Public release**
 
 Their current technical conditions remain necessary for the capabilities each
-gate governs. This policy adds two requirements to a gate decision:
+gate governs. This policy adds three requirements to a gate decision:
 
 1. the applicable **Full Application Review** must be completed, valid for the gate-decision revision under the revision rule above, and its `priority:P0` / `priority:P1` findings corrected or handled under existing governance;
 2. the strongest applicable **product-demonstrability record** must exist so the decision is based on an integrated artifact, not only issue completion and green automation.
+3. the **SEC-GATE** record must exist for the same revision, as defined in [Quality gates](quality-gates.md#sec-gate-security-and-data-safety-evidence).
 
 R2 is a separate toolkit-architecture decision. Product Gate A/B approval is
 not required merely to select the retained UI toolkit, and toolkit acceptance
