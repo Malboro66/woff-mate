@@ -294,7 +294,7 @@ gates:
   Q4-RELEASE:
     description: A public release additionally passes clean-machine, installation, upgrade, rollback, checksum and release-note checks. Q4 alone does not satisfy it.
   Q4-P0-PROTOTYPE:
-    description: Experimental P0 demonstrability is limited to the approved Windows development/test environment, reproducible source launch and smoke, a prototype PyInstaller folder build and bundled launch/smoke, physical 100/125/150/200% scaling and close/reopen, the synthetic fixture-only boundary, and truthful prototype/not-installer labeling. It does not satisfy or replace Q4 clean-machine production validation, installer, upgrade/rollback, release checksum/signing/provenance, or production-distribution obligations and approves no Product Gate.
+    description: Experimental P0 demonstrability is limited to the approved Windows development/test environment, reproducible source launch and smoke, a prototype PyInstaller folder build and bundled launch/smoke, physical 100/125/150/200% scaling and close/reopen, the synthetic fixture-only boundary, and truthful prototype/not-installer labeling. It does not satisfy or replace Q4 or Q4-RELEASE clean-machine production validation, installer, upgrade/rollback, release checksum/signing/provenance, or production-distribution obligations and approves no Product Gate.
   Q5:
     description: Product Gates A-D retain their data reliability, launcher viability, social core, and public release conditions; each additionally requires the applicable Full Application Review, product-demonstrability record and SEC-GATE record valid for the exact integrated decision revision, plus explicit maintainer approval.
     policy: docs/engineering/product-milestones.md

@@ -2,8 +2,9 @@
 
 ## Principle
 
-Autonomy depends on risk. Documentation and sanitized tests permit more agent
-action than database migrations, destructive operations, merges, and releases.
+Autonomy depends on risk. Work that can be reviewed before it takes effect may
+reach a draft pull request. Destructive operations, merges and releases stay
+with a human. Riskier areas need more gates, not only a lower level.
 
 ## Levels
 

@@ -173,6 +173,27 @@ def test_p0_prototype_packaging_gate_is_bounded_and_does_not_replace_q4() -> Non
         assert phrase in bounded_quality
 
 
+def test_autonomy_keeps_merge_and_release_human_while_data_work_reaches_a_draft() -> None:
+    lines = (ROOT / "docs/engineering/autonomy.md").read_text(encoding="utf-8").splitlines()
+    table = lines[lines.index("| Area | Maximum | Reason |") + 2 :]
+    levels = {}
+    for line in table:
+        if not line.startswith("|"):
+            break
+        area, level = [cell.strip() for cell in line.split("|")[1:3]]
+        levels[area] = level
+
+    for area in ("Merge to `main`", "Release and distribution", "Destructive operation"):
+        assert levels[area] == "Human only"
+    for area in (
+        "Parser and normalization",
+        "Concurrency and watchdog",
+        "Transactions and repositories",
+        "Schema and migration",
+    ):
+        assert levels[area] == "L2"
+
+
 def test_nation_contract_is_integrated_before_ui_contract_completion() -> None:
     graph = _graph()
     nation = graph["work_items"]["issue-136"]

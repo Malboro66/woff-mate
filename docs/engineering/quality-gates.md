@@ -195,7 +195,7 @@ requires:
 - preservation of the synthetic fixture-only boundary; and
 - truthful **prototype, not installer** labeling.
 
-`Q4-P0-PROTOTYPE` does not satisfy, replace or weaken Q4. In particular it
+`Q4-P0-PROTOTYPE` does not satisfy, replace or weaken Q4 or Q4-RELEASE. In particular it
 does not establish clean-machine production validation, a supported installer,
 installation/update/rollback behavior, release checksums/signing/provenance or
 production distribution. Passing it approves no Product Gate and accepts no
