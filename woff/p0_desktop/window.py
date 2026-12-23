@@ -16,7 +16,7 @@ from ..ui_contracts import (
     DiaryEntryId, DiaryEntryView, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
     PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
 )
-from ..career_views import CareerNotes, SquadronPeriod
+from ..career_views import CareerNotes, SquadronGap, SquadronPeriod
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
 from .formatting import (
@@ -58,7 +58,7 @@ class LivePresentation(Presentation, Protocol):
 
     def notes(self, career_id: PilotId) -> CareerNotes: ...
 
-    def squadron_period(self, career_id: PilotId) -> Optional[SquadronPeriod]: ...
+    def squadron_period(self, career_id: PilotId) -> Union[SquadronPeriod, SquadronGap]: ...
 
 
 def _career_parts(option: CareerOption) -> list[str]:

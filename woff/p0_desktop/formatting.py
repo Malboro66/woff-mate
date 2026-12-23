@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from typing import Optional
+from typing import Union
 
-from ..career_views import SquadronPeriod
+from ..career_views import SquadronGap, SquadronPeriod
 from ..nation import NationServicePresentation
 from ..ui_contracts import (
     Completeness, FieldValue, MissionSummary, SnapshotEnvelope, UnavailableReason,
@@ -125,11 +125,19 @@ def excerpt(text: str, limit: int = 280) -> str:
     return f"{cut.rstrip()}…"
 
 
-def squadron_period_cards(period: Optional[SquadronPeriod]) -> list[tuple[str, list[str]]]:
+_SQUADRON_GAPS = {
+    SquadronGap.NO_GAME_FOLDER: "Not available. The simulator's CampaignData folder was not found; "
+                                "open this window with --game-data and its path.",
+    SquadronGap.NO_SQUADRON_OR_DATE: "Not available. This career has no readable squadron and date.",
+    SquadronGap.UNREADABLE: "Not available. A squadron file of the simulator could not be read.",
+    SquadronGap.NO_PERIOD: "Not available. No squadron file of the simulator covers this squadron and date.",
+}
+
+
+def squadron_period_cards(period: Union[SquadronPeriod, SquadronGap]) -> list[tuple[str, list[str]]]:
     """Title and lines of the cards for the simulator's own squadron record."""
-    if period is None:
-        return [("Squadron history", [
-            "Not available. No squadron file of the simulator covers this squadron and date."])]
+    if isinstance(period, SquadronGap):
+        return [("Squadron history", [_SQUADRON_GAPS[period]])]
     days = _date(period.starts_on)
     if period.ends_on != period.starts_on:
         days += f" to {_date(period.ends_on)}"
@@ -146,7 +154,7 @@ def squadron_period_cards(period: Optional[SquadronPeriod]) -> list[tuple[str, l
     ]
     pilots = list(period.pilots)
     if period.unnamed_pilots:
-        noun = "pilot has" if period.unnamed_pilots == 1 else "pilots have"
-        pilots.append(f"{period.unnamed_pilots} listed {noun} no name in the simulator's files.")
+        noun = "pilot" if period.unnamed_pilots == 1 else "pilots"
+        pilots.append(f"{period.unnamed_pilots} more listed {noun} could not be named.")
     return [(f"Squadron history, {days}", lines),
             ("Historical pilots of this period", pilots or ["None listed."])]

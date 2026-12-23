@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+import json
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from career_database_support import career_database, change
 from squadron_files_support import ace_file, period, squadron_file
 import woff_desktop
 from woff.career_queries import CareerQueries
+from woff.career_views import SquadronGap, SquadronPeriod
 from woff.p0_desktop.formatting import squadron_period_cards
 from woff.squadron_history import SquadronHistory, find_campaign_data
 from woff.ui_contracts import PilotId
@@ -27,48 +29,54 @@ def game(tmp_path: Path) -> Path:
     return tmp_path
 
 
+def _found(history: SquadronHistory, squadron: str = "Cedar 9", on: date = IN_APRIL) -> SquadronPeriod:
+    period_shown = history.period(squadron, on)
+    assert isinstance(period_shown, SquadronPeriod), period_shown
+    return period_shown
+
+
 def test_the_period_of_the_day_is_read_with_the_names_of_its_pilots(game: Path) -> None:
     history = SquadronHistory(game)
-    march, april = history.period("Cedar 9", IN_MARCH), history.period("cedar 9", IN_APRIL)
-    assert march is not None and april is not None
+    march, april = _found(history, on=IN_MARCH), _found(history, "cedar 9")
     assert (march.base, april.base) == ("Oak Field", "Cedar Field")
     assert april.aircraft == ("Scout A", "Scout B")
     assert (april.pilots, april.unnamed_pilots) == (("Fictional Alder",), 1)
-    assert history.period("Cedar 9", date(1917, 4, 3)) is None
+    assert history.period("Cedar 9", date(1917, 4, 3)) is SquadronGap.NO_PERIOD
 
 
 def test_a_file_with_another_name_needs_the_same_number_and_squadron(tmp_path: Path) -> None:
     squadron_file(tmp_path, "RFC-9.txt", [SECOND])
     squadron_file(tmp_path, "Other 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
                                                    base="Wrong Field", short="Other 9")])
-    found = SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL)
-    assert found is not None and found.base == "Cedar Field"
-    assert SquadronHistory(tmp_path).period("Cedar 19", IN_APRIL) is None
+    assert _found(SquadronHistory(tmp_path)).base == "Cedar Field"
+    assert SquadronHistory(tmp_path).period("Cedar 19", IN_APRIL) is SquadronGap.NO_PERIOD
 
 
 def test_a_file_that_states_another_squadron_is_not_used(tmp_path: Path) -> None:
     squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
                                                    short="Birch 9")])
-    assert SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL) is None
+    assert SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL) is SquadronGap.NO_PERIOD
 
 
-@pytest.mark.parametrize("data", [b"", b"plain text\n", b"\x80\x81\n"])
+@pytest.mark.parametrize("data", [b"", b"plain text\n", b"\x80\x81\n",
+                                  b"12345678901234\x80\n"])
 def test_an_unsupported_file_gives_no_period(game: Path, data: bytes) -> None:
     (game / "Squadrons" / "Cedar 9.txt").write_bytes(data)
-    assert SquadronHistory(game).period("Cedar 9", IN_APRIL) is None
+    assert SquadronHistory(game).period("Cedar 9", IN_APRIL) is SquadronGap.UNREADABLE
 
 
-def test_a_truncated_file_gives_no_period(tmp_path: Path) -> None:
-    squadron_file(tmp_path, "Cedar 9.txt", [FIRST, SECOND], count="3")
-    assert SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL) is None
+@pytest.mark.parametrize("count", ["3", "9999999999"])
+def test_a_truncated_file_gives_no_period(tmp_path: Path, count: str) -> None:
+    squadron_file(tmp_path, "Cedar 9.txt", [FIRST, SECOND], count=count)
+    assert SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL) is SquadronGap.UNREADABLE
 
 
 def test_missing_names_never_hide_the_squadron(game: Path) -> None:
     (game / "TestlandAces.txt").unlink()
-    found = SquadronHistory(game).period("Cedar 9", IN_APRIL)
-    assert found is not None and (found.pilots, found.unnamed_pilots) == ((), 2)
+    found = _found(SquadronHistory(game))
+    assert (found.pilots, found.unnamed_pilots) == ((), 2)
     assert squadron_period_cards(found)[1][1] == [
-        "2 listed pilots have no name in the simulator's files."]
+        "2 more listed pilots could not be named."]
 
 
 def test_the_nation_in_a_file_cannot_point_outside_the_folder(tmp_path: Path) -> None:
@@ -77,8 +85,8 @@ def test_the_nation_in_a_file_cannot_point_outside_the_folder(tmp_path: Path) ->
     ace_file(tmp_path)
     squadron_file(game, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
                                                nation="../Testland")])
-    found = SquadronHistory(game).period("Cedar 9", IN_APRIL)
-    assert found is not None and found.pilots == ()
+    found = _found(SquadronHistory(game))
+    assert found.pilots == ()
 
 
 def test_the_folder_is_found_at_or_beside_a_watched_one(game: Path, tmp_path: Path) -> None:
@@ -106,8 +114,8 @@ def test_the_command_joins_the_career_with_the_game_files(game: Path, tmp_path: 
     queries = CareerQueries(lambda: connect_db(str(path)))
     owner = PilotId("career-aster-1")
     shown = woff_desktop.DatabasePresentation(queries, SquadronHistory(game)).squadron_period(owner)
-    assert shown is not None and shown.base == "Cedar Field"
-    assert woff_desktop.DatabasePresentation(queries).squadron_period(owner) is None
+    assert isinstance(shown, SquadronPeriod) and shown.base == "Cedar Field"
+    assert woff_desktop.DatabasePresentation(queries).squadron_period(owner) is SquadronGap.NO_GAME_FOLDER
 
 
 def test_a_wrong_game_folder_is_explained(
@@ -116,3 +124,41 @@ def test_a_wrong_game_folder_is_explained(
     missing = tmp_path / "absent"
     assert woff_desktop.main(["--db", str(path), "--game-data", str(missing)]) == 2
     assert "No Squadrons folder" in capsys.readouterr().err
+
+
+def test_a_bad_date_hides_only_its_own_period(tmp_path: Path) -> None:
+    squadron_file(tmp_path, "Cedar 9.txt", [
+        period(("01", "02", "1917"), ("01", "13", "1917")),
+        period(("01", "02", "1917"), ("01", "02", "99999999999")),
+        period(("20", "02", "1917"), ("31", "02", "1917"), base="Short Month Field"), SECOND])
+    history = SquadronHistory(tmp_path)
+    assert _found(history).base == "Cedar Field"
+    assert _found(history, on=date(1917, 2, 28)).base == "Short Month Field"
+    assert history.period("Cedar 9", date(1917, 2, 1)) is SquadronGap.NO_PERIOD
+
+
+def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not(game: Path) -> None:
+    names = game / "TestlandAces.txt"
+    extra = ["TestAce2", "Fictional", "Beech", *["NULL"] * 16, "EOR"]
+    names.write_text(names.read_text() + "\n" + "\n".join([*extra, "EOF"]))
+    assert _found(SquadronHistory(game)).pilots == ("Fictional Alder", "Fictional Beech")
+    shared = ["TestAce1", "Fictional", "Homonym", *["NULL"] * 16, "EOR"]
+    names.write_text("\n".join([*names.read_text().splitlines()[:-1], *shared]))
+    found = _found(SquadronHistory(game))
+    assert (found.pilots, found.unnamed_pilots) == (("Fictional Beech",), 1)
+
+
+def test_the_folder_comes_from_the_watched_paths_of_the_config(game: Path, tmp_path: Path) -> None:
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"watch_paths": [str(game / "Pilots")]}))
+    history = woff_desktop._squadron_history(str(config), None)
+    assert history is not None and _found(history).base == "Cedar Field"
+    config.write_text(json.dumps({"watch_paths": [str(tmp_path / "elsewhere" / "Pilots"), "x" * 300]}))
+    assert woff_desktop._squadron_history(str(config), None) is None
+
+
+def test_an_unusable_game_folder_name_is_explained(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = career_database(tmp_path)
+    assert woff_desktop.main(["--db", str(path), "--game-data", "x" * 300]) == 2
+    assert "[ERROR]" in capsys.readouterr().err

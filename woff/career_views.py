@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import Enum
 from typing import Optional
 
 from .ui_contracts import FieldValue, SquadronMemberId
@@ -21,6 +22,15 @@ class CareerNotes:
     decorations: Optional[tuple[Decoration, ...]]
     member_status: Optional[tuple[tuple[SquadronMemberId, str], ...]]
     undated_missions: Optional[int]
+
+
+class SquadronGap(Enum):
+    """Why no squadron period can be shown."""
+
+    NO_GAME_FOLDER = "no-game-folder"
+    NO_SQUADRON_OR_DATE = "no-squadron-or-date"
+    UNREADABLE = "unreadable"
+    NO_PERIOD = "no-period"
 
 
 @dataclass(frozen=True)

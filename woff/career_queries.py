@@ -31,7 +31,7 @@ RECENT_MISSIONS = 5
 _ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
 _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
-_DEAD = {"Deceased", "KIA"}
+_DEAD = {"Deceased", "Dead", "KIA"}
 
 Connect = Callable[[], sqlite3.Connection]
 Result = TypeVar("Result")

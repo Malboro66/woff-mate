@@ -11,10 +11,10 @@ import json
 from pathlib import Path
 import sqlite3
 import sys
-from typing import Optional
+from typing import Optional, Union
 
 from woff.career_queries import CONTRACT, CareerQueries
-from woff.career_views import CareerNotes, SquadronPeriod
+from woff.career_views import CareerNotes, SquadronGap, SquadronPeriod
 from woff.command_contract import ExitCode, emit_diagnostic
 from woff.config import InvalidConfigurationError, WatchdogConfig
 from woff.p0_desktop.fixtures import CareerOption, ReportsView, Snapshot
@@ -40,9 +40,11 @@ class DatabasePresentation:
     def notes(self, career_id: PilotId) -> CareerNotes:
         return self._queries.notes(career_id)
 
-    def squadron_period(self, career_id: PilotId) -> Optional[SquadronPeriod]:
-        seen = self._queries.squadron_day(career_id) if self._history is not None else None
-        return self._history.period(*seen) if self._history is not None and seen else None
+    def squadron_period(self, career_id: PilotId) -> Union[SquadronPeriod, SquadronGap]:
+        if self._history is None:
+            return SquadronGap.NO_GAME_FOLDER
+        seen = self._queries.squadron_day(career_id)
+        return self._history.period(*seen) if seen else SquadronGap.NO_SQUADRON_OR_DATE
 
     def snapshot(self, screen: str, career_id: Optional[PilotId],
                  state: str = "ready") -> tuple[str, Snapshot]:
@@ -97,7 +99,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         path = get_db_path(args.config, args.db)
         presentation = DatabasePresentation(
             CareerQueries(lambda: connect_db(path)), _squadron_history(args.config, args.game_data))
-    except (QueryConfigurationError, FileNotFoundError) as error:
+    except (QueryConfigurationError, OSError) as error:
         emit_diagnostic(f"[ERROR] {error}")
         return int(ExitCode.USAGE_ERROR)
     except (sqlite3.Error, ValueError) as error:
