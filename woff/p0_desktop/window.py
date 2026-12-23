@@ -6,7 +6,7 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QObject, QRectF, QSize, Qt
 from PySide6.QtGui import (
-    QAccessible, QAccessibleAnnouncementEvent, QFontDatabase, QIcon, QPainter, QPixmap, QResizeEvent,
+    QAccessible, QAccessibleAnnouncementEvent, QFontDatabase, QFontMetrics, QIcon, QPainter, QPixmap, QResizeEvent,
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -33,6 +33,8 @@ _EMPTY_MESSAGES = {
 }
 # Text on dark surfaces; state tokens color only the notice edge and its icon.
 _ON_DARK = "#F4EFE2"
+_CAREER_PARTS = Qt.ItemDataRole.UserRole + 1
+_SHORT_NAME = 12  # Approximate characters of a name kept before the details shorten.
 _INFO, _WARNING, _ERROR = "#77AFC2", "#E0B65C", "#D97872"
 _PALETTE = """
 QWidget { font-family: 'Segoe UI', 'Inter', sans-serif; font-size: 16px; }
@@ -57,6 +59,8 @@ QLabel#noticeState { color: #F4EFE2; font-weight: 600; }
 QLabel#noticeText { color: #F4EFE2; }
 QPushButton, QComboBox { min-height: 40px; padding: 3px 10px; border-radius: 4px;
   border: 1px solid #46534C; background: #26332D; color: #F4EFE2; text-align: left; }
+QComboBox QAbstractItemView { background: #26332D; color: #F4EFE2; }
+QComboBox, QComboBox QAbstractItemView { selection-background-color: #C2A86B; selection-color: #18231F; }
 QPushButton:hover, QComboBox:hover { border-color: #C2A86B; }
 QPushButton:checked { border-left: 3px solid #C2A86B; padding-left: 8px; background: #334138; }
 QPushButton:focus, QComboBox:focus { border: 2px solid #F7F2E6; padding: 2px 9px; background: #334138; }
@@ -127,13 +131,27 @@ def _affiliation_text(affiliation: FieldValue[NationServicePresentation]) -> str
     return f"Nation: {nation} · Service: {value.service_label or 'Unknown'}"
 
 
-def _career_text(option: CareerOption) -> str:
-    """Distinguish homonyms; the slot and service come first if space runs out."""
-    parts = [_field_text(option.display_name), f"WoFF Pilot {_field_text(option.source_slot)}"]
-    for name, field in (("Service", option.service), ("Squadron", option.squadron)):
-        parts.append(_field_text(field) if field.value is not None
-                     else f"{name}: {_field_text(field)}")
-    return " · ".join(parts)
+def _career_parts(option: CareerOption) -> list[str]:
+    """Name, slot and details; joined, they are the full identity of a career."""
+    details = "".join(
+        f" · {_field_text(field)}" if field.value is not None else f" · {name}: {_field_text(field)}"
+        for name, field in (("Service", option.service), ("Squadron", option.squadron)))
+    return [_field_text(option.display_name), f" · WoFF Pilot {_field_text(option.source_slot)}", details]
+
+
+def _fit_career(parts: list[str], metrics: QFontMetrics, room: int) -> str:
+    """Shorten the name first, then the details; the slot tells homonyms apart and stays whole."""
+    name, slot, details = parts
+    width = metrics.horizontalAdvance
+    if width(name + slot + details) <= room:
+        return name + slot + details
+    # Details give way only once the name is down to a recognizable start.
+    short = name if len(name) <= _SHORT_NAME else f"{name[:_SHORT_NAME]}…"
+    free = room - width(slot)
+    name = metrics.elidedText(name, Qt.TextElideMode.ElideRight,
+                              max(0, min(free, max(free - width(details), width(short)))))
+    details = metrics.elidedText(details, Qt.TextElideMode.ElideRight, max(0, free - width(name)))
+    return name + slot + details
 
 
 def _mission_lines(mission: MissionSummary) -> list[str]:
@@ -174,7 +192,7 @@ def _line(text: str, paper: bool = False, title: bool = False) -> QLabel:
 
 
 class _ElidedSelection(QObject):
-    """Mark a shortened combo selection with an ellipsis instead of cutting it."""
+    """Fit the closed career selector without hiding which homonym is selected."""
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
         if event.type() != QEvent.Type.Paint or not isinstance(obj, QComboBox):
@@ -186,8 +204,9 @@ class _ElidedSelection(QObject):
         room = obj.style().subControlRect(
             QStyle.ComplexControl.CC_ComboBox, option,
             QStyle.SubControl.SC_ComboBoxEditField, obj).width()
-        option.currentText = option.fontMetrics.elidedText(
-            option.currentText, Qt.TextElideMode.ElideRight, room - 4)
+        parts = obj.currentData(_CAREER_PARTS)
+        if parts:
+            option.currentText = _fit_career(parts, option.fontMetrics, room - 4)
         painter.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, option)
         painter.end()
         return True
@@ -288,6 +307,7 @@ class P0Window(QMainWindow):
         right_layout.addWidget(context)
         scroll = QScrollArea()
         self.scroll_area = scroll
+        self._return_to_top_on_skip()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.page = QWidget()
@@ -359,7 +379,9 @@ class P0Window(QMainWindow):
         """Show full identities; the persistent career ID stays the item value."""
         selector = self.career
         for index, option in enumerate(self.fixtures.careers):
-            selector.setItemText(index, _career_text(option))
+            parts = _career_parts(option)
+            selector.setItemText(index, "".join(parts))
+            selector.setItemData(index, parts, _CAREER_PARTS)
         # Long names shorten inside the field instead of widening the window.
         # The list and the tooltip keep the full text.
         selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -367,6 +389,13 @@ class P0Window(QMainWindow):
         selector.view().setTextElideMode(Qt.TextElideMode.ElideRight)
         selector.setToolTip(selector.currentText())
         selector.currentTextChanged.connect(selector.setToolTip)
+
+    def _return_to_top_on_skip(self) -> None:
+        # The skip control already focuses the heading; this also brings it into view.
+        self.skip.clicked.connect(self._scroll_to_top)
+
+    def _scroll_to_top(self) -> None:
+        self.scroll_area.verticalScrollBar().setValue(0)
 
     def _nav_button(self, screen: str, title: str, icon: str) -> QPushButton:
         button = QPushButton(title.replace("&", "&&"))
@@ -436,9 +465,11 @@ class P0Window(QMainWindow):
 
     def _retry(self) -> None:
         # The button disappears with the failure, so its focus moves to the heading.
+        # Forgetting the earlier position keeps that heading on screen.
+        self._scroll_offsets.pop((self.destination, ScreenState.READY), None)
         self.set_fixture_state("ready")
         self._focus_heading()
-        self.scroll_area.verticalScrollBar().setValue(0)
+        self._scroll_to_top()
 
     def _clear_page(self) -> None:
         focused = self.focusWidget()
@@ -481,6 +512,9 @@ class P0Window(QMainWindow):
         self.page_layout.activate()
         QCoreApplication.sendEvent(self.scroll_area, QEvent(QEvent.Type.LayoutRequest))
         self.scroll_area.verticalScrollBar().setValue(self._scroll_offsets.get(rendered, 0))
+
+    def _heading_is_visible(self) -> bool:
+        return self.scroll_area.verticalScrollBar().value() <= self.heading.y()
 
     def _announce(self, message: str, urgent: bool) -> None:
         event = QAccessibleAnnouncementEvent(self, message)
@@ -577,6 +611,11 @@ class P0Window(QMainWindow):
             self.page_layout.addWidget(status)
         self.page_layout.addStretch()
         self._restore_scroll((self.destination, envelope.state))
+        self.scroll_area.setAccessibleName(f"{screen_title} content")
+        if (focus or restore_focus) and not self._heading_is_visible():
+            # The restored position wins; focus stays where its ring can be seen.
+            self.scroll_area.setFocus(Qt.FocusReason.OtherFocusReason)
+            focus = restore_focus = False
         if focus:
             self.heading.setFocus(Qt.FocusReason.OtherFocusReason)
         if restore_focus and not focus:

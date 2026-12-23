@@ -249,9 +249,8 @@ def _run_offscreen(body: str, scale: str = '1') -> None:
     prelude = '''
 from dataclasses import replace
 from datetime import datetime, timezone
-from types import SimpleNamespace
 from PySide6.QtCore import QEvent, QPoint, Qt
-from PySide6.QtGui import QFontInfo
+from PySide6.QtGui import QAccessible, QFontInfo
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QPushButton, QScrollArea, QWidget
 import woff.p0_desktop.window as module
@@ -265,6 +264,18 @@ def labels(w): return [item.text() for item in w.findChildren(QLabel)]
 def notice(w): return next(f for f in w.findChildren(QFrame) if f.objectName() == 'notice')
 def button(w, text): return next(b for b in w.findChildren(QPushButton) if b.text() == text)
 def settle(): QTest.qWait(40)
+def on_screen(w, widget):
+    """True when the whole widget is inside the scrolled viewport."""
+    view = w.findChild(QScrollArea).viewport()
+    return view.rect().contains(widget.rect().translated(widget.mapTo(view, QPoint(0, 0))))
+def listen():
+    """Collect what Qt sends to assistive technology, whoever sends it."""
+    heard = []
+    def record(event):
+        if event.type() == QAccessible.Event.Announcement:
+            heard.append((event.message(), QApplication.focusWidget()))
+    QAccessible.updateAccessibility = record
+    return heard
 class Altered(FixturePresentation):
     """Fictional variations of the ready pilot, without touching the catalog."""
     def __init__(self, change):
@@ -377,6 +388,56 @@ w.close()
 
 
 @needs_qt
+def test_offscreen_focus_stays_on_screen_when_a_scrolled_page_returns() -> None:
+    _run_offscreen('''
+w = P0Window(); w.show(); w.resize(680, 520); w.activateWindow(); settle()
+area = w.findChild(QScrollArea); bar = area.verticalScrollBar(); seen = []
+app.focusChanged.connect(lambda old, new: seen.append(new))
+def go(screen):
+    w.nav_buttons[screen].setFocus(); seen.clear(); w.nav_buttons[screen].click(); settle()
+bar.setValue(bar.maximum()); offset = bar.value(); assert offset > 100
+go('DOS-01'); assert bar.value() == 0 and w.heading.hasFocus() and on_screen(w, w.heading)
+go('OPR-01')
+assert bar.value() == offset and not on_screen(w, w.heading)
+assert area.hasFocus() and seen == [area], seen  # One move, straight to a visible ring.
+assert area.accessibleName() == 'Operations content'
+go('DOS-01'); assert w.heading.hasFocus() and area.accessibleName() == 'Pilot Dossier content'
+# A partly hidden heading has no complete ring; a fully visible one keeps the focus.
+go('OPR-01'); bar.setValue(w.heading.y() + 1); go('DOS-01'); go('OPR-01'); assert area.hasFocus()
+bar.setValue(w.heading.y()); go('DOS-01'); go('OPR-01')
+assert bar.value() == w.heading.y() and w.heading.hasFocus() and on_screen(w, w.heading)
+# State change with the focus inside the page.
+bar.setValue(offset); w.heading.setFocus()
+w.set_fixture_state('error'); settle()
+assert bar.value() == 0 and w.heading.hasFocus() and on_screen(w, w.heading)
+seen.clear(); w.set_fixture_state('ready'); settle()
+assert bar.value() == offset and area.hasFocus() and set(seen) <= {None, area}, seen
+# Retry returns to the top without passing through the scroll area.
+w.set_fixture_state('error'); settle()
+retry = button(w, 'Retry fixture view'); retry.setFocus(); seen.clear(); retry.click(); settle()
+assert bar.value() == 0 and w.heading.hasFocus() and on_screen(w, w.heading)
+assert area not in seen, seen
+# A career change also starts at the top, on the heading.
+bar.setValue(offset); w.career.setFocus(); w.career.setCurrentIndex(1); settle()
+assert bar.value() == 0 and w.heading.hasFocus() and on_screen(w, w.heading)
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_skip_to_content_returns_to_a_visible_heading() -> None:
+    _run_offscreen('''
+w = P0Window(); w.show(); w.resize(680, 520); w.activateWindow(); settle()
+bar = w.findChild(QScrollArea).verticalScrollBar()
+for screen in ('OPR-01', 'DOS-01'):
+    w.navigate(screen); settle(); bar.setValue(bar.maximum()); assert bar.value() > 60
+    w.skip.setFocus(); QTest.keyClick(w.skip, Qt.Key.Key_Space); settle()
+    assert w.heading.hasFocus() and bar.value() == 0 and on_screen(w, w.heading), bar.value()
+w.close()
+''')
+
+
+@needs_qt
 def test_offscreen_heading_and_scroll_area_show_focus_with_the_token() -> None:
     _run_offscreen('''
 w = P0Window(); w.show(); w.activateWindow(); settle()
@@ -398,11 +459,7 @@ w.close()
 @needs_qt
 def test_offscreen_exceptional_states_are_announced_once_and_ready_is_silent() -> None:
     _run_offscreen('''
-spoken = []
-def record(event):
-    spoken.append((event.message(), QApplication.focusWidget()))
-module.QAccessible = SimpleNamespace(updateAccessibility=record,
-                                     AnnouncementPoliteness=module.QAccessible.AnnouncementPoliteness)
+spoken = listen()
 w = P0Window(); w.show(); w.activateWindow(); settle()
 for screen in w.nav_buttons: w.navigate(screen); settle()
 assert spoken == []
@@ -438,9 +495,7 @@ def check(ratio):
     for item in w.nav_buttons.values():
         assert item.icon().availableSizes()[0].width() == int(20 * ratio)
 check(2.0)
-spoken = []
-module.QAccessible = SimpleNamespace(updateAccessibility=lambda event: spoken.append(event.message()),
-                                     AnnouncementPoliteness=module.QAccessible.AnnouncementPoliteness)
+spoken = listen()
 bar = w.findChild(QScrollArea).verticalScrollBar(); bar.setValue(40); heading = w.heading
 w.devicePixelRatioF = lambda: 1.5  # Simulates moving to a monitor at 150%.
 app.sendEvent(w, QEvent(QEvent.Type.DevicePixelRatioChange))
@@ -460,23 +515,32 @@ w.close()
 @needs_qt
 def test_offscreen_notice_uses_state_color_icon_and_words() -> None:
     _run_offscreen('''
+from pathlib import Path
+from PySide6.QtCore import QByteArray
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtSvg import QSvgRenderer
+def drawn(icon, color):
+    """Render the committed icon here, independently of the window."""
+    source = Path(f'woff/assets/ui/icons/ui_state_{icon}_20_regular.svg').read_text(encoding='utf-8')
+    image = QImage(20, 20, QImage.Format.Format_ARGB32_Premultiplied); image.fill(0)
+    painter = QPainter(image)
+    QSvgRenderer(QByteArray(source.replace('currentColor', color).encode())).render(painter)
+    painter.end()
+    return image
 w = P0Window(); w.show(); settle(); w.navigate('MIS-01')
-used = []; original = module._svg_pixmap
-def record(path, color, *rest):
-    used.append((path.name, color)); return original(path, color, *rest)
-module._svg_pixmap = record
 for state, color, icon, word in (
     ('loading', '#77afc2', 'information', 'Loading'), ('empty', '#77afc2', 'information', 'Empty'),
     ('missing', '#e0b65c', 'unavailable', 'Missing'),
     ('stale/unavailable', '#e0b65c', 'unavailable', 'Unavailable'),
     ('error', '#d97872', 'error', 'Error')):
-    used.clear(); w.set_fixture_state(state); settle()
+    w.set_fixture_state(state); settle()
     box = notice(w); w.findChild(QScrollArea).ensureWidgetVisible(box); settle()
     edge = box.grab().toImage().pixelColor(1, box.height() // 2).name()
     assert edge == color, (state, edge)
-    assert (f'ui_state_{icon}_20_regular.svg', color.upper()) in used
-    assert not box.findChild(QLabel, 'noticeIcon').pixmap().isNull()
-    assert box.findChild(QLabel, 'noticeState').text() == word
+    assert word in [label.text() for label in box.findChildren(QLabel)], (state, word)
+    images = [label.pixmap().toImage().convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+              for label in box.findChildren(QLabel) if not label.pixmap().isNull()]
+    assert images == [drawn(icon, color)], (state, icon)
 w.close()
 ''')
 
@@ -543,14 +607,72 @@ assert texts == ['Synthetic Pilot Aster · WoFF Pilot 2 · RFC · Synthetic Squa
 assert [w.career.itemData(i) for i in range(2)] == [c.pilot_id.value for c in w.fixtures.careers]
 assert w.career.toolTip() == texts[0]
 w.career.setCurrentIndex(1); assert w.career.toolTip() == texts[1]
-w.career.showPopup(); settle()
-view = w.career.view()
-assert view.viewport().width() >= view.sizeHintForColumn(0)  # Full identity in the list.
-w.career.hidePopup(); w.close()
+w.close()
 fixtures = FixturePresentation()
 unknown = FieldValue.unavailable(UnavailableReason.UNKNOWN)
 hidden = FieldValue.unavailable(UnavailableReason.REDACTED)
 fixtures.careers = (replace(fixtures.careers[0], service=unknown, squadron=hidden), fixtures.careers[1])
 assert P0Window(fixtures).career.itemText(0) == (
     'Synthetic Pilot Aster · WoFF Pilot 2 · Service: Unknown · Squadron: Hidden')
+''')
+
+
+@needs_qt
+@pytest.mark.parametrize('width', (680, 760))
+@pytest.mark.parametrize('length', (21, 32, 48))
+def test_offscreen_long_homonyms_keep_their_slot_in_the_closed_selector(length: int, width: int) -> None:
+    _run_offscreen(f'length, width = {length}, {width}' + '''
+from PySide6.QtWidgets import QStyle, QStyleOptionComboBox, QStylePainter
+painted = []
+class Recorder(QStylePainter):
+    def drawControl(self, element, option):
+        painted.append(option.currentText); super().drawControl(element, option)
+module.QStylePainter = Recorder
+name = 'Synthetic Pilot Aster Of The Long Fictional Name'[:length]
+assert len(name) == length
+fixtures = FixturePresentation()
+fixtures.careers = tuple(replace(career, display_name=FieldValue.known(name), service=FieldValue.known('RFC'))
+                         for career in fixtures.careers)
+w = P0Window(fixtures); w.show(); w.resize(width, 520); settle()
+assert w.width() == width
+selector = w.career; closed = []
+for index, slot in enumerate(('WoFF Pilot 2', 'WoFF Pilot 3')):
+    selector.setCurrentIndex(index); w.skip.setFocus(); settle()
+    painted.clear(); image = selector.grab().toImage(); shown = painted[-1]
+    closed.append((shown, image))
+    full = f'{name} · {slot} · RFC · Synthetic Squadron Cedar'
+    assert slot in shown, shown
+    assert shown.startswith('Synthetic '), shown  # The name shortens but never disappears.
+    option = QStyleOptionComboBox(); selector.initStyleOption(option)
+    room = selector.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, option,
+        QStyle.SubControl.SC_ComboBoxEditField, selector).width()
+    assert selector.fontMetrics().horizontalAdvance(shown) <= room, (shown, room)
+    assert selector.itemText(index) == selector.toolTip() == full
+    spoken = QAccessible.queryAccessibleInterface(selector)
+    assert selector.accessibleName() == 'Select synthetic career'
+    assert spoken.text(QAccessible.Text.Value) == full
+assert closed[0][0] != closed[1][0] and closed[0][1] != closed[1][1]
+# The open list grows beyond the field, so it paints every identity in full.
+selector.setCurrentIndex(0); selector.showPopup(); settle()
+view = selector.view(); row = view.visualRect(view.model().index(1, 0))
+needed = view.fontMetrics().horizontalAdvance(selector.itemText(1))
+assert needed > selector.width() and view.viewport().width() >= needed
+image = view.viewport().grab().toImage(); middle = range(row.top() + 4, row.bottom() - 4)
+back = image.pixelColor(2, row.center().y())
+ink = [x for x in range(image.width()) if any(image.pixelColor(x, y) != back for y in middle)]
+assert ink[-1] - ink[0] >= needed - 6, (ink[0], ink[-1], needed)
+assert ink[-1] < image.width() - 1
+def luminance(color):
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in color.getRgbF()[:3]]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+for index in (0, 1):  # Current and other rows are both legible, not only painted.
+    row = view.visualRect(view.model().index(index, 0))
+    levels = [luminance(image.pixelColor(x, y)) for x in range(image.width())
+              for y in range(row.top() + 4, row.bottom() - 4)]
+    contrast = (max(levels) + 0.05) / (min(levels) + 0.05)
+    assert contrast >= 4.5, (index, contrast)
+fills = [luminance(image.pixelColor(2, view.visualRect(view.model().index(index, 0)).center().y()))
+         for index in (0, 1)]
+assert (max(fills) + 0.05) / (min(fills) + 0.05) >= 3, fills  # The keyboard position stands out.
+selector.hidePopup(); w.close()
 ''')
