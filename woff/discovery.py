@@ -31,6 +31,8 @@ import logging
 import ntpath
 import os
 import re
+import stat
+import sys
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -59,6 +61,7 @@ def is_preview_allowed(path: str | Path) -> bool:
 _SESSION_TITLE = "DISCOVERY SESSION"
 # Logs written before the messages were in English must still be recognised.
 _LEGACY_SESSION_TITLE = "SESSÃO DE DESCOBERTA"
+_HEADER_RULE = "═" * 60
 _EVENT_BOUNDARY = re.compile(rb"\n\[\d{4}-\d\d-\d\dT[^\]\r\n]{8,40}\] Evento?: ")
 _OLDEST_REMOVED = (
     "\n[STORAGE LIMIT] The oldest records were removed "
@@ -71,17 +74,50 @@ def _encode(text: str) -> bytes:
 
 
 def _is_discovery_log(path: Path) -> bool:
-    """Accept a missing, empty or recognisable discovery segment only."""
+    """Accept a missing, empty or recognisable discovery segment only.
+
+    A process that dies during its first write leaves only the beginning of the
+    header. That exact prefix is accepted; any other content is not ours.
+    """
     if not path.exists():
         return True
     if not path.is_file():
         return False
     with open(path, "rb") as source:
         start = source.read(512)
-    return not start or any(
+    return _is_interrupted_header(start) or any(
         title.encode("utf-8") in start
         for title in (_SESSION_TITLE, _LEGACY_SESSION_TITLE)
     )
+
+
+def _is_interrupted_header(content: bytes) -> bool:
+    """Tell whether ``content`` is only the beginning of our own header."""
+    return any(
+        _encode(f"\n{_HEADER_RULE}\n{title}").startswith(content)
+        for title in (_SESSION_TITLE, _LEGACY_SESSION_TITLE)
+    )
+
+
+def _opener_with_mode_of(previous: Path) -> Callable[[str, int], int]:
+    """Create a file with the POSIX mode of ``previous``, never wider meanwhile.
+
+    The owner can always read and write it. On Windows only the folder decides
+    who can open the new file.
+    """
+    mode = stat.S_IMODE(previous.stat().st_mode) | stat.S_IRUSR | stat.S_IWUSR
+
+    def opener(path: str, flags: int) -> int:
+        descriptor = os.open(path, flags, mode)
+        if sys.platform != "win32":
+            try:
+                os.fchmod(descriptor, mode)  # The umask may have removed bits.
+            except BaseException:
+                os.close(descriptor)
+                raise
+        return descriptor
+
+    return opener
 
 
 class DiscoveryLogger:
@@ -90,6 +126,10 @@ class DiscoveryLogger:
     O registo ocupa no máximo ``MAX_FILE_BYTES * (BACKUP_COUNT + 1)`` bytes: o
     ficheiro ativo e os segmentos ``.1`` (mais recente) a ``.N``. Cada registo
     é escrito inteiro num único segmento.
+
+    Em POSIX, um segmento novo recebe as permissões do anterior. No Windows, a
+    ACL do ficheiro anterior não é copiada: o ficheiro novo herda a da pasta,
+    pelo que o acesso deve ser restringido na pasta e não só no ficheiro.
     """
 
     PREVIEW_LIMIT = 12_000  # caracteres máximos a registar por ficheiro
@@ -118,14 +158,24 @@ class DiscoveryLogger:
         try:
             # Rotation must rename the real file, never a link that points to it.
             self._active = self.log_path.resolve()
-            for segment in (self._active, *self._backups(), self._temporary()):
-                if not _is_discovery_log(segment):
-                    log.error(
-                        "Discovery mode is not recording: %s already exists and is not a "
-                        "discovery log. Move that file or change discovery_log_path.",
-                        segment,
-                    )
-                    return
+            auxiliary = (*self._backups(), self._temporary())
+            for segment in (self._active, *auxiliary):
+                if segment in auxiliary and segment.is_symlink():
+                    problem = "is a link"
+                elif not _is_discovery_log(segment):
+                    problem = "already exists and is not a discovery log"
+                else:
+                    continue
+                log.error(
+                    "Discovery mode is not recording: %s %s. Move that file or "
+                    "change discovery_log_path.",
+                    segment, problem,
+                )
+                return
+            if self._active.exists() and self._active.stat().st_size < 512:
+                if _is_interrupted_header(self._active.read_bytes()):
+                    # Appending after it would hide it from the next start.
+                    os.truncate(self._active, 0)
             with self._lock:
                 started = self._append(lambda _: "")
         except OSError as error:
@@ -219,10 +269,9 @@ class DiscoveryLogger:
 
     @staticmethod
     def _header(detail: str = "") -> str:
-        rule = "═" * 60
         return (
-            f"\n{rule}\n{_SESSION_TITLE} — {datetime.now().isoformat()}"
-            f"{detail}\n{rule}\n"
+            f"\n{_HEADER_RULE}\n{_SESSION_TITLE} — {datetime.now().isoformat()}"
+            f"{detail}\n{_HEADER_RULE}\n"
         )
 
     def _append(self, render: Callable[[bool], str]) -> bool:
@@ -271,7 +320,12 @@ class DiscoveryLogger:
         return _encode(header + notices + render(omit_preview))
 
     def _write(self, data: bytes) -> None:
-        with open(self._active, "ab", buffering=0) as target:
+        opener = None
+        if not self._active.exists():
+            previous = next((path for path in self._backups() if path.exists()), None)
+            if previous is not None:
+                opener = _opener_with_mode_of(previous)
+        with open(self._active, "ab", buffering=0, opener=opener) as target:
             start = target.seek(0, os.SEEK_END)
             try:
                 if target.write(data) != len(data):
@@ -313,7 +367,7 @@ class DiscoveryLogger:
         """Trim a log written before the limit existed to its newest records.
 
         The copy replaces the log only once complete, so a process that dies here
-        leaves the original intact and the next start overwrites the leftover.
+        leaves the original intact and the next start replaces the leftover.
         """
         header = _encode(self._header(" (trimmed)") + _OLDEST_REMOVED)
         with open(self._active, "rb") as source:
@@ -322,8 +376,13 @@ class DiscoveryLogger:
         boundary = _EVENT_BOUNDARY.search(tail)
         kept = tail[boundary.start():] if boundary else b""
         temporary = self._temporary()
+        if temporary.is_symlink() or not _is_discovery_log(temporary):
+            raise OSError(f"{temporary} is a link or is not a discovery log")
+        temporary.unlink(missing_ok=True)
+        # Exclusive creation: a file or link that appears now is never followed.
+        target = open(temporary, "xb", opener=_opener_with_mode_of(self._active))
         try:
-            with open(temporary, "wb") as target:
+            with target:
                 target.write(header + kept)
                 target.flush()
                 os.fsync(target.fileno())

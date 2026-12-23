@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-backend, versão 1, seguida por um agente genérico; interrompido antes do registro, concluído pela sessão principal
+- Tarefa e critério de aceite: corrigir os três achados do Codex Review da PR 217 em `woff/discovery.py` (issue 48), com teste de regressão para cada um
+- Resultado: entregue
+- Causa, se não foi entregue: não se aplica
+- Evidência: os 27 casos novos que cobrem os defeitos falham com o `woff/discovery.py` da `main` e passam com a correção; 56 testes em `woff/tests/test_discovery_retention.py`
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: woff-reviewer, 0 P1, 0 P2 e 1 P3 (duas interrupções seguidas do cabeçalho desativavam o log), corrigido com teste; o ajuste não teve segunda revisão
+- Aguardando: decisão de merge do Sebastian
