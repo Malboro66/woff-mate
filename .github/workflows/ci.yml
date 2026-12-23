@@ -119,6 +119,13 @@ jobs:
         run: python -m pytest woff/tests/test_pilot_vacancy.py -q
       - name: Exercise output-path isolation on Windows
         run: python -m pytest woff/tests/test_output_path_isolation.py -q
+      - name: Exercise startup reconciliation and live recovery on Windows
+        run: >-
+          python -m pytest -q
+          woff/tests/test_issue142_recursive_startup.py
+          woff/tests/test_issue142_safety_contract.py
+          woff/tests/test_issue142_live_recovery.py
+          woff/tests/test_issue142_access_only_events.py
       - name: Exercise discovery log rotation on Windows
         run: python -m pytest woff/tests/test_discovery_retention.py -q
       - name: Exercise SQLite worker lifecycle on Windows
