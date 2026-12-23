@@ -315,7 +315,8 @@ for screen in w.nav_buttons:
         for label in w.findChildren(QLabel):
             if label.objectName() == 'paper': assert size(label) == 16
             if label.objectName() == 'muted': assert size(label) == 14
-            if not label.text(): continue
+            # A hidden label keeps the geometry of its last layout, which nobody sees.
+            if not label.text() or not label.isVisible(): continue
             needed = label.heightForWidth(label.width()) if label.wordWrap() else label.sizeHint().height()
             assert label.height() >= needed, (screen, state, label.text(), label.height(), needed)
             if not label.wordWrap(): assert label.width() >= label.sizeHint().width(), label.text()
@@ -328,6 +329,11 @@ for child in [w.skip, *w.nav_buttons.values()]:
     if previous is not None: assert not child.geometry().intersects(previous.geometry())
     previous = child
 assert previous.geometry().bottom() < w.rail.height()
+# The compact bar hides the data class; the wide one must show it whole.
+data_class = next(l for l in w.findChildren(QLabel) if l.text() == 'Synthetic data, read-only')
+assert not data_class.isVisible()
+w.resize(1280, 720); settle()
+assert data_class.isVisible() and data_class.width() >= data_class.sizeHint().width()
 w.close()
 ''', scale)
 

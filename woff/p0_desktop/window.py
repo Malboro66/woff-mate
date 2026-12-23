@@ -302,7 +302,10 @@ class P0Window(QMainWindow):
             button.ensurePolished()
         button_width = max(button.sizeHint().width() for button in self.nav_buttons.values())
         spacing = SIZES["space.2"] + 2 * SIZES["space.4"] + SIZES["border.focus"]
-        self.rail.setFixedWidth(max(184 if compact else 256, brand_width + size + spacing, button_width))
+        self.skip.ensurePolished()
+        skip_width = self.skip.sizeHint().width() + 2 * SIZES["space.2"]
+        self.rail.setFixedWidth(max(184 if compact else 256, brand_width + size + spacing,
+                                    button_width, skip_width))
         self.skip.setGeometry(QRect(SIZES["space.2"], SIZES["space.3"],
                                     self.rail.width() - 2 * SIZES["space.2"], SIZES["size.control"]))
         side, edge = SIZES["space.6" if compact else "space.8"], SIZES["space.3"]
