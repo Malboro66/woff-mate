@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .dossier_support import complete_roster_domain, CompleteRosterDomainHarness
+from .dossier_support import CompleteRosterDomainHarness
 
 import json
 import sqlite3
@@ -12,7 +12,6 @@ import pytest
 from ..campaign_engine import CampaignEngine
 from ..campaign_namespace import campaign_namespace_for_root
 from ..database import DatabaseManager
-from ..handler import FileProcessor
 from ..ingestion.outcome import ProcessingReason, ProcessingStatus
 from .test_dossier_transactions import _dossier_bytes, _stored_state
 from .test_roster_identity import _ids, _import, _member, _roster

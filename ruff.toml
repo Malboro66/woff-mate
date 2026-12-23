@@ -1,0 +1,21 @@
+# Lint baseline (#30). Run `ruff check .` with the version in requirements/dev.txt.
+# This is a separate file because tests/test_ui_adoption.py authenticates every
+# byte of pyproject.toml. The policy is in docs/engineering/lint-policy.md.
+target-version = "py310"
+# Recorded evidence and generated files are never edited.
+extend-exclude = ["docs/ui/evidence", "build", "dist"]
+
+[lint]
+select = [
+    "E4",  # import placement
+    "E7",  # statement form
+    "E9",  # files that do not parse
+    "F",   # Pyflakes: unused or undefined names
+]
+
+[lint.per-file-ignores]
+# The recorded UI adoption evidence holds the SHA-256 of this file.
+"scripts/ui_adoption_support.py" = ["F401"]
+# Another change is open in these parsers. Remove these lines with the next batch.
+"woff/parsers/dossier_parser.py" = ["E701"]
+"woff/parsers/pilot_data_parser.py" = ["E401", "E701", "E702"]

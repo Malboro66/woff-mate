@@ -82,6 +82,7 @@ Every change requires:
 - focused tests pass after implementation
 - related tests pass
 - the full test suite passes
+- `ruff check .` passes
 - Pyright passes
 - `git diff --check` passes
 - the complete diff is reviewed
@@ -94,6 +95,7 @@ Baseline commands:
 python scripts/validate_project_graph.py
 python -m pytest path/to/focused_test.py -q
 python -m pytest -q
+ruff check .
 pyright
 git diff --check
 ```

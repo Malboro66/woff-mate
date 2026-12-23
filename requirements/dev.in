@@ -1,3 +1,4 @@
 # Tools used by CI and local development in addition to the `dev` extra.
 build
 pyinstaller
+ruff

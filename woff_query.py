@@ -55,12 +55,16 @@ class Colors:
 
 def get_color(c: Colors, value: int, warn: int, danger: int, reverse: bool = False) -> str:
     if reverse:
-        if value <= danger: return c.RED
-        if value <= warn: return c.YELLOW
+        if value <= danger:
+            return c.RED
+        if value <= warn:
+            return c.YELLOW
         return c.GREEN
     else:
-        if value >= danger: return c.RED
-        if value >= warn: return c.YELLOW
+        if value >= danger:
+            return c.RED
+        if value >= warn:
+            return c.YELLOW
         return c.GREEN
 
 def get_db_path(config_path: str, db_path: Optional[str]) -> str:

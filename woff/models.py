@@ -8,7 +8,7 @@ import hashlib
 import ntpath
 import uuid
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Optional
 
 from .nation import NationCode, NationService, NationState, ServiceCode
 
