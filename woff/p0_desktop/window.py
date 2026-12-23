@@ -310,6 +310,7 @@ class P0Window(QMainWindow):
         if event.type() in (QEvent.Type.Show, QEvent.Type.ScreenChangeInternal,
                             QEvent.Type.DevicePixelRatioChange):
             self._refresh_images()
+            self._fit_career_list()
         return handled
 
     def _refresh_images(self) -> None:
@@ -352,6 +353,14 @@ class P0Window(QMainWindow):
         selector.view().setTextElideMode(Qt.TextElideMode.ElideRight)
         selector.setToolTip(selector.currentText())
         selector.currentTextChanged.connect(selector.setToolTip)
+
+    def _fit_career_list(self) -> None:
+        # Styles without a pop-up list keep it as narrow as the field, which
+        # would cut the slot. The final font is known only once shown.
+        selector = self.career
+        widest = max((selector.fontMetrics().horizontalAdvance(selector.itemText(index))
+                      for index in range(selector.count())), default=0)
+        selector.view().setMinimumWidth(widest + 40)
 
     def _return_to_top_on_skip(self) -> None:
         # The skip control already focuses the heading; this also brings it into view.

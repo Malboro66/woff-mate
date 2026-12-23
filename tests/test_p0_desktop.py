@@ -625,8 +625,9 @@ assert [w.career.itemText(index) for index in range(2)] == [
 @needs_qt
 @pytest.mark.parametrize('width', (680, 760, 1000))
 @pytest.mark.parametrize('length', (21, 32, 48))
-def test_offscreen_long_homonyms_keep_their_slot_in_the_closed_selector(length: int, width: int) -> None:
-    _run_offscreen(f'length, width = {length}, {width}' + '''
+@pytest.mark.parametrize('style', ('Fusion', 'Windows'))
+def test_offscreen_long_homonyms_keep_their_slot_in_the_selector(style: str, length: int, width: int) -> None:
+    _run_offscreen(f'length, width = {length}, {width}; QApplication.setStyle({style!r})' + '''
 from PySide6.QtWidgets import QStyle, QStyleOptionComboBox, QStylePainter
 painted = []
 class Recorder(QStylePainter):
