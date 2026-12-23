@@ -169,7 +169,7 @@ SCHEMA_TABLES: Dict[str, Dict[str, str]] = {
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
     "squad_members": {"id": "TEXT", "pilotId": "TEXT", "rank": "TEXT", "fName": "TEXT", "sName": "TEXT", "skill": "INTEGER", "morale": "INTEGER", "status": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "bio": "TEXT", "birthDate": "TEXT", "evidenceDate": "TEXT", "evidenceLocation": "TEXT"},
     "medals_catalog": {"id": "TEXT", "country": "TEXT", "name": "TEXT", "filename": "TEXT"},
-    "squadrons": {"id": "TEXT", "name": "TEXT", "raw_data": "TEXT", "source_file": "TEXT"},
+    "squadrons": {"id": "TEXT", "name": "TEXT", "raw_data": "BLOB", "source_file": "TEXT"},
     "pilot_rpg_stats": {"pilotId": "TEXT", "fatigue": "INTEGER", "morale": "INTEGER", "stress": "INTEGER", "last_updated": "TEXT"},
     "diary_entries": {"id": "TEXT", "pilotId": "TEXT", "missionId": "TEXT", "entry_date": "TEXT", "narrative": "TEXT"},
     "wingmen_personalities": {"wingmanId": "TEXT", "pilotId": "TEXT", "aerial_skill": "INTEGER", "aggression": "INTEGER", "charisma": "INTEGER", "intelligence": "INTEGER", "physicality": "INTEGER", "professionalism": "INTEGER", "personality_trait": "TEXT"},
@@ -626,7 +626,7 @@ class DatabaseManager:
 
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS squadrons (
-                    id TEXT PRIMARY KEY, name TEXT, raw_data TEXT, source_file TEXT
+                    id TEXT PRIMARY KEY, name TEXT, raw_data BLOB, source_file TEXT
                 )
             """)
 
@@ -704,7 +704,9 @@ class DatabaseManager:
                 cursor
             ) or self._has_legacy_namespace_reconciliation(
                 cursor
-            ) or self._has_wingman_identity_schema_migration(cursor)
+            ) or self._has_wingman_identity_schema_migration(
+                cursor
+            ) or self._has_squadron_payload_migration(cursor)
         finally:
             conn.close()
 
@@ -985,6 +987,7 @@ class DatabaseManager:
             try:
                 cursor = conn.cursor()
                 conn.create_function("woff_safe_int", 1, self._parse_sqlite_integer)
+                conn.create_function("woff_unhex", 1, bytes.fromhex)
                 try:
                     cursor.execute("PRAGMA foreign_keys=OFF")
                     cursor.execute("BEGIN IMMEDIATE")
@@ -1055,6 +1058,7 @@ class DatabaseManager:
                 pending_migration = (
                     pending_migration
                     or self._has_wingman_identity_schema_migration(cursor)
+                    or self._has_squadron_payload_migration(cursor)
                 )
                 if pending_migration and self._migration_backup_path is None:
                     self._migration_backup_path = self._backup_existing_database()
@@ -1076,6 +1080,7 @@ class DatabaseManager:
                 self._migrate_campaign_namespace_schema(cursor)
                 self._migrate_victory_identity_schema(cursor)
                 self._migrate_wingman_identity_schema(cursor)
+                self._migrate_squadron_payloads(cursor)
 
                 # Initialization is part of this same transaction: a failure in
                 # any CREATE rolls back migrations and leaves old metadata intact.
@@ -1484,6 +1489,70 @@ class DatabaseManager:
             log.info(
                 f"  [Migration] Table '{table}' converted to INTEGER numeric columns: "
                 f"{', '.join(text_numeric)}."
+            )
+
+    @staticmethod
+    def _has_squadron_payload_migration(cursor: sqlite3.Cursor) -> bool:
+        return any(
+            row[1] == "raw_data" and row[2].upper() != "BLOB"
+            for row in cursor.execute("PRAGMA table_info(squadrons)").fetchall()
+        )
+
+    def _migrate_squadron_payloads(self, cursor: sqlite3.Cursor) -> None:
+        """Store hexadecimal squadron payloads as the bytes they describe.
+
+        NULL stays NULL and empty text becomes an empty BLOB. A value that is
+        not complete hexadecimal text is kept exactly as stored, never guessed.
+        """
+        if not self._has_squadron_payload_migration(cursor):
+            return
+        dependent_sql = self._dependent_sql_for_table(cursor, "squadrons")
+        new_table = self._unique_temp_table_name(cursor, "squadrons")
+        self._create_rebuild_table_from_schema(
+            cursor, "squadrons", new_table, ["raw_data"], "BLOB"
+        )
+        self._validate_rebuild_schema(
+            cursor, "squadrons", new_table, ["raw_data"], "BLOB"
+        )
+        # The byte count also rejects an embedded NUL, where length() and GLOB
+        # stop, and non-ASCII text.
+        is_hex = (
+            "typeof(raw_data) = 'text' "
+            "AND length(CAST(raw_data AS BLOB)) = length(raw_data) "
+            "AND length(raw_data) % 2 = 0 "
+            "AND raw_data NOT GLOB '*[^0-9A-Fa-f]*'"
+        )
+        columns = [
+            str(row[1])
+            for row in cursor.execute("PRAGMA table_info(squadrons)").fetchall()
+        ]
+        column_list = ", ".join(self._quote_identifier(col) for col in columns)
+        values = ", ".join(
+            f"CASE WHEN {is_hex} THEN woff_unhex(raw_data) ELSE raw_data END"
+            if col == "raw_data"
+            else self._quote_identifier(col)
+            for col in columns
+        )
+        cursor.execute(
+            f"INSERT INTO {self._quote_identifier(new_table)} ({column_list}) "
+            f"SELECT {values} FROM squadrons"
+        )
+        kept = cursor.execute(
+            f"SELECT COUNT(*) FROM {self._quote_identifier(new_table)} "
+            "WHERE typeof(raw_data) NOT IN ('blob', 'null')"
+        ).fetchone()[0]
+        cursor.execute("DROP TABLE squadrons")
+        cursor.execute(
+            f"ALTER TABLE {self._quote_identifier(new_table)} RENAME TO squadrons"
+        )
+        for sql in dependent_sql:
+            cursor.execute(sql)
+        log.info("  [Migration] Squadron payloads converted to bytes.")
+        if kept:
+            log.warning(
+                "  [Migration] %d squadron payload(s) are not hexadecimal text "
+                "and were kept unchanged.",
+                kept,
             )
 
     def _pilot_name_unique_indexes(
@@ -2361,7 +2430,12 @@ class DatabaseManager:
             counter += 1
 
     def _create_rebuild_table_from_schema(
-        self, cursor: sqlite3.Cursor, table: str, new_table: str, numeric_columns: List[str]
+        self,
+        cursor: sqlite3.Cursor,
+        table: str,
+        new_table: str,
+        columns: List[str],
+        column_type: str = "INTEGER",
     ) -> None:
         cursor.execute(
             "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ? AND sql IS NOT NULL",
@@ -2371,11 +2445,18 @@ class DatabaseManager:
         if row is None:
             self._create_table(cursor, table, new_table)
             return
-        sql = self._rewrite_create_table_sql(row[0], table, new_table, numeric_columns)
+        sql = self._rewrite_create_table_sql(
+            row[0], table, new_table, columns, column_type
+        )
         cursor.execute(sql)
 
     def _rewrite_create_table_sql(
-        self, sql: str, table: str, new_table: str, numeric_columns: List[str]
+        self,
+        sql: str,
+        table: str,
+        new_table: str,
+        columns: List[str],
+        column_type: str = "INTEGER",
     ) -> str:
         prefix_end = self._create_table_name_end(sql)
         open_paren = self._skip_space(sql, prefix_end)
@@ -2383,17 +2464,19 @@ class DatabaseManager:
             raise ValueError(f"Unsupported CREATE TABLE format for {table}: missing column list")
         close_paren = self._matching_paren(sql, open_paren)
         definitions = self._split_top_level_csv(sql[open_paren + 1:close_paren])
-        numeric_set = set(numeric_columns)
+        retyped = set(columns)
         rewritten_defs: List[str] = []
         migrated: set[str] = set()
         for definition in definitions:
             column_name = self._definition_column_name(definition)
-            if column_name in numeric_set:
-                rewritten_defs.append(self._rewrite_numeric_column_definition(definition, column_name))
+            if column_name in retyped:
+                rewritten_defs.append(
+                    self._rewrite_column_type(definition, column_name, column_type)
+                )
                 migrated.add(column_name)
             else:
                 rewritten_defs.append(definition)
-        missing = numeric_set - migrated
+        missing = retyped - migrated
         if missing:
             raise ValueError(f"Unsupported CREATE TABLE format for {table}: missing columns {sorted(missing)}")
         suffix = sql[close_paren + 1:]
@@ -2507,7 +2590,9 @@ class DatabaseManager:
             return None
         return name
 
-    def _rewrite_numeric_column_definition(self, definition: str, column_name: str) -> str:
+    def _rewrite_column_type(
+        self, definition: str, column_name: str, new_type: str
+    ) -> str:
         leading_len = len(definition) - len(definition.lstrip())
         _, after_name = self._read_identifier(definition, leading_len)
         type_start = self._skip_space(definition, after_name)
@@ -2515,13 +2600,14 @@ class DatabaseManager:
         column_type = definition[type_start:type_end]
         if not self._is_supported_text_type(self._mask_sql_comments(column_type)):
             raise ValueError(
-                f"Unsupported numeric column type for {column_name}: {column_type!r}"
+                f"Unsupported {'numeric ' if new_type == 'INTEGER' else ''}"
+                f"column type for {column_name}: {column_type!r}"
             )
         comments = "".join(
             column_type[start:end] + "\n"
             for kind, start, end in self._sql_tokens(column_type) if kind == "comment"
         )
-        return definition[:type_start] + comments + "INTEGER" + definition[type_end:]
+        return definition[:type_start] + comments + new_type + definition[type_end:]
 
     def _read_identifier(self, text: str, index: int) -> Tuple[str, int]:
         index = self._skip_space(text, index)
@@ -2574,14 +2660,19 @@ class DatabaseManager:
         )
 
     def _validate_rebuild_schema(
-        self, cursor: sqlite3.Cursor, table: str, new_table: str, numeric_columns: List[str]
+        self,
+        cursor: sqlite3.Cursor,
+        table: str,
+        new_table: str,
+        columns: List[str],
+        column_type: str = "INTEGER",
     ) -> None:
         cursor.execute(f"PRAGMA table_info({new_table})")
         new_info = {row[1]: row for row in cursor.fetchall()}
-        for column in numeric_columns:
-            if new_info.get(column, (None, None, ""))[2].upper() != "INTEGER":
+        for column in columns:
+            if new_info.get(column, (None, None, ""))[2].upper() != column_type:
                 raise sqlite3.DatabaseError(
-                    f"Rebuilt table {table}.{column} does not have INTEGER type"
+                    f"Rebuilt table {table}.{column} does not have {column_type} type"
                 )
 
         cursor.execute(
@@ -2594,10 +2685,12 @@ class DatabaseManager:
             (new_table,),
         )
         rebuilt_sql = cursor.fetchone()[0]
-        expected_sql = self._rewrite_create_table_sql(original_sql, table, new_table, numeric_columns)
+        expected_sql = self._rewrite_create_table_sql(
+            original_sql, table, new_table, columns, column_type
+        )
         if self._normalize_sql(expected_sql) != self._normalize_sql(rebuilt_sql):
             raise sqlite3.DatabaseError(f"Rebuilt table {table} did not preserve schema")
-        for column in numeric_columns:
+        for column in columns:
             original_tail = self._column_definition_tail(original_sql, column)
             rebuilt_tail = self._column_definition_tail(rebuilt_sql, column)
             if self._normalize_sql(original_tail) != self._normalize_sql(rebuilt_tail):

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Validate complete Scratchpad generations before replacing squadron catalog rows.
 
-Issue #98 owns input preservation. TEXT-to-BLOB representation/migration
-belongs to #46.
+Payloads are stored as the exact decoded bytes.
 """
 from __future__ import annotations
 
@@ -46,10 +45,10 @@ class _RejectedGeneration(ValueError):
 class _CatalogEntry:
     squad_id: str
     filename: str
-    raw_hex: str
+    payload: bytes
 
 
-def _decode_validated(encoded: bytes) -> str:
+def _decode_validated(encoded: bytes) -> bytes:
     """Decode a payload only when it has the encoded shape seen in real files."""
     shape = encoded.translate(_SHAPE_CLASSES, b"\r\n")
     if not shape:
@@ -66,7 +65,7 @@ def _decode_validated(encoded: bytes) -> str:
     decoded = unscramble(encoded)
     if len(decoded) < _MIN_DECODED_BYTES:
         raise _RejectedGeneration("truncated")
-    return decoded.hex()
+    return bytes(decoded)
 
 
 def catalog_squadrons(
@@ -156,9 +155,9 @@ def catalog_squadrons(
                 if existing is None or existing[0] is None:
                     continue
                 previous = existing[0]
-                if not isinstance(previous, str):
+                if not isinstance(previous, bytes):
                     raise _RejectedGeneration("unsupported-stored")
-                if previous and len(entry.raw_hex) < len(previous):
+                if previous and len(entry.payload) < len(previous):
                     raise _RejectedGeneration("shorter-than-stored")
 
             changes = 0
@@ -172,7 +171,7 @@ def catalog_squadrons(
                     "WHERE squadrons.name IS NOT excluded.name "
                     "OR squadrons.raw_data IS NOT excluded.raw_data "
                     "OR squadrons.source_file IS NOT excluded.source_file",
-                    (entry.squad_id, entry.squad_id, entry.raw_hex, entry.filename),
+                    (entry.squad_id, entry.squad_id, entry.payload, entry.filename),
                 )
                 changes += cursor.rowcount
     except _RejectedGeneration as exc:

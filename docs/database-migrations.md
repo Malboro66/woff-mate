@@ -4,7 +4,7 @@ This guide describes the existing migration safeguards and an offline manual rec
 
 ## Schema compatibility
 
-Current schema: `3.5`, sourced from `woff.version.SCHEMA_VERSION`.
+Current schema: `3.6`, sourced from `woff.version.SCHEMA_VERSION`.
 
 Schema versions use `MAJOR.MINOR`:
 
@@ -12,10 +12,33 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, and `3.4` to `3.5` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, and `3.5` to `3.6` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
+
+## Schema 3.6 squadron payload bytes
+
+Schema **3.6** stores `squadrons.raw_data` as a BLOB with the exact decoded
+bytes. Schema 3.5 stored the same payload as hexadecimal text, two characters
+for each byte (Issue #46). The table is rebuilt in the migration transaction,
+after the usual validated backup, and other columns, indexes and triggers are
+kept. A binary that supports only 3.5 rejects a 3.6 database before any write.
+
+| Stored value in 3.5 | Value in 3.6 |
+|---|---|
+| Hexadecimal text with an even length, in either case | The bytes it describes |
+| `NULL` | `NULL` |
+| Empty text | Empty BLOB |
+| BLOB | Unchanged |
+| Any other text | Unchanged text; the number of such rows is logged |
+
+Text that is not hexadecimal is never guessed or discarded, and it does not
+prevent the database from opening. The cataloger does not overwrite it: a batch
+that contains that squadron is rejected as `unsupported-stored`.
+
+SQLite keeps the released pages for reuse, so the file does not shrink by itself.
+The migration backup needs as much free space as the database.
 
 ## Issue #96 wingman identity and roster state
 
