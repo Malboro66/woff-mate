@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import threading
@@ -12,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from .. import squadron_cataloger, woff_watchdog
-from ..handler import FileProcessor
+from ..handler import FileProcessor, WoFFEventHandler
 from ..ingestion import snapshot as snapshot_module
 from ..ingestion.deferred import DependencyRetryPolicy
 from ..ingestion.outcome import ProcessingReason, ProcessingStatus
@@ -22,6 +23,7 @@ from ..ingestion.snapshot import (
     SnapshotFailure,
     SnapshotFailureKind,
     StableSnapshotReader,
+    digest_expected_bytes,
 )
 from ..woff_watchdog import _source_generation
 from .test_issue98_squadron_catalog import _catalog, _rows, _scramble, _seed
@@ -127,6 +129,64 @@ def test_growth_between_stat_and_read_asks_for_one_extra_byte_only(
     finally:
         tracemalloc.stop()
     assert grown and peak < 1024 * 1024
+
+
+def test_expected_digest_does_not_follow_growth(tmp_path: Path) -> None:
+    source = _sparse(tmp_path / "Pilot1Log.txt", 8 * 1024 * 1024)
+    tracemalloc.start()
+    try:
+        digest = digest_expected_bytes(str(source), 100)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert digest == hashlib.sha256(bytes(101)).hexdigest()
+    assert peak < 1024 * 1024
+
+
+def test_unbounded_reads_do_not_return_to_the_admitted_path() -> None:
+    # Both generation checks must hash through the bounded helper.
+    for function in (_source_generation, WoFFEventHandler._verify_pilot_commit):
+        names = function.__code__.co_names
+        assert "digest_expected_bytes" in names
+        assert "open" not in names
+
+
+def test_growth_before_open_is_oversized(tmp_path: Path, small_limit: int) -> None:
+    source = tmp_path / "Pilot1Log.txt"
+    source.write_bytes(b"a" * 10)
+
+    def stat_then_grow(path: str) -> os.stat_result:
+        result = os.stat(path)
+        _sparse(source, small_limit + 1)
+        return result
+
+    reader = StableSnapshotReader(
+        timeout=1, interval=1, stat=stat_then_grow, sleep=lambda _: None
+    )
+    with pytest.raises(SnapshotFailure) as caught:
+        reader.acquire(str(source))
+    assert caught.value.kind is SnapshotFailureKind.OVERSIZED
+    assert caught.value.attempts == 1
+
+
+def test_oversized_metadata_prevents_any_read(tmp_path: Path, small_limit: int) -> None:
+    source = _sparse(tmp_path / "Pilot1Log.txt", small_limit + 1)
+    read = MagicMock()
+    with pytest.raises(SnapshotFailure):
+        StableSnapshotReader(timeout=1, interval=1, read=read).acquire(str(source))
+    read.assert_not_called()
+
+
+def test_oversized_batch_is_refused_before_any_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "Squadrons"
+    folder.mkdir()
+    (folder / "Esc 15.txt").write_bytes(_scramble("DEADBEEF"))
+    monkeypatch.setattr(squadron_cataloger, "_MAX_BATCH_BYTES", 1)
+    reader = MagicMock()
+    _catalog(folder, tmp_path / "catalog.db", reader=reader)
+    reader.iter_stable.assert_not_called()
 
 
 def test_waiting_between_observations_holds_no_copy(tmp_path: Path) -> None:

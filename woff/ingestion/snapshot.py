@@ -67,6 +67,15 @@ class StableFileSnapshot:
     attempts: int
 
 
+def digest_expected_bytes(path: str, size: int) -> str:
+    """Hash a file whose metadata said ``size`` bytes, without following growth.
+
+    One extra byte makes a longer file differ. The caller compares metadata.
+    """
+    with open(path, "rb") as source:
+        return hashlib.sha256(source.read(size + 1)).hexdigest()
+
+
 class _GenerationChanged(OSError):
     pass
 

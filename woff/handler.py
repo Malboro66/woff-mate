@@ -9,7 +9,6 @@ do processamento de domínio (Parse, DB, RPG).
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import ntpath
 import os
@@ -50,6 +49,7 @@ from .ingestion.snapshot import (
     SnapshotFailure,
     StableFileSnapshot,
     StableSnapshotReader,
+    digest_expected_bytes,
 )
 from .ingestion.vacancy import (
     DossierVacancyGuard,
@@ -1102,10 +1102,7 @@ class WoFFEventHandler(FileSystemEventHandler):
                 metadata = os.stat(path, follow_symlinks=False)
                 digest = None
                 if verify_generation:
-                    with open(path, "rb") as file:
-                        digest = hashlib.sha256(
-                            file.read(generation.size + 1)
-                        ).hexdigest()
+                    digest = digest_expected_bytes(path, generation.size)
             except OSError as error:
                 # Windows writers may briefly deny sharing during a rewrite.
                 raise UnsettledInventoryError("unreadable-pilot-source") from error

@@ -93,14 +93,17 @@ verifies its size, identity, timestamps, and complete bytes. A final
 | Snapshots that wait for a Dossier, all together | 64 MiB |
 
 The largest real source measured so far is a 62 KB squadron file, so a normal
-WoFF file does not reach these limits. A worker holds at most two sources at a
-time: the file being imported and the Dossier that identifies its pilot. With
-the default four workers, source bytes stay below 4 × 2 × 32 + 64 = 320 MiB,
-plus the squadron batch at startup. The limits cover source bytes, not the text
-and records that a parser builds from them.
+WoFF file does not reach these limits. A worker holds at most three sources at
+a time: the file being imported, the Dossier that identifies its pilot, and an
+older version of the file whose retries just ended. With the default four
+workers, that is at most 4 × 3 × 32 + 64 = 448 MiB of source bytes. Outside the
+workers, startup and the folder observer can each read one more source to
+compare it, and startup also reads the squadron batch. The limits cover source
+bytes, not the text and records that a parser builds from them.
 
 Stopping the program waits for a read that is in progress. The size limit and
-the attempt budget keep that wait finite. `--parse-file` is a manual diagnostic
+the attempt budget bound how much is read, but a disk or network folder that
+does not answer can still delay the stop. `--parse-file` is a manual diagnostic
 command and has no size limit.
 
 Acquisition retries use deterministic exponential backoff. Both the number of
