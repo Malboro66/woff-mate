@@ -124,6 +124,7 @@ class MergeWriteOutcome:
     pilot_id: str
     updated_mission_ids: frozenset[str]
     inserted_mission_ids: frozenset[str] = frozenset()
+    linked_victory_ids: frozenset[str] = frozenset()
 
 
 def _version_tuple(version: str) -> Tuple[int, ...]:
@@ -3196,6 +3197,7 @@ class DatabaseManager:
                         pilot_id,
                         mission_counts.updated_mission_ids,
                         mission_counts.inserted_mission_ids,
+                        mission_counts.linked_victory_ids,
                     )
                 return pilot_id
         except sqlite3.IntegrityError as e:
@@ -3236,6 +3238,21 @@ class DatabaseManager:
         self, pilot_id: str, mission_ids: Collection[str]
     ) -> List[dict]:
         return self._missions.get_missions_by_ids(pilot_id, mission_ids)
+
+    def get_mission_victories(self, pilot_id: str, mission_id: str) -> List[dict]:
+        return self._missions.get_mission_victories(pilot_id, mission_id)
+
+    def get_missions_of_victories(
+        self, pilot_id: str, victory_ids: Collection[str]
+    ) -> List[str]:
+        return self._missions.get_missions_of_victories(pilot_id, victory_ids)
+
+    def replace_mission_diary_text(
+        self, pilot_id: str, mission_id: str, expected: str, narrative: str
+    ) -> bool:
+        return self._rpg.replace_mission_diary_text(
+            pilot_id, mission_id, expected, narrative
+        )
 
     def mission_has_diary(self, pilot_id: str, mission_id: str) -> bool:
         return self._rpg.mission_has_diary(pilot_id, mission_id)

@@ -1,0 +1,4 @@
+# Fixed packaging tools of the optional UI candidate (#177), plus its test runner.
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.8
+pytest>=7.0

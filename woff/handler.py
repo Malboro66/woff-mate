@@ -738,10 +738,12 @@ class FileProcessor:
                     pilot_id = merge_result.pilot_id
                     updated_mission_ids = merge_result.updated_mission_ids
                     inserted_mission_ids = merge_result.inserted_mission_ids
+                    linked_victory_ids = merge_result.linked_victory_ids
                 else:
                     pilot_id = merge_result
                     updated_mission_ids = frozenset()
                     inserted_mission_ids = frozenset()
+                    linked_victory_ids = frozenset()
 
                 if latest_mission is not None:
                     mission_id = self.db_manager.get_mission_id_by_natural_key(
@@ -754,6 +756,10 @@ class FileProcessor:
                         mission_id,
                         inserted_mission_ids,
                         refreshed=mission_id in updated_mission_ids,
+                    )
+                if linked_victory_ids:
+                    self.campaign_engine.refresh_claim_diaries(
+                        pilot_id, linked_victory_ids
                     )
                 if guard is not None and source_snapshot is not None:
                     guard(

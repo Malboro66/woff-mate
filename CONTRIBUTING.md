@@ -21,9 +21,12 @@ git clone https://github.com/Malboro66/woff-mate.git
 cd woff-mate
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements/dev.txt
+pip install --no-build-isolation --no-deps -e .
 ```
+
+`requirements/dev.txt` holds the exact versions that CI installs. To change a
+dependency, follow the [dependency policy](docs/engineering/dependency-policy.md).
 
 ## Making Changes
 

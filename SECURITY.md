@@ -32,6 +32,8 @@ Security-relevant areas include, but are not limited to:
 - dependency or supply-chain issues
 - unintended writes to WOFF or user data
 
+The [threat model](docs/security/threat-model.md) lists the known threats and who owns them.
+
 ## Disclosure
 
 Please allow reasonable time for investigation and remediation before public disclosure. Once a fix is available, the project may publish a security advisory with appropriate technical detail and upgrade guidance.

@@ -325,20 +325,21 @@ unapproved.
 |---|---|---|---|
 | `EVAL-OUTPUT-PATH-ISOLATION-001` | #151 | Implemented | `woff/tests/test_output_path_isolation.py`, related configuration/handler regressions and the Windows CI step prove equal/descendant rejection, canonical/case/identity alias handling, pre-open validation, sanitized diagnostics, valid external outputs and synthetic-source-byte preservation |
 | `EVAL-MAIN-PROTECTION-001` | #152 | Implemented | [Read-only GitHub verification](main-protection-2026-09-27.md) records that `main` requires pull requests with zero approving reviews, requires exactly `Tests (Python 3.10)`, `Tests (Python 3.14)`, `Pyright`, and `Windows smoke test` from GitHub Actions, blocks force pushes and deletion, and has no configured bypass actors |
-| `EVAL-SUPPLY-CHAIN-001` | #153 | Planned | Reproducible dependency/build inputs, vulnerability-audit policy, immutable full-SHA Actions, and controlled updates are executable |
-| `EVAL-SECURITY-GOVERNANCE-001` | #154 | Planned | The maintained threat model and compact Security Gate compose with Q0-Q6 and have explicit ownership and reassessment rules |
+| `EVAL-SUPPLY-CHAIN-001` | #153 | Implemented | `woff/tests/test_dependency_policy.py` and the workflows prove hashed locks, full-SHA Actions and an audit of every locked version; the [dependency policy](dependency-policy.md) defines severity, exceptions and updates |
+| `EVAL-SECURITY-GOVERNANCE-001` | #154 | Implemented | `woff/tests/test_security_governance.py` proves that the [threat model](../security/threat-model.md) covers the seven required threats with existing evidence, that `SEC-GATE` is part of Q5, and that the repository has no known credential format, local data file or privileged workflow |
 | `EVAL-RELEASE-PROVENANCE-001` | #155 | Planned | Public binaries bind to reviewed source/build inputs and provide checksums, SBOM/provenance evidence, a signing decision, and trusted promotion |
 
 `EVAL-MAIN-PROTECTION-001` is implemented. GitHub ruleset `24065034` is the
 live enforcement mechanism; `woff/tests/test_product_milestones.py` validates
 only the recorded evidence contract and repository-governance consistency and
-does not query GitHub. The three remaining evals remain planned without
-fabricated `enforced_by` paths. #151–#155 remain outside the existing Q6 cycles.
+does not query GitHub. `EVAL-SUPPLY-CHAIN-001` and
+`EVAL-SECURITY-GOVERNANCE-001` are also implemented. `EVAL-RELEASE-PROVENANCE-001`
+remains planned without fabricated `enforced_by` paths. #151–#155 remain outside the existing Q6 cycles.
 #151's guardrail is implemented in merge commit
 `a585525caca2767fa373c2cbf185431c9fcea76c`, which is present in the R2-audited
 `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is closed
 as Completed. The former still-open issue state is historical and no longer a
-current implementation blocker. #153 and #154 remain staged P3 work, while
+current implementation blocker. #153 and #154 are complete, while
 #155 is required only before public binary distribution.
 
 ### SDD pilot governance
@@ -873,6 +874,10 @@ condition passes.
 
 ### Implemented life-event and derived RPG evals
 
+- `EVAL-NARR-001` is enforced by
+  `woff/tests/test_issue43_mission_victories.py`. Zero, one, and several claims,
+  both import orders, another mission's claim, a rejected claim, re-import, and
+  entries edited or deleted by the user are covered.
 - `EVAL-RPG-DOMAIN-001` is enforced by
   `woff/tests/test_issue76_life_events.py` through the production file
   processor. The first Dossier import of a career writes one arrival entry

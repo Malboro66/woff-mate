@@ -34,7 +34,8 @@ def test_authoritative_product_gates_require_review_and_demonstrability() -> Non
     q5 = graph["gates"]["Q5"]
     assert q5["policy"] == POLICY
     assert set(q5["required_evidence"]) == {
-        "full_application_review", "product_demonstrability", "revision_scope_impact"
+        "full_application_review", "product_demonstrability", "revision_scope_impact",
+        "security_gate",
     }
     gates = _text("docs/engineering/quality-gates.md")
     q5_text = gates.split("## Q5:", 1)[1].split("## Q6-", 1)[0]
@@ -55,12 +56,16 @@ def test_validator_rejects_missing_q5_policy_contract(field: str) -> None:
 
 
 @pytest.mark.parametrize("missing", [
-    "full_application_review", "product_demonstrability", "revision_scope_impact"
+    "full_application_review", "product_demonstrability", "revision_scope_impact",
+    "security_gate",
 ])
 def test_validator_rejects_omitted_product_gate_evidence(missing: str) -> None:
     graph = deepcopy(_graph())
     graph["gates"]["Q5"]["required_evidence"] = [
-        item for item in ("full_application_review", "product_demonstrability", "revision_scope_impact")
+        item for item in (
+            "full_application_review", "product_demonstrability", "revision_scope_impact",
+            "security_gate",
+        )
         if item != missing
     ]
     with pytest.raises(GraphValidationError, match="gates.Q5"):
@@ -369,11 +374,11 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
         ),
         "issue-153": (
             "governance", {"Q0", "Q1", "Q4", "Q5"},
-            "EVAL-SUPPLY-CHAIN-001", set(), "backlog", "planned",
+            "EVAL-SUPPLY-CHAIN-001", set(), "done", "implemented",
         ),
         "issue-154": (
             "governance", {"Q0", "Q1", "Q5"},
-            "EVAL-SECURITY-GOVERNANCE-001", set(), "backlog", "planned",
+            "EVAL-SECURITY-GOVERNANCE-001", set(), "done", "implemented",
         ),
         "issue-155": (
             "governance",
@@ -381,8 +386,8 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
             "EVAL-RELEASE-PROVENANCE-001",
             {
                 ("issue-152", "satisfied"),
-                ("issue-153", "unsatisfied"),
-                ("issue-154", "unsatisfied"),
+                ("issue-153", "satisfied"),
+                ("issue-154", "satisfied"),
             },
             "backlog",
             "planned",
@@ -450,7 +455,7 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
     assert "still-open GitHub issue" in quality
     assert "#142 and other applicable unresolved findings" in quality
     assert "The #152 repository-protection guardrail is complete" in quality
-    assert "#153 and #154 remain staged P3 work" in quality
+    assert "#153 and #154 are implemented" in quality
     assert "#155 is pre-release work" in quality
     assert "Product Gate A remains unapproved." in quality
     assert "Treat #151's real-root output/input isolation as implemented" in policy

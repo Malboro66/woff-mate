@@ -372,7 +372,12 @@ def _validate_gates(
     if q5.get("policy") != policy:
         raise GraphValidationError(f"gates.Q5.policy must reference {policy}")
     _validate_existing_paths(repository_root, [policy], "gates.Q5.policy")
-    required = {"full_application_review", "product_demonstrability", "revision_scope_impact"}
+    required = {
+        "full_application_review",
+        "product_demonstrability",
+        "revision_scope_impact",
+        "security_gate",
+    }
     declared = _string_list(q5.get("required_evidence"), "gates.Q5.required_evidence")
     if not required.issubset(declared):
         raise GraphValidationError(

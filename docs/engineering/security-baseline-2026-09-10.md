@@ -32,6 +32,11 @@ not stronger evidence than those sources.
 - #155 owns staged P3 release provenance, checksums, SBOM/provenance evidence,
   and the code-signing decision before the first public binary distribution.
 
+**Remediation recorded on 2026-12-23:** #153 is implemented by the
+[dependency policy](dependency-policy.md), and #154 by the
+[threat model](../security/threat-model.md) and `SEC-GATE`. The findings above and
+the table below keep the wording of the audit.
+
 The audit found that local-only privacy controls remained effective and found no
 live credentials. Product Gate A and public distribution remain unapproved.
 

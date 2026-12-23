@@ -1,0 +1,12 @@
+# Python locks are updated with scripts/update_dependency_locks.py instead,
+# because each lock covers several platforms and Python versions.
+# See docs/engineering/dependency-policy.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
