@@ -82,6 +82,7 @@ Every change requires:
 - focused tests pass after implementation
 - related tests pass
 - the full test suite passes
+- `ruff check .` passes
 - Pyright passes
 - `git diff --check` passes
 - the complete diff is reviewed

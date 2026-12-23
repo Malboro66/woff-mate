@@ -28,8 +28,8 @@ the repository without finding a defect.
 
 - One pull request handles one category and changes no behavior. For a change of
   form only, compare the syntax tree of each file before and after.
-- Do not mix a batch with a feature or a bug fix, and do not touch a file that
-  another open pull request is changing.
+- Do not mix a batch with a feature or a bug fix, and do not correct findings in
+  a source file that another open pull request is changing.
 - An exception is a `# noqa: RULE` on the line, with the reason, or an entry in
   `per-file-ignores` with a comment that says why.
 - Recorded evidence under `docs/ui/evidence` is excluded and never edited.
