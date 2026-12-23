@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar a issue 29 no commit `0ef3619`, contra os critérios da issue e as normas do projeto
+- Resultado: entregue; conclusão "pronto para PR"
+- Causa, se não foi entregue: não se aplica
+- Evidência: seis threads com 20 catalogações cada, dois ciclos do watchdog real, escrita concorrente e remoção das proteções para confirmar que os testes falham
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: nenhum P1 ou P2; dois P3 (ligação do watchdog sem teste; PRAGMAs do Q2 sem asserção). Os dois foram cobertos por testes na mesma branch, sem nova revisão
+- Aguardando: CI

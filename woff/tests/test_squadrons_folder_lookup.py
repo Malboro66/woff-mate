@@ -11,6 +11,9 @@ import pytest
 
 from .. import woff_watchdog
 from ..config import WatchdogConfig
+from ..database import DatabaseManager
+from ..ingestion.snapshot import StableSnapshotReader
+from ..squadron_cataloger import catalog_squadrons
 from ..woff_watchdog import _find_game_folder
 
 # Synthetic payload in the encoded shape: hex tokens, each ended by a high byte.
@@ -73,3 +76,57 @@ def test_squadrons_is_preferred_and_scratchpad_is_still_accepted(
     (campaign_data / "Squadrons").unlink()
     (campaign_data / "Squadrons").mkdir()
     assert _find_game_folder(watched, *names) == str(campaign_data / "Squadrons")
+
+
+class _CountingReader(StableSnapshotReader):
+    """Record which files each cataloging run really reads."""
+
+    def __init__(self) -> None:
+        super().__init__(sleep=lambda _duration: None)
+        self.runs: list[list[str]] = []
+
+    def iter_stable(self, paths):
+        selected = list(paths)
+        self.runs.append(sorted(Path(path).name for path in selected))
+        return super().iter_stable(selected)
+
+
+def test_unchanged_files_are_not_read_again(campaign_data: Path, tmp_path: Path) -> None:
+    folder = campaign_data / "Squadrons"
+    folder.mkdir()
+    first, second = folder / "Esc 15.txt", folder / "Esc 16.txt"
+    first.write_bytes(ENCODED)
+    second.write_bytes(ENCODED)
+    reader = _CountingReader()
+    both = ["Esc 15.txt", "Esc 16.txt"]
+
+    def run(expected_runs: list[list[str]], rows: int) -> None:
+        # Each run is a new start of the application.
+        database = DatabaseManager(str(tmp_path / "out.sqlite"))
+        try:
+            catalog_squadrons(str(folder), database, reader=reader)
+            with database.transaction() as connection:
+                assert connection.execute(
+                    "SELECT COUNT(*) FROM squadrons"
+                ).fetchone() == (rows,)
+        finally:
+            database.close()
+        assert reader.runs == expected_runs
+
+    run([both], 2)
+    run([both], 2)
+
+    first.write_bytes(ENCODED + b"44\x83")
+    run([both, both], 2)
+    run([both, both], 2)
+
+    # Same size, later time.
+    first.write_bytes(ENCODED + b"45\x83")
+    os.utime(first, ns=(1, first.stat().st_mtime_ns + 1_000_000_000))
+    run([both, both, both], 2)
+
+    # A rejected batch is not remembered, so it is tried again.
+    (folder / "Esc 17.txt").write_bytes(b"41")
+    three = both + ["Esc 17.txt"]
+    run([both, both, both, three], 2)
+    run([both, both, both, three, three], 2)

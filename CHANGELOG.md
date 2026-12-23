@@ -16,6 +16,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
+- Squadron data is stored in half the space. The database moves to schema 3.6 on first start, after a backup, and older versions of the application no longer open it (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).
 - New diary entries are written in English. Entries already stored are not changed.
 - The first import of a career now writes the pilot's arrival in the diary, dated with the career start. Careers already stored are not changed (#76).
@@ -27,7 +28,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
-- Squadron files are cataloged from the simulator's `Squadrons` folder. Only a `Scratchpad` folder was looked for before.
+- Squadron files are cataloged from the simulator's `Squadrons` folder. Only a `Scratchpad` folder was looked for before. Files that did not change since the last start are not read again.
 - Combat stress can no longer become negative, and a rank read for the first time is no longer narrated as a promotion (#76).
 - A database error while live imports are being recovered no longer stops the monitoring or passes as a finished recovery; it is retried (#142).
 - Databases created by a version from 2026-07-30 to 2026-08-04 open again; the missing link between wingmen and pilots is added after a backup. Some upgraded databases from that period are still rejected; see `docs/database-migrations.md`.

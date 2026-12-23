@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from ..database import DatabaseManager
 from ..ingestion.snapshot import StableSnapshotReader, SnapshotFailure, SnapshotFailureKind
 from ..squadron_cataloger import catalog_squadrons
 
@@ -22,23 +23,24 @@ def _scramble(payload_hex: str) -> bytes:
 
 
 def _seed(db: Path, squad: str = "Esc 15", raw: str = "DEADBEEF") -> None:
+    DatabaseManager(str(db)).close()
     with sqlite3.connect(db) as conn:
-        conn.execute(
-            "CREATE TABLE IF NOT EXISTS squadrons (id TEXT PRIMARY KEY, "
-            "name TEXT, raw_data TEXT, source_file TEXT)"
-        )
         conn.execute(
             "INSERT INTO squadrons VALUES (?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET raw_data=excluded.raw_data",
-            (squad, squad, raw, squad + ".txt"),
+            (squad, squad, bytes.fromhex(raw), squad + ".txt"),
         )
 
 
 def _rows(db: Path) -> list[tuple[str, str, str]]:
     with sqlite3.connect(db) as conn:
-        return conn.execute(
+        rows = conn.execute(
             "SELECT id, raw_data, source_file FROM squadrons ORDER BY id"
         ).fetchall()
+    return [
+        (squad, raw.hex().upper() if isinstance(raw, bytes) else raw, source)
+        for squad, raw, source in rows
+    ]
 
 
 def _reader(*, read=None) -> StableSnapshotReader:
@@ -51,7 +53,11 @@ def _reader(*, read=None) -> StableSnapshotReader:
 
 
 def _catalog(scratchpad: Path, db: Path, *, reader=None) -> None:
-    catalog_squadrons(str(scratchpad), str(db), reader=reader or _reader())
+    manager = DatabaseManager(str(db))
+    try:
+        catalog_squadrons(str(scratchpad), manager, reader=reader or _reader())
+    finally:
+        manager.close()
 
 
 @pytest.fixture
@@ -154,6 +160,8 @@ def test_stable_generation_upserts_and_replay_does_not_rewrite_row(sample):
             "CREATE TRIGGER squadron_update AFTER UPDATE ON squadrons "
             "BEGIN UPDATE audit SET counter=counter+1; END"
         )
+    # A new modification time makes the cataloger read the same bytes again.
+    os.utime(folder / "Esc 15.txt", (1, 1))
     _catalog(folder, db)
     assert _rows(db) == [("Esc 15", "41424344", "Esc 15.txt")]
     with sqlite3.connect(db) as conn:
@@ -201,11 +209,11 @@ def test_later_shorter_member_rejects_earlier_valid_member(sample, caplog):
 def test_unknown_existing_storage_type_is_preserved(sample, caplog):
     folder, db = sample
     with sqlite3.connect(db) as conn:
-        conn.execute("UPDATE squadrons SET raw_data = ?", (b"\xde\xad",))
+        conn.execute("UPDATE squadrons SET raw_data = ?", ("DEAD",))
     (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
     with caplog.at_level(logging.WARNING):
         _catalog(folder, db)
-    assert _rows(db) == [("Esc 15", b"\xde\xad", "Esc 15.txt")]
+    assert _rows(db) == [("Esc 15", "DEAD", "Esc 15.txt")]
     assert "unsupported-stored" in caplog.text
 
 
@@ -280,7 +288,7 @@ def test_observed_encoded_shape_is_admitted(sample):
     # breaks between tokens, inside a token and after the last separator.
     (folder / "Esc 15.txt").write_bytes(b"0\x80A\xff\r\n4\r\n1\x9cFF\xc3\r\n")
     _catalog(folder, db)
-    assert _rows(db) == [("Esc 15", "000a41ff", "Esc 15.txt")]
+    assert _rows(db) == [("Esc 15", "000A41FF", "Esc 15.txt")]
 
 
 def test_first_seen_malformed_generation_is_not_inserted(sample, caplog):
@@ -363,7 +371,7 @@ def test_concurrent_writer_cannot_invalidate_the_batch(sample, monkeypatch):
         conn.set_trace_callback(write_during_preflight)
         return conn
 
-    monkeypatch.setattr("woff.squadron_cataloger.sqlite3.connect", traced_connect)
+    monkeypatch.setattr("woff.database.sqlite3.connect", traced_connect)
     _catalog(folder, db)
     monkeypatch.undo()
     assert attempts == ["blocked", "blocked"]

@@ -15,8 +15,8 @@ migration, medal catalog changes, or shared SQLite connection-policy changes.
    than two bytes.
 5. Stage every validated generation before starting the SQLite write batch.
 6. Within one SQLite transaction that takes the write lock first, preflight every staged replacement against its
-   existing row before writing catalog rows. A nonempty stored TEXT payload
-   is retained when the new decoded hexadecimal string is shorter; reject
+   existing row before writing catalog rows. A nonempty stored BLOB payload
+   is retained when the new decoded payload is shorter; reject
    the **entire batch** with `shorter-than-stored`. If an existing non-NULL
    payload has an unsupported storage type, reject with `unsupported-stored`
    rather than overwriting unknown data.
@@ -65,6 +65,10 @@ source-level truncation detection.
 ## Persistence / errors
 
 - An empty directory is a no-op, never a delete instruction.
+- The names, sizes and modification times of the last committed batch are kept
+  as one SHA-256 digest in `meta`, written in the same transaction. A start that
+  finds the same digest reads no file. A rejected batch is not remembered. A file
+  rewritten with the same size **and** the same modification time is not noticed.
 - An invalid member rejects the **whole selected batch**. Existing rows and
   other valid candidates remain unchanged.
 - Once staged, the existing-row length/type preflight runs before any
@@ -86,6 +90,6 @@ source-level truncation detection.
   truncate, inaccessible and batch-rejection tests.
 - `EVAL-CATALOG-STABILITY-002`: synthetic stable update, replay, batch
   success and SQL rollback tests.
-- Issue #29 still owns central database connections/locks.
-- Issue #46 still owns the future TEXT-to-BLOB migration.
+- Connections and locks belong to `DatabaseManager` (Issue #29).
+- Payloads are stored as BLOB since schema 3.6 (Issue #46).
 - Neither of these issues is implicitly completed by #98.
