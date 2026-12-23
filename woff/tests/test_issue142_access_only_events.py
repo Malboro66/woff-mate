@@ -17,6 +17,7 @@ import pytest
 
 from .. import woff_watchdog
 from ..config import WatchdogConfig
+from ..handler import WoFFEventHandler
 from .test_issue142_live_recovery import _dossier, _published
 
 
@@ -148,3 +149,70 @@ def test_intermediate_generation_cannot_be_published_by_startup(campaign):
         assert connection.execute("SELECT COUNT(*) FROM pilots").fetchone() == (0,)
     finally:
         connection.close()
+
+
+def _pilot_log(missions: int) -> bytes:
+    rows = [
+        ";".join([
+            f"{day}/", "4/", "1917", "10h", "30", "Flanders", "Base", "Patrol",
+            "SE.5a", "", "45", "100", "SE5a", "A Squadron", "troops", "Target",
+            "N50", "E2", "", "Final Status: Mission completed.",
+        ])
+        for day in range(1, missions + 1)
+    ]
+    return ("\n".join([str(missions), *rows]) + "\n").encode("cp1252")
+
+
+@pytest.mark.parametrize("case", ["dossier-truncated", "log-empty", "log-cut", "dossier-swapped"])
+def test_restored_source_is_reread_after_startup(campaign, case):
+    """Whatever startup made of a transient B, the bytes on disk must win."""
+    source, config = campaign
+    log_path = source.with_name("Pilot1Log.txt")
+    log_path.write_bytes(_pilot_log(1))
+    changed = source if case.startswith("dossier") else log_path
+    original, times = changed.read_bytes(), changed.stat()
+    transient = {
+        "dossier-truncated": original[: len(original) // 3],
+        "log-empty": b"0\n",
+        "log-cut": original[:40],
+        "dossier-swapped": _dossier("Alpha", 22),
+    }[case]
+    real_submit = WoFFEventHandler.submit_initial
+    real_wait = woff_watchdog.WoFFWatchdog._wait_startup_observer_idle
+    done = []
+
+    def submit(handler, path):
+        # The swapped Dossier only disappears under the already imported Log phase.
+        first = "Pilot1Log.txt" if case == "dossier-swapped" else changed.name
+        if Path(path).name == first and not done:
+            changed.write_bytes(transient)
+        return real_submit(handler, path)
+
+    def restore_then_notify(watchdog):
+        if not done:
+            done.append(None)
+            changed.write_bytes(original)
+            os.utime(changed, ns=(times.st_atime_ns, times.st_mtime_ns))
+            watchdog._handler._handle(str(changed), "modified")
+        return real_wait(watchdog)
+
+    with patch.object(woff_watchdog, "Observer"), patch.object(
+        WoFFEventHandler, "submit_initial", submit
+    ), patch.object(
+        woff_watchdog.WoFFWatchdog, "_wait_startup_observer_idle", restore_then_notify
+    ):
+        watchdog = woff_watchdog.WoFFWatchdog(config)
+        assert watchdog.start()
+    try:
+        assert done
+        assert watchdog._handler is not None
+        scheduler = watchdog._handler.scheduler
+        assert scheduler.wait_for_paths([str(changed)], 5)
+        assert scheduler.wait_for_paths([str(log_path)], 5)
+        assert watchdog.reconciliation_complete
+        assert _published(watchdog) == ("Alpha", 1)
+        assert watchdog.db_manager._get_conn().execute(
+            "SELECT COUNT(*) FROM missions"
+        ).fetchone() == (1,)
+    finally:
+        watchdog.stop()

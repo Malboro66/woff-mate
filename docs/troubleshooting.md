@@ -386,9 +386,9 @@ A file that is merely rewritten during an import is not an ambiguity. That
 attempt is rolled back and the file is read again, at most three times.
 
 During startup, Windows may report a source as modified only because WoFF Mate
-read it and its last-access time was refreshed. That notification is ignored
-when the file's metadata and content are still identical to those recorded
-before the import. Any other change during startup still makes startup fail.
+read it and its last-access time was refreshed. When the file's metadata and
+content are still identical to those recorded before the import, startup
+continues and the file is read once more as soon as startup completes. Any other change during startup still makes startup fail.
 
 ### Commit boundary
 

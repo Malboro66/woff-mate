@@ -967,6 +967,7 @@ class WoFFEventHandler(FileSystemEventHandler):
         self._startup_inventory_verified = False
         self._startup_source_bindings: dict[tuple[str, int, str], str] = {}
         self._startup_generations: dict[object, tuple[object, ...]] = {}
+        self._startup_echoes: dict[str, None] = {}
         self.processor._source_commit_guard = self._verify_pilot_commit
         self.processor._source_commit_fence = self._pilot_commit_fence
         self.processor._source_unsettled = lambda: self._invalidate_live_inventory(
@@ -1084,6 +1085,7 @@ class WoFFEventHandler(FileSystemEventHandler):
             self._startup_inventory_verified = False
             self._startup_source_bindings.clear()
             self._startup_generations.clear()
+            self._startup_echoes.clear()
 
     @contextmanager
     def startup_evidence_capture(
@@ -1214,6 +1216,11 @@ class WoFFEventHandler(FileSystemEventHandler):
                 )
             )
             self._startup_inventory_verified = complete and ".txt" in self.watched_extensions
+            echoes = list(self._startup_echoes)
+            self._startup_echoes.clear()
+            if complete:
+                for path in echoes:
+                    self._handle(path, "modified")
             return complete
 
     def _live_pilot_source_unique(self, path: str) -> bool:
@@ -1374,6 +1381,9 @@ class WoFFEventHandler(FileSystemEventHandler):
                 return False
             if self._startup_inventory_active and ext == ".txt":
                 if self._is_startup_access_echo(path, event_type):
+                    # Unchanged now, but a worker may have read other bytes in
+                    # between. Reread it as a live event once startup is done.
+                    self._startup_echoes[path] = None
                     return False
                 self._startup_inventory_epoch += 1
                 self._startup_inventory_rejected = True
