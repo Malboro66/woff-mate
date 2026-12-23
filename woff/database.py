@@ -259,6 +259,7 @@ SCHEMA_UNIQUES = {
     "decorations": [("pilotId", "name")],
     "medals_catalog": [("country", "name")],
 }
+_SQUAD_PILOT_FOREIGN_KEY = ("pilotId", "pilots", "id")
 SCHEMA_FOREIGN_KEYS = {
     "pilot_slot_bindings": {("pilotId", "pilots", "id")},
     "missions": {("pilotId", "pilots", "id")},
@@ -268,7 +269,7 @@ SCHEMA_FOREIGN_KEYS = {
         ("victoryId", "victories", "id"),
     },
     "decorations": {("pilotId", "pilots", "id")},
-    "squad_members": {("pilotId", "pilots", "id")},
+    "squad_members": {_SQUAD_PILOT_FOREIGN_KEY},
     "pilot_rpg_stats": {("pilotId", "pilots", "id")},
     "diary_entries": {("pilotId", "pilots", "id"), ("missionId", "missions", "id")},
     "wingmen_personalities": {("wingmanId", "squad_members", "id")},
@@ -1834,7 +1835,21 @@ class DatabaseManager:
             return True
         if self._wingman_name_unique_indexes(cursor):
             return True
+        if self._lacks_squad_pilot_foreign_key(cursor):
+            return True
         return not self._has_canonical_squad_index(cursor)
+
+    @staticmethod
+    def _lacks_squad_pilot_foreign_key(
+        cursor: sqlite3.Cursor, table: str = "squad_members"
+    ) -> bool:
+        """Detect the layout written before squad_members referenced pilots."""
+        return _SQUAD_PILOT_FOREIGN_KEY not in {
+            (str(row[3]), str(row[2]), str(row[4]))
+            for row in cursor.execute(
+                f"PRAGMA foreign_key_list({DatabaseManager._quote_identifier(table)})"
+            ).fetchall()
+        }
 
     def _migrate_wingman_identity_schema(self, cursor: sqlite3.Cursor) -> None:
         exists = cursor.execute(
@@ -1852,7 +1867,20 @@ class DatabaseManager:
                 columns.add(column)
 
         forbidden_indexes = self._wingman_name_unique_indexes(cursor)
-        if forbidden_indexes:
+        add_foreign_key = self._lacks_squad_pilot_foreign_key(cursor)
+        if add_foreign_key:
+            orphans = int(
+                cursor.execute(
+                    "SELECT COUNT(*) FROM squad_members WHERE pilotId IS NOT NULL "
+                    "AND pilotId NOT IN (SELECT id FROM pilots)"
+                ).fetchone()[0]
+            )
+            if orphans:
+                raise SchemaCompatibilityError(
+                    f"Cannot link squad_members to pilots: {orphans} row(s) "
+                    "reference a pilot that does not exist"
+                )
+        if forbidden_indexes or add_foreign_key:
             original_row = cursor.execute(
                 "SELECT sql FROM sqlite_master WHERE type='table' AND name='squad_members' AND sql IS NOT NULL"
             ).fetchone()
@@ -1865,12 +1893,16 @@ class DatabaseManager:
             compatible_sql = [sql for sql in dependent_sql if sql not in forbidden_sql]
             new_table = self._unique_temp_table_name(cursor, "squad_members")
             rewritten = self._rewrite_wingman_identity_table_sql(
-                str(original_row[0]), new_table
+                str(original_row[0]), new_table, add_foreign_key=add_foreign_key
             )
             cursor.execute(rewritten)
             if self._wingman_name_unique_indexes(cursor, new_table):
                 raise SchemaCompatibilityError(
                     "Wingman identity migration retained the lossy name UNIQUE key"
+                )
+            if self._lacks_squad_pilot_foreign_key(cursor, new_table):
+                raise SchemaCompatibilityError(
+                    "Wingman identity migration did not link squad_members to pilots"
                 )
 
             old_columns = [
@@ -1899,9 +1931,15 @@ class DatabaseManager:
             )
             for sql in compatible_sql:
                 cursor.execute(sql)
-            log.info(
-                "  [Migração] Unicidade por nome de wingman removida; IDs preservados."
-            )
+            if forbidden_indexes:
+                log.info(
+                    "  [Migração] Unicidade por nome de wingman removida; IDs preservados."
+                )
+            if add_foreign_key:
+                log.info(
+                    "  [Migração] Ligação entre wingmen e pilotos adicionada; "
+                    "IDs preservados."
+                )
 
         if not self._has_canonical_squad_index(cursor):
             cursor.execute("DROP INDEX IF EXISTS idx_squad_members_pilot")
@@ -1945,7 +1983,9 @@ class DatabaseManager:
             columns.append(column.upper())
         return tuple(columns)
 
-    def _rewrite_wingman_identity_table_sql(self, sql: str, new_table: str) -> str:
+    def _rewrite_wingman_identity_table_sql(
+        self, sql: str, new_table: str, *, add_foreign_key: bool = False
+    ) -> str:
         prefix_end = self._create_table_name_end(sql)
         open_paren = self._skip_space(sql, prefix_end)
         if open_paren >= len(sql) or sql[open_paren] != "(":
@@ -1959,6 +1999,8 @@ class DatabaseManager:
             for definition in definitions
             if not self._is_wingman_name_unique_definition(definition)
         ]
+        if add_foreign_key:
+            rewritten.append(" FOREIGN KEY(pilotId) REFERENCES pilots(id)")
         suffix = sql[close_paren + 1 :]
         return (
             self._renamed_table_prefix(sql, new_table, open_paren)
