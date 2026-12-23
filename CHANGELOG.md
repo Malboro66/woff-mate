@@ -29,6 +29,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The game folders found automatically are used even when `config.json` cannot be saved, and a failed save no longer leaves an incomplete file (#252).
 - A mission read from `mission.log` is no longer shown as completed only because the simulation ended; the result stays unknown when the file does not state it.
 - A watched file above 32 MiB is refused before its content is read, so an unexpected file can no longer use up the memory (#147).
 - A `mission.log` that begins with engine log lines is read again, also in the source preview (#237).

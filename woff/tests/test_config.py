@@ -112,3 +112,27 @@ def test_valid_autodetected_configuration_is_persisted_after_validation(tmp_path
     assert config.watch_paths == [str(pilots), str(logs)]
     assert persisted.to_dict() == config.to_dict()
     assert config_path.is_file()
+
+
+@pytest.mark.parametrize("failing", ["os.replace", "json.dump"])
+def test_detected_paths_are_used_when_the_configuration_cannot_be_saved(tmp_path, caplog, failing):
+    base = tmp_path / "game"
+    pilots = base / "campaigns" / "CampaignData" / "Pilots"
+    logs = base / "Logs"
+    pilots.mkdir(parents=True)
+    logs.mkdir()
+    target = tmp_path / "settings"
+    target.mkdir()
+
+    with (
+        patch("woff.win_registry.get_woff_install_path", return_value=str(base)),
+        patch(f"woff.config.{failing}", side_effect=PermissionError("denied")),
+        caplog.at_level("INFO", logger="WoFFWatch"),
+    ):
+        config = load_config(str(target / "config.json"))
+
+    assert config.watch_paths == [str(pilots), str(logs)]
+    assert list(target.iterdir()) == []
+    assert "could not be saved" in caplog.text
+    assert "config.json created" not in caplog.text
+    assert "Auto-detection failed" not in caplog.text
