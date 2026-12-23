@@ -82,7 +82,7 @@ def load_graph(path: Path) -> dict[str, object]:
         raise GraphValidationError(f"cannot read project graph {path}: {exc}") from exc
     except GraphValidationError:
         raise
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, ValueError) as exc:  # ValueError: bad date or encoding
         raise GraphValidationError(f"invalid YAML in {path}: {exc}") from exc
 
     if not isinstance(loaded, dict):
@@ -260,12 +260,15 @@ def _validate_source_coverage(
 
 
 @lru_cache(maxsize=None)
-def _imported_names(source: str, text: str) -> tuple[tuple[int, str], ...]:
+def _imported_names(source: str, content: bytes) -> tuple[tuple[int, str], ...]:
     """Return the line and absolute dotted name of every import in a file."""
 
     names: list[tuple[int, str]] = []
     package = PurePosixPath(source).parent.parts
-    tree = ast.parse(text, filename=source)
+    try:
+        tree = ast.parse(content, filename=source)
+    except (SyntaxError, ValueError) as exc:
+        raise GraphValidationError(f"cannot parse source file {source}: {exc}") from exc
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -297,10 +300,19 @@ def _validate_module_imports(
         if not source.endswith(".py"):
             continue
         allowed = {owner, *modules[owner].get("may_depend_on", [])}
-        text = (repository_root / source).read_text(encoding="utf-8-sig")
-        for line, name in _imported_names(source, text):
+        folder = PurePosixPath(source).parent
+        roots = [PurePosixPath()]
+        if not (repository_root / folder / "__init__.py").is_file():
+            # A script finds the files beside it without naming their folder.
+            roots.append(folder)
+        content = (repository_root / source).read_bytes()
+        for line, name in _imported_names(source, content):
             stem = name.replace(".", "/")
-            for candidate in (f"{stem}.py", f"{stem}/__init__.py"):
+            for candidate in [
+                str(root / ending)
+                for root in roots
+                for ending in (f"{stem}.py", f"{stem}/__init__.py")
+            ]:
                 target = assignments.get(candidate)
                 if target is not None and target not in allowed:
                     raise GraphValidationError(

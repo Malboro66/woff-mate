@@ -574,6 +574,43 @@ def test_import_of_an_undeclared_module_is_rejected(tmp_path: Path, statement: s
     _validate_module_imports(tmp_path, modules, owners)
 
 
+def test_script_import_of_a_neighbour_file_is_checked(tmp_path: Path) -> None:
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "probe.py").write_text("", encoding="utf-8")
+    (tmp_path / "scripts" / "audit.py").write_text("import probe\n", encoding="utf-8")
+    owners = {"scripts/probe.py": "desktop", "scripts/audit.py": "governance"}
+    modules = {"desktop": {"may_depend_on": []}, "governance": {"may_depend_on": []}}
+
+    with pytest.raises(GraphValidationError, match=r"scripts/audit\.py:1 imports scripts/probe\.py"):
+        _validate_module_imports(tmp_path, modules, owners)
+
+
+@pytest.mark.parametrize("content", [b"def broken(:\n", b"x = 1\0\n", b"x = '\xff'\n"])
+def test_unreadable_source_is_a_validation_error(tmp_path: Path, content: bytes) -> None:
+    (tmp_path / "broken.py").write_bytes(content)
+
+    with pytest.raises(GraphValidationError, match=r"cannot parse source file broken\.py"):
+        _validate_module_imports(
+            tmp_path, {"domain": {"may_depend_on": []}}, {"broken.py": "domain"}
+        )
+
+
+def test_source_with_a_declared_encoding_is_read(tmp_path: Path) -> None:
+    (tmp_path / "old.py").write_bytes(b"# -*- coding: latin-1 -*-\nx = '\xe9'\n")
+    _validate_module_imports(
+        tmp_path, {"domain": {"may_depend_on": []}}, {"old.py": "domain"}
+    )
+
+
+@pytest.mark.parametrize("content", [b"updated: 2026-13-45\n", b"title: \xff\n"])
+def test_unreadable_graph_value_is_a_validation_error(tmp_path: Path, content: bytes) -> None:
+    path = tmp_path / "graph.yaml"
+    path.write_bytes(content)
+
+    with pytest.raises(GraphValidationError, match="invalid YAML"):
+        load_graph(path)
+
+
 @pytest.mark.parametrize("enforced_by", [None, []])
 def test_planned_eval_may_omit_enforcement_paths(
     enforced_by: list[str] | None,
