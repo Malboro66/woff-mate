@@ -20,7 +20,8 @@ TESTED_REVISION = 'f394ece9d139b9af1a0ae14faea5d7982816a33a'
 # Sources that kept evolving after #177. The archive is checked against the
 # tested revision for these paths only, so it says nothing about the current
 # window. Every other input must still match the working tree.
-SUPERSEDED = ('woff/p0_desktop/',)
+# The probe drives that window by its button labels, so it moves with it.
+SUPERSEDED = ('woff/p0_desktop/', 'scripts/ui_adoption_probe.py')
 
 
 def _historical_p0_input_names() -> set[str]:
@@ -67,7 +68,7 @@ def test_only_the_superseded_window_is_read_from_the_tested_revision(monkeypatch
     monkeypatch.setattr(Path, 'read_bytes', lambda path: actual(path) + b'drift')
     for name in _historical_p0_input_names() - {'pyproject.toml'}:
         drifted = _historical_p0_input_bytes(name).endswith(b'drift')
-        assert drifted is not name.startswith('woff/p0_desktop/'), name
+        assert drifted is not name.startswith(('woff/p0_desktop/', 'scripts/ui_adoption_probe.py')), name
 
 
 def test_optional_dependency_policy():
