@@ -86,7 +86,7 @@ except ImportError as e:
         f"\n[ERROR] Could not load internal modules: {type(e).__name__} - {e}\n"
         "Make sure every project file is in the right folder.\n"
         "If the problem persists, reinstall the dependencies:\n"
-        "  pip install watchdog pywin32\n",
+        "  pip install watchdog\n",
         file=sys.stderr,
     )
     sys.exit(1)
