@@ -1623,6 +1623,7 @@ for career in range(2):
             # Both careers have a squadron list; only its title is the same.
             assert not any(phrase in shown for phrase in phrases if phrase != 'Squadron members'), (screen, shown)
         if (career, screen) == (1, 'SQD-01'):
+            assert shown.index('Name') < shown.index('Your pilot. Deceased. 0 missions.')
             assert 'No companions recorded.' in shown and 'Your pilot. Deceased. 0 missions.' in shown
         elif screen == 'SQD-01':
             size = w.size()

@@ -7,7 +7,6 @@ Run from the repository root, after ``woff-watchdog`` has imported a career:
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -16,14 +15,13 @@ from typing import Optional, Union
 from woff.career_queries import CONTRACT, CareerQueries
 from woff.career_views import CareerNotes, SquadronGap, SquadronPeriod
 from woff.command_contract import ExitCode, emit_diagnostic
-from woff.config import InvalidConfigurationError, WatchdogConfig
 from woff.p0_desktop.fixtures import CareerOption, ReportsView, Snapshot
 from woff.squadron_history import SquadronHistory, find_campaign_data
 from woff.ui_contracts import (
     Completeness, FieldValue, Freshness, PilotId, ScreenState, SnapshotEnvelope, SnapshotReason,
     SourceAuthority, UnavailableReason,
 )
-from woff_query import QueryConfigurationError, connect_db, get_db_path
+from woff_query import QueryConfigurationError, connect_db, get_db_path, get_watch_paths
 
 
 class DatabasePresentation:
@@ -78,9 +76,8 @@ def _squadron_history(config: str, game_data: Optional[str]) -> Optional[Squadro
             raise FileNotFoundError(f"No Squadrons folder in {game_data}")
         return SquadronHistory(Path(game_data))
     try:
-        watched = WatchdogConfig.from_dict(
-            json.loads(Path(config).read_text(encoding="utf-8"))).watch_paths
-    except (OSError, ValueError, InvalidConfigurationError):
+        watched = get_watch_paths(config)
+    except (QueryConfigurationError, OSError):
         return None  # get_db_path already reported a config it needed.
     folder = find_campaign_data(watched)
     return SquadronHistory(folder) if folder is not None else None

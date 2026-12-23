@@ -96,7 +96,7 @@ def _victories(path: Path, on: date) -> int:
     """Victories dated up to that day, the day included."""
     count, lines = _plain_lines(path, _VICTORY_LINES)
     if int(count) == 0:
-        return 0  # Real files keep one empty record here.
+        raise ValueError("no dated record")  # Real files keep one empty record here.
     records = _records(lines, count, _VICTORY_LINES)
     if len(records) != int(count):
         raise ValueError("unsupported layout")
@@ -168,9 +168,10 @@ class SquadronHistory:
         return None
 
     def _pilot(self, ace: list[str], on: date) -> HistoricalPilot:
-        total = int(ace[11]) if ace[11].isdecimal() else None
+        # A longer number is damage, not a score.
+        total = int(ace[11]) if ace[11].isdecimal() and len(ace[11]) <= 3 else None
         to_date = 0 if total == 0 else None
-        if _FILE_NAME.fullmatch(ace[9]):
+        if total != 0 and _FILE_NAME.fullmatch(ace[9]):
             path = self._folder / "Aces" / ace[9]
             try:
                 if path.is_file():  # Most pilots name a placeholder instead.
@@ -180,7 +181,7 @@ class SquadronHistory:
         return HistoricalPilot(" ".join(f"{ace[1]} {ace[2]}".split()), _shown(ace[16]), to_date, total)
 
     def _view(self, record: list[str], on: date) -> SquadronPeriod:
-        ids = [shown for value in record[39:49] if (shown := _shown(value))]
+        ids = list(dict.fromkeys(shown for value in record[39:49] if (shown := _shown(value))))
         nation = record[2].partition("Pilots")[0]
         try:
             # The nation comes from file content, so it may only be a plain name.

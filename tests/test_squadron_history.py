@@ -183,7 +183,17 @@ def test_victories_need_every_stated_record_and_a_real_date(game: Path) -> None:
     victory_file(game, "AlderKill.txt", days[:1], count="02")
     assert _found(SquadronHistory(game)).pilots == (_alder(None),)
     victory_file(game, "AlderKill.txt", [("", "", "")], count="00")
-    assert _found(SquadronHistory(game)).pilots == (_alder(0),)
+    assert _found(SquadronHistory(game)).pilots == (_alder(None),)
+
+
+@pytest.mark.parametrize("total, known", [("00", (0, 0)), ("9" * 5000, (None, None)), ("x", (None, None))])
+def test_the_total_of_the_war_is_zero_or_unknown_only_when_stated(
+        tmp_path: Path, total: str, known: tuple[Optional[int], Optional[int]]) -> None:
+    squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
+                                                   aces=("TestAce1", "TestAce1"))])
+    ace_file(tmp_path).write_text("\n".join(["1", "20", *ace_record("TestAce1", "Alder", total=total)]))
+    [pilot] = _found(SquadronHistory(tmp_path)).pilots  # Listed twice, shown once.
+    assert (pilot.victories_to_date, pilot.victories_in_war) == known
 
 
 @pytest.mark.parametrize("name", ["../Outside.txt", "..\\Outside.txt", "C:Outside.txt", "Outside.bin"])

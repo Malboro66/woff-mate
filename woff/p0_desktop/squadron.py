@@ -31,10 +31,10 @@ class SquadronRoster(PaperCard):
         layout.addLayout(self._grid)
         self._headers = [text(header, "paperMuted") for header in _HEADERS]
         self._rows = [self._cells(row) for row in rows]
+        self._stacked = False
+        self._arrange()  # Before the notes, so that the reading order is the one on screen.
         for note in notes:
             layout.addWidget(text(note, "paperMuted"))
-        self._stacked = False
-        self._arrange()
 
     @staticmethod
     def _cells(row: RosterRow) -> list[QLabel]:
@@ -50,7 +50,6 @@ class SquadronRoster(PaperCard):
 
     def _arrange(self) -> None:
         last = len(_HEADERS) - 1
-        self._headers[last].setVisible(not self._stacked)
         self._grid.setColumnStretch(last, 0 if self._stacked else _STRETCHES[last])
         for line, cells in enumerate([self._headers, *self._rows]):
             for column, cell in enumerate(cells[:last]):
@@ -59,3 +58,5 @@ class SquadronRoster(PaperCard):
                 self._grid.addWidget(cells[last], 2 * line + 1, 0, 1, last)
             else:
                 self._grid.addWidget(cells[last], 2 * line, last)
+        # Only now does the header have a parent; shown before, it would open a window of its own.
+        self._headers[last].setVisible(not self._stacked)
