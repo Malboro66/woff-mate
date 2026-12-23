@@ -97,6 +97,10 @@ def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False,
         return build(Tone.INFO, "information", "Loading {view}.")
     if state is ScreenState.EMPTY:
         empty = EMPTY_MESSAGES[screen]
+        if screen == "SQD-01" and not synthetic:
+            # The list below still holds the career's own pilot and the historical ones.
+            return build(Tone.INFO, "information", "No companions recorded.",
+                         ("The career file details no companion in this squadron.",))
         return build(Tone.INFO, "information", empty if synthetic else empty.replace(_SYNTHETIC_VIEW, ""),
                      ("The source was read and returned no records.",))
     if state is ScreenState.MISSING:

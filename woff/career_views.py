@@ -6,7 +6,7 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
-from .ui_contracts import FieldValue, SquadronMemberId
+from .ui_contracts import FieldValue
 
 
 @dataclass(frozen=True)
@@ -16,11 +16,25 @@ class Decoration:
 
 
 @dataclass(frozen=True)
+class CareerMember:
+    """The career's own pilot, or a companion that its Dossier details."""
+
+    is_own_pilot: bool
+    name: str
+    rank: str
+    status: str
+    missions: FieldValue[int]
+    confirmed_victories: FieldValue[int]
+    born_on: FieldValue[datetime]
+    biography: str
+
+
+@dataclass(frozen=True)
 class CareerNotes:
     """Each fact is None when it could not be read."""
 
     decorations: Optional[tuple[Decoration, ...]]
-    member_status: Optional[tuple[tuple[SquadronMemberId, str], ...]]
+    members: Optional[tuple[CareerMember, ...]]
     undated_missions: Optional[int]
 
 
@@ -31,6 +45,16 @@ class SquadronGap(Enum):
     NO_SQUADRON_OR_DATE = "no-squadron-or-date"
     UNREADABLE = "unreadable"
     NO_PERIOD = "no-period"
+
+
+@dataclass(frozen=True)
+class HistoricalPilot:
+    """A pilot of the simulator's own files, which state one rank for the whole war."""
+
+    name: str
+    rank: str
+    victories_to_date: Optional[int]  # None when no dated list of victories can be read.
+    victories_in_war: Optional[int]
 
 
 @dataclass(frozen=True)
@@ -47,5 +71,5 @@ class SquadronPeriod:
     quality: str
     supplies: str
     personnel: str
-    pilots: tuple[str, ...]
+    pilots: tuple[HistoricalPilot, ...]
     unnamed_pilots: int

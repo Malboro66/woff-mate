@@ -22,8 +22,8 @@ python woff_desktop.py --config config.json
 
 - `woff/repositories/career_reader.py` holds the SQL. It only reads.
 - `woff/career_queries.py` turns rows into the snapshots of `woff/ui_contracts.py`. Each request opens the database, reads one consistent generation and closes it.
-- `woff/career_views.py` carries decorations and member status, which the closed contracts have no field for.
-- `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots. It only reads; nothing is stored or copied. The other views never read game files. Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
+- `woff/career_views.py` carries decorations and squadron members, which the closed contracts have no field for.
+- `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and the dated victories in `CampaignData\Aces`. It only reads; nothing is stored or copied. The other views never read game files. Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
 
 SQLite may create its own `-shm` and `-wal` files beside the database while it is read. The database file is not changed.
 
@@ -37,7 +37,10 @@ SQLite may create its own `-shm` and `-wal` files beside the database while it i
 | Claims and confirmed, per mission | Claim records linked to the mission. Zero needs evidence: both are unknown when the records do not cover the Dossier counters, the mission reports more claims, or a claim without a mission may belong to it. An undecided claim leaves the confirmations unknown. |
 | Missions without a complete date and time | Not listed, because the closed contract orders by time. Operations and Missions say how many. No latest mission is named while one of them may be newer. |
 | Decorations | Awards imported from the Dossier. |
-| Squadron | Imported members that are not retired. A notice appears when the Dossier listed only part of the squadron. |
+| Squadron members | One list: the career's pilot, the companions that the Dossier details and are not retired, then the simulator's historical pilots of the period. The order gives no one a role in the squadron. A notice appears when the Dossier listed only part of the squadron. |
+| Companion | Rank, status, missions, birth date and biography from the Dossier. Victories are not available, because that count is not stored, and `squad_members.flminutes` is not shown, because its meaning is not confirmed. |
+| Historical victories | Victories dated up to the day used for the squadron history. Without a readable dated list, the total is labelled "in the whole war". |
+| Historical rank | The single rank that the simulator's file gives, which may be later than the date shown. |
 | Squadron history | The period of the simulator's squadron file that holds the current campaign date, or the last flight of a pilot who died. It ships with the game and is the same in every campaign, so it says nothing about what happened to these pilots in this one. |
 
 A squadron file is used only when its own record repeats the squadron name of the career. The file named after the squadron is tried first, then the files with the same number. A unit that changed its name without a number (Jasta 2 became Jasta Boelcke) is not found under the new name yet. The layout was confirmed in five files of one installation; training units use another one and show no history. The view says whether the game folder, a readable file or a matching period is what is missing. An identifier that the simulator gives to two pilots is counted, never named.

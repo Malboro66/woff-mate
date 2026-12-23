@@ -10,7 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
-- The Squadron view of the experimental window shows the base, aircraft, condition and historical pilots that the simulator records for the squadron on the pilot's date.
+- The Squadron view of the experimental window lists the squadron members in one table: the career's pilot, the companions detailed by the Dossier and the simulator's historical pilots, with rank and victories. It also shows the base, aircraft and condition that the simulator records for the squadron on the pilot's date.
 - An experimental, read-only window shows the careers stored in the local database: `python woff_desktop.py --config config.json`.
 - Stable snapshot ingestion and bounded retry foundations.
 - Open-source project documentation, including contribution and security guidance.

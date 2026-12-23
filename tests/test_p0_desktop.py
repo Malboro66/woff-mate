@@ -1603,8 +1603,10 @@ wanted = {
     'OPR-01': ('Balloon Busting', '1 h 44 min'),
     'DOS-01': ('Fictional Aster', 'Portrait unavailable', 'Fictional Cross, 2 Apr 1917'),
     'MIS-01': ('The balloon came down.',),
-    'SQD-01': ('Captain Fictional Birch', 'Status: In Service', 'Squadron history, 1 Apr 1917 to 5 Apr 1917',
-               'Base: Cedar Field, Test Sector', 'Fictional Alder'),
+    'SQD-01': ('Squadron members', 'Your pilot. Active. 3 missions.', 'Fictional Birch', 'Captain',
+               'Companion in your career. In Service. Born 1 Jan 1890.',
+               'Squadron history, 1 Apr 1917 to 5 Apr 1917', 'Base: Cedar Field, Test Sector',
+               'Fictional Alder', 'Historical pilot.', '2'),
     'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
     'RPT-01': ('No source for report library', 'This career has no source for this view.'),
     'SYS-01': ('2 careers stored.',),
@@ -1618,7 +1620,20 @@ for career in range(2):
         if career == 0:
             assert all(phrase in shown for phrase in phrases), (screen, shown)
         elif screen not in ('RPT-01', 'SYS-01', 'DOS-01'):
-            assert not any(phrase in shown for phrase in phrases), (screen, shown)
+            # Both careers have a squadron list; only its title is the same.
+            assert not any(phrase in shown for phrase in phrases if phrase != 'Squadron members'), (screen, shown)
+        if (career, screen) == (1, 'SQD-01'):
+            assert 'No companions recorded.' in shown and 'Your pilot. Deceased. 0 missions.' in shown
+        elif screen == 'SQD-01':
+            size = w.size()
+            for width in (640, 1400):  # The parts of a person stay together and inside the page.
+                w.resize(width, 900); said()
+                cells = {l.text(): l for l in w.findChildren(QLabel) if l.isVisibleTo(w)}
+                name, about = cells['Fictional Birch'], cells['Companion in your career. In Service. Born 1 Jan 1890.']
+                assert (about.y() > name.y() and about.x() == name.x()) if width == 640 else about.x() > name.x()
+                assert ('About' in cells) == (width == 1400)
+                assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
+            w.resize(size); said()
 w.navigate('DOS-01'); assert 'No decoration in the imported record.' in said()
 w.navigate('MIS-01'); assert 'No missions recorded.' in said()
 w.career.setCurrentIndex(0); w.navigate('OPR-01')

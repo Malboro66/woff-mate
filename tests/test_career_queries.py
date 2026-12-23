@@ -115,7 +115,7 @@ def test_an_older_flight_without_a_time_does_not_hide_the_latest_one(database: P
 def test_a_broken_roster_does_not_hide_the_decorations(database: Path) -> None:
     change(database, "UPDATE meta SET value = 'broken' WHERE key LIKE 'dossier_roster:%'")
     notes = _queries(database).notes(FIRST)
-    assert notes.member_status is None and notes.decorations is not None and len(notes.decorations) == 1
+    assert notes.members is None and notes.decorations is not None and len(notes.decorations) == 1
 
 
 def test_a_database_without_slot_bindings_still_opens(database: Path) -> None:
@@ -152,8 +152,10 @@ def test_squadron_leaves_retired_members_out_and_says_the_roster_is_partial(data
     assert [m.display_name.value for m in roster.members] == ["Captain Fictional Birch"]
     assert [w.code for w in roster.envelope.warnings] == [WarningCode.PARTIAL_RECORD]
     notes = queries.notes(FIRST)
-    assert notes.member_status is not None and notes.decorations is not None
-    assert [(m.value, status) for m, status in notes.member_status] == [("w-1", "In Service")]
+    assert notes.members is not None and notes.decorations is not None
+    assert [(m.is_own_pilot, m.name, m.rank, m.status, m.missions.value, m.confirmed_victories.value)
+            for m in notes.members] == [(True, "Fictional Aster", "", "Active", 3, 1),
+                                        (False, "Fictional Birch", "Captain", "In Service", None, None)]
     assert [award.name for award in notes.decorations] == ["Fictional Cross"]
     change(database, "UPDATE pilot_slot_bindings SET dossier_digest = 'newer' WHERE pilotId = ?", OWNER)
     assert queries.squadron(FIRST).envelope.warnings == ()
@@ -165,7 +167,8 @@ def test_a_career_never_shows_the_records_of_its_homonym(database: Path) -> None
     for name in ("missions", "squadron", "diary"):
         assert getattr(queries, name)(SECOND).envelope.state is ScreenState.EMPTY
     notes = queries.notes(SECOND)
-    assert notes.decorations == notes.member_status == ()
+    assert notes.decorations == () and notes.members is not None
+    assert [(m.is_own_pilot, m.status) for m in notes.members] == [(True, "Deceased")]
 
 
 @pytest.mark.parametrize("name", SCREENS)

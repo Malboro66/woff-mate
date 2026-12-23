@@ -4,17 +4,18 @@ from __future__ import annotations
 from datetime import date
 import json
 from pathlib import Path
+from typing import Optional
 
 import pytest
 
 from career_database_support import career_database, change
-from squadron_files_support import ace_file, period, squadron_file
+from squadron_files_support import ace_file, ace_record, period, squadron_file, victory_file
 import woff_desktop
 from woff.career_queries import CareerQueries
-from woff.career_views import SquadronGap, SquadronPeriod
-from woff.p0_desktop.formatting import squadron_period_cards
+from woff.career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
+from woff.p0_desktop.formatting import squadron_history_card, squadron_roster
 from woff.squadron_history import SquadronHistory, find_campaign_data
-from woff.ui_contracts import PilotId
+from woff.ui_contracts import FieldValue, PilotId, UnavailableReason
 from woff_query import connect_db
 
 FIRST = period(("01", "03", "1917"), ("31", "03", "1917"), base="Oak Field")
@@ -29,6 +30,10 @@ def game(tmp_path: Path) -> Path:
     return tmp_path
 
 
+def _alder(victories: Optional[int]) -> HistoricalPilot:
+    return HistoricalPilot("Fictional Alder", "Lieutenant", victories, 5)
+
+
 def _found(history: SquadronHistory, squadron: str = "Cedar 9", on: date = IN_APRIL) -> SquadronPeriod:
     period_shown = history.period(squadron, on)
     assert isinstance(period_shown, SquadronPeriod), period_shown
@@ -40,7 +45,8 @@ def test_the_period_of_the_day_is_read_with_the_names_of_its_pilots(game: Path) 
     march, april = _found(history, on=IN_MARCH), _found(history, "cedar 9")
     assert (march.base, april.base) == ("Oak Field", "Cedar Field")
     assert april.aircraft == ("Scout A", "Scout B")
-    assert (april.pilots, april.unnamed_pilots) == (("Fictional Alder",), 1)
+    assert (april.pilots, april.unnamed_pilots) == ((_alder(2),), 1)
+    assert march.pilots == (_alder(1),)
     assert history.period("Cedar 9", date(1917, 4, 3)) is SquadronGap.NO_PERIOD
 
 
@@ -75,8 +81,7 @@ def test_missing_names_never_hide_the_squadron(game: Path) -> None:
     (game / "TestlandAces.txt").unlink()
     found = _found(SquadronHistory(game))
     assert (found.pilots, found.unnamed_pilots) == ((), 2)
-    assert squadron_period_cards(found)[1][1] == [
-        "2 more listed pilots could not be named."]
+    assert squadron_roster((), found) == ([], ["2 more listed pilots could not be named."])
 
 
 def test_the_nation_in_a_file_cannot_point_outside_the_folder(tmp_path: Path) -> None:
@@ -139,13 +144,14 @@ def test_a_bad_date_hides_only_its_own_period(tmp_path: Path) -> None:
 
 def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not(game: Path) -> None:
     names = game / "TestlandAces.txt"
-    extra = ["TestAce2", "Fictional", "Beech", *["NULL"] * 16, "EOR"]
+    extra = ace_record("TestAce2", "Beech")
     names.write_text(names.read_text() + "\n" + "\n".join([*extra, "EOF"]))
-    assert _found(SquadronHistory(game)).pilots == ("Fictional Alder", "Fictional Beech")
-    shared = ["TestAce1", "Fictional", "Homonym", *["NULL"] * 16, "EOR"]
+    assert _found(SquadronHistory(game)).pilots == (
+        _alder(2), HistoricalPilot("Fictional Beech", "Lieutenant", None, 5))
+    shared = ace_record("TestAce1", "Homonym")
     names.write_text("\n".join([*names.read_text().splitlines()[:-1], *shared]))
     found = _found(SquadronHistory(game))
-    assert (found.pilots, found.unnamed_pilots) == (("Fictional Beech",), 1)
+    assert ([pilot.name for pilot in found.pilots], found.unnamed_pilots) == (["Fictional Beech"], 1)
 
 
 def test_the_folder_comes_from_the_watched_paths_of_the_config(game: Path, tmp_path: Path) -> None:
@@ -162,3 +168,52 @@ def test_an_unusable_game_folder_name_is_explained(
     path = career_database(tmp_path)
     assert woff_desktop.main(["--db", str(path), "--game-data", "x" * 300]) == 2
     assert "[ERROR]" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content", ["", "3\n8\n", "04\n9\n", "x\n9\n"])
+def test_unreadable_victories_leave_the_total_of_the_war(game: Path, content: str) -> None:
+    (game / "Aces" / "AlderKill.txt").write_text(content)
+    assert _found(SquadronHistory(game)).pilots == (_alder(None),)
+
+
+def test_victories_need_every_stated_record_and_a_real_date(game: Path) -> None:
+    days = [("30", "03", "1917"), ("01", "13", "1917")]
+    victory_file(game, "AlderKill.txt", days)
+    assert _found(SquadronHistory(game)).pilots == (_alder(None),)
+    victory_file(game, "AlderKill.txt", days[:1], count="02")
+    assert _found(SquadronHistory(game)).pilots == (_alder(None),)
+    victory_file(game, "AlderKill.txt", [("", "", "")], count="00")
+    assert _found(SquadronHistory(game)).pilots == (_alder(0),)
+
+
+@pytest.mark.parametrize("name", ["../Outside.txt", "..\\Outside.txt", "C:Outside.txt", "Outside.bin"])
+def test_a_victory_file_name_cannot_point_outside_the_folder(game: Path, name: str) -> None:
+    victory_file(game, "Inside.txt", [("30", "03", "1917")])
+    (game / "Aces" / "Inside.txt").replace(game / "Outside.txt")
+    (game / "TestlandAces.txt").write_text("\n".join(["1", "20", *ace_record("TestAce1", "Alder", victories=name)]))
+    assert _found(SquadronHistory(game)).pilots == (_alder(None),)
+
+
+def test_the_list_puts_the_career_first_and_never_guesses(game: Path) -> None:
+    missing = FieldValue.unavailable(UnavailableReason.NOT_SUPPLIED)
+    members = (CareerMember(True, "Fictional Aster", "Sergeant", "Active", FieldValue.known(1),
+                            FieldValue.known(0), missing, ""),
+               CareerMember(False, "Fictional Birch", "", "", missing, missing, missing, "Calm flyer."))
+    found = _found(SquadronHistory(game))
+    rows, _ = squadron_roster(members, found)
+    assert [tuple(row) for row in rows] == [
+        ("Fictional Aster", "Sergeant", "0", "Your pilot. Active. 1 mission."),
+        ("Fictional Birch", "Not available", "Not available",
+         "Companion in your career. Status not available. Calm flyer."),
+        ("Fictional Alder", "Lieutenant", "2", "Historical pilot.")]
+    (game / "Aces" / "AlderKill.txt").unlink()
+    assert squadron_roster(members, _found(SquadronHistory(game)))[0][2].victories == "5 in the whole war"
+    assert squadron_roster(None, SquadronGap.NO_PERIOD) == (
+        [], ["The members of this career could not be read."])
+
+
+def test_the_simulator_notes_are_written_out(game: Path) -> None:
+    title, lines = squadron_history_card(_found(SquadronHistory(game)))
+    assert title == "Squadron history, 1 Apr 1917 to 2 Apr 1917"
+    assert "Aircraft and equipment situation: Shortage of aircraft" in lines
+    assert "Personnel situation: No problems reported" in lines

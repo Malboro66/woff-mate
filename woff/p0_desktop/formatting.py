@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from typing import Union
+import re
+from typing import NamedTuple, Optional, Sequence, Union
 
-from ..career_views import SquadronGap, SquadronPeriod
+from ..career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
 from ..nation import NationServicePresentation
 from ..ui_contracts import (
     Completeness, FieldValue, MissionSummary, SnapshotEnvelope, UnavailableReason,
@@ -134,27 +135,82 @@ _SQUADRON_GAPS = {
 }
 
 
-def squadron_period_cards(period: Union[SquadronPeriod, SquadronGap]) -> list[tuple[str, list[str]]]:
-    """Title and lines of the cards for the simulator's own squadron record."""
+_NOTHING_REPORTED = {"No Material Issues to Report", "No Man Power Issues to Report"}
+
+
+def _situation(note: str) -> str:
+    """The simulator's short note, without its abbreviations."""
+    if note in _NOTHING_REPORTED:
+        return "No problems reported"
+    note = re.sub(r"\bac\b", "aircraft", note)
+    return re.sub(r"^(HS|Hisso)\b", "Hispano-Suiza", note) or "Not available"
+
+
+def squadron_history_card(period: Union[SquadronPeriod, SquadronGap]) -> tuple[str, list[str]]:
+    """Title and lines of the card for the simulator's own squadron record."""
     if isinstance(period, SquadronGap):
-        return [("Squadron history", [_SQUADRON_GAPS[period]])]
+        return "Squadron history", [_SQUADRON_GAPS[period]]
     days = _date(period.starts_on)
     if period.ends_on != period.starts_on:
         days += f" to {_date(period.ends_on)}"
     unknown = "Not available"
     base = period.base or unknown
-    lines = [
+    return f"Squadron history, {days}", [
         period.name or unknown,
         f"Base: {base}, {period.sector}" if period.sector else f"Base: {base}",
-        f"Aircraft: {', '.join(period.aircraft) or unknown}",
+        f"Aircraft types: {', '.join(period.aircraft) or unknown}",
         f"Role: {period.role or unknown} · Quality: {period.quality or unknown}",
-        f"Supplies: {period.supplies or unknown}",
-        f"Personnel: {period.personnel or unknown}",
+        f"Aircraft and equipment situation: {_situation(period.supplies)}",
+        f"Personnel situation: {_situation(period.personnel)}",
         "From the simulator's squadron files, which are the same in every campaign.",
     ]
-    pilots = list(period.pilots)
-    if period.unnamed_pilots:
-        noun = "pilot" if period.unnamed_pilots == 1 else "pilots"
-        pilots.append(f"{period.unnamed_pilots} more listed {noun} could not be named.")
-    return [(f"Squadron history, {days}", lines),
-            ("Historical pilots of this period", pilots or ["None listed."])]
+
+
+class RosterRow(NamedTuple):
+    name: str
+    rank: str
+    victories: str
+    about: str
+
+
+def _career_row(member: CareerMember) -> RosterRow:
+    about = ["Your pilot" if member.is_own_pilot else "Companion in your career",
+             member.status or "Status not available"]
+    missions = member.missions.value
+    if missions is not None:
+        about.append(f"{missions} {'mission' if missions == 1 else 'missions'}")
+    if member.born_on.value is not None:
+        about.append(f"Born {date_text(member.born_on)}")
+    if member.biography:
+        about.append(member.biography.rstrip("."))
+    return RosterRow(member.name or "Name not available", member.rank or "Not available",
+                     field_text(member.confirmed_victories), ". ".join(about) + ".")
+
+
+def _historical_row(pilot: HistoricalPilot) -> RosterRow:
+    if pilot.victories_to_date is not None:
+        victories = str(pilot.victories_to_date)
+    elif pilot.victories_in_war is not None:
+        victories = f"{pilot.victories_in_war} in the whole war"
+    else:
+        victories = "Not available"
+    return RosterRow(pilot.name, pilot.rank or "Not available", victories, "Historical pilot.")
+
+
+def squadron_roster(members: Optional[Sequence[CareerMember]], period: Union[SquadronPeriod, SquadronGap]
+                    ) -> tuple[list[RosterRow], list[str]]:
+    """Everyone known in the squadron, the career first, and what the list cannot say."""
+    rows = [_career_row(member) for member in members or ()]
+    notes = []
+    if members is None:
+        notes.append("The members of this career could not be read.")
+    if isinstance(period, SquadronPeriod):
+        rows += [_historical_row(pilot) for pilot in period.pilots]
+        if period.unnamed_pilots:
+            noun = "pilot" if period.unnamed_pilots == 1 else "pilots"
+            notes.append(f"{period.unnamed_pilots} more listed {noun} could not be named.")
+        if period.pilots:
+            notes.append("Historical pilots come from the simulator's files. Their victories are counted up to "
+                         "this career's date when the files date them, and their rank is the one the files "
+                         "give for the whole war.")
+    return rows, notes

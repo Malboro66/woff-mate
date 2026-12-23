@@ -20,12 +20,14 @@ from ..career_views import CareerNotes, SquadronGap, SquadronPeriod
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
 from .formatting import (
-    coverage_text, date_text, field_text as _field_text, observed_text, slot_text, squadron_period_cards,
+    coverage_text, date_text, field_text as _field_text, observed_text, slot_text,
+    squadron_history_card, squadron_roster,
 )
 from .missions import Diary, MissionLog, MissionTable, index_diary
 from .notices import Action, mission_not_found, notice_for
 from .overview import IdentityCard, OperationsCard, dossier_footer, dossier_statistics, operations_statistics
 from .painting import ASSETS, heading_families, svg_pixmap
+from .squadron import SquadronRoster
 from .widgets import (
     Adaptive, Columns, FocusReveal, NoticeFrame, Page, action_row, card, restyle, text,
 )
@@ -808,20 +810,15 @@ class P0Window(QMainWindow):
         elif isinstance(snapshot, SquadronSnapshot):
             if snapshot.squadron:
                 self._card("Squadron", [_field_text(snapshot.squadron.display_name)])
-            notes = self._notes()
-            status = dict(notes.member_status or ()) if notes is not None else {}
+            if self._live is not None and self.active_career_id is not None:
+                notes = self._notes()
+                period = self._live.squadron_period(self.active_career_id)
+                self._place(SquadronRoster(*squadron_roster(notes.members if notes else None, period)))
+                self._card(*squadron_history_card(period))
+                return
             for member in snapshot.members:
-                if self._live is not None:
-                    # The simulator record has a status, and neither a role nor a transfer.
-                    self._card(_field_text(member.display_name),
-                               [f"Status: {status.get(member.member_id, 'Not available')}"])
-                    continue
                 self._card(_field_text(member.display_name), [
                     f"Role: {_field_text(member.role)} · Transfer status: {_field_text(member.transfer_status)}"])
-            if self._live is not None and self.active_career_id is not None:
-                for title, lines in squadron_period_cards(
-                        self._live.squadron_period(self.active_career_id)):
-                    self._card(title, lines)
         elif isinstance(snapshot, WarDiarySnapshot):
             titles = self._mission_titles() if self._live is not None else None
             for entry in self._diary_entries(snapshot, requested):
