@@ -16,11 +16,11 @@ from ..ui_contracts import (
     DiaryEntryId, DiaryEntryView, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
     PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
 )
-from ..career_views import CareerNotes
+from ..career_views import CareerNotes, SquadronPeriod
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
 from .formatting import (
-    coverage_text, date_text, field_text as _field_text, observed_text, slot_text,
+    coverage_text, date_text, field_text as _field_text, observed_text, slot_text, squadron_period_cards,
 )
 from .missions import Diary, MissionLog, MissionTable, index_diary
 from .notices import Action, mission_not_found, notice_for
@@ -57,6 +57,8 @@ class LivePresentation(Presentation, Protocol):
     """Stored careers instead of the synthetic catalog; still closed values only."""
 
     def notes(self, career_id: PilotId) -> CareerNotes: ...
+
+    def squadron_period(self, career_id: PilotId) -> Optional[SquadronPeriod]: ...
 
 
 def _career_parts(option: CareerOption) -> list[str]:
@@ -816,6 +818,10 @@ class P0Window(QMainWindow):
                     continue
                 self._card(_field_text(member.display_name), [
                     f"Role: {_field_text(member.role)} · Transfer status: {_field_text(member.transfer_status)}"])
+            if self._live is not None and self.active_career_id is not None:
+                for title, lines in squadron_period_cards(
+                        self._live.squadron_period(self.active_career_id)):
+                    self._card(title, lines)
         elif isinstance(snapshot, WarDiarySnapshot):
             titles = self._mission_titles() if self._live is not None else None
             for entry in self._diary_entries(snapshot, requested):

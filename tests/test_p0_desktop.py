@@ -1577,16 +1577,23 @@ for size in ((1440, 900), (680, 520)):
 def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Path) -> None:
     sys.path.insert(0, str(ROOT / 'tests'))
     from career_database_support import career_database
+    from squadron_files_support import ace_file, period, squadron_file
     path = career_database(tmp_path)
+    ace_file(tmp_path)
+    squadron_file(tmp_path, 'Cedar Squadron.txt', [period(
+        ('01', '04', '1917'), ('05', '04', '1917'), short='Cedar Squadron')])
     code = '''
 import sys
 from PySide6.QtWidgets import QApplication, QLabel
 from woff.career_queries import CareerQueries
+from pathlib import Path
 from woff.p0_desktop.window import P0Window
+from woff.squadron_history import SquadronHistory
 from woff_desktop import DatabasePresentation
 from woff_query import connect_db
 app = QApplication([])
-w = P0Window(live=DatabasePresentation(CareerQueries(lambda: connect_db(sys.argv[1]))))
+w = P0Window(live=DatabasePresentation(CareerQueries(lambda: connect_db(sys.argv[1])),
+                                       SquadronHistory(Path(sys.argv[1]).parent)))
 w.show(); app.processEvents()
 def said():
     app.processEvents()
@@ -1596,7 +1603,8 @@ wanted = {
     'OPR-01': ('Balloon Busting', '1 h 44 min'),
     'DOS-01': ('Fictional Aster', 'Portrait unavailable', 'Fictional Cross, 2 Apr 1917'),
     'MIS-01': ('The balloon came down.',),
-    'SQD-01': ('Captain Fictional Birch', 'Status: In Service'),
+    'SQD-01': ('Captain Fictional Birch', 'Status: In Service', 'Squadron history, 1 Apr 1917 to 5 Apr 1917',
+               'Base: Cedar Field, Test Sector', 'Fictional Alder'),
     'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
     'RPT-01': ('No source for report library', 'This career has no source for this view.'),
     'SYS-01': ('2 careers stored.',),

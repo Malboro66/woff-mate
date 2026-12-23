@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from .ui_contracts import FieldValue, SquadronMemberId
@@ -21,3 +21,21 @@ class CareerNotes:
     decorations: Optional[tuple[Decoration, ...]]
     member_status: Optional[tuple[tuple[SquadronMemberId, str], ...]]
     undated_missions: Optional[int]
+
+
+@dataclass(frozen=True)
+class SquadronPeriod:
+    """What the simulator itself records about a squadron between two dates, in any campaign."""
+
+    name: str
+    starts_on: date
+    ends_on: date
+    base: str
+    sector: str
+    aircraft: tuple[str, ...]
+    role: str
+    quality: str
+    supplies: str
+    personnel: str
+    pilots: tuple[str, ...]
+    unnamed_pilots: int

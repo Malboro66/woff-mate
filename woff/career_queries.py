@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import sqlite3
 from typing import Callable, Mapping, Optional, Sequence, TypeVar
 
@@ -31,6 +31,7 @@ RECENT_MISSIONS = 5
 _ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
 _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
+_DEAD = {"Deceased", "KIA"}
 
 Connect = Callable[[], sqlite3.Connection]
 Result = TypeVar("Result")
@@ -345,6 +346,21 @@ class CareerQueries:
             return len(_undated(reader.missions(owner.value)))
 
         return CareerNotes(self._fact(decorations), self._fact(member_status), self._fact(undated))
+
+    def squadron_day(self, owner: PilotId) -> Optional[tuple[str, date]]:
+        """The squadron of the career and the day it is seen on: the last flight of a pilot who
+        died, whose campaign clock may run on, or else the current campaign date."""
+        def read(reader: CareerReader) -> Optional[tuple[str, date]]:
+            pilot = reader.pilot(owner.value)
+            name = _text(pilot["squadron"]).value if pilot is not None else None
+            if pilot is None or name is None:
+                return None
+            flown = [day for row in reader.missions(owner.value) if (day := _date(row["date"]))]
+            died = pilot["status"] in _DEAD
+            day = max(flown) if flown and died else _date(pilot["startDate"]) or max(flown, default="")
+            return (name, date.fromisoformat(day)) if day else None
+
+        return self._fact(read)
 
     def _fact(self, read: Read[Result]) -> Optional[Result]:
         try:

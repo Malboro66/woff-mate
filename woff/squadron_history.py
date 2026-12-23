@@ -1,0 +1,141 @@
+"""The simulator's own record of a squadron, read from the installed game on request.
+
+``CampaignData/Squadrons/<squadron>.txt`` splits the war into dated periods and
+``CampaignData/<Nation>Aces.txt`` names the pilots a period refers to. Both ship with the
+game and are the same in every campaign. Nothing is written, stored or copied.
+"""
+from __future__ import annotations
+
+from datetime import date
+import logging
+from pathlib import Path
+import re
+from typing import Optional, Sequence
+
+from .career_views import SquadronPeriod
+from .parsers.dossier_parser import WoFFDossierParser
+
+log = logging.getLogger("WoFFWatch")
+
+# The largest file of the installation examined has 0.9 MB.
+_MAX_BYTES = 8 * 1024 * 1024
+_HEADER_LINES = 3  # Copyright, number of records, lines in each record.
+_PERIOD_LINES = 70
+_ACE_LINES = 20
+_END = "EOR"
+_BLANKS = {"", "null", "spare", "none"}
+
+
+def find_campaign_data(watch_paths: Sequence[str]) -> Optional[Path]:
+    """The game folder that holds ``Squadrons``, at or beside a watched folder."""
+    for watched in watch_paths:
+        for folder in (Path(watched), Path(watched).parent):
+            if (folder / "Squadrons").is_dir():
+                return folder
+    return None
+
+
+def _read(path: Path) -> bytes:
+    with path.open("rb") as file:
+        data = file.read(_MAX_BYTES + 1)
+    if len(data) > _MAX_BYTES:
+        raise ValueError("oversized")
+    return data
+
+
+def _records(lines: Sequence[str], count: str, size: int) -> list[list[str]]:
+    records = [list(lines[start:start + size]) for start in range(0, int(count) * size, size)]
+    if not records or any(len(record) != size or record[-1] != _END for record in records):
+        raise ValueError("unsupported layout")
+    return records
+
+
+def _periods(path: Path) -> list[list[str]]:
+    """Decode one squadron file: the Dossier cipher, whose key starts over after the header."""
+    parser = WoFFDossierParser()
+    key = parser._create_key(path.stem)
+    lines = _read(path).splitlines()
+    header = [parser._decode_lines([line], key)[0] for line in lines[:_HEADER_LINES]]
+    if len(header) < _HEADER_LINES or header[2] != str(_PERIOD_LINES) or not header[1].isdecimal():
+        raise ValueError("unsupported layout")
+    return _records(parser._decode_lines(lines[_HEADER_LINES:], key), header[1], _PERIOD_LINES)
+
+
+def _ace_names(path: Path) -> dict[str, str]:
+    lines = _read(path).decode("cp1252", errors="replace").splitlines()
+    if len(lines) < 2 or lines[1].strip() != str(_ACE_LINES) or not lines[0].strip().isdecimal():
+        raise ValueError("unsupported layout")
+    return {record[0].strip(): " ".join(f"{record[1]} {record[2]}".split())
+            for record in _records([line.strip() for line in lines[2:]], lines[0], _ACE_LINES)}
+
+
+def _day(parts: Sequence[str]) -> date:
+    day, month, year = (int(part) for part in parts)
+    return date(year, month, day)
+
+
+def _shown(value: str) -> str:
+    text = value.strip()
+    return "" if text.casefold() in _BLANKS else text
+
+
+class SquadronHistory:
+    """Answers what the game records about one squadron on one day."""
+
+    def __init__(self, campaign_data: Path) -> None:
+        self._folder = campaign_data
+        self._read_files: dict[Path, list[list[str]]] = {}
+
+    def period(self, squadron: str, on: date) -> Optional[SquadronPeriod]:
+        """The matching period, or None when no file states one for this exact squadron."""
+        try:
+            for path in self._candidates(squadron):
+                record = self._record(path, squadron, on)
+                if record is not None:
+                    return self._view(record)
+        except OSError:
+            log.warning("squadron-history unavailable: inaccessible-folder")
+        return None
+
+    def _candidates(self, squadron: str) -> list[Path]:
+        """The file named after the squadron first, then the files with the same number.
+
+        The names differ for some services, so a file is only trusted when its own
+        record repeats the squadron name.
+        """
+        number = re.findall(r"\d+", squadron)
+        files = sorted(path for path in (self._folder / "Squadrons").iterdir()
+                       if path.suffix.casefold() == ".txt")
+        named = [path for path in files if path.stem.casefold() == squadron.casefold()]
+        return named + [path for path in files if path not in named
+                        and number and re.findall(r"\d+", path.stem) == number]
+
+    def _record(self, path: Path, squadron: str, on: date) -> Optional[list[str]]:
+        try:
+            if path not in self._read_files:
+                self._read_files[path] = _periods(path)
+            for record in self._read_files[path]:
+                if (_day(record[5:8]) <= on <= _day(record[8:11])
+                        and squadron.casefold() in {record[1].casefold(), record[52].casefold()}):
+                    return record
+        except (OSError, ValueError, IndexError):
+            log.warning("squadron-history file skipped: unreadable-or-unsupported")
+        return None
+
+    def _view(self, record: list[str]) -> SquadronPeriod:
+        ids = [shown for value in record[39:49] if (shown := _shown(value))]
+        nation = record[2].partition("Pilots")[0]
+        try:
+            # The nation comes from file content, so it may only be a plain name.
+            names = _ace_names(self._folder / f"{nation}Aces.txt") if nation.isalpha() else {}
+        except (OSError, ValueError):
+            log.warning("squadron-history names skipped: unreadable-or-unsupported")
+            names = {}
+        pilots = tuple(names[ace] for ace in ids if names.get(ace))
+        aircraft = dict.fromkeys(shown for value in record[11:39:4] if (shown := _shown(value)))
+        return SquadronPeriod(
+            name=record[1].strip(), starts_on=_day(record[5:8]), ends_on=_day(record[8:11]),
+            base=_shown(record[3]), sector=_shown(record[49]), aircraft=tuple(aircraft),
+            role=_shown(record[53]), quality=_shown(record[55]),
+            supplies=_shown(record[58]), personnel=_shown(record[59]),
+            pilots=pilots, unnamed_pilots=len(ids) - len(pilots))

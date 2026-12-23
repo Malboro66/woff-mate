@@ -14,7 +14,7 @@ woff-watchdog --config config.json
 python woff_desktop.py --config config.json
 ```
 
-`woff-watchdog` imports the campaign files and keeps running. It can stay open in another terminal or be closed with Ctrl+C. `--db` opens a database file directly. The window needs at least one imported career.
+`woff-watchdog` imports the campaign files and keeps running. It can stay open in another terminal or be closed with Ctrl+C. `--db` opens a database file directly. `--game-data` names the simulator's `CampaignData` folder; without it, the window looks for `Squadrons` at or beside the watched folders of `config.json`. The window needs at least one imported career.
 
 ## Data path
 
@@ -23,7 +23,7 @@ python woff_desktop.py --config config.json
 - `woff/repositories/career_reader.py` holds the SQL. It only reads.
 - `woff/career_queries.py` turns rows into the snapshots of `woff/ui_contracts.py`. Each request opens the database, reads one consistent generation and closes it.
 - `woff/career_views.py` carries decorations and member status, which the closed contracts have no field for.
-- The window never reads game files. Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
+- `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the one squadron file it needs from `CampaignData\Squadrons` and the `<Nation>Aces.txt` that names its pilots. It only reads; nothing is stored or copied. The other views never read game files. Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
 
 SQLite may create its own `-shm` and `-wal` files beside the database while it is read. The database file is not changed.
 
@@ -38,6 +38,9 @@ SQLite may create its own `-shm` and `-wal` files beside the database while it i
 | Missions without a complete date and time | Not listed, because the closed contract orders by time. Operations and Missions say how many. No latest mission is named while one of them may be newer. |
 | Decorations | Awards imported from the Dossier. |
 | Squadron | Imported members that are not retired. A notice appears when the Dossier listed only part of the squadron. |
+| Squadron history | The period of the simulator's squadron file that holds the current campaign date, or the last flight of a pilot who died. It ships with the game and is the same in every campaign, so it says nothing about what happened to these pilots in this one. |
+
+A squadron file is used only when its own record repeats the squadron name of the career. The file named after the squadron is tried first, then the files with the same number. A unit that changed its name without a number (Jasta 2 became Jasta Boelcke) is not found under the new name yet. The layout was confirmed in five files of one installation; training units use another one and show no history.
 
 `pilots.flminutes` is not shown. Databases from earlier versions keep the seconds of the campaign clock there; see `docs/compatibility.md`.
 
