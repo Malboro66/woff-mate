@@ -7,6 +7,7 @@ process restart. All campaign data here is synthetic.
 from __future__ import annotations
 
 import os
+import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -223,6 +224,54 @@ def test_run_loop_attempts_recovery(running):
         watchdog.run_forever()
     assert _published(watchdog) == ("Alpha", 21)
     assert watchdog.reconciliation_complete
+
+
+def test_database_error_during_recovery_is_retried_by_the_run_loop(running, caplog):
+    """A busy database must delay recovery, not stop the monitoring."""
+    root, source, watchdog = running
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    source.write_bytes(_dossier("Alpha", 21))
+    real_bindings = watchdog.db_manager.list_slot_bindings
+    attempts, waits, states = [], [], []
+
+    def busy_once(namespace):
+        attempts.append(None)
+        if len(attempts) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return real_bindings(namespace)
+
+    def tick(_seconds):
+        waits.append(None)
+        states.append(watchdog.reconciliation_complete)
+        if len(waits) == 3:
+            watchdog._stop_event.set()
+
+    with patch.object(
+        watchdog.db_manager, "list_slot_bindings", side_effect=busy_once
+    ), patch.object(watchdog._stop_event, "wait", side_effect=tick), patch.object(
+        watchdog, "stop"
+    ):
+        watchdog.run_forever()
+    assert states == [False, False, True]
+    assert _published(watchdog) == ("Alpha", 21)
+    assert "category=recovery-database-error" in caplog.text
+
+
+def test_duplicate_found_while_replaying_startup_notifications_recovers(running):
+    """Startup may finish incomplete, but the run loop must then converge."""
+    root, source, watchdog = running
+    handler = watchdog._handler
+    duplicate = root / "backup" / source.name
+    duplicate.parent.mkdir()
+    duplicate.write_bytes(_dossier("Gamma", 9))
+    source.write_bytes(_dossier("Alpha", 7))
+    handler._startup_echoes[str(source)] = None
+    handler.finish_startup_inventory()
+    assert not watchdog.reconciliation_complete
+    assert watchdog.recover_reconciliation() is False
+    duplicate.unlink()
+    assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 7)
 
 
 def test_domain_rejection_keeps_its_typed_reason(running, caplog):

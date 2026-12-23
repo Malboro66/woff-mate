@@ -30,6 +30,7 @@ import sys
 import stat
 import argparse
 import logging
+import sqlite3
 import threading
 import time
 from contextlib import nullcontext
@@ -492,6 +493,10 @@ class WoFFWatchdog:
             self._submit_source_phases(sources)
         except RuntimeError:
             handler._invalidate_live_inventory("recovery-incomplete")
+        except sqlite3.Error:
+            # The run loop calls this directly, so an error raised here would
+            # stop the monitoring. Stay incomplete and retry on the next tick.
+            handler._invalidate_live_inventory("recovery-database-error")
         recovered = handler.finish_inventory_recovery()
         if recovered:
             log.warning("Pilot reconciliation recovered from a verified inventory.")

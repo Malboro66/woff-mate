@@ -393,7 +393,9 @@ watched path.
 While running, WoFF Mate rechecks the watched roots about once per second. When
 the inventory is unambiguous again it replays the current sources and vacancies,
 then logs `Pilot reconciliation recovered from a verified inventory`. No restart
-is needed. An ambiguity that already exists at launch still makes startup fail.
+is needed. `category=recovery-database-error` means that the database could not be
+read during that recheck, for example because another program had locked it; the
+recheck is repeated until it succeeds. An ambiguity that already exists at launch still makes startup fail.
 
 A file that is merely rewritten during an import is not an ambiguity. That
 attempt is rolled back and the file is read again, at most three times.
