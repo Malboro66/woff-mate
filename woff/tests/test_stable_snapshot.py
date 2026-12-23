@@ -147,7 +147,7 @@ def verified_reader(monkeypatch, observations, *, platform="nt", failures=None):
         def fileno(self):
             return 17
 
-        def read(self):
+        def read(self, _size=-1):
             boundary("read")
             assert active is not None
             return active.data

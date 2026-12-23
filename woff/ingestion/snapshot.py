@@ -11,6 +11,12 @@ from pathlib import Path
 from typing import Callable, Iterable, Iterator, Optional, Protocol
 
 
+# One ceiling for every watched source. The largest real file measured so far is
+# a 62 KB squadron file, so this only stops input that cannot be a WoFF source.
+# It must fit the deferred budget (DependencyRetryPolicy.max_retained_bytes).
+MAX_SOURCE_BYTES = 32 * 1024 * 1024
+
+
 class StatMetadata(Protocol):
     @property
     def st_dev(self) -> int: ...
@@ -28,6 +34,7 @@ class SnapshotFailureKind(str, Enum):
     TIMEOUT = "timeout"
     INACCESSIBLE = "inaccessible"
     CHANGED = "changed-generation"
+    OVERSIZED = "oversized"
 
 
 class SnapshotFailure(RuntimeError):
@@ -60,8 +67,21 @@ class StableFileSnapshot:
     attempts: int
 
 
+def digest_expected_bytes(path: str, size: int) -> str:
+    """Hash a file whose metadata said ``size`` bytes, without following growth.
+
+    One extra byte makes a longer file differ. The caller compares metadata.
+    """
+    with open(path, "rb") as source:
+        return hashlib.sha256(source.read(size + 1)).hexdigest()
+
+
 class _GenerationChanged(OSError):
     pass
+
+
+class _SourceOversized(Exception):
+    """The source is above the byte ceiling; waiting would not help."""
 
 
 class StableSnapshotReader:
@@ -69,6 +89,8 @@ class StableSnapshotReader:
 
     This detects observable metadata/content changes, not unobservable ABA or
     adversarial timestamp/identity reuse. It does not lock concurrent writers.
+    A source above ``MAX_SOURCE_BYTES`` is refused without reading its content,
+    and at most one copy of a path's bytes is held between observations.
     """
 
     def __init__(
@@ -121,10 +143,17 @@ class StableSnapshotReader:
             return (*identity[:4], int(getattr(value, "st_birthtime_ns", value.st_ctime_ns)))
         return identity
 
+    @staticmethod
+    def _require_supported_size(value: StatMetadata) -> None:
+        if value.st_size > MAX_SOURCE_BYTES:
+            raise _SourceOversized()
+
     def _read_verified(self, path: str) -> bytes:
         with open(path, "rb") as source:
             before = os.fstat(source.fileno())
-            data = source.read()
+            self._require_supported_size(before)
+            # One extra byte reveals growth without following it.
+            data = source.read(before.st_size + 1)
             after = os.fstat(source.fileno())
         current = self._stat(path)
         if not (
@@ -138,6 +167,7 @@ class StableSnapshotReader:
 
     def _observe(self, path: str) -> tuple[FileGeneration, bytes]:
         metadata = self._stat(path)
+        self._require_supported_size(metadata)
         data = self._read(path)
         current = self._stat(path)
         if (
@@ -155,7 +185,7 @@ class StableSnapshotReader:
 
         The attempt budget covers the whole batch, so the waiting time does not
         grow with the number of files. Paths can be yielded out of order.
-        ``SnapshotFailure`` is raised if any path never settles.
+        ``SnapshotFailure`` is raised if any path never settles or is oversized.
         """
         pending: dict[str, Optional[FileGeneration]] = dict.fromkeys(paths)
         final_kind = SnapshotFailureKind.TIMEOUT
@@ -165,6 +195,10 @@ class StableSnapshotReader:
             for path, previous in list(pending.items()):
                 try:
                     generation, data = self._observe(path)
+                except _SourceOversized:
+                    raise SnapshotFailure(
+                        SnapshotFailureKind.OVERSIZED, attempt
+                    ) from None
                 except _GenerationChanged:
                     pending[path] = None
                     final_kind = SnapshotFailureKind.CHANGED
@@ -195,7 +229,7 @@ class StableSnapshotReader:
         raise SnapshotFailure(final_kind, attempts)
 
     def acquire(self, path: str) -> StableFileSnapshot:
-        previous: Optional[tuple[FileGeneration, bytes]] = None
+        previous: Optional[FileGeneration] = None
         final_kind = SnapshotFailureKind.TIMEOUT
         delays = self.retry_delays
         attempts = len(delays) + 1
@@ -205,7 +239,7 @@ class StableSnapshotReader:
                 if not data:
                     previous = None
                     final_kind = SnapshotFailureKind.TIMEOUT
-                elif previous == (generation, data):
+                elif previous == generation:
                     return StableFileSnapshot(
                         data=data,
                         path=path,
@@ -214,14 +248,19 @@ class StableSnapshotReader:
                         attempts=attempt,
                     )
                 else:
-                    previous = (generation, data)
+                    previous = generation
                     final_kind = SnapshotFailureKind.CHANGED
+            except _SourceOversized:
+                raise SnapshotFailure(
+                    SnapshotFailureKind.OVERSIZED, attempt
+                ) from None
             except _GenerationChanged:
                 previous = None
                 final_kind = SnapshotFailureKind.CHANGED
             except (FileNotFoundError, PermissionError, OSError):
                 previous = None
                 final_kind = SnapshotFailureKind.INACCESSIBLE
+            data = b""  # do not hold this copy while the next one is read
             if attempt < attempts:
                 self._sleep(delays[attempt - 1])
         raise SnapshotFailure(final_kind, attempts)
