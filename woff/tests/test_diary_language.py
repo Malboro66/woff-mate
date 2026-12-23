@@ -21,7 +21,9 @@ def _narrate(**mission) -> str:
 MISSIONS = [
     {}, {"weather": "Cloudy"}, {"weather": "Clear"}, {"weather": "Rain"},
     {"enemyContacts": 3}, {"enemyContacts": 3, "claimsCount": 1},
-    {"enemyContacts": 3, "claimsCount": 1, "enemyType": "Albatros D.III"},
+    {"enemyContacts": 3, "victories": [{"enemyType": "Albatros D.III"}]},
+    {"victories": [{"enemyType": "Albatros D.III"}, {"enemyType": ""}]},
+    {"victories": [{"enemyType": ""}, {"enemyType": ""}]},
     {"enemyContacts": 3, "claimsCount": 2}, {"woundsReceived": 1},
     {"result": "Shot Down"}, {"result": "Force-Landed (Enemy Lines)"},
     {"damageReceived": 1}, {"result": "Died in Line of Duty"},

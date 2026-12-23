@@ -874,6 +874,10 @@ condition passes.
 
 ### Implemented life-event and derived RPG evals
 
+- `EVAL-NARR-001` is enforced by
+  `woff/tests/test_issue43_mission_victories.py`. Zero, one, and several claims,
+  both import orders, another mission's claim, a rejected claim, re-import, and
+  entries edited or deleted by the user are covered.
 - `EVAL-RPG-DOMAIN-001` is enforced by
   `woff/tests/test_issue76_life_events.py` through the production file
   processor. The first Dossier import of a career writes one arrival entry

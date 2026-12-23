@@ -705,8 +705,9 @@ evals:
     enforced_by: [woff/tests/test_pilot_data_parser.py, woff/tests/test_xml_parser.py]
   EVAL-NARR-001:
     work_items: [issue-43]
-    status: planned
+    status: implemented
     evidence: Narrative generation handles zero, one, or several associated victories.
+    enforced_by: [woff/tests/test_issue43_mission_victories.py]
   EVAL-CLI-001:
     work_items: [issue-28]
     status: implemented

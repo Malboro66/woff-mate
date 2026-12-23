@@ -70,6 +70,9 @@ class CampaignEngine:
         current_mission["date"] = mission_date
 
         real_pilot_id = pilot_dict["id"]
+        current_mission["victories"] = self.db_manager.get_mission_victories(
+            real_pilot_id, mission_id
+        )
 
         fatigue = rpg_system.calculate_fatigue(m_list)
         morale = rpg_system.calculate_morale(
@@ -120,6 +123,9 @@ class CampaignEngine:
         try:
             with self.db_manager.transaction():
                 for mission in missions:
+                    mission["victories"] = self.db_manager.get_mission_victories(
+                        pilot_id, mission["id"]
+                    )
                     narrative = narrative_generator.generate(
                         mission["pilotName"], mission
                     )
@@ -133,6 +139,32 @@ class CampaignEngine:
         except _DiaryWriteRejected:
             return False
         return True
+
+    def refresh_claim_diaries(
+        self, pilot_id: str, linked_victory_ids: Collection[str]
+    ) -> None:
+        """Add newly linked claims to the diary entries of their missions.
+
+        WoFF writes the claims in their own file, often after the mission entry
+        exists. Only an entry that still holds the generated text is replaced,
+        so text edited by the user is never lost.
+        """
+        mission_ids = self.db_manager.get_missions_of_victories(
+            pilot_id, linked_victory_ids
+        )
+        for mission in self.db_manager.get_missions_by_ids(pilot_id, mission_ids):
+            victories = self.db_manager.get_mission_victories(pilot_id, mission["id"])
+            earlier = [v for v in victories if v["id"] not in linked_victory_ids]
+            previous, current = (
+                narrative_generator.generate(
+                    mission["pilotName"], {**mission, "victories": known}
+                )
+                for known in (earlier, victories)
+            )
+            if current and current != previous:
+                self.db_manager.replace_mission_diary_text(
+                    pilot_id, mission["id"], previous, current
+                )
 
     @staticmethod
     def _roster_map(
