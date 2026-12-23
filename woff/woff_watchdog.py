@@ -50,7 +50,7 @@ except ImportError:
         file=sys.stderr,
     )
     sys.exit(1)
-except Exception as e:
+except Exception as e:  # noqa: BLE001 - start-up boundary: explain and exit
     print(
         f"\n[ERROR] Unexpected error: {type(e).__name__} - {e}\n"
         "Check your Python installation and the 'watchdog' package.",
@@ -90,7 +90,7 @@ except ImportError as e:
         file=sys.stderr,
     )
     sys.exit(1)
-except Exception as e:
+except Exception as e:  # noqa: BLE001 - start-up boundary: explain and exit
     print(
         f"\n[ERROR] Could not load the modules: {type(e).__name__} - {e}",
         file=sys.stderr,
@@ -838,7 +838,7 @@ Examples:
     if args.parse_file:
         try:
             return run_parse_file(args.parse_file)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - command boundary: log and exit with an error
             log.error("Could not process file: %s", error)
             return int(ExitCode.RUNTIME_ERROR)
 
@@ -855,7 +855,7 @@ Examples:
         if not dog.start():
             return int(ExitCode.RUNTIME_ERROR)
         dog.run_forever()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - command boundary: log and exit with an error
         log.error("Could not start or run the watchdog: %s", error)
         return int(ExitCode.RUNTIME_ERROR)
     return int(ExitCode.SUCCESS)

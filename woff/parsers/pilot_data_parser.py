@@ -191,7 +191,7 @@ class WoFFPilotDataParser:
         try:
             with open(path, "rb") as source:
                 data = source.read()
-        except Exception as e:
+        except (OSError, ValueError) as e:
             log.error(f"  Could not read {path}: {e}")
             return False
         return self.parse_bytes(data, os.path.basename(path))
@@ -268,7 +268,7 @@ class WoFFPilotDataParser:
             if latest_pilot is not None:
                 self.pilot = latest_pilot
             return latest_pilot is not None
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - a damaged file is reported as not read
             log.error(f"  Could not read {path}: {e}")
             return False
 
@@ -341,7 +341,7 @@ class WoFFPilotDataParser:
                 and (self.declared_records == 0 or saw_zero_header)
             )
             return bool(self.missions)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - a damaged file is reported as not read
             log.error(f"  Could not read {path}: {e}")
             return False
 
@@ -444,6 +444,6 @@ class WoFFPilotDataParser:
                 and self.is_complete
             )
             return bool(self.victories)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - a damaged file is reported as not read
             log.error(f"  Could not read {path}: {e}")
             return False

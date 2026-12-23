@@ -129,12 +129,12 @@ def _create_pre_import_backup(conn) -> Path:
             if backup_conn is not None:
                 try:
                     backup_conn.close()
-                except Exception as error:
+                except Exception as error:  # noqa: BLE001 - kept and reported with the backup failure
                     close_error = error
         if backup_path is not None:
             try:
                 backup_path.unlink(missing_ok=True)
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - raised again with the cleanup failure
                 raise RuntimeError(
                     f"Diary backup failed and incomplete backup could not be removed: {error}"
                 ) from exc
@@ -255,7 +255,7 @@ def import_diary_from_file(conn, filepath: str, pilot_id: str):
     except Exception as commit_error:
         try:
             conn.rollback()
-        except Exception as rollback_error:
+        except Exception as rollback_error:  # noqa: BLE001 - raised again with the commit failure
             raise RuntimeError(
                 f"Diary commit failed: {commit_error}; rollback also failed: "
                 f"{rollback_error}. Verified backup retained at {backup_path}"

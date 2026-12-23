@@ -16,7 +16,7 @@ Measured with Ruff 0.17.8 on 2026-12-23, before any correction:
 |---|---|---|---|
 | `F` | Unused or repeated names, empty f-strings | 81 | Required |
 | `E4`, `E7`, `E9` | Import and statement form | 117 | Required |
-| `BLE` | Broad `except Exception` | 30 | Next batches |
+| `BLE` | Broad `except Exception` | 30 | Required |
 | `I` | Import order | 136 | Next batches |
 | `UP` | Older `typing` forms | 678 | Next batches |
 | `W` | Trailing and missing white space | 289 | Required |

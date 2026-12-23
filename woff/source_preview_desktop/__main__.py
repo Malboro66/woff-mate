@@ -69,7 +69,7 @@ class PreviewWorker(QThread):
         except PreviewSetupError as error:
             self.startup_failed.emit(error.failure)
             return
-        except Exception:
+        except Exception:  # noqa: BLE001 - the window shows the failure without private details
             self.startup_failed.emit(PreviewFailure.MANIFEST)
             return
         with self._condition:
@@ -113,7 +113,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         _check_bindings()
-    except Exception:
+    except Exception:  # noqa: BLE001 - any import or version failure means unsupported
         print("Preview unavailable: use the approved isolated PySide6/Qt 6.11.2 environment.", file=sys.stderr)
         return 2
     app = QApplication.instance() or QApplication([sys.argv[0]])
