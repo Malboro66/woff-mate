@@ -165,7 +165,11 @@ def _pilot_log(missions: int) -> bytes:
 
 @pytest.mark.parametrize("case", ["dossier-truncated", "log-empty", "log-cut", "dossier-swapped"])
 def test_restored_source_is_reread_after_startup(campaign, case):
-    """Whatever startup made of a transient B, the bytes on disk must win."""
+    """Whatever startup made of a transient B, the bytes on disk must win.
+
+    POSIX change times expose the restore itself, so startup refuses it there.
+    Windows has no such evidence and must reread the source instead.
+    """
     source, config = campaign
     log_path = source.with_name("Pilot1Log.txt")
     log_path.write_bytes(_pilot_log(1))
@@ -202,6 +206,11 @@ def test_restored_source_is_reread_after_startup(campaign, case):
         woff_watchdog.WoFFWatchdog, "_wait_startup_observer_idle", restore_then_notify
     ):
         watchdog = woff_watchdog.WoFFWatchdog(config)
+        if sys.platform != "win32":
+            with pytest.raises(RuntimeError, match="startup recursive inventory changed"):
+                watchdog.start()
+            assert done
+            return
         assert watchdog.start()
     try:
         assert done
