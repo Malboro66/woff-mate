@@ -7,9 +7,12 @@ import sqlite3
 import threading
 from pathlib import Path
 from typing import Callable, Iterator
+from unittest.mock import patch
 
 import pytest
 
+from .. import woff_watchdog
+from ..config import WatchdogConfig
 from ..database import DatabaseManager
 from ..medal_cataloger import catalog_medals
 from ..squadron_cataloger import catalog_squadrons
@@ -52,6 +55,37 @@ def _committed(database: DatabaseManager, table: str) -> list[tuple]:
         connection.close()
 
 
+def _assert_sound(database: DatabaseManager) -> None:
+    connection = sqlite3.connect(database.db_path)
+    try:
+        assert connection.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    finally:
+        connection.close()
+
+
+def test_startup_catalogs_through_its_own_database_and_reopens(
+    medals: Path, tmp_path: Path
+) -> None:
+    folder = tmp_path / "Scratchpad"
+    folder.mkdir()
+    (folder / "Esc 15.txt").write_bytes(ENCODED)
+    config = WatchdogConfig(
+        watch_paths=[str(tmp_path)],
+        export_path=str(tmp_path.with_name(tmp_path.name + "-out") / "woff.sqlite"),
+    )
+    for _ in range(2):
+        with patch.object(woff_watchdog, "Observer"):
+            watchdog = woff_watchdog.WoFFWatchdog(config)
+            try:
+                assert watchdog.start()
+            finally:
+                watchdog.stop()
+        assert len(_committed(watchdog.db_manager, "medals_catalog")) == 2
+        assert len(_committed(watchdog.db_manager, "squadrons")) == 1
+        _assert_sound(watchdog.db_manager)
+
+
 def test_medals_are_cataloged_once(database: DatabaseManager, medals: Path) -> None:
     catalog_medals(str(medals), database)
     rows = _committed(database, "medals_catalog")
@@ -80,6 +114,7 @@ def test_medal_batch_failure_leaves_no_partial_rows(
     with pytest.raises(sqlite3.Error):
         catalog_medals(str(medals), database)
     assert _committed(database, "medals_catalog") == []
+    _assert_sound(database)
 
     # The manager stays usable for the next batch.
     with database.transaction() as connection:
