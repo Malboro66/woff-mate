@@ -80,6 +80,5 @@ These inputs can still change between two runs of the same revision:
 
 ## Declaration reconciled
 
-`pywin32` was declared in a `windows` extra and in an error message, but no
-module imports it. Windows registry access uses `winreg` from the standard
-library. Both declarations were removed.
+`pywin32` was declared in a `windows` extra, but no module imports it. Windows
+registry access uses `winreg` from the standard library. The extra was removed.
