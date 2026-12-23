@@ -74,6 +74,14 @@ def test_mission_independence_and_current_fixture_counts(dataset):
     assert before.payload.career_association == "UNVERIFIED"
 
 
+def test_result_stated_by_the_mission_log_is_shown(dataset):
+    replace_source(dataset, "M-01", mission() + b"\nForced landing on friendly field")
+    preview = query(SourcePreviewService(str(dataset)), "M-01").payload
+    assert isinstance(preview, MissionLogPreview)
+    assert preview.result.evidence is FieldEvidence.PARSED
+    assert preview.result.value.value == "Force-Landed (Friendly Lines)"
+
+
 @pytest.mark.parametrize("formation,waypoints", [(1, 0), (2, 3), (0, 0)])
 def test_mission_counts_are_not_hardcoded(dataset, formation, waypoints):
     replace_source(dataset, "M-01", mission(formation, waypoints))

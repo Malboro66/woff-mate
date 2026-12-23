@@ -58,6 +58,7 @@ def test_root_attributes_and_whitespace_are_valid(
     assert parser.parse_bytes(_mission_xml(open_tag=open_tag, close_tag=close_tag), "Mission.log")
     assert parser.mission is not None
     assert parser.mission.result == ""
+    assert parser.debriefing == "Simulation ended"
 
 
 def test_debrief_starts_after_real_root_and_preserves_normal_format() -> None:

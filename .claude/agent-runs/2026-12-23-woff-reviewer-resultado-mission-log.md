@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar o resultado desconhecido do `mission.log` no commit `62e78e4`
+- Resultado: entregue; "pronto para PR"
+- Causa, se não foi entregue: não se aplica
+- Evidência: consumidores do resultado vazio conferidos e mutações
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: dois P3, de testes enfraquecidos, corrigidos na mesma branch
+- Aguardando: CI
