@@ -1,0 +1,9 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar a issue 147 (limite de memória na leitura) no commit `1f8b123`
+- Resultado: entregue; conclusão "precisa de correção"
+- Causa, se não foi entregue: não se aplica
+- Evidência: pico de memória medido com `tracemalloc`, partida e recuperação com arquivos grandes, mutações
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: um P2 (um worker pode segurar três fontes, não duas, e a conta publicada estava errada) e três P3 (modelo de ameaças desatualizado, proteções sem teste, frase sobre o encerramento). Os quatro foram corrigidos na mesma branch
+- Segunda rodada, no commit `8021e73`: nenhuma regressão no código; 14 de 15 mutações detectadas, e a outra é redundante. Um P2: o máximo por worker é de quatro fontes, não três. O texto foi corrigido como o revisor propôs
+- Aguardando: CI

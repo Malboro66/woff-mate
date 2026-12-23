@@ -925,8 +925,9 @@ evals:
     enforced_by: [woff/tests/test_issue146_mission_diary_atomicity.py]
   EVAL-SNAPSHOT-BOUNDS-001:
     work_items: [issue-147]
-    status: planned
+    status: implemented
     evidence: Supported snapshot acquisition has an explicit byte policy or bounded strategy, rejects oversized input safely, composes with retry retention budgets, and preserves stable-generation and shutdown behavior.
+    enforced_by: [woff/tests/test_issue147_snapshot_bounds.py]
   EVAL-R1-REVIEW-001:
     work_items: [review-r1]
     status: implemented
@@ -1494,7 +1495,7 @@ work_items:
   issue-147:
     title: Bound snapshot acquisition memory for supported source files
     module: ingestion
-    state: backlog
+    state: done
     evals: [EVAL-SNAPSHOT-BOUNDS-001]
     gates: [Q0, Q1, Q3, Q5]
     depends_on:

@@ -323,8 +323,8 @@ def test_r1_follow_ups_are_registered_without_implicit_cycle_membership() -> Non
         "issue-147": (
             {"issue-27", "issue-42"},
             {"EVAL-SNAPSHOT-BOUNDS-001"},
-            "backlog",
-            "planned",
+            "done",
+            "implemented",
         ),
     }
     cycle_members = {

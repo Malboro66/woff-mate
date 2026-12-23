@@ -24,7 +24,6 @@ Modos de uso:
 
 from __future__ import annotations
 
-import hashlib
 import os
 import sys
 import stat
@@ -68,6 +67,7 @@ try:
     from .config import InvalidConfigurationError, WatchdogConfig, load_config
     from .handler import WoFFEventHandler
     from .identity import dossier_source_name, pilot_slot
+    from .ingestion.snapshot import MAX_SOURCE_BYTES, digest_expected_bytes
     from .ingestion.vacancy import UnsettledInventoryError, scan_dossiers
     from .database import DatabaseManager
     from .discovery import DiscoveryLogger
@@ -228,8 +228,11 @@ def _source_generation(path: str) -> tuple[object, ...]:
         getattr(before, "st_file_attributes", 0) & 0x400
     ):
         raise OSError("unverified-startup-generation")
-    with open(path, "rb") as source:
-        digest = hashlib.sha256(source.read()).hexdigest()
+    if before.st_size > MAX_SOURCE_BYTES:
+        # Snapshot acquisition refuses this source, so only its metadata counts.
+        digest = "oversized"
+    else:
+        digest = digest_expected_bytes(path, before.st_size)
     after = os.stat(path, follow_symlinks=False)
     identity_before = (
         before.st_dev, before.st_ino, before.st_size,
