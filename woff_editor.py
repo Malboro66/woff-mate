@@ -279,6 +279,16 @@ def open_editor(filepath: str):
     
     input(f"\nPressione ENTER quando terminar de editar e guardar o ficheiro...")
 
+def _has_unsaved_edits(filepath: str, exported: Optional[bytes]) -> bool:
+    """Tell whether the file holds text that exists nowhere else."""
+    if exported is None:
+        return False
+    try:
+        return Path(filepath).read_bytes() != exported
+    except OSError:
+        return True
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="WoFF Journal Editor - Editar o Diário de Bordo")
     selector = ap.add_mutually_exclusive_group(required=True)
@@ -295,6 +305,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     tmp_path = None
+    exported = None
+    imported = False
     try:
         try:
             career = resolve_career(
@@ -316,7 +328,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             f"[{career.pilot_id}] para {tmp_path}..."
         )
         export_diary_to_file(conn, career.pilot_id, tmp_path)
-        
+        exported = Path(tmp_path).read_bytes()
+
         print("A abrir o editor de texto...")
         open_editor(tmp_path)
         
@@ -326,13 +339,23 @@ def main(argv: Optional[list[str]] = None) -> int:
         except ValueError as error:
             print(f"[ERRO] {error}", file=sys.stderr)
             return 2
+        imported = True
         print(f"✓ Backup pré-importação guardado em: {backup_path}")
         print("✓ Diário atualizado com sucesso na Base de Dados!")
         return 0
     finally:
-        if tmp_path is not None and os.path.exists(tmp_path):
-            os.unlink(tmp_path)
         conn.close()
+        if tmp_path is not None and os.path.exists(tmp_path):
+            if not imported and _has_unsaved_edits(tmp_path, exported):
+                print(
+                    "[AVISO] As alterações não foram importadas. O texto editado "
+                    f"foi guardado em: {tmp_path}\n"
+                    "Execute o editor novamente e copie as suas alterações desse "
+                    "ficheiro para o novo. Depois apague-o, porque contém o diário.",
+                    file=sys.stderr,
+                )
+            else:
+                os.unlink(tmp_path)
 
 if __name__ == "__main__":
     raise SystemExit(main())

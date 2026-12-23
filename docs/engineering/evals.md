@@ -769,7 +769,9 @@ roster-generation, transfer-baseline, and incomplete-input policy.
   define this policy and keep complete block removal as the only deletion
   signal. Existing coverage proves selected-pilot deletion, foreign-ID
   rejection, multiline and unchanged narratives, verified pre-import backup,
-  and rollback behavior. The correction changes no SQLite schema.
+  and rollback behavior. The correction changes no SQLite schema. When an
+  import does not complete, the edited text file is kept and its path is
+  reported; it is removed after a successful import or when nothing was edited.
 
 ## Active cycle 3.4.0
 

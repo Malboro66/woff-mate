@@ -16,6 +16,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
+- The journal editor keeps the edited text file, and shows its path, when the import is not completed.
 - Every newly imported mission now gets a diary entry, saved together with the mission. Missions already stored without one are not changed (#146).
 - README presentation now uses English as the primary project language.
 - Project-facing documentation identifies the product as **WoFF Mate**, with the watchdog described as an application subsystem rather than the product name.
