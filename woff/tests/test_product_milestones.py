@@ -134,9 +134,13 @@ def test_p0_prototype_packaging_gate_is_bounded_and_does_not_replace_q4() -> Non
     graph = _graph()
     gates = graph["gates"]
     assert gates["Q4"]["description"] == (
-        "Windows and packaging changes pass supported Python, smoke, build, "
-        "install, upgrade, and rollback checks."
+        "Each Windows or packaging change passes supported Python, smoke, build, "
+        "executable start, path and read-only registry checks."
     )
+    release = gates["Q4-RELEASE"]["description"]
+    for phrase in ("clean-machine", "installation, upgrade, rollback", "checksum"):
+        assert phrase in release
+    assert "Q4-RELEASE" in graph["work_items"]["issue-155"]["gates"]
     bounded = gates["Q4-P0-PROTOTYPE"]["description"]
     for phrase in (
         "approved Windows development/test environment",
@@ -381,7 +385,7 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
         ),
         "issue-155": (
             "governance",
-            {"Q0", "Q1", "Q4", "Q5"},
+            {"Q0", "Q1", "Q4", "Q4-RELEASE", "Q5"},
             "EVAL-RELEASE-PROVENANCE-001",
             {
                 ("issue-152", "satisfied"),

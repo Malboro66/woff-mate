@@ -290,7 +290,9 @@ gates:
   Q3:
     description: File and concurrency changes prove bounded queues, retries, snapshots, moves, and shutdown.
   Q4:
-    description: Windows and packaging changes pass supported Python, smoke, build, install, upgrade, and rollback checks.
+    description: Each Windows or packaging change passes supported Python, smoke, build, executable start, path and read-only registry checks.
+  Q4-RELEASE:
+    description: A public release additionally passes clean-machine, installation, upgrade, rollback, checksum and release-note checks. Q4 alone does not satisfy it.
   Q4-P0-PROTOTYPE:
     description: Experimental P0 demonstrability is limited to the approved Windows development/test environment, reproducible source launch and smoke, a prototype PyInstaller folder build and bundled launch/smoke, physical 100/125/150/200% scaling and close/reopen, the synthetic fixture-only boundary, and truthful prototype/not-installer labeling. It does not satisfy or replace Q4 clean-machine production validation, installer, upgrade/rollback, release checksum/signing/provenance, or production-distribution obligations and approves no Product Gate.
   Q5:
@@ -1581,7 +1583,7 @@ work_items:
     module: governance
     state: backlog
     evals: [EVAL-RELEASE-PROVENANCE-001]
-    gates: [Q0, Q1, Q4, Q5]
+    gates: [Q0, Q1, Q4, Q4-RELEASE, Q5]
     depends_on:
       - {id: issue-152, status: satisfied}
       - {id: issue-153, status: satisfied}
