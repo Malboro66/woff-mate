@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 from woff import win_registry
 from woff.config import WatchdogConfig
 from woff.campaign_engine import CampaignEngine
@@ -75,6 +77,37 @@ def _import_roots(path: Path) -> set[str]:
         elif isinstance(node, ast.ImportFrom) and node.module:
             roots.add(node.module.split(".", 1)[0])
     return roots
+
+
+def _qt_network_imports(tree: ast.AST) -> list[str]:
+    """Qt ships its own network client, which the standard names do not cover."""
+    found: list[str] = []
+    for node in ast.walk(tree):
+        names: list[str] = []
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names = [f"{node.module}.{alias.name}" for alias in node.names]
+        found.extend(
+            name for name in names
+            if name.startswith("PySide6.")
+            and name.split(".")[1].startswith(("QtNetwork", "QtWeb"))
+        )
+    return found
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from PySide6 import QtNetwork",
+        "import PySide6.QtNetwork",
+        "from PySide6.QtNetwork import QNetworkAccessManager",
+        "from PySide6.QtWebEngineWidgets import QWebEngineView",
+    ],
+)
+def test_qt_network_import_is_detected(source: str) -> None:
+    assert _qt_network_imports(ast.parse(source))
+    assert not _qt_network_imports(ast.parse("from PySide6 import QtCore, QtWidgets"))
 
 
 def test_registry_value_allowlist_is_explicit_and_minimal() -> None:
@@ -160,6 +193,7 @@ def test_core_runtime_has_no_network_client_imports() -> None:
     violations: list[str] = []
     for path in _production_python_files():
         forbidden = _import_roots(path) & FORBIDDEN_NETWORK_IMPORT_ROOTS
+        forbidden = forbidden | set(_qt_network_imports(_parse(path)))
         if forbidden:
             relative = path.relative_to(REPO_ROOT)
             violations.append(f"{relative}: {sorted(forbidden)}")

@@ -59,9 +59,9 @@ persistence   ingestion
 `governance` is independent from runtime modules. Runtime modules must never
 import the validator or PyYAML.
 
-The graph records allowed and forbidden module dependencies. Its first version
-validates declared relationships and source ownership. Static import enforcement
-may be added later in a separate, reviewed change.
+The graph records allowed and forbidden module dependencies. The validator
+checks the declared relationships, source ownership and the static imports of each
+file. It does not see an import built at run time.
 
 ## Safety invariants
 
@@ -118,5 +118,6 @@ python -m pytest woff/tests/test_architecture_contracts.py -q
 ```
 
 Validation fails for missing paths, unmapped production files, duplicate
-ownership, unknown modules, dependency cycles, invalid eval or gate references,
+ownership, an import that `may_depend_on` does not list, an implemented eval without
+a `test_*.py` file, a future `updated` date, unknown modules, dependency cycles, invalid eval or gate references,
 inconsistent satisfied dependencies, and invalid cycle membership.

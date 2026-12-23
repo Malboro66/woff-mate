@@ -1,12 +1,15 @@
 """Contracts for reproducible dependency and CI action inputs (#153)."""
 from __future__ import annotations
 
+from datetime import date, timedelta
 from pathlib import Path
 import re
 
 import yaml
 
-from scripts.audit_dependency_locks import EXCEPTIONS, audit_batches, locked_versions
+from scripts.audit_dependency_locks import (
+    EXCEPTIONS, audit_batches, current_exceptions, locked_versions,
+)
 from scripts.update_dependency_locks import LOCKS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,5 +91,13 @@ def test_audit_covers_every_version_whatever_its_marker() -> None:
 
 def test_audit_exceptions_are_recorded_in_the_policy() -> None:
     policy = POLICY.read_text(encoding="utf-8")
-    for identifier in EXCEPTIONS:
-        assert re.search(rf"\| {re.escape(identifier)} \| .+ \| .+ \| \d{{4}}-\d\d-\d\d \|", policy)
+    for identifier, review_by in EXCEPTIONS.items():
+        assert re.search(rf"\| {re.escape(identifier)} \| .+ \| .+ \| {review_by} \|", policy)
+
+
+def test_expired_or_distant_exception_is_not_applied() -> None:
+    today = date(2026, 12, 23)
+    exceptions = {
+        str(days): today + timedelta(days=days) for days in (-1, 0, 90, 91)
+    }
+    assert current_exceptions(exceptions, today) == ["0", "90"]
