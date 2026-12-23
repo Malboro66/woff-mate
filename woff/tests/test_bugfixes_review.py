@@ -282,7 +282,7 @@ class TestNewPilotWelcomeMessage(unittest.TestCase):
         )
         self.assertIsNotNone(narrative)
         assert narrative is not None
-        self.assertIn("Cheguei à esquadrilha", narrative)
+        self.assertIn("I joined the squadron", narrative)
 
     def test_missing_previous_rank_is_never_narrated_as_promotion(self):
         """Sem posto anterior conhecido, nem mesmo '' pode virar promoção."""
@@ -331,7 +331,7 @@ class TestNewPilotWelcomeMessage(unittest.TestCase):
             ).fetchone()
 
             self.assertIsNotNone(row)
-            self.assertIn("Cheguei à esquadrilha", row[0])
+            self.assertIn("I joined the squadron", row[0])
         finally:
             db.close()
             for ext in ["", "-wal", "-shm", "-journal"]:

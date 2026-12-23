@@ -86,8 +86,8 @@ def test_missing_link_is_added_and_database_reopens(tmp_path, caplog, ddl, versi
 
     with caplog.at_level(logging.INFO, logger="WoFFWatch"):
         DatabaseManager(str(path)).close()
-    assert "Ligação entre wingmen e pilotos adicionada" in caplog.text
-    assert ("Unicidade por nome" in caplog.text) is (ddl == _HISTORICAL_DDL)
+    assert "Link between wingmen and pilots added" in caplog.text
+    assert ("Unique wingman name rule" in caplog.text) is (ddl == _HISTORICAL_DDL)
 
     backups = _backups(tmp_path)
     assert len(backups) == 1

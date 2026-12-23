@@ -202,9 +202,11 @@ modules:
   governance:
     responsibility: Executable repository policy, project graph and immutable evidence validation.
     paths:
+      - scripts/audit_dependency_locks.py
       - scripts/generate_branding_assets.py
       - scripts/generate_ui_icon_evidence.py
       - scripts/generate_ui_portrait_evidence.py
+      - scripts/update_dependency_locks.py
       - scripts/validate_project_graph.py
       - scripts/validate_ui_v2_evidence.py
       - scripts/validate_ui_fixtures.py
@@ -261,9 +263,12 @@ gates:
   Q4-P0-PROTOTYPE:
     description: Experimental P0 demonstrability is limited to the approved Windows development/test environment, reproducible source launch and smoke, a prototype PyInstaller folder build and bundled launch/smoke, physical 100/125/150/200% scaling and close/reopen, the synthetic fixture-only boundary, and truthful prototype/not-installer labeling. It does not satisfy or replace Q4 clean-machine production validation, installer, upgrade/rollback, release checksum/signing/provenance, or production-distribution obligations and approves no Product Gate.
   Q5:
-    description: Product Gates A-D retain their data reliability, launcher viability, social core, and public release conditions; each additionally requires the applicable Full Application Review and product-demonstrability record valid for the exact integrated decision revision, plus explicit maintainer approval.
+    description: Product Gates A-D retain their data reliability, launcher viability, social core, and public release conditions; each additionally requires the applicable Full Application Review, product-demonstrability record and SEC-GATE record valid for the exact integrated decision revision, plus explicit maintainer approval.
     policy: docs/engineering/product-milestones.md
-    required_evidence: [full_application_review, product_demonstrability, revision_scope_impact]
+    required_evidence: [full_application_review, product_demonstrability, revision_scope_impact, security_gate]
+  SEC-GATE:
+    description: Every Product Gate decision records, for its exact main revision, a current threat model, passing privacy, repository-security and dependency checks, the disposition of open P0/P1 adversarial-security and data-safety findings, and known evidence gaps. Release provenance evidence applies to Gate D only. It adds to Q0-Q6 and approves no Product Gate.
+    policy: docs/security/threat-model.md
   Q5-UI-ARCHITECTURE:
     description: Toolkit retention requires the bounded UI adoption-readiness contract, prototype evidence, a new revision-bound R2 Full Application Review after relevant adoption changes, and an explicit maintainer ADR decision. Physical Windows 10 is the maintainer reference; Windows 11 absence and clean-machine release validation do not block toolkit retention. Product Gates A/B remain separate prerequisites for P1/live integration, and accepting the toolkit does not approve those gates or authorize live data.
   Q6-CYCLE-3.3.0:
@@ -701,8 +706,9 @@ evals:
     enforced_by: [woff/tests/test_pilot_data_parser.py, woff/tests/test_xml_parser.py]
   EVAL-NARR-001:
     work_items: [issue-43]
-    status: planned
+    status: implemented
     evidence: Narrative generation handles zero, one, or several associated victories.
+    enforced_by: [woff/tests/test_issue43_mission_victories.py]
   EVAL-CLI-001:
     work_items: [issue-28]
     status: implemented
@@ -944,12 +950,14 @@ evals:
     enforced_by: [woff/tests/test_product_milestones.py]
   EVAL-SUPPLY-CHAIN-001:
     work_items: [issue-153]
-    status: planned
+    status: implemented
     evidence: Approved dependency and build inputs resolve reproducibly, dependency vulnerability checks follow an explicit severity and exception policy, GitHub Actions use reviewed immutable full SHAs, and dependency and action updates follow a controlled policy.
+    enforced_by: [woff/tests/test_dependency_policy.py, .github/workflows/dependency-audit.yml, docs/engineering/dependency-policy.md]
   EVAL-SECURITY-GOVERNANCE-001:
     work_items: [issue-154]
-    status: planned
+    status: implemented
     evidence: A maintained WoFF-specific threat model and compact security gate have explicit ownership, severity and reassessment rules and are structurally composed with Q0-Q6 without creating a parallel workflow.
+    enforced_by: [woff/tests/test_security_governance.py, docs/security/threat-model.md]
   EVAL-RELEASE-PROVENANCE-001:
     work_items: [issue-155]
     status: planned
@@ -1512,14 +1520,14 @@ work_items:
   issue-153:
     title: Establish reproducible dependency and CI action integrity policy
     module: governance
-    state: backlog
+    state: done
     evals: [EVAL-SUPPLY-CHAIN-001]
     gates: [Q0, Q1, Q4, Q5]
     depends_on: []
   issue-154:
     title: Define a permanent WoFF Mate security gate and threat-model owner
     module: governance
-    state: backlog
+    state: done
     evals: [EVAL-SECURITY-GOVERNANCE-001]
     gates: [Q0, Q1, Q5]
     depends_on: []
@@ -1531,8 +1539,8 @@ work_items:
     gates: [Q0, Q1, Q4, Q5]
     depends_on:
       - {id: issue-152, status: satisfied}
-      - {id: issue-153, status: unsatisfied}
-      - {id: issue-154, status: unsatisfied}
+      - {id: issue-153, status: satisfied}
+      - {id: issue-154, status: satisfied}
   issue-157:
     title: Pilot Spec-Driven Development and repository custom agents
     module: governance

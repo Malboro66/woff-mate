@@ -66,7 +66,7 @@ def get_color(c: Colors, value: int, warn: int, danger: int, reverse: bool = Fal
 def get_db_path(config_path: str, db_path: Optional[str]) -> str:
     if db_path is not None:
         if not db_path.strip():
-            raise QueryConfigurationError("O caminho --db não pode estar vazio.")
+            raise QueryConfigurationError("The --db path cannot be empty.")
         return db_path
 
     config = Path(config_path)
@@ -76,20 +76,20 @@ def get_db_path(config_path: str, db_path: Optional[str]) -> str:
                 cfg = json.load(file)
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
             raise QueryConfigurationError(
-                f"Não foi possível ler a config {config_path}: {error}"
+                f"Could not read config {config_path}: {error}"
             ) from error
         try:
             return WatchdogConfig.from_dict(cfg).export_path
         except InvalidConfigurationError as error:
             raise QueryConfigurationError(
-                f"A config {config_path} é inválida: {error}"
+                f"Config {config_path} is invalid: {error}"
             ) from error
     return "woff_data.db"
 
 def connect_db(db_path: str) -> sqlite3.Connection:
     """Open an existing SQLite export without creating or changing it."""
     if not os.path.exists(db_path):
-        raise FileNotFoundError(f"Base de dados não encontrada: {db_path}")
+        raise FileNotFoundError(f"Database not found: {db_path}")
 
     uri = f"{Path(db_path).resolve().as_uri()}?mode=ro"
     conn = sqlite3.connect(uri, timeout=10.0, uri=True)
@@ -162,19 +162,19 @@ def list_pilots(conn, c: Colors, args):
         )
         return
 
-    print(f"\n{c.HEADER}{c.BOLD}✈ Lista de Pilotos{c.RESET}")
+    print(f"\n{c.HEADER}{c.BOLD}✈ Pilots{c.RESET}")
     print("-" * 60)
     if not pilots:
-        print(f"{c.YELLOW}Nenhum piloto encontrado na base de dados.{c.RESET}")
+        print(f"{c.YELLOW}No pilot found in the database.{c.RESET}")
         return
         
     for p in pilots:
         status_color = c.GREEN if p["status"] in ("Active", "In Service") else c.RED
         print(f"{c.BOLD}{p['name']}{c.RESET} ({p['rank']})")
-        slot = p["slot"] if p["slot"] is not None else "não vinculado"
-        print(f"  ID da carreira: {p['pilot_id']} | Slot: {slot}")
-        print(f"  Esquadrão: {p['squadron']} | Status: {status_color}{p['status']}{c.RESET}")
-        print(f"  Missões: {p['missions']} | Vitórias: {p['killsCount']}")
+        slot = p["slot"] if p["slot"] is not None else "not linked"
+        print(f"  Career ID: {p['pilot_id']} | Slot: {slot}")
+        print(f"  Squadron: {p['squadron']} | Status: {status_color}{p['status']}{c.RESET}")
+        print(f"  Missions: {p['missions']} | Victories: {p['killsCount']}")
         print()
 
 def show_pilot_details(
@@ -184,41 +184,41 @@ def show_pilot_details(
     p = cursor.fetchone()
     
     if not p:
-        emit_diagnostic("[ERRO] A carreira selecionada não foi encontrada.")
+        emit_diagnostic("[ERROR] The selected career was not found.")
         return False
         
-    print(f"\n{c.HEADER}{c.BOLD}🧑‍✈️ Perfil do Piloto{c.RESET}")
+    print(f"\n{c.HEADER}{c.BOLD}🧑‍✈️ Pilot Profile{c.RESET}")
     print("-" * 60)
-    slot = career.slot if career.slot is not None else "não vinculado"
-    print(f"{c.BOLD}ID da carreira:{c.RESET} {career.pilot_id}")
+    slot = career.slot if career.slot is not None else "not linked"
+    print(f"{c.BOLD}Career ID:{c.RESET} {career.pilot_id}")
     print(f"{c.BOLD}Slot:{c.RESET} {slot}")
-    print(f"{c.BOLD}Nome:{c.RESET} {p['name']}")
+    print(f"{c.BOLD}Name:{c.RESET} {p['name']}")
     affiliation = NationService(p["nation"] or "").presentation()
-    print(f"{c.BOLD}Nação:{c.RESET} {affiliation.nation_label or 'Vazio'}")
-    print(f"{c.BOLD}Serviço:{c.RESET} {affiliation.service_label or 'Vazio'}")
-    print(f"{c.BOLD}Patente:{c.RESET} {p['rank']}")
-    print(f"{c.BOLD}Esquadrão:{c.RESET} {p['squadron']}")
-    print(f"{c.BOLD}Aeronave:{c.RESET} {p['aircraft']}")
+    print(f"{c.BOLD}Nation:{c.RESET} {affiliation.nation_label or 'Empty'}")
+    print(f"{c.BOLD}Service:{c.RESET} {affiliation.service_label or 'Empty'}")
+    print(f"{c.BOLD}Rank:{c.RESET} {p['rank']}")
+    print(f"{c.BOLD}Squadron:{c.RESET} {p['squadron']}")
+    print(f"{c.BOLD}Aircraft:{c.RESET} {p['aircraft']}")
     print(f"{c.BOLD}Base:{c.RESET} {p['aerodrome']} ({p['sector']})")
     print(f"{c.BOLD}Status:{c.RESET} {p['status']}")
-    print(f"{c.BOLD}Data Nasc.:{c.RESET} {p['birthDate']} em {p['birthPlace']}")
-    print(f"{c.BOLD}Foto ID:{c.RESET} {p['photo']}")
-    print(f"\n{c.CYAN}Estatísticas de Carreira:{c.RESET}")
-    print(f"  Missões voadas: {p['missions']}")
-    print(f"  Minutos de voo: {p['flminutes']}")
-    print(f"  Vitórias confirmadas: {p['killsCount']}")
-    print(f"  Reclamações: {p['claimsCount']}")
-    print(f"  Skill: {p['skill']} | Reputação: {p['reputation']}")
+    print(f"{c.BOLD}Born:{c.RESET} {p['birthDate']} in {p['birthPlace']}")
+    print(f"{c.BOLD}Photo ID:{c.RESET} {p['photo']}")
+    print(f"\n{c.CYAN}Career Statistics:{c.RESET}")
+    print(f"  Missions flown: {p['missions']}")
+    print(f"  Flight minutes: {p['flminutes']}")
+    print(f"  Confirmed victories: {p['killsCount']}")
+    print(f"  Claims: {p['claimsCount']}")
+    print(f"  Skill: {p['skill']} | Reputation: {p['reputation']}")
     return True
 
 def show_rpg_stats(conn, pilot_id, c: Colors):
     cursor = conn.execute("SELECT * FROM pilot_rpg_stats WHERE pilotId = ?", (pilot_id,))
     stats = cursor.fetchone()
     
-    print(f"\n{c.CYAN}🧠 Estado RPG (Fase 2){c.RESET}")
+    print(f"\n{c.CYAN}🧠 RPG State (Phase 2){c.RESET}")
     print("-" * 60)
     if not stats:
-        print("  Sem dados de RPG calculados.")
+        print("  No RPG data calculated.")
         return
         
     fatigue, morale, stress = stats["fatigue"], stats["morale"], stats["stress"]
@@ -227,10 +227,10 @@ def show_rpg_stats(conn, pilot_id, c: Colors):
     m_color = get_color(c, morale, 60, 30, reverse=True)
     s_color = get_color(c, stress, 40, 70)
     
-    print(f"  Fadiga : {f_color}{fatigue}/100{c.RESET} {'█' * (fatigue // 10)}")
-    print(f"  Moral  : {m_color}{morale}/100{c.RESET} {'█' * (morale // 10)}")
+    print(f"  Fatigue: {f_color}{fatigue}/100{c.RESET} {'█' * (fatigue // 10)}")
+    print(f"  Morale : {m_color}{morale}/100{c.RESET} {'█' * (morale // 10)}")
     print(f"  Stress : {s_color}{stress}/100{c.RESET} {'█' * (stress // 10)}")
-    print(f"  Atualizado: {stats['last_updated']}")
+    print(f"  Updated: {stats['last_updated']}")
 
 def show_missions(conn, pilot_id, c: Colors, args):
     query = """
@@ -274,17 +274,17 @@ def show_missions(conn, pilot_id, c: Colors, args):
         )
         return
 
-    print(f"\n{c.CYAN}📜 Missões (Filtrado: {len(missions)} resultados){c.RESET}")
+    print(f"\n{c.CYAN}📜 Missions (Filtered: {len(missions)} results){c.RESET}")
     print("-" * 60)
     if not missions:
-        print("  Nenhuma missão encontrada com os filtros especificados.")
+        print("  No missions match the given filters.")
         return
         
     for m in missions:
-        dmg = f" {c.RED}[Danos]{c.RESET}" if m["damageReceived"] == 1 else ""
-        wnd = f" {c.RED}[Ferido]{c.RESET}" if m["woundsReceived"] == 1 else ""
+        dmg = f" {c.RED}[Damaged]{c.RESET}" if m["damageReceived"] == 1 else ""
+        wnd = f" {c.RED}[Wounded]{c.RESET}" if m["woundsReceived"] == 1 else ""
         print(f"  [{m['date']} {m['time']}] {m['missionType']} ({m['aircraft']}){dmg}{wnd}")
-        print(f"    Resultado: {m['result']}")
+        print(f"    Result: {m['result']}")
 
 def show_diary(conn, pilot_id, c: Colors, args):
     query = """
@@ -308,10 +308,10 @@ def show_diary(conn, pilot_id, c: Colors, args):
         export_data(entries, args.format, ["pilot_id", "entry_date", "narrative"])
         return
 
-    print(f"\n{c.CYAN}📝 Diário de Bordo (Últimas {len(entries)} entradas){c.RESET}")
+    print(f"\n{c.CYAN}📝 Diary (Latest {len(entries)} entries){c.RESET}")
     print("=" * 60)
     if not entries:
-        print("  Diário vazio.")
+        print("  The diary is empty.")
         return
         
     for d in entries:
@@ -349,10 +349,10 @@ def show_wingmen(conn, pilot_id, c: Colors, args):
         )
         return
 
-    print(f"\n{c.CYAN}👥 Membros do Esquadrão (AI){c.RESET}")
+    print(f"\n{c.CYAN}👥 Squadron Members (AI){c.RESET}")
     print("-" * 60)
     if not wingmen:
-        print("  Nenhum wingman encontrado.")
+        print("  No wingmen found.")
         return
         
     for w in wingmen:
@@ -362,22 +362,22 @@ def show_wingmen(conn, pilot_id, c: Colors, args):
             print(f"    Bio: {w['bio'][:80]}...")
 
 def main(argv: Optional[list[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="WoFF Query Tool - Consulta a Base de Dados do WoFF Watchdog")
+    ap = argparse.ArgumentParser(description="WoFF Query Tool - Query the WoFF Watchdog database")
     selector = ap.add_mutually_exclusive_group()
-    selector.add_argument("--pilot", help="Nome do piloto a consultar (deve ser único)")
-    selector.add_argument("--pilot-id", help="ID persistente da carreira a consultar")
-    ap.add_argument("--missions", action="store_true", help="Mostrar histórico de missões do piloto")
-    ap.add_argument("--diary", action="store_true", help="Mostrar o diário de bordo do piloto")
-    ap.add_argument("--wingmen", action="store_true", help="Mostrar os membros do esquadrão (AI)")
-    ap.add_argument("--config", default="config.json", help="Caminho para config.json")
-    ap.add_argument("--db", default=None, help="Caminho direto para a base de dados SQLite")
-    ap.add_argument("--no-color", action="store_true", help="Desativar cores ANSI no output")
+    selector.add_argument("--pilot", help="Name of the pilot to query (must be unique)")
+    selector.add_argument("--pilot-id", help="Persistent ID of the career to query")
+    ap.add_argument("--missions", action="store_true", help="Show the pilot's mission history")
+    ap.add_argument("--diary", action="store_true", help="Show the pilot's diary")
+    ap.add_argument("--wingmen", action="store_true", help="Show the squadron members (AI)")
+    ap.add_argument("--config", default="config.json", help="Path to config.json")
+    ap.add_argument("--db", default=None, help="Direct path to the SQLite database")
+    ap.add_argument("--no-color", action="store_true", help="Disable ANSI colors in the output")
     
-    ap.add_argument("--limit", type=int, default=10, help="Número máximo de registos a mostrar (padrão: 10)")
-    ap.add_argument("--since", help="Filtrar registos a partir desta data (Formato: YYYY-MM-DD)")
-    ap.add_argument("--type", help="Filtrar missões por tipo (ex: Patrol, Bombing)")
-    ap.add_argument("--result", help="Filtrar missões por resultado (ex: KIA, Damaged, Completed)")
-    ap.add_argument("--format", choices=["table", "json", "csv", "md"], default="table", help="Formato de saída dos dados")
+    ap.add_argument("--limit", type=int, default=10, help="Maximum number of records to show (default: 10)")
+    ap.add_argument("--since", help="Show records from this date on (format: YYYY-MM-DD)")
+    ap.add_argument("--type", help="Filter missions by type (e.g. Patrol, Bombing)")
+    ap.add_argument("--result", help="Filter missions by result (e.g. KIA, Damaged, Completed)")
+    ap.add_argument("--format", choices=["table", "json", "csv", "md"], default="table", help="Output format")
     
     args = ap.parse_args(argv)
 
@@ -385,12 +385,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     has_selector = bool(args.pilot or args.pilot_id)
     if detail_count and not has_selector:
         emit_diagnostic(
-            "[ERRO] --missions, --diary e --wingmen exigem --pilot ou --pilot-id."
+            "[ERROR] --missions, --diary and --wingmen require --pilot or --pilot-id."
         )
         return int(ExitCode.USAGE_ERROR)
     if args.format != "table" and has_selector and detail_count != 1:
         emit_diagnostic(
-            "[ERRO] Machine-readable pilot queries require exactly one of "
+            "[ERROR] Machine-readable pilot queries require exactly one of "
             "--missions, --diary, or --wingmen."
         )
         return int(ExitCode.USAGE_ERROR)
@@ -407,8 +407,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             list_pilots(conn, c, args)
             if args.format == "table":
                 print(
-                    "\nPara ver detalhes de um piloto, use: "
-                    'woff-query --pilot "Nome do Piloto"'
+                    "\nTo see one pilot in detail, use: "
+                    'woff-query --pilot "Pilot Name"'
                 )
         else:
             try:
@@ -418,7 +418,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                     pilot_name=args.pilot,
                 )
             except CareerResolutionError as error:
-                print(f"[ERRO] {error}", file=sys.stderr)
+                print(f"[ERROR] {error}", file=sys.stderr)
                 return int(ExitCode.USAGE_ERROR)
 
             if args.format == "table":
@@ -439,14 +439,14 @@ def main(argv: Optional[list[str]] = None) -> int:
                     show_diary(conn, career.pilot_id, c, args)
                     
             if args.format == "table" and not (args.missions or args.wingmen or args.diary):
-                print(f"\n{c.YELLOW}Dica: Adiciona --missions, --wingmen ou --diary para ver mais detalhes.{c.RESET}")
+                print(f"\n{c.YELLOW}Tip: add --missions, --wingmen or --diary to see more.{c.RESET}")
                 
     except (QueryConfigurationError, FileNotFoundError) as error:
-        emit_diagnostic(f"[ERRO] {error}")
+        emit_diagnostic(f"[ERROR] {error}")
         return int(ExitCode.USAGE_ERROR)
     except sqlite3.Error as error:
         emit_diagnostic(
-            "[ERRO SQL] Ocorreu um erro ao consultar a base de dados: "
+            "[SQL ERROR] Could not query the database: "
             f"{error}"
         )
         return int(ExitCode.RUNTIME_ERROR)

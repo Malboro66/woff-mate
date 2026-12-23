@@ -98,7 +98,8 @@ pip install -e .
 For development dependencies:
 
 ```powershell
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements/dev.txt
+pip install --no-build-isolation --no-deps -e .
 ```
 
 ### Configure
@@ -245,13 +246,16 @@ revision-bound historical evidence.
 - [Quality gates](docs/engineering/quality-gates.md)
 - [Product demonstrability and full-application reviews](docs/engineering/product-milestones.md)
 - [Progressive autonomy](docs/engineering/autonomy.md)
+- [Dependency and CI action policy](docs/engineering/dependency-policy.md)
+- [Threat model](docs/security/threat-model.md)
 
 ## Development
 
 Install the development dependencies and run the same core checks used by CI:
 
 ```powershell
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements/dev.txt
+pip install --no-build-isolation --no-deps -e .
 python scripts/validate_project_graph.py
 python -m pytest -q
 pyright

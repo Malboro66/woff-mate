@@ -239,7 +239,8 @@ repository-protection guardrail is complete: active GitHub ruleset `24065034` an
 [revision-bound evidence](main-protection-2026-09-27.md) enforce and record the
 required control. This completion is repository governance, not an application
 or data-integrity change, and does not approve a Product Gate. #153 and #154
-remain staged P3 work and are not current Gate A blockers; #155 is pre-release
+are implemented: the [dependency policy](dependency-policy.md) and `SEC-GATE`
+apply to later decisions. #155 is pre-release
 work rather than a current development priority. Product Gate A remains
 unapproved.
 
@@ -289,6 +290,28 @@ unrelated, non-material changes between that repeated R2 revision and the final
 decision revision; it cannot replace the mandatory repeat review or review of
 material subsequent changes. No Product Gate is approved by either R2 result or
 this reconciliation. The subsequent separate maintainer ADR acceptance was recorded on 2026-10-05.
+
+### SEC-GATE: security and data-safety evidence
+
+Apply SEC-GATE to every Gate A-D decision. It adds security evidence to Q5, and
+waives nothing in Q0-Q6. The decision record must state, for the exact `main`
+commit SHA under decision:
+
+1. That the [threat model](../security/threat-model.md) was reviewed for that
+   revision, with any change that its review rules require.
+2. That these checks passed: the privacy tests, `test_security_governance.py` and
+   `test_dependency_policy.py` in `woff/tests/`, and the latest `Dependency audit`
+   run, whose findings follow the [dependency policy](dependency-policy.md).
+3. Every open `priority:P0` or `priority:P1` finding, whether adversarial security
+   or data safety, with its owner and disposition. An open one blocks approval.
+   The maintainer may reclassify a finding only with evidence recorded in its issue.
+4. Every known evidence gap that matters to the decision. A gap is not a defect,
+   but the maintainer must accept it explicitly or have it closed.
+5. For Gate D only: the release evidence below, including the checksums, SBOM,
+   provenance and signing decision owned by #155.
+
+A security fix adds a regression test in the module that owns the behavior. If no
+test can cover it, the issue records why. Passing SEC-GATE approves no Product Gate.
 
 ### Privacy and security release evidence
 

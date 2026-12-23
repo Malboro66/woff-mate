@@ -16,9 +16,12 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
+- A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).
+- New diary entries are written in English. Entries already stored are not changed.
 - The first import of a career now writes the pilot's arrival in the diary, dated with the career start. Careers already stored are not changed (#76).
 - The journal editor keeps the edited text file, and shows its path, when the import is not completed.
 - Every newly imported mission now gets a diary entry, saved together with the mission. Missions already stored without one are not changed (#146).
+- Command-line output, the journal editor, the extraction report and log messages are in English. Diary text files and discovery logs created by earlier versions are still accepted.
 - README presentation now uses English as the primary project language.
 - Project-facing documentation identifies the product as **WoFF Mate**, with the watchdog described as an application subsystem rather than the product name.
 

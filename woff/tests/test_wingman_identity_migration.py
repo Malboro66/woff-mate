@@ -411,7 +411,7 @@ def test_previous_binary_rejects_wingman_schema_without_modification(
     with sqlite3.connect(path) as conn:
         before = list(conn.iterdump())
     monkeypatch.setattr(database, "SCHEMA_VERSION", "3.4")
-    with pytest.raises(database.UnsupportedSchemaVersion, match="schema futuro 3.5"):
+    with pytest.raises(database.UnsupportedSchemaVersion, match="future schema 3.5"):
 
         DatabaseManager(str(path))
     with sqlite3.connect(path) as conn:

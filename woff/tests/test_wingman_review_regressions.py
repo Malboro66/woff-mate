@@ -214,7 +214,7 @@ def test_transfer_bypasses_legacy_candidates_and_retains_history(
         migrated_runtime, [_member("a")], generation=5, squadron="New Squadron"
     ).acknowledged_generation
     assert len(_stored_state(db)["diary"]) == 1
-    assert "Perdi o contacto" in _stored_state(db)["diary"][0][-1]
+    assert "I lost contact" in _stored_state(db)["diary"][0][-1]
     assert (
         db._get_conn()
         .execute("SELECT * FROM squad_members WHERE id='wingman-a'")

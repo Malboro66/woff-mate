@@ -43,6 +43,7 @@ class MissionMergeCounts:
     unchanged: int = 0
     updated_mission_ids: frozenset[str] = frozenset()
     inserted_mission_ids: frozenset[str] = frozenset()
+    linked_victory_ids: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,7 @@ _SOURCE_RECORD_KEY = re.compile(
     r"source-v1:([0-9a-f]{64}):[0-9a-f]{64}\Z"
 )
 _LEGACY_UNKNOWN_VICTORY_TYPE = "Out of Control (OOC)"
+_PILOT_CLAIMS_SOURCE = re.compile(r"pilot\d+claims\.txt\Z", re.IGNORECASE)
 
 
 def record_source_priority(source_file: object) -> int:
@@ -516,6 +518,50 @@ def _legacy_mission_alias_candidate(
     return candidates[0] if len(candidates) == 1 else None
 
 
+def _victory_mission_links(cursor: sqlite3.Cursor, pilot_id: str) -> Dict[str, str]:
+    """Return the stored mission of each victory that already has one."""
+    return {
+        str(row[0]): str(row[1])
+        for row in cursor.execute(
+            "SELECT id, missionId FROM victories "
+            "WHERE pilotId=? AND COALESCE(missionId, '') <> ''",
+            (pilot_id,),
+        )
+    }
+
+
+def _missions_started_with(
+    cursor: sqlite3.Cursor,
+    pilot_id: str,
+    date: object,
+    time: object,
+    aircraft: object,
+) -> List[str]:
+    """Return the missions that share one PilotClaims start and aircraft.
+
+    A PilotClaims row repeats the date, start minute and aircraft of its mission
+    in PilotLog. It does not state when the enemy aircraft was shot down.
+    """
+    start = (normalize_date(str(date or "")), normalize_time(str(time or "")))
+    flown = str(aircraft or "").strip().casefold()
+    if not all(start) or not flown:
+        return []
+    return [
+        str(row[0])
+        for row in cursor.execute(
+            "SELECT id, date, time, aircraft FROM missions WHERE pilotId=?",
+            (pilot_id,),
+        ).fetchall()
+        if str(row[3] or "").strip().casefold() == flown
+        and (normalize_date(str(row[1] or "")), normalize_time(str(row[2] or "")))
+        == start
+    ]
+
+
+def _is_pilot_claims(source_file: object) -> bool:
+    return bool(_PILOT_CLAIMS_SOURCE.fullmatch(str(source_file or "").strip()))
+
+
 def mission_mapping_order_key(mission: Dict[str, Any]) -> Optional[MissionOrderKey]:
     """Return the shared deterministic order for a persisted mission mapping."""
     return canonical_mission_order_key(
@@ -596,6 +642,17 @@ class MissionRepository(BaseRepository):
 
         if not victory.date:
             return "", False
+        if _is_pilot_claims(victory.source_file):
+            started = _missions_started_with(
+                cursor, pilot_id, victory.date, victory.time, victory.aircraft
+            )
+            if len(started) == 1:
+                return started[0], False
+            if started:
+                log.warning(
+                    "Victory association unresolved: category=ambiguous-mission"
+                )
+                return "", False
         candidates: List[Tuple[str, str]] = []
         for mission_id, raw_date, raw_time, raw_claims in cursor.execute(
             """
@@ -687,6 +744,25 @@ class MissionRepository(BaseRepository):
         if len(winners) == 1:
             return winners[0], False
         return None, True
+
+    @staticmethod
+    def _link_stored_claims(cursor: sqlite3.Cursor, pilot_id: str) -> None:
+        """Link claims that were stored before their mission."""
+        for victory_id, date, time, aircraft, source_file in cursor.execute(
+            """
+            SELECT id, date, time, aircraft, source_file FROM victories
+            WHERE pilotId=? AND COALESCE(missionId, '') = ''
+            """,
+            (pilot_id,),
+        ).fetchall():
+            if not _is_pilot_claims(source_file):
+                continue
+            started = _missions_started_with(cursor, pilot_id, date, time, aircraft)
+            if len(started) == 1:
+                cursor.execute(
+                    "UPDATE victories SET missionId=? WHERE id=?",
+                    (started[0], victory_id),
+                )
 
     @staticmethod
     def _log_claim_consistency(
@@ -1005,6 +1081,7 @@ class MissionRepository(BaseRepository):
     ) -> Tuple[MissionMergeCounts, RecordMergeCounts, RecordMergeCounts]:
         """Merge missions, victories, and decorations for one pilot."""
         cursor = self._conn.cursor()
+        previous_links = _victory_mission_links(cursor, pilot_id)
         identity_index: Optional[Dict[MissionIdentityKey, str]] = None
         mission_id_remap: Dict[str, str] = {}
         rejected_mission_ids: set[str] = set()
@@ -1097,6 +1174,8 @@ class MissionRepository(BaseRepository):
             identity_index[identity] = m.id
             changed_mission_ids.add(str(m.id))
 
+        if inserted_mission_ids:
+            self._link_stored_claims(cursor, pilot_id)
         victory_counts = self._merge_victory_records(
             cursor,
             pilot_id,
@@ -1116,6 +1195,10 @@ class MissionRepository(BaseRepository):
                 unchanged_m,
                 frozenset(updated_mission_ids),
                 frozenset(inserted_mission_ids),
+                frozenset(
+                    _victory_mission_links(cursor, pilot_id).keys()
+                    - previous_links.keys()
+                ),
             ),
             victory_counts,
             decoration_counts,
@@ -1141,7 +1224,7 @@ class MissionRepository(BaseRepository):
                 ordered.sort(key=lambda item: item[0], reverse=True)
                 return [mission for _, mission in ordered[:max(0, limit)]]
             except sqlite3.Error:
-                log.exception("Erro ao buscar missões")
+                log.exception("Could not load missions")
                 return []
             finally:
                 conn.row_factory = None
@@ -1173,6 +1256,32 @@ class MissionRepository(BaseRepository):
             ordered.sort(key=lambda item: item[0])
             return [mission for _, mission in ordered]
 
+    def get_mission_victories(
+        self, pilot_id: str, mission_id: str
+    ) -> List[Dict[str, Any]]:
+        """Return the victories linked to one mission in a stable order.
+
+        Database errors propagate so a caller's transaction can roll back.
+        """
+        with self._lock:
+            cursor = self._conn.cursor()
+            return [
+                dict(zip(_VICTORY_COLUMNS, row))
+                for row in cursor.execute(
+                    f"SELECT {', '.join(_VICTORY_COLUMNS)} FROM victories "
+                    "WHERE pilotId=? AND missionId=? ORDER BY rowid",
+                    (pilot_id, mission_id),
+                )
+            ]
+
+    def get_missions_of_victories(
+        self, pilot_id: str, victory_ids: Collection[str]
+    ) -> List[str]:
+        """Return the distinct missions linked to the selected victories."""
+        with self._lock:
+            links = _victory_mission_links(self._conn.cursor(), pilot_id)
+            return sorted({links[key] for key in victory_ids if key in links})
+
     def get_id_by_natural_key(
         self, pilot_id: str, mission: WoFFMission
     ) -> Optional[str]:
@@ -1197,5 +1306,5 @@ class MissionRepository(BaseRepository):
                 )
                 return row[0] if row else 0
             except sqlite3.Error:
-                log.exception("Erro ao contar missões")
+                log.exception("Could not count missions")
                 return 0

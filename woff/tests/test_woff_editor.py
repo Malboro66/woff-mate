@@ -37,11 +37,11 @@ def diary_db(tmp_path):
 
 def _write_diary(tmp_path, entries):
     path = tmp_path / "diary.txt"
-    blocks = ["DIÁRIO DE BORDO", "=" * 60]
+    blocks = ["DIARY", "=" * 60]
     for entry_id, entry_date, narrative in entries:
         blocks.extend(
             [
-                f"\n=== ID: {entry_id} ===\nDATA: {entry_date}\n{narrative}\n",
+                f"\n=== ID: {entry_id} ===\nDATE: {entry_date}\n{narrative}\n",
                 "=" * 60,
             ]
         )
@@ -69,7 +69,7 @@ def test_open_editor_rejects_missing_windows_startfile():
     with (
         patch.object(woff_editor.platform, "system", return_value="Windows"),
         patch.object(woff_editor.os, "startfile", None, create=True),
-        pytest.raises(RuntimeError, match="os.startfile não está disponível"),
+        pytest.raises(RuntimeError, match="os.startfile is not available"),
     ):
         woff_editor.open_editor("journal.txt")
 
@@ -82,8 +82,8 @@ def test_exported_instructions_define_blank_narratives_as_invalid(
     woff_editor.export_diary_to_file(diary_db, "bob", str(path))
 
     instructions = path.read_text(encoding="utf-8").lower()
-    assert "narrativa vazia" in instructions
-    assert "bloco inteiro" in instructions
+    assert "empty narrative" in instructions
+    assert "whole block" in instructions
 
 
 def test_import_changes_only_selected_pilots_diary(diary_db, tmp_path):
@@ -282,10 +282,10 @@ def test_active_caller_transaction_is_rejected_without_rollback(diary_db, tmp_pa
 @pytest.mark.parametrize(
     "block, error",
     [
-        ("=== ID: bob-1 ===\nNarrative", "DATA"),
-        ("=== ID: bob-1 ===\nDATA:   \nNarrative", "DATA"),
-        ("DATA: 1917-01-01\nNarrative", "ID"),
-        ("=== ID:   ===\nDATA: 1917-01-01\nNarrative", "ID"),
+        ("=== ID: bob-1 ===\nNarrative", "DATE"),
+        ("=== ID: bob-1 ===\nDATE:   \nNarrative", "DATE"),
+        ("DATE: 1917-01-01\nNarrative", "ID"),
+        ("=== ID:   ===\nDATE: 1917-01-01\nNarrative", "ID"),
     ],
 )
 def test_malformed_block_is_rejected_without_changes(diary_db, tmp_path, block, error):
@@ -305,11 +305,11 @@ def test_malformed_block_after_valid_block_rejects_before_writes(diary_db, tmp_p
     path = tmp_path / "partially-valid.txt"
     separator = "=" * 60
     path.write_text(
-        f"HEADER{separator}\n=== ID: bob-1 ===\nDATA: 1917-02-02\nEdited"
+        f"HEADER{separator}\n=== ID: bob-1 ===\nDATE: 1917-02-02\nEdited"
         f"\n{separator}\n=== ID: bob-new ===\nMissing date\n{separator}"
     )
 
-    with pytest.raises(ValueError, match="DATA"):
+    with pytest.raises(ValueError, match="DATE"):
         woff_editor.import_diary_from_file(diary_db, path, "bob")
 
     assert _entries(diary_db) == before
@@ -357,7 +357,7 @@ def test_empty_narrative_foreign_id_is_rejected(diary_db, tmp_path):
 
 
 def test_structural_markers_in_multiline_narrative_remain_text(diary_db, tmp_path):
-    narrative = "First line\nDATA: narrative marker\n=== ID: narrative marker ==="
+    narrative = "First line\nDATE: narrative marker\n=== ID: narrative marker ==="
     path = _write_diary(tmp_path, [("bob-1", "1917-02-02", narrative)])
 
     woff_editor.import_diary_from_file(diary_db, path, "bob")
@@ -412,11 +412,11 @@ def test_main_reports_blank_narrative_as_invalid_without_success(
 
     def clear_narrative(filepath):
         Path(filepath).write_text(
-            "DIÁRIO DE BORDO DE BOB\n"
+            "DIARY OF BOB\n"
             "CARREIRA ID: bob\n"
             f"{separator}\n"
             "=== ID: bob-1 ===\n"
-            "DATA: 1917-01-02\n"
+            "DATE: 1917-01-02\n"
             "   \n"
             f"{separator}\n",
             encoding="utf-8",
@@ -533,3 +533,17 @@ def test_successful_import_removes_edited_file(
     assert editor_files() == []
     assert "AVISO" not in capsys.readouterr().err
     assert "Edited" in [row[4] for row in _entries(diary_db)]
+
+
+def test_file_exported_before_the_english_labels_still_imports(diary_db, tmp_path):
+    path = tmp_path / "diary.txt"
+    separator = "=" * 60
+    path.write_text(
+        f"DIÁRIO DE BORDO DE BOB\n{separator}\n"
+        f"=== ID: bob-1 ===\nDATA: 1917-01-03\nEdited earlier\n{separator}\n",
+        encoding="utf-8",
+    )
+
+    woff_editor.import_diary_from_file(diary_db, str(path), "bob")
+
+    assert ("bob-1", "bob", "bob-mission", "1917-01-03", "Edited earlier") in _entries(diary_db)

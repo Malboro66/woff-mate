@@ -287,8 +287,8 @@ def test_migration_logs_created_backup_and_successful_restore(tmp_path, monkeypa
             DatabaseManager(str(db_path))
 
     backup = next((tmp_path / ".woff-migration-backups").glob("*.backup.sqlite"))
-    assert f"Backup de migração criado: {backup}" in caplog.text
-    assert f"Migração falhou. Restauração automática concluída a partir de: {backup}" in caplog.text
+    assert f"Migration backup created: {backup}" in caplog.text
+    assert f"Migration failed. Automatic restore completed from: {backup}" in caplog.text
     assert backup.exists()
 
 
@@ -313,8 +313,8 @@ def test_failed_restore_logs_preserved_backup_and_keeps_restore_exception(tmp_pa
 
     backup = next((tmp_path / ".woff-migration-backups").glob("*.backup.sqlite"))
     assert backup.exists()
-    assert ("Migração falhou e a restauração automática também falhou. "
-            f"Backup preservado em: {backup}") in caplog.text
+    assert ("Migration failed and the automatic restore failed too. "
+            f"Backup kept at: {backup}") in caplog.text
 
 
 def test_backup_message_waits_for_directory_sync(tmp_path, monkeypatch, caplog):
@@ -330,7 +330,7 @@ def test_backup_message_waits_for_directory_sync(tmp_path, monkeypatch, caplog):
     with caplog.at_level(logging.INFO, logger="WoFFWatch"):
         with pytest.raises(RuntimeError, match="sync failed"):
             DatabaseManager(str(db_path))
-    assert "Backup de migração criado:" not in caplog.text
+    assert "Migration backup created:" not in caplog.text
 
 
 def test_missing_backup_does_not_report_successful_restore(tmp_path, monkeypatch, caplog):
@@ -347,12 +347,12 @@ def test_missing_backup_does_not_report_successful_restore(tmp_path, monkeypatch
     with caplog.at_level(logging.INFO, logger="WoFFWatch"):
         with pytest.raises(
             MigrationBackupUnavailableError,
-            match="backup de migração registrado está indisponível",
+            match="recorded migration backup is unavailable",
         ):
             DatabaseManager(str(db_path))
-    assert "Migração falhou e o backup de migração registrado está indisponível em:" in caplog.text
-    assert "Restauração automática concluída" not in caplog.text
-    assert "Backup preservado em:" not in caplog.text
+    assert "Migration failed and the recorded migration backup is unavailable at:" in caplog.text
+    assert "Automatic restore completed" not in caplog.text
+    assert "Backup kept at:" not in caplog.text
 
 
 def test_backup_removed_between_exists_check_and_read_only_open_fails_safely(
@@ -384,7 +384,7 @@ def test_backup_removed_between_exists_check_and_read_only_open_fails_safely(
     with caplog.at_level(logging.INFO, logger="WoFFWatch"):
         with pytest.raises(
             MigrationBackupUnavailableError,
-            match="backup de migração registrado está indisponível",
+            match="recorded migration backup is unavailable",
         ):
             DatabaseManager(str(db_path))
 
@@ -399,9 +399,9 @@ def test_backup_removed_between_exists_check_and_read_only_open_fails_safely(
         )
     finally:
         conn.close()
-    assert "Migração falhou e o backup de migração registrado está indisponível em:" in caplog.text
-    assert "Restauração automática concluída" not in caplog.text
-    assert "Backup preservado em:" not in caplog.text
+    assert "Migration failed and the recorded migration backup is unavailable at:" in caplog.text
+    assert "Automatic restore completed" not in caplog.text
+    assert "Backup kept at:" not in caplog.text
 
 
 @pytest.mark.parametrize(

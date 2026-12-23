@@ -39,7 +39,8 @@ def _historical_p0_input_bytes(name: str) -> bytes:
     raw = (ROOT / name).read_bytes()
     if name != 'pyproject.toml':
         return raw
-    # #187 adds only two source-preview package exclusions. Authenticate the
+    # #187 adds only two source-preview package exclusions, and #153 removes only
+    # the `windows` extra, whose pywin32 was never imported. Authenticate the
     # historical metadata from the exact integrated base, and require EVERY
     # current metadata byte to equal that base plus the explicit bounded delta.
     # This does not relabel the old package evidence as a new preview execution.
@@ -48,8 +49,10 @@ def _historical_p0_input_bytes(name: str) -> bytes:
     ).replace(b'\r\n', b'\n')
     before = b'"woff.p0_desktop.*"]'
     after = b'"woff.p0_desktop.*", "woff.source_preview_desktop", "woff.source_preview_desktop.*"]'
-    assert base.count(before) == 1
-    assert raw.replace(b'\r\n', b'\n') == base.replace(before, after), 'Unapproved package metadata drift'
+    unused_extra = b'windows = ["pywin32>=306; platform_system == \'Windows\'"]\n'
+    assert base.count(before) == base.count(unused_extra) == 1
+    current = base.replace(before, after).replace(unused_extra, b'')
+    assert raw.replace(b'\r\n', b'\n') == current, 'Unapproved package metadata drift'
     return base
 
 

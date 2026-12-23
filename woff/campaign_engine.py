@@ -40,14 +40,14 @@ class CampaignEngine:
         *,
         replace_existing_diary: bool = False,
     ):
-        log.info(f"[RPG] A processar fim de missão para o piloto {pilot_id}...")
+        log.info(f"[RPG] Processing the end of a mission for pilot {pilot_id}...")
 
         db_result = self.db_manager.get_mission_and_history(pilot_id, mission_id)
 
         if not db_result or not isinstance(db_result, tuple) or len(db_result) != 3:
             log.error(
-                "DatabaseManager.get_mission_and_history retornou um formato inesperado. "
-                "Abortando RPG."
+                "DatabaseManager.get_mission_and_history returned an unexpected format. "
+                "RPG processing stopped."
             )
             return
 
@@ -55,8 +55,8 @@ class CampaignEngine:
 
         if not pilot_dict or not current_mission:
             log.warning(
-                f"Missão {mission_id} não encontrada na DB para o piloto {pilot_id}. "
-                "A abortar processamento RPG."
+                f"Mission {mission_id} not found in the database for pilot {pilot_id}. "
+                "RPG processing stopped."
             )
             return
 
@@ -70,6 +70,9 @@ class CampaignEngine:
         current_mission["date"] = mission_date
 
         real_pilot_id = pilot_dict["id"]
+        current_mission["victories"] = self.db_manager.get_mission_victories(
+            real_pilot_id, mission_id
+        )
 
         fatigue = rpg_system.calculate_fatigue(m_list)
         morale = rpg_system.calculate_morale(
@@ -102,7 +105,7 @@ class CampaignEngine:
             return False
 
         log.info(
-            f"  ✓ RPG Atualizado: Fadiga={fatigue} | Moral={morale} | Stress={stress}"
+            f"  ✓ RPG updated: Fatigue={fatigue} | Morale={morale} | Stress={stress}"
         )
         return True
 
@@ -120,6 +123,9 @@ class CampaignEngine:
         try:
             with self.db_manager.transaction():
                 for mission in missions:
+                    mission["victories"] = self.db_manager.get_mission_victories(
+                        pilot_id, mission["id"]
+                    )
                     narrative = narrative_generator.generate(
                         mission["pilotName"], mission
                     )
@@ -133,6 +139,32 @@ class CampaignEngine:
         except _DiaryWriteRejected:
             return False
         return True
+
+    def refresh_claim_diaries(
+        self, pilot_id: str, linked_victory_ids: Collection[str]
+    ) -> None:
+        """Add newly linked claims to the diary entries of their missions.
+
+        WoFF writes the claims in their own file, often after the mission entry
+        exists. Only an entry that still holds the generated text is replaced,
+        so text edited by the user is never lost.
+        """
+        mission_ids = self.db_manager.get_missions_of_victories(
+            pilot_id, linked_victory_ids
+        )
+        for mission in self.db_manager.get_missions_by_ids(pilot_id, mission_ids):
+            victories = self.db_manager.get_mission_victories(pilot_id, mission["id"])
+            earlier = [v for v in victories if v["id"] not in linked_victory_ids]
+            previous, current = (
+                narrative_generator.generate(
+                    mission["pilotName"], {**mission, "victories": known}
+                )
+                for known in (earlier, victories)
+            )
+            if current and current != previous:
+                self.db_manager.replace_mission_diary_text(
+                    pilot_id, mission["id"], previous, current
+                )
 
     @staticmethod
     def _roster_map(
@@ -473,7 +505,7 @@ class CampaignEngine:
         if not narrative:
             return
 
-        log.info("[RPG] Evento de vida detetado para carreira verificada.")
+        log.info("[RPG] Life event detected for the verified career.")
 
         today = (
             normalize_date(event_date)
@@ -492,7 +524,7 @@ class CampaignEngine:
         )
         if not saved:
             return False
-        log.info("  📝 Diário de Bordo atualizado com Evento de Vida.")
+        log.info("  📝 Diary updated with a life event.")
         return True
 
     def process_wingmen_changes(
@@ -505,12 +537,12 @@ class CampaignEngine:
         Compara os wingmen recém-extraídos com os guardados na DB.
         Gera entradas de diário para mortes, ferimentos e chegadas.
         """
-        log.info("[RPG] A verificar mudanças nos wingmen da carreira verificada...")
+        log.info("[RPG] Checking wingman changes for the verified career...")
 
         if not new_wingmen:
             log.warning(
-                "  Lista de wingmen vazia. Abortando comparação para evitar "
-                "falsos positivos."
+                "  Empty wingman list. Comparison skipped to avoid "
+                "false positives."
             )
             return
 
@@ -566,5 +598,5 @@ class CampaignEngine:
             narrative = narrative_generator.generate_wingman_event(name, event_type)
             if narrative:
                 self.db_manager.save_diary_entry(pilot_id, None, today, narrative)
-                log.info(f"  📝 Evento de Wingman registado: {name} ({event_type})")
+                log.info(f"  📝 Wingman event recorded: {name} ({event_type})")
         return True

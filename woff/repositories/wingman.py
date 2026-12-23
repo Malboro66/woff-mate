@@ -326,7 +326,7 @@ class WingmanRepository(BaseRepository):
                 ).fetchall()
                 members = [dict(r) for r in rows]
             except sqlite3.Error:
-                log.exception("Erro ao buscar wingmen")
+                log.exception("Could not load wingmen")
                 return []
             finally:
                 conn.row_factory = None
@@ -349,7 +349,7 @@ class WingmanRepository(BaseRepository):
                 ).fetchone()
                 return dict(row) if row else None
             except sqlite3.Error:
-                log.exception("Erro ao buscar personalidade")
+                log.exception("Could not load personality")
                 return None
             finally:
                 conn.row_factory = None
@@ -389,7 +389,7 @@ class WingmanRepository(BaseRepository):
                 )
                 return True
         except sqlite3.Error:
-            log.exception("Erro ao salvar personalidade")
+            log.exception("Could not save personality")
             return False
 
     def save_wingman_memory(
@@ -423,5 +423,5 @@ class WingmanRepository(BaseRepository):
                 )
                 return True
         except sqlite3.Error:
-            log.exception("Erro ao salvar memória")
+            log.exception("Could not save memory")
             return False
