@@ -488,14 +488,23 @@ class WoFFWatchdog:
             return False
         if not handler.begin_inventory_recovery(epoch, sources):
             return False
+        paths = [
+            path for inventory in sources
+            for family_paths in inventory.values() for path in family_paths
+        ]
         try:
+            handler.scheduler.forget_exhausted_paths(paths)
             self._reconcile_vacant_slots(self._watched_roots)
             self._submit_source_phases(sources)
+            if handler.scheduler.has_unpersisted_work(paths):
+                # A settled import is not necessarily a stored one.
+                handler._invalidate_live_inventory("recovery-not-persisted")
         except RuntimeError:
             handler._invalidate_live_inventory("recovery-incomplete")
-        except sqlite3.Error:
+        except sqlite3.Error as error:
             # The run loop calls this directly, so an error raised here would
             # stop the monitoring. Stay incomplete and retry on the next tick.
+            log.warning("Pilot recovery failed: %s", type(error).__name__)
             handler._invalidate_live_inventory("recovery-database-error")
         recovered = handler.finish_inventory_recovery()
         if recovered:

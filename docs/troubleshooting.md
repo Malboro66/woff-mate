@@ -306,7 +306,8 @@ category, and attempt count. The active path is released, while its terminal
 generation remains in a cache bounded by scheduler capacity. A late unchanged
 notification is rejected without new persistence attempts. Changed bytes
 receive their own bounded processing budget and replace the terminal marker if
-they also exhaust retries.
+they also exhaust retries. Only the recovery of an incomplete pilot
+inventory reconsiders an unchanged generation.
 
 During orderly shutdown, an active attempt finishes, each retained retry is
 cancelled with a diagnostic, and an already accepted latest event receives one
@@ -393,9 +394,9 @@ watched path.
 While running, WoFF Mate rechecks the watched roots about once per second. When
 the inventory is unambiguous again it replays the current sources and vacancies,
 then logs `Pilot reconciliation recovered from a verified inventory`. No restart
-is needed. `category=recovery-database-error` means that the database could not be
-read during that recheck, for example because another program had locked it; the
-recheck is repeated until it succeeds. An ambiguity that already exists at launch still makes startup fail.
+is needed. `recovery-database-error` and `recovery-not-persisted` mean that the
+database could not be read or written during that recheck, for example because
+another program had locked it; the recheck is repeated until it succeeds. An ambiguity that already exists at launch still makes startup fail.
 
 A file that is merely rewritten during an import is not an ambiguity. That
 attempt is rolled back and the file is read again, at most three times.

@@ -1002,6 +1002,35 @@ class EventScheduler:
                 self._changed.wait(remaining)
             return True
 
+    def forget_exhausted_paths(self, paths: list[str]) -> None:
+        """Let a deliberate replay reconsider generations whose retries ran out.
+
+        Duplicate events must not reopen them, so only recovery calls this.
+        Retained vacancy proofs are kept.
+        """
+        with self._lock:
+            for key in {canonical_windows_path(path) for path in paths}:
+                outcome = self._terminal_outcomes.get(key)
+                if (
+                    outcome is not None
+                    and outcome.reason is ProcessingReason.RETRY_TERMINATED
+                ):
+                    del self._terminal_outcomes[key]
+
+    def has_unpersisted_work(self, paths: list[str]) -> bool:
+        """Report exhausted retries for ``paths`` or any vacancy still unsaved."""
+        keys = {canonical_windows_path(path) for path in paths}
+        with self._lock:
+            self._prune_resolved_vacancies_locked()
+            return any(
+                outcome.confirmed_vacancy is not None
+                or (
+                    key in keys
+                    and outcome.reason is ProcessingReason.RETRY_TERMINATED
+                )
+                for key, outcome in self._terminal_outcomes.items()
+            )
+
     def wait_for_settled_paths(
         self, paths: list[str], timeout: float
     ) -> bool:

@@ -257,6 +257,70 @@ def test_database_error_during_recovery_is_retried_by_the_run_loop(running, capl
     assert "category=recovery-database-error" in caplog.text
 
 
+def _busy(times: int):
+    """Raise a transient SQLite error on the first ``times`` calls."""
+    calls: list[None] = []
+
+    def check(*_args):
+        calls.append(None)
+        if len(calls) <= times:
+            raise sqlite3.OperationalError("database is locked")
+
+    return check
+
+
+def test_import_that_cannot_be_stored_keeps_recovery_open(running, caplog):
+    """The bounded retries can all fail; that must not look like a recovery."""
+    root, source, watchdog = running
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    source.write_bytes(_dossier("Alpha", 21))
+    attempts = watchdog._handler.scheduler.persistence_retry_policy.max_attempts
+    with _during_import(watchdog, _busy(attempts), times=attempts):
+        assert watchdog.recover_reconciliation() is False
+        assert not watchdog.reconciliation_complete
+        assert _published(watchdog) == ("Alpha", 1)
+        assert "category=recovery-not-persisted" in caplog.text
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 21)
+
+
+def test_vacancy_that_cannot_be_stored_keeps_recovery_open(running):
+    root, source, watchdog = running
+    second = root / "Pilot2Dossier.txt"
+    second.write_bytes(_dossier("Bravo", 3, slot=2))
+    assert _deliver(watchdog, second, "created")
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    second.unlink()
+    processor = watchdog._handler.processor
+    busy = _busy(processor.vacancy_retry_policy.max_attempts)
+    real_release = watchdog.db_manager.release_slot_binding
+
+    def release(binding):
+        busy()
+        return real_release(binding)
+
+    with patch.object(watchdog.db_manager, "release_slot_binding", release):
+        assert watchdog.recover_reconciliation() is False
+        assert _published(watchdog, 2) == ("Bravo", 3)
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog, 2) is None
+
+
+def test_database_error_in_directory_callback_does_not_escape(running):
+    """The Observer thread must survive and later converge."""
+    root, source, watchdog = running
+    source.write_bytes(_dossier("Alpha", 30))
+    with patch.object(
+        watchdog.db_manager,
+        "list_slot_bindings",
+        side_effect=sqlite3.OperationalError("database is locked"),
+    ):
+        watchdog._handler._reconcile_directory(str(root / "backup"), "deleted")
+    assert not watchdog.reconciliation_complete
+    assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 30)
+
+
 def test_duplicate_found_while_replaying_startup_notifications_recovers(running):
     """Startup may finish incomplete, but the run loop must then converge."""
     root, source, watchdog = running

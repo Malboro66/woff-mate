@@ -1367,7 +1367,18 @@ class WoFFEventHandler(FileSystemEventHandler):
                 self._startup_inventory_epoch += 1
                 self._startup_inventory_rejected = True
                 return
-        dossier_paths = self.processor.vacancy_paths_for_directory(path)
+        try:
+            dossier_paths = self.processor.vacancy_paths_for_directory(path)
+        except sqlite3.Error as error:
+            # An exception here would end the Observer thread, and later file
+            # changes would be missed while the inventory still looked complete.
+            log.error(
+                "Directory vacancy reconciliation incomplete: category=%s",
+                type(error).__name__,
+            )
+            if ".txt" in self.watched_extensions:
+                self._invalidate_live_inventory("directory-vacancy-database-error")
+            return
         for dossier_path in dossier_paths:
             if not self.scheduler.submit(
                 dossier_path,
