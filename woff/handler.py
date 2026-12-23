@@ -1002,6 +1002,16 @@ class WoFFEventHandler(FileSystemEventHandler):
             epoch = self._startup_inventory_epoch
             if self._startup_inventory_rejected:
                 raise PilotIdentityRejected("startup-inventory-rejected", slot)
+            if (
+                verify_generation
+                and self._startup_inventory_active
+                and not self._matches_startup_evidence(path, snapshot.generation)
+            ):
+                # Ignoring access-only events is safe only while startup cannot
+                # publish anything except the generation it recorded.
+                self._startup_inventory_epoch += 1
+                self._startup_inventory_rejected = True
+                raise PilotIdentityRejected("startup-generation-changed", slot)
         try:
             # Delayed callbacks can reach this worker after initial scanning.
             # Do not trust a previously cached successful source path.
@@ -1085,6 +1095,16 @@ class WoFFEventHandler(FileSystemEventHandler):
 
         with self._startup_inventory_lock:
             yield record
+
+    def _matches_startup_evidence(self, path: str, generation: FileGeneration) -> bool:
+        """Compare a snapshot with the source recorded for this startup, if any."""
+        recorded = self._startup_generations.get(
+            os.path.normcase(os.path.abspath(path))
+        )
+        return recorded is None or recorded[1:] == (
+            generation.device, generation.inode, generation.size,
+            generation.modified_ns, generation.changed_ns, generation.digest,
+        )
 
     def _is_startup_access_echo(self, path: str, event_type: str) -> bool:
         """Recognize a callback for a source that is still exactly as recorded.

@@ -7,6 +7,7 @@ callback is an echo of its own work. All campaign data here is synthetic.
 from __future__ import annotations
 
 import os
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -120,3 +121,30 @@ def test_real_observer_starts_with_stale_access_times(campaign):
         assert _published(watchdog) == ("Alpha", 1)
     finally:
         watchdog.stop()
+
+
+def test_intermediate_generation_cannot_be_published_by_startup(campaign):
+    """A -> B -> A with a late callback: B must not be committed as verified."""
+    source, config = campaign
+    original, times = source.read_bytes(), source.stat()
+    real_wait = woff_watchdog.WoFFWatchdog._wait_startup_observer_idle
+    restored = []
+
+    def restore_then_notify(watchdog):
+        if not restored:
+            restored.append(None)
+            source.write_bytes(original)
+            os.utime(source, ns=(times.st_atime_ns, times.st_mtime_ns))
+            watchdog._handler._handle(str(source), "modified")
+        return real_wait(watchdog)
+
+    with patch.object(
+        woff_watchdog.WoFFWatchdog, "_wait_startup_observer_idle", restore_then_notify
+    ), pytest.raises(RuntimeError, match="startup recursive inventory changed"):
+        _start_with(config, lambda _handler: _rewrite(source))
+    assert restored
+    connection = sqlite3.connect(config.export_path)
+    try:
+        assert connection.execute("SELECT COUNT(*) FROM pilots").fetchone() == (0,)
+    finally:
+        connection.close()
