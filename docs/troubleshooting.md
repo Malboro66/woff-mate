@@ -93,10 +93,11 @@ verifies its size, identity, timestamps, and complete bytes. A final
 | Snapshots that wait for a Dossier, all together | 64 MiB |
 
 The largest real source measured so far is a 62 KB squadron file, so a normal
-WoFF file does not reach these limits. A worker holds at most three sources at
-a time: the file being imported, the Dossier that identifies its pilot, and an
-older version of the file whose retries just ended. With the default four
-workers, that is at most 4 × 3 × 32 + 64 = 448 MiB of source bytes. Outside the
+WoFF file does not reach these limits. A worker holds at most four sources at
+a time: the file being imported, the Dossier that identifies its pilot, an older
+version of the file that waited for that Dossier, and another whose retries just
+ended. With the default four workers, that is at most 4 × 4 × 32 + 64 = 576 MiB
+of source bytes. Outside the
 workers, startup and the folder observer can each read one more source to
 compare it, and startup also reads the squadron batch. The limits cover source
 bytes, not the text and records that a parser builds from them.
