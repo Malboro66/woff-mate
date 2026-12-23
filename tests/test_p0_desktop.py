@@ -1538,3 +1538,23 @@ assert model.index(0, 2).data(Qt.ItemDataRole.ToolTipRole) == title
 view.selectRow(0); assert full in panel(w) and title in panel(w)
 w.close()
 ''')
+
+
+@needs_qt
+def test_offscreen_idle_window_does_not_keep_repainting() -> None:
+    _run_offscreen('''
+from PySide6.QtCore import QObject
+class Paints(QObject):
+    count = 0
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.Paint and isinstance(obj, QLabel): Paints.count += 1
+        return False
+paints = Paints(); app.installEventFilter(paints)
+w = P0Window(); w.show()
+for size in ((1440, 900), (680, 520)):
+    w.resize(*size)
+    for screen in w.nav_buttons:
+        w.navigate(screen); QTest.qWait(120)
+        Paints.count = 0; QTest.qWait(150)
+        assert Paints.count <= len(w.findChildren(QLabel)), (size, screen, Paints.count)
+''')

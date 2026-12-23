@@ -45,6 +45,8 @@ class Prose(QLabel):
     never changes, so reading, selecting and copying stay exact.
     """
 
+    _laid_out: Optional[tuple[str, int, str, float]] = None
+
     def _break_words(self) -> bool:
         """Set the break rule on the label's own document; True when it was not yet set.
 
@@ -75,7 +77,12 @@ class Prose(QLabel):
         return hint
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        super().heightForWidth(self.width())  # Lays the text out, if that is still due.
+        # Measuring lays the text out, if that is still due, but it also asks for
+        # another paint. Doing it every time would repaint an idle window forever.
+        due = (self.text(), self.width(), self.font().key(), self.devicePixelRatioF())
+        if due != self._laid_out:
+            self._laid_out = due
+            super().heightForWidth(self.width())
         self._break_words()
         super().paintEvent(event)
 

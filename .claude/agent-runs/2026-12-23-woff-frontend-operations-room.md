@@ -17,3 +17,4 @@
 - Evidência da correção, Linux, Python 3.10: focados 79 aprovados; suíte completa 3177 aprovados, 7 ignorados e as mesmas 3 falhas de `tests/test_ui_adoption.py`. Pyright, grafo, `--smoke` e `git diff --check` sem erro. Capturas com nomes longos em `/tmp/wt-visual-cap-long-kgigszii`
 - Fora do escopo, não corrigido: `woff/source_preview_desktop/window.py` usa rótulos comuns sem rolagem horizontal e pode cortar palavras longas do mesmo modo
 - Aguardando: Sebastian, sobre a evidência da #177 e sobre a fonte Source Serif 4; revisão do woff-reviewer; conferência no Windows de fontes, contraste alto, escala e leitor de tela
+- Segunda revisão: um P2, a quebra de palavras fazia a janela parada se repintar sem fim. Em repouso: de 95 a 107% de CPU antes, 0 a 1% depois, nas sete telas (Linux offscreen). Corrigido pela sessão principal com teste de repouso que falhava antes; sem nova revisão, pelo limite de duas rodadas.
