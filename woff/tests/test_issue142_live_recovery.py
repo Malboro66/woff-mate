@@ -306,6 +306,94 @@ def test_vacancy_that_cannot_be_stored_keeps_recovery_open(running):
     assert _published(watchdog, 2) is None
 
 
+def test_unsaved_vacancy_is_not_hidden_by_an_orphan_dependent(running):
+    """A remaining Log takes over the retained proof inside the scheduler."""
+    root, source, watchdog = running
+    second = root / "Pilot2Dossier.txt"
+    second.write_bytes(_dossier("Bravo", 3, slot=2))
+    assert _deliver(watchdog, second, "created")
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    second.unlink()
+    (root / "Pilot2Log.txt").write_bytes(b"0\n")
+    processor = watchdog._handler.processor
+    real_release = watchdog.db_manager.release_slot_binding
+    locked = [True]
+
+    def release(binding):
+        if locked:
+            raise sqlite3.OperationalError("database is locked")
+        return real_release(binding)
+
+    with patch.object(processor, "_retry_sleep"), patch.object(
+        watchdog.db_manager, "release_slot_binding", release
+    ):
+        assert watchdog.recover_reconciliation() is False
+        assert watchdog.recover_reconciliation() is False
+        assert _published(watchdog, 2) == ("Bravo", 3)
+        locked.clear()
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog, 2) is None
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        sqlite3.OperationalError("database or disk is full"),
+        sqlite3.OperationalError("attempt to write a readonly database"),
+        sqlite3.DatabaseError("database disk image is malformed"),
+    ],
+)
+def test_unavailable_database_keeps_recovery_open(running, error):
+    root, source, watchdog = running
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    source.write_bytes(_dossier("Alpha", 21))
+
+    def fail(_call):
+        raise error
+
+    with _during_import(watchdog, fail):
+        assert watchdog.recover_reconciliation() is False
+        assert _published(watchdog) == ("Alpha", 1)
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 21)
+
+
+def test_read_error_inside_the_worker_keeps_recovery_open(running):
+    root, source, watchdog = running
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    source.write_bytes(_dossier("Alpha", 21))
+    busy = _busy(1)
+    real_epoch = watchdog.db_manager.get_slot_epoch
+
+    def epoch(*key):
+        busy()
+        return real_epoch(*key)
+
+    with patch.object(watchdog.db_manager, "get_slot_epoch", epoch):
+        assert watchdog.recover_reconciliation() is False
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 21)
+
+
+def test_rejected_content_does_not_keep_recovery_open(running):
+    """Repeating it could never succeed, and other pilots must resume."""
+    root, source, watchdog = running
+    second = root / "Pilot2Dossier.txt"
+    second.write_bytes(b"synthetic invalid content")
+    source.write_bytes(_dossier("Alpha", 21))
+    watchdog._handler._invalidate_live_inventory("synthetic")
+
+    def constraint(_call):
+        raise sqlite3.IntegrityError("CHECK constraint failed: synthetic")
+
+    with _during_import(watchdog, constraint):
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 1)
+    source.write_bytes(_dossier("Alpha", 22))
+    assert _deliver(watchdog, source)
+    assert _published(watchdog) == ("Alpha", 22)
+
+
 def test_database_error_in_directory_callback_does_not_escape(running):
     """The Observer thread must survive and later converge."""
     root, source, watchdog = running
