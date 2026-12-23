@@ -593,7 +593,7 @@ class WoFFDossierParser:
                 
                 if self.pilot.status is None and s_clean in (
                     "Active", "In Service", "Wounded", "KIA", "Leave",
-                    "Prisoner", "Dead", "Retired",
+                    "Prisoner", "Dead", "Deceased", "Retired",
                 ):
                     self.pilot.status = s_clean
                     continue

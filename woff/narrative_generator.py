@@ -30,6 +30,21 @@ class NarrativeGenerator:
         wounds = int(mission_data.get("woundsReceived", 0))
         damage = int(mission_data.get("damageReceived", 0))
 
+        shot_down = "shot down" in result
+
+        # Um piloto morto não escreve o próprio diário: nota da esquadrilha.
+        # "Shot Down — KIA" abrange qualquer morte e não prova que foi abatido.
+        if "died in line of duty" in result or "kia" in result:
+            fate = (
+                "Foi abatido pelo inimigo e morreu"
+                if shot_down and "kia" not in result else "Morreu"
+            )
+            return (
+                f"{date}\n{pilot_name} partiu hoje numa {mission_type} no seu "
+                f"{aircraft}. {fate} em serviço.\n\n"
+                "A esquadrilha despede-se de um camarada. Este diário termina aqui."
+            )
+
         # 1. Introdução (Data e Clima)
         weather_text = "O tempo estava instável, com nuvens pesadas." if "cloud" in weather or "overcast" in weather else \
                        "O céu estava limpo, uma raridade nestes dias de outono." if "clear" in weather else \
@@ -50,12 +65,14 @@ class NarrativeGenerator:
                     narrative += f"Hoje tive um dia de sorte, abati {claims} aeronaves inimigas. O céu pertenceu-nos hoje.\n"
             else:
                 narrative += "Apesar dos combates aéreos, não consegui confirmar nenhum abate. Eles são escorregadios como enguias.\n"
-        else:
+        elif not shot_down:
             narrative += "A patrulha decorreu sem incidentes. O espaço aéreo estava pacífico, embora a artilharia terrestre nunca pare de trovejar lá em baixo.\n"
 
         # 3. Conclusão (Danos e Resultado)
         if wounds > 0:
             narrative += "\nO meu avião foi atingido e eu fui ferido. Sinto uma dor lancinante, mas os médicos dizem que vou sobreviver. Preciso de descanso."
+        elif shot_down:
+            narrative += "\nFui abatido pelo inimigo. O meu avião não regressou à base."
         elif "force" in result:
             narrative += "\nO motor começou a falhar e tive de fazer uma aterragem forçada. Foi um milagre ter saído ileso da máquina destroçada."
         elif damage > 0:
