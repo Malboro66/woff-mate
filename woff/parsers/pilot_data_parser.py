@@ -70,22 +70,26 @@ class WoFFPilotDataParser:
     def _mission_result(marker: str, notes: str) -> str:
         """Classify one mission, preferring the simulator's own fixed wording.
 
-        The death marker and the opening of the report were observed in a real
-        fatal mission. They are matched exactly, because the rest of the report
-        may describe other airmen or be written by the player.
+        The death marker and report openings were observed in a real career.
+        They state the player's own fate and are matched exactly; the rest of
+        the report may describe other airmen, so it cannot contradict them.
         """
         died = marker.casefold() == "died in line of duty"
-        shot_down = notes.casefold().startswith("final status: you were shot down")
+        opening = notes.casefold()
+        shot_down = opening.startswith("final status: you were shot down")
+        forced = opening.startswith("final status: you were forced to land")
         if died:
             return (
                 "Shot Down — Died in Line of Duty" if shot_down
                 else "Died in Line of Duty"
             )
-        notes_lower = notes.lower()
-        if "killed" in notes_lower:
-            return "Shot Down — KIA"
         if shot_down:
             return "Shot Down"
+        if opening.startswith("final status: you landed at your home field"):
+            return "Completed"
+        notes_lower = notes.lower()
+        if "killed" in notes_lower and not forced:
+            return "Shot Down — KIA"
         if "crash" in notes_lower:
             return "Crash Landing — Survived"
         return "Completed"

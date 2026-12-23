@@ -33,11 +33,15 @@ class NarrativeGenerator:
         shot_down = "shot down" in result
 
         # Um piloto morto não escreve o próprio diário: nota da esquadrilha.
-        if "died in line of duty" in result:
-            fate = "Foi abatido pelo inimigo e morreu" if shot_down else "Morreu"
+        # "Shot Down — KIA" abrange qualquer morte e não prova que foi abatido.
+        if "died in line of duty" in result or "kia" in result:
+            fate = (
+                "Foi abatido pelo inimigo e morreu"
+                if shot_down and "kia" not in result else "Morreu"
+            )
             return (
                 f"{date}\n{pilot_name} partiu hoje numa {mission_type} no seu "
-                f"{aircraft} e não regressou. {fate} em serviço.\n\n"
+                f"{aircraft}. {fate} em serviço.\n\n"
                 "A esquadrilha despede-se de um camarada. Este diário termina aqui."
             )
 

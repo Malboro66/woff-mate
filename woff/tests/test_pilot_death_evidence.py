@@ -6,17 +6,24 @@ the PilotLog ``Died in line of duty`` (index 9) with a report that starts with
 """
 from __future__ import annotations
 
+import random
+
 import pytest
 
 from ..narrative_generator import NarrativeGenerator
 from ..parsers.dossier_parser import WoFFDossierParser
 from ..parsers.pilot_data_parser import WoFFPilotDataParser
+from ..rpg_system import RPGSystem
 from .test_dossier_parser import _encode_dossier
 from .test_dossier_transactions import dossier_runtime  # noqa: F401
 from .test_issue96_observed_partial_roster import _member, _physical_lines
 
 LANDED = "Final Status: You landed at your home field."
 SHOT = "Final Status: You were shot down by direct enemy action.  Aircraft Destroyed"
+FORCED = (
+    "Final Status: You were forced to land your machine , fortunately within "
+    "friendly lines."
+)
 DIED = "Died in line of duty"
 
 
@@ -81,6 +88,13 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:  # n
         ("My report says you were shot down.", "", "Completed"),
         (LANDED + " He Died in line of duty.", "", "Completed"),
         (LANDED, "Nearly died in line of duty", "Completed"),
+        (LANDED + " Kommandant Report: Leutnant Example was killed.", "", "Completed"),
+        (LANDED + " Kommandant Report: One machine crashed.", "", "Completed"),
+        (FORCED + " Kommandant Report: Leutnant Example was killed.", "", "Completed"),
+        (FORCED + " Your machine crashed.", "", "Crash Landing — Survived"),
+        # The simulator marks the player's own death at index 9, not here.
+        (SHOT + " Kommandant Report: Leutnant Example was killed.", "", "Shot Down"),
+        (SHOT + " The aircraft crashed.", "", "Shot Down"),
         # Existing documented classification is unchanged.
         ("The pilot was killed.", "", "Shot Down — KIA"),
         ("A crash occurred.", "", "Crash Landing — Survived"),
@@ -101,23 +115,41 @@ def _narrate(result: str, **changes) -> str:
 
 
 @pytest.mark.parametrize(
-    "result", ["Shot Down — Died in Line of Duty", "Died in Line of Duty"]
+    "result",
+    ["Shot Down — Died in Line of Duty", "Died in Line of Duty", "Shot Down — KIA"],
 )
 def test_fatal_mission_is_not_told_by_the_dead_pilot(result: str) -> None:
     text = _narrate(result, woundsReceived=1, damageReceived=1)
     assert text.startswith("1916-09-21\n")
     assert "Fictional Aviator" in text and "morreu em serviço" in text.lower()
-    assert ("abatido" in text.lower()) is ("Shot Down" in result)
+    # XML maps every "killed" to "Shot Down — KIA", which does not prove how.
+    assert ("abatido" in text.lower()) is (result == "Shot Down — Died in Line of Duty")
+    assert "não regressou" not in text
     for claim in ("voámos", "Aterrei", "sem incidentes", "vou sobreviver", "Regressei"):
         assert claim not in text
 
 
-@pytest.mark.parametrize("result", ["Shot Down", "Shot Down — Survived", "Shot Down — KIA"])
+@pytest.mark.parametrize("result", ["Shot Down", "Shot Down — Survived"])
 @pytest.mark.parametrize("contacts", [0, 3])
 def test_shot_down_mission_does_not_claim_a_safe_landing(result: str, contacts: int) -> None:
     text = _narrate(result, enemyContacts=contacts)
     assert "Fui abatido" in text
     assert "Aterrei" not in text and "sem incidentes" not in text
+
+
+@pytest.mark.parametrize(
+    ("result", "stress"),
+    [
+        ("Shot Down", 20), ("Shot Down — Died in Line of Duty", 20),
+        ("Crash Landing — Survived", 20), ("Completed", 0),
+    ],
+)
+def test_being_shot_down_is_as_stressful_as_a_crash(result: str, stress: int) -> None:
+    class NoEvents(random.Random):
+        def random(self) -> float:
+            return 0.99
+
+    assert RPGSystem(rng=NoEvents()).calculate_stress([{"result": result}]) == stress
 
 
 def test_uneventful_mission_narrative_is_unchanged() -> None:

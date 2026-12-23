@@ -87,16 +87,20 @@ automatic extended-layout detection is intentionally disabled.
 Result classification is case-insensitive and applies the first matching rule:
 
 1. Index 9 is exactly `Died in line of duty`: `Died in Line of Duty`, or
-   `Shot Down — Died in Line of Duty` when the notes also match rule 3.
-2. The notes contain `killed`: the existing `Shot Down — KIA` label.
-3. The notes start with `Final Status: You were shot down`: `Shot Down`. This
+   `Shot Down — Died in Line of Duty` when the notes also match rule 2.
+2. The notes start with `Final Status: You were shot down`: `Shot Down`. This
    does not state whether the pilot survived.
-4. The notes contain `crash`: `Crash Landing — Survived`.
-5. Anything else: `Completed`.
+3. The notes start with `Final Status: You landed at your home field`:
+   `Completed`.
+4. The notes contain `killed`, unless they start with
+   `Final Status: You were forced to land`: the existing `Shot Down — KIA` label.
+5. The notes contain `crash`: `Crash Landing — Survived`.
+6. Anything else: `Completed`.
 
-Rules 1 and 3 use wording observed in one real fatal mission. They are matched at
-fixed positions because later report text may describe other airmen. A mission
-result never changes the pilot's status, which comes only from the Dossier.
+The fixed wording was observed in one real career and is matched at fixed
+positions, because later report text may describe other airmen. Reimporting a log
+corrects stored results, but only the latest mission's diary entry is rewritten:
+older entries may have been edited by the user. A mission result never changes the pilot's status, which comes only from the Dossier.
 
 ## Claim confirmations and rejected records
 
