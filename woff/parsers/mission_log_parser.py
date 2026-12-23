@@ -264,8 +264,8 @@ class WoFFMissionLogParser:
             if self.mission:
                 self.mission.result = "Force-Landed (Friendly Lines)"
         elif "MissionEnded" in text_after_xml:
-            self.debriefing = "Mission Ended Successfully"
-            if self.mission:
-                self.mission.result = "Completed"
+            # The engine writes this for every finished simulation, also when the
+            # pilot was shot down and died, so the result stays unknown.
+            self.debriefing = "Simulation ended"
 
         return True
