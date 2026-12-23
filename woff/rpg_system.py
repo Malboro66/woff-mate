@@ -144,13 +144,19 @@ class RPGSystem:
         }
         
         traits = []
-        if attributes["aggression"] > 75: traits.append("Reckless")
-        elif attributes["aggression"] < 25: traits.append("Cautious")
-        if attributes["professionalism"] > 80: traits.append("Disciplined")
-        elif attributes["professionalism"] < 30: traits.append("Rogue")
-        if attributes["charisma"] > 80: traits.append("Inspiring")
-        if attributes["intelligence"] > 80: traits.append("Analytical")
-        
+        if attributes["aggression"] > 75:
+            traits.append("Reckless")
+        elif attributes["aggression"] < 25:
+            traits.append("Cautious")
+        if attributes["professionalism"] > 80:
+            traits.append("Disciplined")
+        elif attributes["professionalism"] < 30:
+            traits.append("Rogue")
+        if attributes["charisma"] > 80:
+            traits.append("Inspiring")
+        if attributes["intelligence"] > 80:
+            traits.append("Analytical")
+
         trait = self.rng.choice(traits) if traits else "Standard"
         
         return {

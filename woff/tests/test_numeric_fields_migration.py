@@ -175,9 +175,11 @@ def test_old_text_numeric_schema_migrates_values_foreign_keys_and_indexes(tmp_pa
     conn = _connect(db_path)
     _old_schema(conn)
     _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
 
     conn = _connect(db_path)
     try:
@@ -202,9 +204,11 @@ def test_empty_null_negative_and_spaced_numeric_values_are_explicitly_handled(tm
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', ?)", (value,))
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
 
     conn = _connect(db_path)
     try:
@@ -218,7 +222,8 @@ def test_invalid_numeric_values_abort_without_silent_conversion_or_version_updat
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', 'abc')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
 
     with pytest.raises(ValueError, match="Invalid integer values"):
@@ -235,20 +240,26 @@ def test_invalid_numeric_values_abort_without_silent_conversion_or_version_updat
 def test_numeric_migration_is_idempotent(tmp_path):
     db_path = tmp_path / "idempotent.sqlite"
     conn = _connect(db_path)
-    _old_schema(conn); _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    _old_schema(conn)
+    _seed_valid_rows(conn)
+    conn.commit()
+    conn.close()
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
     after_first = _dump(db_path)
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
     assert _dump(db_path) == after_first
 
 
 def test_simulated_rebuild_failure_restores_original_database_and_schema_version(tmp_path, monkeypatch):
     db_path = tmp_path / "failure.sqlite"
     conn = _connect(db_path)
-    _old_schema(conn); _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    _old_schema(conn)
+    _seed_valid_rows(conn)
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
 
     original_create = DatabaseManager._create_rebuild_table_from_schema
@@ -275,8 +286,10 @@ def test_simulated_rebuild_failure_restores_original_database_and_schema_version
 def test_migration_logs_created_backup_and_successful_restore(tmp_path, monkeypatch, caplog):
     db_path = tmp_path / "diagnostic.sqlite"
     conn = _connect(db_path)
-    _old_schema(conn); _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    _old_schema(conn)
+    _seed_valid_rows(conn)
+    conn.commit()
+    conn.close()
 
     def fail_migration(self, cursor):
         raise RuntimeError("diagnostic failure")
@@ -297,7 +310,8 @@ def test_failed_restore_logs_preserved_backup_and_keeps_restore_exception(tmp_pa
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', 'bad')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     original_run = DatabaseManager._run_sqlite_backup
 
     def fail_restore(self, source, dest):
@@ -320,8 +334,10 @@ def test_failed_restore_logs_preserved_backup_and_keeps_restore_exception(tmp_pa
 def test_backup_message_waits_for_directory_sync(tmp_path, monkeypatch, caplog):
     db_path = tmp_path / "sync_failure.sqlite"
     conn = _connect(db_path)
-    _old_schema(conn); _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    _old_schema(conn)
+    _seed_valid_rows(conn)
+    conn.commit()
+    conn.close()
 
     def fail_sync(path):
         raise RuntimeError("sync failed")
@@ -336,8 +352,10 @@ def test_backup_message_waits_for_directory_sync(tmp_path, monkeypatch, caplog):
 def test_missing_backup_does_not_report_successful_restore(tmp_path, monkeypatch, caplog):
     db_path = tmp_path / "missing_backup.sqlite"
     conn = _connect(db_path)
-    _old_schema(conn); _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    _old_schema(conn)
+    _seed_valid_rows(conn)
+    conn.commit()
+    conn.close()
 
     def remove_backup_then_fail(self, cursor):
         self._migration_backup_path.unlink()
@@ -360,8 +378,10 @@ def test_backup_removed_between_exists_check_and_read_only_open_fails_safely(
 ):
     db_path = tmp_path / "backup_open_race.sqlite"
     conn = _connect(db_path)
-    _old_schema(conn); _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    _old_schema(conn)
+    _seed_valid_rows(conn)
+    conn.commit()
+    conn.close()
     before = db_path.read_bytes()
     original_connect = sqlite3.connect
     removed_backup = []
@@ -413,7 +433,8 @@ def test_ascii_signed_64_bit_integer_policy_rejects_overflow_underflow_and_unico
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', ?)", (value,))
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
     with pytest.raises(ValueError, match="Invalid integer values"):
         DatabaseManager(str(db_path))
@@ -448,9 +469,11 @@ def test_external_foreign_keys_with_and_without_children_survive_parent_rebuild(
         INSERT INTO pilot_notes (id, pilotId, note) VALUES ('n1', 'p1', 'child row');
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
 
     conn = _connect(db_path)
     try:
@@ -479,9 +502,11 @@ def test_custom_unique_index_triggers_and_views_are_recreated_after_rebuild(tmp_
         CREATE VIEW pilot_names AS SELECT id, name, missions FROM pilots;
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
 
     conn = _connect(db_path)
     try:
@@ -499,22 +524,27 @@ def test_custom_unique_index_triggers_and_views_are_recreated_after_rebuild(tmp_
 
 def test_backup_is_created_for_version_migration_and_backup_path_is_git_ignored(tmp_path):
     db_path = tmp_path / "backup.sqlite"
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
     backup_dir = tmp_path / ".woff-migration-backups"
     assert not backup_dir.exists()
 
     conn = _connect(db_path)
     conn.execute("UPDATE meta SET value='2.0' WHERE key='schema_version'")
-    conn.commit(); conn.close()
-    db = DatabaseManager(str(db_path)); db.close()
+    conn.commit()
+    conn.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
     assert list(backup_dir.glob("*.backup.sqlite"))
 
     old_path = tmp_path / "old_backup.sqlite"
     conn = _connect(old_path)
     _old_schema(conn)
     _seed_valid_rows(conn)
-    conn.commit(); conn.close()
-    db = DatabaseManager(str(old_path)); db.close()
+    conn.commit()
+    conn.close()
+    db = DatabaseManager(str(old_path))
+    db.close()
     backups = sorted((tmp_path / ".woff-migration-backups").glob("old_backup.sqlite.*.backup.sqlite"))
     assert len(backups) == 1
     assert backups[0].suffix == ".sqlite"
@@ -528,7 +558,8 @@ def test_backups_are_not_overwritten_on_repeated_failed_migrations(tmp_path):
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', 'bad')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
     for _ in range(2):
         with pytest.raises(ValueError, match="Invalid integer values"):
@@ -544,7 +575,8 @@ def test_restore_removes_sidecars_and_recovers_from_committed_partial_failure(tm
     conn = _connect(db_path)
     _old_schema(conn)
     _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
     for suffix in ("-wal", "-shm", "-journal"):
         Path(f"{db_path}{suffix}").write_text("sidecar")
@@ -577,8 +609,10 @@ def test_wal_committed_transaction_with_active_reader_migrates_without_checkpoin
     conn.commit()
     assert Path(f"{db_path}-wal").exists()
 
-    db = DatabaseManager(str(db_path)); db.close()
-    reader.close(); conn.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
+    reader.close()
+    conn.close()
 
     conn = _connect(db_path)
     try:
@@ -593,7 +627,8 @@ def test_concurrent_write_between_backup_and_migration_is_blocked_by_same_transa
     conn = _connect(db_path)
     _old_schema(conn)
     _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     attempted = []
     original_backup = DatabaseManager._backup_existing_database
 
@@ -610,7 +645,8 @@ def test_concurrent_write_between_backup_and_migration_is_blocked_by_same_transa
 
     monkeypatch.setattr(DatabaseManager, "_backup_existing_database", backup_and_try_concurrent_write)
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
     assert attempted == [True]
     conn = _connect(db_path)
     try:
@@ -626,9 +662,11 @@ def test_legitimate_new_pilots_table_collision_is_not_dropped(tmp_path):
     _seed_valid_rows(conn)
     conn.execute("CREATE TABLE new_pilots (id TEXT PRIMARY KEY, marker TEXT)")
     conn.execute("INSERT INTO new_pilots (id, marker) VALUES ('keep', 'do not drop')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
 
     conn = _connect(db_path)
     try:
@@ -673,7 +711,8 @@ def test_unknown_partial_schema_with_custom_constraints_is_rejected_and_restored
         INSERT INTO squad_members (id, pilotId, fName, sName, skill) VALUES ('w1', 'p1', 'A', 'B', '2');
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
 
     with pytest.raises(SchemaCompatibilityError):
@@ -686,7 +725,8 @@ def test_restore_replace_failure_keeps_current_database_and_backup(tmp_path, mon
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', 'bad')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
     original_replace = os.replace
 
@@ -709,7 +749,8 @@ def test_restore_quarantine_unlink_failure_keeps_restored_database_and_backup(tm
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', 'bad')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
     original_unlink = Path.unlink
 
@@ -739,9 +780,11 @@ def test_views_with_similar_names_and_view_dependencies_are_preserved(tmp_path):
         CREATE VIEW pilots_archive AS SELECT 'not dependent' AS label;
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
 
     conn = _connect(db_path)
     try:
@@ -756,7 +799,8 @@ def test_windows_style_restore_uses_sqlite_backup_without_replacing_active_files
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', 'bad')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
 
     def forbidden_replace(*args, **kwargs):
@@ -786,9 +830,11 @@ def test_instead_of_insert_trigger_on_view_is_recreated_after_view(tmp_path):
         END;
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
-    db = DatabaseManager(str(db_path)); db.close()
+    db = DatabaseManager(str(db_path))
+    db.close()
 
     conn = _connect(db_path)
     try:
@@ -813,7 +859,8 @@ def test_partial_no_space_schema_is_rejected_without_certification(tmp_path):
         INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', '9');
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
 
     with pytest.raises(SchemaCompatibilityError):
@@ -841,7 +888,8 @@ def test_partial_schema_with_custom_check_is_rejected_and_restored(tmp_path):
         INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', '4');
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
 
     with pytest.raises(SchemaCompatibilityError):
@@ -864,7 +912,8 @@ def test_unsupported_alternative_numeric_type_aborts_before_schema_changes(tmp_p
         INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', '4');
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
 
     with pytest.raises(ValueError, match="Unsupported numeric column type"):
@@ -878,7 +927,9 @@ def test_backup_creation_failure_removes_partial_backup(tmp_path, monkeypatch):
     conn = _connect(db_path)
     _old_schema(conn)
     _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
+
     def fail_backup(self, source, dest):
         raise RuntimeError("backup failed")
 
@@ -903,7 +954,8 @@ def test_unknown_partial_database_without_meta_is_rejected_and_restored(tmp_path
         INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', '5');
         """
     )
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
 
     with pytest.raises(SchemaCompatibilityError):
@@ -916,7 +968,8 @@ def test_restore_holds_exclusive_lock_between_rollback_and_backup(tmp_path, monk
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', 'bad')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
     original_run = DatabaseManager._run_sqlite_backup
     attempted = []
@@ -975,7 +1028,8 @@ def test_backup_dest_connect_failure_removes_reserved_backup_file(tmp_path, monk
     conn = _connect(db_path)
     _old_schema(conn)
     _seed_valid_rows(conn)
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     original_connect = sqlite3.connect
 
     def fail_backup_dest_connect(path, *args, **kwargs):
@@ -997,7 +1051,8 @@ def test_restore_backup_failure_keeps_destination_integrity(tmp_path, monkeypatc
     conn = _connect(db_path)
     _old_schema(conn)
     conn.execute("INSERT INTO pilots (id, name, missions) VALUES ('p1', 'Pilot', 'bad')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     before = _dump(db_path)
     original_run = DatabaseManager._run_sqlite_backup
 

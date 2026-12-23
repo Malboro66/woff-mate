@@ -395,12 +395,14 @@ class TestPilotLogRecordClassification(unittest.TestCase):
         )
         for notes, expected in cases:
             with self.subTest(notes=notes):
-                fields = VERIFIED_FIELDS.copy(); fields[19] = notes
+                fields = VERIFIED_FIELDS.copy()
+                fields[19] = notes
                 parser, _ = self.parse_content("1\n" + self.line(fields) + "\n")
                 mission = parser.missions[0]
                 self.assertEqual(mission.result, expected)
                 if notes == "Aircraft Destroyed":
-                    self.assertFalse(mission.damageReceived); self.assertFalse(mission.woundsReceived)
+                    self.assertFalse(mission.damageReceived)
+                    self.assertFalse(mission.woundsReceived)
 
     def test_claim_confirmation_is_not_a_mission_and_later_mission_survives(self):
         claim = PILOT2_SAMPLE.splitlines()[3]
@@ -468,8 +470,10 @@ class TestPilotLogRecordClassification(unittest.TestCase):
         self.assertEqual(parser.missions, [])
 
     def test_incomplete_unsupported_and_malformed_records_do_not_stop_processing(self):
-        malformed_date = VERIFIED_FIELDS.copy(); malformed_date[0] = "not-a-day"
-        malformed_time = VERIFIED_FIELDS.copy(); malformed_time[3] = "not-an-hour"
+        malformed_date = VERIFIED_FIELDS.copy()
+        malformed_date[0] = "not-a-day"
+        malformed_time = VERIFIED_FIELDS.copy()
+        malformed_time[3] = "not-an-hour"
         content = "5\nshort;record\n" + ";".join(["x"] * 22) + "\n" + self.line(malformed_date) + "\n" + self.line(malformed_time) + "\n" + self.line() + "\n"
         with self.assertLogs("WoFFWatch", level="WARNING"):
             parser, ok = self.parse_content(content)

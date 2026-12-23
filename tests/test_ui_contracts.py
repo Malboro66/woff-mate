@@ -831,7 +831,7 @@ def test_every_identifiable_snapshot_collection_rejects_duplicate_ids(
     pilot = _pilot()
     if collection_name == "operations missions":
         item = _mission_records()[0]
-        build = lambda: OperationsSnapshot(  # noqa: E731
+        build = lambda: OperationsSnapshot(  # noqa: E731 - a one-line fake reads better here
             _envelope("pilot-ready"),
             pilot.pilot_id,
             pilot,
@@ -841,7 +841,7 @@ def test_every_identifiable_snapshot_collection_rejects_duplicate_ids(
         )
     elif collection_name == "missions":
         item = _mission_records()[0]
-        build = lambda: MissionsSnapshot(  # noqa: E731
+        build = lambda: MissionsSnapshot(  # noqa: E731 - a one-line fake reads better here
             _envelope("missions-ready"),
             pilot.pilot_id,
             (item, item),
@@ -850,12 +850,12 @@ def test_every_identifiable_snapshot_collection_rejects_duplicate_ids(
         )
     elif collection_name == "diary entries":
         item = _diary_records()[0]
-        build = lambda: WarDiarySnapshot(  # noqa: E731
+        build = lambda: WarDiarySnapshot(  # noqa: E731 - a one-line fake reads better here
             _envelope("diary-ready"), pilot.pilot_id, (item, item)
         )
     elif collection_name == "squadron members":
         item = _squadron_members()[0]
-        build = lambda: SquadronSnapshot(  # noqa: E731
+        build = lambda: SquadronSnapshot(  # noqa: E731 - a one-line fake reads better here
             _envelope("squadron-ready"),
             pilot.pilot_id,
             None,
@@ -865,7 +865,7 @@ def test_every_identifiable_snapshot_collection_rejects_duplicate_ids(
         )
     else:
         item = _system_diagnostics()[0]
-        build = lambda: SystemStatusSnapshot(  # noqa: E731
+        build = lambda: SystemStatusSnapshot(  # noqa: E731 - a one-line fake reads better here
             _envelope("settings-ready"),
             _field("settings-ready", "profile"),
             (item, item),

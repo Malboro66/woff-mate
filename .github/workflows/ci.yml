@@ -83,6 +83,7 @@ jobs:
       - run: .venv/bin/python -m pip install --require-hashes -r requirements/dev.txt
       - run: .venv/bin/python -m pip install --require-hashes -r requirements/ui.txt
       - run: .venv/bin/python -m pip install --no-build-isolation --no-deps .
+      - run: .venv/bin/ruff check .
       - run: .venv/bin/pyright
 
   p0-desktop:

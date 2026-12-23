@@ -17,7 +17,7 @@ from ..campaign_namespace import campaign_namespace_for_root
 from ..handler import FileProcessor
 from ..parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 from .test_dossier_parser import _encode_dossier
-from .test_dossier_transactions import _dossier_bytes, dossier_runtime
+from .test_dossier_transactions import _dossier_bytes
 from .test_issue96_observed_partial_roster import _member, _physical_lines
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
@@ -208,7 +208,6 @@ def test_same_digest_legacy_partial_upgrades_atomically_and_replays(
     assert upgraded.roster_candidate is None
     assert upgraded.roster_format_version == 2
     assert upgraded.retired_wingman_ids == set(old_ids.values())
-    new_ids = _member_ids(db, old.pilot_id)
     # Multiple rows may share display names; query all IDs for owner.
     all_ids = {
         member_id for (member_id,) in db._get_conn().execute(

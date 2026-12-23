@@ -1,6 +1,5 @@
 """Complete-roster domain and legacy diagnostic regressions for Issue #96."""
 
-from .dossier_support import complete_roster_domain
 
 import sqlite3
 

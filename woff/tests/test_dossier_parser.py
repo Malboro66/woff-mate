@@ -1,6 +1,5 @@
 # Legacy synthetic decoding here is nonauthoritative; runtime admission is tested separately.
 import unittest
-import os
 from pathlib import Path
 from unittest.mock import patch, mock_open
 
@@ -33,10 +32,12 @@ def _encode_dossier(plaintext_lines: list, filename: str) -> bytes:
     sum_val = soucet % 128
     
     pos = sum_val % 10
-    if pos == 0: pos = 9
+    if pos == 0:
+        pos = 9
     length = sum_val % 12
-    if length == 0: length = 4
-    
+    if length == 0:
+        length = 4
+
     prekey = "".join(plainkey[ind - 1] for ind in range(pos, pos + length))
     postkey = "".join(plainkey[lengt - 1] for lengt in range(length, length + pos))
     sp = chr(sum_val)

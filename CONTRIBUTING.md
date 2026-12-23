@@ -64,6 +64,7 @@ Remove-Item Env:PYTHONUTF8 -ErrorAction SilentlyContinue
 .\.venv\Scripts\python.exe scripts\validate_project_graph.py
 .\.venv\Scripts\python.exe scripts\validate_ui_v2_evidence.py
 .\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\ruff.exe check .
 .\.venv\Scripts\pyright.exe
 git diff --check
 ```

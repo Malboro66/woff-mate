@@ -1,6 +1,5 @@
 """Required status regressions through the real Dossier processing boundary."""
 
-from .dossier_support import complete_roster_domain
 
 import pytest
 

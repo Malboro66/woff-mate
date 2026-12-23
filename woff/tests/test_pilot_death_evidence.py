@@ -15,7 +15,6 @@ from ..parsers.dossier_parser import WoFFDossierParser
 from ..parsers.pilot_data_parser import WoFFPilotDataParser
 from ..rpg_system import RPGSystem
 from .test_dossier_parser import _encode_dossier
-from .test_dossier_transactions import dossier_runtime  # noqa: F401
 from .test_issue96_observed_partial_roster import _member, _physical_lines
 
 LANDED = "Final Status: You landed at your home field."
@@ -65,7 +64,7 @@ def test_deceased_dossier_status_is_recognized() -> None:
     assert parser.pilot.status == "Deceased"
 
 
-def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:  # noqa: F811
+def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
     db, processor, path = dossier_runtime
     for status, day, missions in (("In Service", 21, 7), ("Deceased", 23, 8)):
         path.write_bytes(_dossier(status, day, missions))
@@ -162,7 +161,7 @@ def test_uneventful_mission_narrative_is_unchanged() -> None:
     assert "uneventful" in text and "I landed safely" in text
 
 
-def test_fatal_log_reaches_the_diary(dossier_runtime) -> None:  # noqa: F811
+def test_fatal_log_reaches_the_diary(dossier_runtime) -> None:
     db, processor, path = dossier_runtime
     path.write_bytes(_dossier("Deceased", 23, 8))
     assert processor.process(str(path), "modified").acknowledged_generation

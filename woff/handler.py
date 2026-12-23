@@ -18,7 +18,7 @@ import time
 import threading
 import weakref
 from contextlib import contextmanager, nullcontext
-from typing import Any, Callable, ContextManager, Iterable, Iterator, Optional, List, Sequence
+from typing import Any, Callable, ContextManager, Iterable, Iterator, Optional, Sequence
 
 from watchdog.events import FileSystemEventHandler
 
