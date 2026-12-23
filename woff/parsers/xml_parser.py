@@ -125,7 +125,7 @@ class WoFFXMLParser:
             with open(path, "rb") as source:
                 data = source.read()
             return self.parse_bytes(data, os.path.basename(path))
-        except Exception as e:  # noqa: BLE001 - a damaged file is reported as not read
+        except Exception as e:  # noqa: BLE001 - parser boundary: log and return False
             log.error(f"  Could not read {path}: {e}")
             return False
 
@@ -137,7 +137,7 @@ class WoFFXMLParser:
         except ET.ParseError as e:
             log.error(f"  XML error in {source_name}: {e}")
             return False
-        except Exception as e:  # noqa: BLE001 - a damaged file is reported as not read
+        except Exception as e:  # noqa: BLE001 - parser boundary: log and return False
             log.error(f"  Could not read snapshot {source_name}: {e}")
             return False
 

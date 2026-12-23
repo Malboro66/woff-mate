@@ -129,12 +129,12 @@ def _create_pre_import_backup(conn) -> Path:
             if backup_conn is not None:
                 try:
                     backup_conn.close()
-                except Exception as error:  # noqa: BLE001 - kept and reported with the backup failure
+                except Exception as error:  # noqa: BLE001 - reported below, with the backup failure as its cause
                     close_error = error
         if backup_path is not None:
             try:
                 backup_path.unlink(missing_ok=True)
-            except Exception as error:  # noqa: BLE001 - raised again with the cleanup failure
+            except Exception as error:  # noqa: BLE001 - raised again, with the backup failure as its cause
                 raise RuntimeError(
                     f"Diary backup failed and incomplete backup could not be removed: {error}"
                 ) from exc

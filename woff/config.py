@@ -310,7 +310,7 @@ def load_config(path: str) -> WatchdogConfig:
         log.warning("Registry module unavailable. Using default values.")
     except InvalidConfigurationError:
         raise
-    except Exception as e:  # noqa: BLE001 - detection is optional; fall back to the defaults
+    except Exception as e:  # noqa: BLE001 - a failure to detect or to save falls back to the defaults
         log.error(f"Auto-detection failed: {e}")
 
     # Fallback final se a auto-deteção falhar
