@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar a correção do Codex Review da PR 215; erro de banco não encerra o monitoramento nem passa por recuperação concluída (issue 142)
+- Resultado: entregue, em duas rodadas
+- Causa, se não foi entregue: não se aplica
+- Evidência: bloqueio de escrita real com outra conexão, banco cheio e somente leitura simulados, Observer real com erro injetado
+- Tentativas que falharam e o que mostraram: a primeira correção media só as tentativas esgotadas no agendador; a segunda rodada mostrou três caminhos que escapavam
+- Revisão: rodada 1, um P1, um P2 e um P3; rodada 2, dois P1 e um P2. Todos corrigidos com testes. A última correção não teve nova revisão, pelo limite de duas rodadas
+- Aguardando: revisão e decisão de merge do Sebastian

@@ -30,6 +30,7 @@ import sys
 import stat
 import argparse
 import logging
+import sqlite3
 import threading
 import time
 from contextlib import nullcontext
@@ -487,11 +488,24 @@ class WoFFWatchdog:
             return False
         if not handler.begin_inventory_recovery(epoch, sources):
             return False
+        paths = [
+            path for inventory in sources
+            for family_paths in inventory.values() for path in family_paths
+        ]
         try:
-            self._reconcile_vacant_slots(self._watched_roots)
+            handler.scheduler.forget_exhausted_paths(paths)
+            vacant_paths = self._reconcile_vacant_slots(self._watched_roots)
             self._submit_source_phases(sources)
+            if handler.processor.has_unstored_work([*paths, *vacant_paths]):
+                # A settled import is not necessarily a stored one.
+                handler._invalidate_live_inventory("recovery-not-persisted")
         except RuntimeError:
             handler._invalidate_live_inventory("recovery-incomplete")
+        except sqlite3.Error as error:
+            # The run loop calls this directly, so an error raised here would
+            # stop the monitoring. Stay incomplete and retry on the next tick.
+            log.warning("Pilot recovery failed: %s", type(error).__name__)
+            handler._invalidate_live_inventory("recovery-database-error")
         recovered = handler.finish_inventory_recovery()
         if recovered:
             log.warning("Pilot reconciliation recovered from a verified inventory.")
@@ -524,8 +538,9 @@ class WoFFWatchdog:
                 raise RuntimeError("startup observer callbacks remain unsettled")
             time.sleep(interval)
 
-    def _reconcile_vacant_slots(self, roots: List[str]) -> None:
+    def _reconcile_vacant_slots(self, roots: List[str]) -> list[str]:
         """Submit negative inventory through the same bounded Dossier path."""
+        submitted: list[str] = []
         handler = self._handler
         if handler is None:
             raise RuntimeError("startup reconciliation requires an event handler")
@@ -555,6 +570,8 @@ class WoFFWatchdog:
                 missing_paths, 2 * handler.startup_phase_timeout(missing_paths)
             ):
                 raise RuntimeError("bounded startup vacancy reconciliation failed")
+            submitted.extend(missing_paths)
+        return submitted
 
     def run_forever(self):
         """Mantém o programa a correr até ser interrompido (Ctrl+C)."""

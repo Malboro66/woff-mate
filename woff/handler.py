@@ -19,11 +19,12 @@ import time
 import threading
 import weakref
 from contextlib import contextmanager, nullcontext
-from typing import Any, Callable, ContextManager, Iterator, Optional, List, Sequence
+from typing import Any, Callable, ContextManager, Iterable, Iterator, Optional, List, Sequence
 
 from watchdog.events import FileSystemEventHandler
 
 from .campaign_namespace import (
+    canonical_windows_path,
     CampaignNamespaceError, CampaignNamespaceResolver, campaign_namespace_label,
 )
 from .database import (
@@ -42,6 +43,7 @@ from .ingestion.outcome import (
     PersistenceRetryPolicy,
     VerifiedProcessingInput,
     classify_transient_sqlite_error,
+    is_storage_failure,
 )
 from .ingestion.snapshot import (
     FileGeneration,
@@ -179,6 +181,8 @@ class FileProcessor:
         # Keep it namespace-keyed as well, so sibling sources and path moves
         # cannot bypass a confirmed boundary while SQLite is unavailable.
         self._confirmed_vacancies: dict[tuple[str, int], PilotSlotBinding] = {}
+        # One token per path whose latest attempt hit an unavailable database.
+        self._storage_failures: dict[str, object] = {}
         # Optional handler-owned filesystem safety fence for production observers.
         # Direct FileProcessor users retain the previous standalone contract.
         self._source_commit_guard: Optional[Callable[..., None]] = None
@@ -193,9 +197,20 @@ class FileProcessor:
         Every discarded attempt has already rolled back. An exhausted budget
         is reported as an incomplete inventory, never as accepted data.
         """
+        key = canonical_windows_path(path)
+        earlier_failure = self._storage_failures.get(key)
         for remaining in range(_SOURCE_SETTLE_ATTEMPTS - 1, -1, -1):
             try:
-                return attempt()
+                outcome = attempt()
+                if (
+                    self._storage_failures.get(key) is earlier_failure
+                    and outcome.reason is not ProcessingReason.RETRY_TERMINATED
+                ):
+                    self._storage_failures.pop(key, None)
+                return outcome
+            except sqlite3.Error as error:
+                self._note_storage_failure(path, error)
+                raise
             except _PilotSourceUnsettled as error:
                 if not remaining:
                     if self._source_unsettled is not None:
@@ -204,6 +219,20 @@ class FileProcessor:
                 log.debug("Pilot source changed during import; rereading.")
                 self._retry_sleep(_SOURCE_SETTLE_DELAY_SECONDS)
         raise AssertionError("unreachable")
+
+    def _note_storage_failure(self, path: str, error: BaseException) -> None:
+        """Remember that the latest attempt for ``path`` could not be stored."""
+        if is_storage_failure(error):
+            self._storage_failures[canonical_windows_path(path)] = object()
+
+    def has_unstored_work(self, paths: Iterable[str]) -> bool:
+        """Report sources or confirmed vacancies the database did not accept."""
+        if any(canonical_windows_path(path) in self._storage_failures for path in paths):
+            return True
+        return any(
+            self.db_manager.get_slot_binding(*key) == binding
+            for key, binding in list(self._confirmed_vacancies.items())
+        )
 
     def _transaction_commit_fence(
         self, snapshot: Optional[StableFileSnapshot], verify_generation: bool
@@ -358,7 +387,8 @@ class FileProcessor:
             raise
         except PilotIdentityError as error:
             return self._identity_rejection(path, error)
-        except Exception:
+        except Exception as error:
+            self._note_storage_failure(path, error)
             log.exception("Erro no pipeline de processamento para %s", _safe_filename(path))
             return ProcessingOutcome.permanent(
                 ProcessingReason.UNEXPECTED_ERROR
@@ -565,6 +595,7 @@ class FileProcessor:
             )
             return ProcessingOutcome.permanent(ProcessingReason.IDENTITY_REJECTED)
         except sqlite3.Error as error:
+            self._note_storage_failure(path, error)
             reason = classify_transient_sqlite_error(error)
             if reason is not None:
                 log.warning(
@@ -581,7 +612,8 @@ class FileProcessor:
             return ProcessingOutcome.permanent(
                 ProcessingReason.SQLITE_PERMANENT
             )
-        except Exception:
+        except Exception as error:
+            self._note_storage_failure(path, error)
             log.exception(
                 "Erro no pipeline de processamento para %s", _safe_filename(path)
             )
@@ -1367,7 +1399,18 @@ class WoFFEventHandler(FileSystemEventHandler):
                 self._startup_inventory_epoch += 1
                 self._startup_inventory_rejected = True
                 return
-        dossier_paths = self.processor.vacancy_paths_for_directory(path)
+        try:
+            dossier_paths = self.processor.vacancy_paths_for_directory(path)
+        except sqlite3.Error as error:
+            # An exception here would end the Observer thread, and later file
+            # changes would be missed while the inventory still looked complete.
+            log.error(
+                "Directory vacancy reconciliation incomplete: category=%s",
+                type(error).__name__,
+            )
+            if ".txt" in self.watched_extensions:
+                self._invalidate_live_inventory("directory-vacancy-database-error")
+            return
         for dossier_path in dossier_paths:
             if not self.scheduler.submit(
                 dossier_path,

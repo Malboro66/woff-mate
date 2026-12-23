@@ -311,6 +311,26 @@ class PersistenceRetryPolicy:
         return min(self.initial_delay * (2 ** (failures - 1)), self.max_delay)
 
 
+def is_storage_failure(error: BaseException) -> bool:
+    """Tell a database that cannot serve anyone from rejected content.
+
+    Locked, full, read-only and corrupt databases qualify. Constraint and
+    binding errors depend on the data, so repeating them could never succeed.
+    """
+    current: Optional[BaseException] = error
+    visited: set[int] = set()
+    while current is not None and id(current) not in visited:
+        visited.add(id(current))
+        if (
+            isinstance(current, sqlite3.OperationalError)
+            or type(current) is sqlite3.DatabaseError
+        ):
+            return True
+        cause = current.__cause__
+        current = cause if cause is not None else current.__context__
+    return False
+
+
 def classify_transient_sqlite_error(
     error: BaseException,
 ) -> Optional[ProcessingReason]:

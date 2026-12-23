@@ -7,6 +7,7 @@ process restart. All campaign data here is synthetic.
 from __future__ import annotations
 
 import os
+import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -223,6 +224,206 @@ def test_run_loop_attempts_recovery(running):
         watchdog.run_forever()
     assert _published(watchdog) == ("Alpha", 21)
     assert watchdog.reconciliation_complete
+
+
+def test_database_error_during_recovery_is_retried_by_the_run_loop(running, caplog):
+    """A busy database must delay recovery, not stop the monitoring."""
+    root, source, watchdog = running
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    source.write_bytes(_dossier("Alpha", 21))
+    real_bindings = watchdog.db_manager.list_slot_bindings
+    attempts, waits, states = [], [], []
+
+    def busy_once(namespace):
+        attempts.append(None)
+        if len(attempts) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return real_bindings(namespace)
+
+    def tick(_seconds):
+        waits.append(None)
+        states.append(watchdog.reconciliation_complete)
+        if len(waits) == 3:
+            watchdog._stop_event.set()
+
+    with patch.object(
+        watchdog.db_manager, "list_slot_bindings", side_effect=busy_once
+    ), patch.object(watchdog._stop_event, "wait", side_effect=tick), patch.object(
+        watchdog, "stop"
+    ):
+        watchdog.run_forever()
+    assert states == [False, False, True]
+    assert _published(watchdog) == ("Alpha", 21)
+    assert "category=recovery-database-error" in caplog.text
+
+
+def _busy(times: int):
+    """Raise a transient SQLite error on the first ``times`` calls."""
+    calls: list[None] = []
+
+    def check(*_args):
+        calls.append(None)
+        if len(calls) <= times:
+            raise sqlite3.OperationalError("database is locked")
+
+    return check
+
+
+def test_import_that_cannot_be_stored_keeps_recovery_open(running, caplog):
+    """The bounded retries can all fail; that must not look like a recovery."""
+    root, source, watchdog = running
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    source.write_bytes(_dossier("Alpha", 21))
+    attempts = watchdog._handler.scheduler.persistence_retry_policy.max_attempts
+    with _during_import(watchdog, _busy(attempts), times=attempts):
+        assert watchdog.recover_reconciliation() is False
+        assert not watchdog.reconciliation_complete
+        assert _published(watchdog) == ("Alpha", 1)
+        assert "category=recovery-not-persisted" in caplog.text
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 21)
+
+
+def test_vacancy_that_cannot_be_stored_keeps_recovery_open(running):
+    root, source, watchdog = running
+    second = root / "Pilot2Dossier.txt"
+    second.write_bytes(_dossier("Bravo", 3, slot=2))
+    assert _deliver(watchdog, second, "created")
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    second.unlink()
+    processor = watchdog._handler.processor
+    busy = _busy(processor.vacancy_retry_policy.max_attempts)
+    real_release = watchdog.db_manager.release_slot_binding
+
+    def release(binding):
+        busy()
+        return real_release(binding)
+
+    with patch.object(watchdog.db_manager, "release_slot_binding", release):
+        assert watchdog.recover_reconciliation() is False
+        assert _published(watchdog, 2) == ("Bravo", 3)
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog, 2) is None
+
+
+def test_unsaved_vacancy_is_not_hidden_by_an_orphan_dependent(running):
+    """A remaining Log takes over the retained proof inside the scheduler."""
+    root, source, watchdog = running
+    second = root / "Pilot2Dossier.txt"
+    second.write_bytes(_dossier("Bravo", 3, slot=2))
+    assert _deliver(watchdog, second, "created")
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    second.unlink()
+    (root / "Pilot2Log.txt").write_bytes(b"0\n")
+    processor = watchdog._handler.processor
+    real_release = watchdog.db_manager.release_slot_binding
+    locked = [True]
+
+    def release(binding):
+        if locked:
+            raise sqlite3.OperationalError("database is locked")
+        return real_release(binding)
+
+    with patch.object(processor, "_retry_sleep"), patch.object(
+        watchdog.db_manager, "release_slot_binding", release
+    ):
+        assert watchdog.recover_reconciliation() is False
+        assert watchdog.recover_reconciliation() is False
+        assert _published(watchdog, 2) == ("Bravo", 3)
+        locked.clear()
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog, 2) is None
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        sqlite3.OperationalError("database or disk is full"),
+        sqlite3.OperationalError("attempt to write a readonly database"),
+        sqlite3.DatabaseError("database disk image is malformed"),
+    ],
+)
+def test_unavailable_database_keeps_recovery_open(running, error):
+    root, source, watchdog = running
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    source.write_bytes(_dossier("Alpha", 21))
+
+    def fail(_call):
+        raise error
+
+    with _during_import(watchdog, fail):
+        assert watchdog.recover_reconciliation() is False
+        assert _published(watchdog) == ("Alpha", 1)
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 21)
+
+
+def test_read_error_inside_the_worker_keeps_recovery_open(running):
+    root, source, watchdog = running
+    watchdog._handler._invalidate_live_inventory("synthetic")
+    source.write_bytes(_dossier("Alpha", 21))
+    busy = _busy(1)
+    real_epoch = watchdog.db_manager.get_slot_epoch
+
+    def epoch(*key):
+        busy()
+        return real_epoch(*key)
+
+    with patch.object(watchdog.db_manager, "get_slot_epoch", epoch):
+        assert watchdog.recover_reconciliation() is False
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 21)
+
+
+def test_rejected_content_does_not_keep_recovery_open(running):
+    """Repeating it could never succeed, and other pilots must resume."""
+    root, source, watchdog = running
+    second = root / "Pilot2Dossier.txt"
+    second.write_bytes(b"synthetic invalid content")
+    source.write_bytes(_dossier("Alpha", 21))
+    watchdog._handler._invalidate_live_inventory("synthetic")
+
+    def constraint(_call):
+        raise sqlite3.IntegrityError("CHECK constraint failed: synthetic")
+
+    with _during_import(watchdog, constraint):
+        assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 1)
+    source.write_bytes(_dossier("Alpha", 22))
+    assert _deliver(watchdog, source)
+    assert _published(watchdog) == ("Alpha", 22)
+
+
+def test_database_error_in_directory_callback_does_not_escape(running):
+    """The Observer thread must survive and later converge."""
+    root, source, watchdog = running
+    source.write_bytes(_dossier("Alpha", 30))
+    with patch.object(
+        watchdog.db_manager,
+        "list_slot_bindings",
+        side_effect=sqlite3.OperationalError("database is locked"),
+    ):
+        watchdog._handler._reconcile_directory(str(root / "backup"), "deleted")
+    assert not watchdog.reconciliation_complete
+    assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 30)
+
+
+def test_duplicate_found_while_replaying_startup_notifications_recovers(running):
+    """Startup may finish incomplete, but the run loop must then converge."""
+    root, source, watchdog = running
+    handler = watchdog._handler
+    duplicate = root / "backup" / source.name
+    duplicate.parent.mkdir()
+    duplicate.write_bytes(_dossier("Gamma", 9))
+    source.write_bytes(_dossier("Alpha", 7))
+    handler._startup_echoes[str(source)] = None
+    handler.finish_startup_inventory()
+    assert not watchdog.reconciliation_complete
+    assert watchdog.recover_reconciliation() is False
+    duplicate.unlink()
+    assert watchdog.recover_reconciliation() is True
+    assert _published(watchdog) == ("Alpha", 7)
 
 
 def test_domain_rejection_keeps_its_typed_reason(running, caplog):
