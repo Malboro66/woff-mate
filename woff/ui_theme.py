@@ -113,7 +113,8 @@ QScrollArea {{ border: {focus}px solid {c["color.shell.aviation"]}; }}
 QScrollArea:focus {{ border-color: {c["color.focus.outer"]}; }}
 
 QLabel#brand {{ {serif} {_type("type.heading-2")} }}
-QLabel#heading {{ {serif} {_type("type.display")} {unused_ring} }}
+QLabel#brand[compact="true"] {{ font-size: {TYPE["type.body"].size}px; }}
+QLabel#heading {{ {serif} {_type("type.display")} {unused_ring} qproperty-indent: 0; }}
 QLabel#heading:focus {{ border-color: {c["color.focus.outer"]}; }}
 QLabel#muted {{ color: {muted}; {_type("type.small")} }}
 QLabel#feltTitle, QLabel#noticeState {{ {serif} {_type("type.heading-2")} }}
@@ -141,6 +142,7 @@ QPushButton:hover, QComboBox:hover {{ border-color: {c["color.accent.brass"]}; }
 QPushButton:focus, QComboBox:focus {{ {ring}
   min-height: {s["size.control"] - 2 * focus}px; padding: 0 {pad_x - focus + hairline}px; }}
 QComboBox {{ background: {c["color.shell.aviation"]}; }}
+QComboBox::drop-down {{ border: 0; width: {s["space.8"]}px; }}
 QComboBox QAbstractItemView {{ background: {c["color.surface.felt"]}; color: {on_dark}; }}
 QComboBox, QComboBox QAbstractItemView {{ selection-background-color: {c["color.accent.brass"]};
   selection-color: {c["color.shell.aviation"]}; }}
