@@ -332,7 +332,10 @@ unapproved.
 `EVAL-MAIN-PROTECTION-001` is implemented. GitHub ruleset `24065034` is the
 live enforcement mechanism; `woff/tests/test_product_milestones.py` validates
 only the recorded evidence contract and repository-governance consistency and
-does not query GitHub. `EVAL-SUPPLY-CHAIN-001` and
+does not query GitHub. On 2026-12-23 the maintainer added two required checks to
+the ruleset, `Experimental P0 desktop (Linux offscreen)` and
+`Adoption (windows-latest, Python 3.10)`; every other rule is as recorded on
+2026-09-27. `EVAL-SUPPLY-CHAIN-001` and
 `EVAL-SECURITY-GOVERNANCE-001` are also implemented. `EVAL-RELEASE-PROVENANCE-001`
 remains planned without fabricated `enforced_by` paths. #151–#155 remain outside the existing Q6 cycles.
 #151's guardrail is implemented in merge commit
