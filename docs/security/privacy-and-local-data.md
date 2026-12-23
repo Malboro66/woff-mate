@@ -114,7 +114,8 @@ The log is limited to 10 MiB across all sessions: the active file at `discovery_
 - Every event keeps its metadata. If the preview is identical to the last one recorded for the same file, the record refers to that earlier preview instead. The full preview is written again in each new segment and session, so removing an old segment never removes the only copy that a newer record refers to.
 - If rotation is blocked, for example because another program holds the file, events are omitted instead of exceeding the limit. A warning is shown and the next record written in the same session states how many events were omitted. If the session ends first, the warning is the only notice.
 - A larger log left by an earlier version is trimmed to its newest complete records the first time discovery mode runs. Copy it first if older records matter.
-- If a file at any of these paths is not a discovery log, it is left untouched and discovery logging stays off, with an error that names the file. The same happens if one of these files cannot be read at startup. Ingestion continues either way.
+- If a file at any of these paths is not a discovery log, it is left untouched and discovery logging stays off, with an error that names the file. The same happens if one of these files cannot be read at startup, or if a numbered segment or the `.tmp` file is a symbolic link. `discovery_log_path` itself may be a link. A file that holds only the beginning of a session header, left by an interrupted write, is reused. Ingestion continues either way.
+- On POSIX systems, a new segment gets the permissions of the previous one. On Windows, the previous file's access list is not copied: a new segment inherits the permissions of its folder. To restrict who can read the log on Windows, restrict the folder, not only the file.
 
 Run only one discovery session per log path; the limit is not coordinated between processes.
 

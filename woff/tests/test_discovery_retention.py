@@ -430,3 +430,178 @@ def test_blocked_rotation_warns_even_after_a_write_error(
     logger.log_file(str(source), "created")
     logger.log_file(str(source), "created")
     assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == 1
+
+
+def _header_start(title: str) -> bytes:
+    text = f"\n{'═' * 60}\n{title}"
+    return text.replace("\n", os.linesep).encode("utf-8")
+
+
+@pytest.mark.parametrize("title", ["DISCOVERY SESSION", "SESSÃO DE DESCOBERTA"])
+@pytest.mark.parametrize("cut", ["empty", "newline", "inside a character", "title"])
+@pytest.mark.parametrize("suffix", ["", ".tmp"])
+def test_interrupted_header_is_recovered_at_the_next_start(
+    tmp_path: Path, log_path: Path, suffix: str, cut: str, title: str
+) -> None:
+    source = _source(tmp_path, 1, _body(1))
+    if suffix:
+        _old_version_log(log_path, source)
+    start = _header_start(title)
+    newline = len(os.linesep)
+    length = {
+        "empty": 0, "newline": newline, "inside a character": newline + 4,
+        "title": len(start) - 1,
+    }[cut]
+    Path(f"{log_path}{suffix}").write_bytes(start[:length])
+
+    logger = DiscoveryLogger(str(log_path))
+    logger.log_file(str(source), "created")
+
+    assert logger.enabled is True
+    text = log_path.read_text(encoding="utf-8")
+    assert "END-1\n" in text
+    # The leftover is dropped, so a second interruption can be recovered too.
+    assert text.startswith(_header_start("DISCOVERY SESSION").decode("utf-8").replace(os.linesep, "\n"))
+    assert not Path(f"{log_path}.tmp").exists()
+    # The recovered file is still recognised by later sessions.
+    assert DiscoveryLogger(str(log_path)).enabled is True
+
+
+@pytest.mark.parametrize(
+    "content", ["═══ my notes ═══\n".encode("utf-8"), b"\nnotes\n", b"DISCOVERY"]
+)
+def test_unrelated_temporary_is_not_mistaken_for_an_interrupted_header(
+    tmp_path: Path, log_path: Path, content: bytes
+) -> None:
+    original = _old_version_log(log_path, _source(tmp_path, 1, _body(1)))
+    foreign = Path(f"{log_path}.tmp")
+    foreign.write_bytes(content)
+
+    assert DiscoveryLogger(str(log_path)).enabled is False
+    assert foreign.read_bytes() == content
+    assert log_path.read_bytes() == original
+
+
+def _symlink(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError) as error:
+        pytest.skip(f"symbolic links are not available: {error}")
+
+
+@pytest.mark.parametrize("target_state", ["discovery log", "empty", "missing"])
+@pytest.mark.parametrize("suffix", [".tmp", ".1", ".2"])
+def test_linked_auxiliary_file_is_rejected(
+    tmp_path: Path, log_path: Path, suffix: str, target_state: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    original = _old_version_log(log_path, _source(tmp_path, 1, _body(1)))
+    outside = tmp_path / "outside.log"
+    if target_state != "missing":
+        outside.write_bytes(original if target_state == "discovery log" else b"")
+    link = Path(f"{log_path}{suffix}")
+    _symlink(link, outside)
+
+    logger = DiscoveryLogger(str(log_path))
+    logger.log_file(str(_source(tmp_path, 1, _body(1))), "created")
+
+    if target_state == "missing":
+        assert not outside.exists()
+    else:
+        assert outside.read_bytes() == (
+            original if target_state == "discovery log" else b""
+        )
+    assert link.is_symlink()
+    assert log_path.read_bytes() == original
+    assert logger.enabled is False
+    assert any(
+        r.levelno == logging.ERROR and str(link) in r.getMessage()
+        for r in caplog.records
+    )
+
+
+@pytest.mark.parametrize("kind", ["link", "unrelated file"])
+def test_temporary_that_appears_after_startup_is_not_overwritten(
+    tmp_path: Path, log_path: Path, kind: str
+) -> None:
+    source = _source(tmp_path, 1, _body(1))
+    logger = DiscoveryLogger(str(log_path))
+    original = _old_version_log(log_path, source)
+    outside = tmp_path / "outside.log"
+    outside.write_bytes(original)
+    temporary = Path(f"{log_path}.tmp")
+    if kind == "link":
+        _symlink(temporary, outside)
+    else:
+        temporary.write_bytes(b"USER-NOTES\n")
+
+    logger.log_file(str(source), "created")
+
+    assert outside.read_bytes() == original
+    assert log_path.read_bytes() == original
+    if kind == "link":
+        assert temporary.is_symlink()
+    else:
+        assert temporary.read_bytes() == b"USER-NOTES\n"
+
+
+def test_main_log_may_be_a_link(tmp_path: Path, log_path: Path) -> None:
+    real = tmp_path / "real" / "discovery.log"
+    real.parent.mkdir()
+    _symlink(log_path, real)
+    logger = DiscoveryLogger(str(log_path))
+    for slot in range(1, 30):
+        logger.log_file(str(_source(tmp_path, slot, _body(slot))), "created")
+    assert log_path.is_symlink()
+    assert len(_segments(real)) == BACKUPS + 1
+    _assert_complete_records(real)
+
+
+posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+
+
+def _mode(path: Path) -> int:
+    return path.stat().st_mode & 0o777
+
+
+@posix_only
+@pytest.mark.parametrize("mode", [0o600, 0o660])
+def test_rotation_keeps_the_mode_of_the_previous_segment(
+    tmp_path: Path, log_path: Path, mode: int
+) -> None:
+    logger = DiscoveryLogger(str(log_path))
+    log_path.chmod(mode)
+    for slot in range(1, 60):
+        logger.log_file(str(_source(tmp_path, slot, _body(slot))), "created")
+    assert len(_segments(log_path)) == BACKUPS + 1
+    assert {_mode(path) for path in _segments(log_path)} == {mode}
+
+
+@posix_only
+def test_mode_is_kept_when_the_process_stops_between_rotation_and_write(
+    tmp_path: Path, log_path: Path
+) -> None:
+    DiscoveryLogger(str(log_path))
+    log_path.chmod(0o600)
+    log_path.rename(f"{log_path}.1")
+    DiscoveryLogger(str(log_path))
+    assert _mode(log_path) == 0o600
+
+
+@posix_only
+def test_trimmed_copy_is_never_more_open_than_the_old_log(
+    tmp_path: Path, log_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _old_version_log(log_path, _source(tmp_path, 1, _body(1)))
+    log_path.chmod(0o600)
+    real_fsync = os.fsync
+    seen = []
+
+    def checked_fsync(descriptor: int) -> None:
+        seen.append(os.fstat(descriptor).st_mode & 0o777)
+        real_fsync(descriptor)
+
+    monkeypatch.setattr(os, "fsync", checked_fsync)
+    DiscoveryLogger(str(log_path))
+    assert seen == [0o600]
+    assert [_mode(path) for path in _segments(log_path)] == [0o600, 0o600]
