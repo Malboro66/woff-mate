@@ -26,6 +26,10 @@ log = logging.getLogger("WoFFWatch")
 # validated Scratchpad format; see the Issue #98 contract note.
 _MIN_DECODED_BYTES = 2
 
+# All files of a batch are held until the last one is accepted. The largest
+# real folder measured so far has 517 files of about 60 KB, some 32 MB.
+_MAX_BATCH_BYTES = 256 * 1024 * 1024
+
 # Identifies the folder of the last committed batch and its files by name, size
 # and time. Raise the version when admission or decoding changes, so every file
 # is read again.
@@ -154,6 +158,9 @@ def catalog_squadrons(
 
     if not paths:
         return
+    if sum(size for size, _ in listing.values()) > _MAX_BATCH_BYTES:
+        log.warning("squadron-catalog batch rejected: oversized")
+        return
     try:
         with db_manager.transaction() as conn:
             unchanged = _is_cataloged(
@@ -167,8 +174,12 @@ def catalog_squadrons(
         return
 
     entries: list[_CatalogEntry] = []
+    batch_bytes = 0
     try:
         for observed in snapshots.iter_stable(paths):
+            batch_bytes += len(observed.data)
+            if batch_bytes > _MAX_BATCH_BYTES:
+                raise _RejectedGeneration("oversized")
             filename = paths[observed.path]
             # Remember the generation that was read, not the one listed above.
             listing[filename] = (

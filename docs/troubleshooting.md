@@ -80,7 +80,28 @@ verifies its size, identity, timestamps, and complete bytes. A final
 - `inaccessible`: the file disappeared or Windows temporarily denied access,
   including sharing violations;
 - `changed-generation`: the file was rewritten, truncated, or replaced while it
-  was being observed.
+  was being observed;
+- `oversized`: the file is above the size limit below. It is refused at once,
+  without retries and without reading its content.
+
+### Size limits
+
+| Data held in memory | Limit |
+|---|---|
+| One watched source of any kind (Dossier, Log, Claims, Squads, `mission.log`, XML) | 32 MiB |
+| One batch of squadron files | 256 MiB |
+| Snapshots that wait for a Dossier, all together | 64 MiB |
+
+The largest real source measured so far is a 62 KB squadron file, so a normal
+WoFF file does not reach these limits. A worker holds at most two sources at a
+time: the file being imported and the Dossier that identifies its pilot. With
+the default four workers, source bytes stay below 4 × 2 × 32 + 64 = 320 MiB,
+plus the squadron batch at startup. The limits cover source bytes, not the text
+and records that a parser builds from them.
+
+Stopping the program waits for a read that is in progress. The size limit and
+the attempt budget keep that wait finite. `--parse-file` is a manual diagnostic
+command and has no size limit.
 
 Acquisition retries use deterministic exponential backoff. Both the number of
 attempts and the sum of delays are bounded by `stability_timeout_sec`, starting

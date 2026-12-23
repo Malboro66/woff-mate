@@ -28,6 +28,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- A watched file above 32 MiB is refused before its content is read, so an unexpected file can no longer use up the memory (#147).
 - Squadron files are cataloged from the simulator's `Squadrons` folder. Only a `Scratchpad` folder was looked for before. Files that did not change since the last start are not read again.
 - Combat stress can no longer become negative, and a rank read for the first time is no longer narrated as a promotion (#76).
 - A database error while live imports are being recovered no longer stops the monitoring or passes as a finished recovery; it is retried (#142).

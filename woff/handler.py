@@ -1103,7 +1103,9 @@ class WoFFEventHandler(FileSystemEventHandler):
                 digest = None
                 if verify_generation:
                     with open(path, "rb") as file:
-                        digest = hashlib.sha256(file.read()).hexdigest()
+                        digest = hashlib.sha256(
+                            file.read(generation.size + 1)
+                        ).hexdigest()
             except OSError as error:
                 # Windows writers may briefly deny sharing during a rewrite.
                 raise UnsettledInventoryError("unreadable-pilot-source") from error

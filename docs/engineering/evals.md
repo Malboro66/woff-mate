@@ -269,7 +269,7 @@ claims that the defects are fixed or that Gate A has passed.
 | `EVAL-WINDOWS-VALIDATION-001` | #145 | Implemented | Native Windows full-suite/Pyright use deterministic interpreter, file-mode and subprocess-encoding contracts |
 | `EVAL-EVIDENCE-BYTES-001` | #145 | Implemented | Supported Windows checkouts preserve byte-sensitive immutable evidence hashes |
 | `EVAL-DERIVED-RECOVERY-001` | #146 | Implemented | New missions, their diary entries and the latest RPG state commit atomically; failure or process exit leaves no partial import and the next import converges |
-| `EVAL-SNAPSHOT-BOUNDS-001` | #147 | Planned | Snapshot acquisition and retry retention obey an explicit composable byte bound |
+| `EVAL-SNAPSHOT-BOUNDS-001` | #147 | Implemented | Snapshot acquisition and retry retention obey an explicit composable byte bound |
 | `EVAL-R1-REVIEW-001` | `review-r1` | Implemented | Exact audited SHA, FAIL verdict, classifications, owners and Gate A status are recorded |
 | `EVAL-R1-GOVERNANCE-001` | #148 | Implemented | Graph, catalog, gates, milestone policy and dependency state agree with the R1 record |
 
