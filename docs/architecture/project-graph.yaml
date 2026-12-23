@@ -201,9 +201,11 @@ modules:
   governance:
     responsibility: Executable repository policy, project graph and immutable evidence validation.
     paths:
+      - scripts/audit_dependency_locks.py
       - scripts/generate_branding_assets.py
       - scripts/generate_ui_icon_evidence.py
       - scripts/generate_ui_portrait_evidence.py
+      - scripts/update_dependency_locks.py
       - scripts/validate_project_graph.py
       - scripts/validate_ui_v2_evidence.py
       - scripts/validate_ui_fixtures.py

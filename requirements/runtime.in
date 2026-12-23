@@ -1,0 +1,2 @@
+# Build backend declared by pyproject.toml. Locked so builds run without isolation.
+setuptools>=61
