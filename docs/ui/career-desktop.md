@@ -39,7 +39,7 @@ SQLite may create its own `-shm` and `-wal` files beside the database while it i
 | Decorations | Awards imported from the Dossier. |
 | Squadron | Imported members that are not retired. A notice appears when the Dossier listed only part of the squadron. |
 
-`pilots.flminutes` is not shown. In the one real Dossier examined, the field it comes from (index 11) followed the hour and minute of the campaign clock and held 28 for a career whose eight flights add up to 104 minutes.
+`pilots.flminutes` is not shown. Databases from earlier versions keep the seconds of the campaign clock there; see `docs/compatibility.md`.
 
 ## Not included
 
