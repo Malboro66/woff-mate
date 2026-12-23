@@ -47,7 +47,7 @@ def _tracked_files() -> list[str]:
 
 def _triggers(workflow: dict[Any, Any]) -> set[str]:
     # YAML 1.1 reads the unquoted key `on` as the boolean True.
-    declared = workflow.get("on", workflow.get(True))
+    declared = workflow["on"] if "on" in workflow else workflow[True]
     return {declared} if isinstance(declared, str) else set(declared)
 
 
