@@ -67,8 +67,8 @@ def test_first_import_writes_one_dated_arrival_and_no_promotion(runtime, event_t
 
     [(entry_date, mission_id, narrative)] = _diary(database)
     assert (entry_date, mission_id) == ("1917-04-06", None)
-    assert "Cheguei à esquadrilha como Lieutenant." in narrative
-    assert "promovido" not in narrative
+    assert "I joined the squadron as Lieutenant." in narrative
+    assert "promoted" not in narrative
 
     _import(processor, path, _dossier(), event_type)
     assert len(_diary(database)) == 1
@@ -80,7 +80,7 @@ def test_arrival_rank_is_omitted_when_the_career_already_flew(runtime):
     _import(processor, path, _dossier(rank="Captain", missions="12"))
 
     [(_date, _mission, narrative)] = _diary(database)
-    assert "Cheguei à esquadrilha." in narrative
+    assert "I joined the squadron." in narrative
     assert "Captain" not in narrative
 
 
@@ -104,13 +104,13 @@ def test_unchanged_promotion_and_status_changes_stay_distinct(runtime):
     _import(processor, path, _dossier(rank="Captain", missions="1"))
     entries = _diary(database)
     assert len(entries) == 2
-    assert "Fui promovido a Captain!" in entries[1][2]
+    assert "I was promoted to Captain!" in entries[1][2]
 
     _import(processor, path, _dossier(rank="Captain", status="Wounded", missions="1"))
     entries = _diary(database)
     assert len(entries) == 3
-    assert "médico" in entries[2][2]
-    assert "promovido" not in entries[2][2]
+    assert "doctor" in entries[2][2]
+    assert "promoted" not in entries[2][2]
 
 
 @pytest.mark.parametrize("stored_rank", [None, ""])

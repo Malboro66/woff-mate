@@ -416,12 +416,12 @@ class WoFFDossierParser:
     def parse(self, path: str) -> bool:
         self._reset_parse_state()
         source_name = ntpath.basename(path)
-        log.info(f"[BIN] Analisando Dossier: {source_name}")
+        log.info(f"[BIN] Parsing Dossier: {source_name}")
         try:
             with open(path, "rb") as f:
                 data = f.read()
         except Exception as e:
-            log.error(f"  Falha ao ler {path}: {e}")
+            log.error(f"  Could not read {path}: {e}")
             return False
         return self.parse_bytes(data, source_name)
 

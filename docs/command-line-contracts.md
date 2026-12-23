@@ -90,7 +90,7 @@ The command requires at least one configured watch directory. It writes
 publishes it only after complete generation. Missing watch roots return `2` and
 produce no artifact; source parse and output-write failures return `1` and do
 not publish a partial replacement. The report renders numeric zero and Boolean
-false literally; only `None` and an empty string are labelled `Vazio`.
+false literally; only `None` and an empty string are labelled `Empty`.
 Recognized pilot log and claims files that declare zero records are valid and
 render zero counts; any rejected record still fails the complete report, even
 when other records in the same file are valid. Declared record-count mismatches,

@@ -17,10 +17,10 @@ log = logging.getLogger("WoFFWatch")
 
 def catalog_medals(medals_dir: str, db_path: str):
     if not os.path.exists(medals_dir):
-        log.warning(f"Diretório de medalhas não encontrado: {medals_dir}")
+        log.warning(f"Medals folder not found: {medals_dir}")
         return
 
-    log.info(f"A catalogar medalhas de: {medals_dir}")
+    log.info(f"Cataloging medals from: {medals_dir}")
     
     # Regex para extrair "(País) Nome.bmp"
     pattern = re.compile(r"\((.*?)\)\s*(.*?)\.bmp", re.IGNORECASE)
@@ -56,4 +56,4 @@ def catalog_medals(medals_dir: str, db_path: str):
 
     conn.commit()
     conn.close()
-    log.info(f"✓ {count} medalhas novas catalogadas na base de dados.")
+    log.info(f"✓ {count} new medals cataloged in the database.")

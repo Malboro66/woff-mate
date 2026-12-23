@@ -389,7 +389,7 @@ class FileProcessor:
             return self._identity_rejection(path, error)
         except Exception as error:
             self._note_storage_failure(path, error)
-            log.exception("Erro no pipeline de processamento para %s", _safe_filename(path))
+            log.exception("Processing pipeline error for %s", _safe_filename(path))
             return ProcessingOutcome.permanent(
                 ProcessingReason.UNEXPECTED_ERROR
             )
@@ -615,7 +615,7 @@ class FileProcessor:
         except Exception as error:
             self._note_storage_failure(path, error)
             log.exception(
-                "Erro no pipeline de processamento para %s", _safe_filename(path)
+                "Processing pipeline error for %s", _safe_filename(path)
             )
             return ProcessingOutcome.permanent(
                 ProcessingReason.UNEXPECTED_ERROR
@@ -738,10 +738,12 @@ class FileProcessor:
                     pilot_id = merge_result.pilot_id
                     updated_mission_ids = merge_result.updated_mission_ids
                     inserted_mission_ids = merge_result.inserted_mission_ids
+                    linked_victory_ids = merge_result.linked_victory_ids
                 else:
                     pilot_id = merge_result
                     updated_mission_ids = frozenset()
                     inserted_mission_ids = frozenset()
+                    linked_victory_ids = frozenset()
 
                 if latest_mission is not None:
                     mission_id = self.db_manager.get_mission_id_by_natural_key(
@@ -754,6 +756,10 @@ class FileProcessor:
                         mission_id,
                         inserted_mission_ids,
                         refreshed=mission_id in updated_mission_ids,
+                    )
+                if linked_victory_ids:
+                    self.campaign_engine.refresh_claim_diaries(
+                        pilot_id, linked_victory_ids
                     )
                 if guard is not None and source_snapshot is not None:
                     guard(
@@ -1525,28 +1531,28 @@ class WoFFEventHandler(FileSystemEventHandler):
 
     def _execute_pipeline(self, path: str, event_type: str):
         """Método executado na thread pool."""
-        log.info("Detectado [%s]: %s", event_type, _safe_filename(path))
+        log.info("Detected [%s]: %s", event_type, _safe_filename(path))
         return self.processor.process(path, event_type)
 
     def _execute_retry_pipeline(
         self, path: str, event_type: str, previous_outcome: Any
     ) -> ProcessingOutcome:
         """Process a coalesced event while suppressing an identical generation."""
-        log.info("Detectado [%s]: %s", event_type, _safe_filename(path))
+        log.info("Detected [%s]: %s", event_type, _safe_filename(path))
         return self.processor.process(path, event_type, previous_outcome)
 
     def _execute_persistence_retry_pipeline(
         self, path: str, event_type: str, previous_outcome: ProcessingOutcome
     ) -> ProcessingOutcome:
         """Replay retained verified input without reopening mutable source bytes."""
-        log.info("A repetir persistência [%s]: %s", event_type, _safe_filename(path))
+        log.info("Retrying persistence [%s]: %s", event_type, _safe_filename(path))
         return self.processor.replay(previous_outcome, event_type)
 
     def _execute_dependency_retry_pipeline(
         self, path: str, event_type: str, previous_outcome: ProcessingOutcome
     ) -> ProcessingOutcome:
         """Replay retained bytes after the matching Dossier is persisted."""
-        log.info("A liberar dependência [%s]: %s", event_type, _safe_filename(path))
+        log.info("Releasing dependency [%s]: %s", event_type, _safe_filename(path))
         return self.processor.replay_dependency(previous_outcome, event_type)
 
     def _dependency_key_for_event(
@@ -1559,5 +1565,5 @@ class WoFFEventHandler(FileSystemEventHandler):
         return self.scheduler.metrics()
 
     def shutdown(self):
-        log.info("A aguardar conclusão das threads de processamento...")
+        log.info("Waiting for the processing threads to finish...")
         self.scheduler.shutdown()

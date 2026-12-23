@@ -317,7 +317,7 @@ def test_editor_export_uses_only_the_explicit_career_id(
         woff_editor.export_diary_to_file(conn, "career-a", str(export_path))
 
     exported = export_path.read_text(encoding="utf-8")
-    assert "CARREIRA ID: career-a" in exported
+    assert "CAREER ID: career-a" in exported
     assert "diary-a" in exported
     assert "A-only diary" in exported
     assert "diary-b" not in exported

@@ -21,14 +21,14 @@ def find_strings(data: bytes, min_len: int = 4):
 if __name__ == '__main__':
     # FIX: Aceitar o caminho do ficheiro como argumento da linha de comando
     if len(sys.argv) < 2:
-        print("Uso: python decode_dossier.py <caminho_para_o_ficheiro>")
-        print('Exemplo: python decode_dossier.py "A:\\OBDSoftware\\WOFF\\...\\Pilot1Dossier.txt"')
+        print("Usage: python decode_dossier.py <path_to_file>")
+        print('Example: python decode_dossier.py "A:\\OBDSoftware\\WOFF\\...\\Pilot1Dossier.txt"')
         sys.exit(1)
         
     path = sys.argv[1]
     
     if not os.path.exists(path):
-        print(f"[ERRO] Ficheiro não encontrado: {path}")
+        print(f"[ERROR] File not found: {path}")
         sys.exit(1)
         
     with open(path, 'rb') as f:
@@ -36,9 +36,9 @@ if __name__ == '__main__':
         
     data = unscramble(raw)
 
-    print(f'{path}: {len(raw)} bytes ofuscados -> {len(data)} bytes reais\n')
+    print(f'{path}: {len(raw)} obfuscated bytes -> {len(data)} decoded bytes\n')
     print(hexdump(data[:256]))
     print('...\n')
-    print('Strings legiveis encontradas (len >= 4):')
+    print('Readable strings found (len >= 4):')
     for s in find_strings(data):
         print(' ', s)

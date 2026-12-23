@@ -46,19 +46,19 @@ def export_diary_to_file(conn, pilot_id: str, filepath: str):
     entries = cursor.fetchall()
     
     with open(filepath, "w", encoding="utf-8") as f:
-        f.write(f"DIÁRIO DE BORDO DE {pilot_name.upper()}\n")
-        f.write(f"CARREIRA ID: {pilot_id}\n")
+        f.write(f"DIARY OF {pilot_name.upper()}\n")
+        f.write(f"CAREER ID: {pilot_id}\n")
         f.write(
-            "INSTRUÇÕES: Edite o texto livremente. Uma narrativa vazia ou "
-            "contendo apenas espaços invalida a importação e não altera a Base "
-            "de Dados. Para APAGAR uma entrada, apague o bloco inteiro "
-            "(incluindo as linhas === ID === e DATA). Guarde e feche o ficheiro "
-            "para aplicar as alterações.\n"
+            "INSTRUCTIONS: Edit the text freely. An empty narrative, or one "
+            "with only spaces, cancels the import and leaves the database "
+            "unchanged. To DELETE an entry, delete its whole block "
+            "(including the === ID === and DATE lines). Save and close the file "
+            "to apply the changes.\n"
         )
         f.write("=" * 60 + "\n")
         for entry in entries:
             f.write(f"=== ID: {entry['id']} ===\n")
-            f.write(f"DATA: {entry['entry_date']}\n")
+            f.write(f"DATE: {entry['entry_date']}\n")
             f.write(f"{entry['narrative']}\n")
             f.write("=" * 60 + "\n")
 
@@ -168,11 +168,12 @@ def import_diary_from_file(conn, filepath: str, pilot_id: str):
         entry_id = id_line[len("=== ID:"):-len("===")].strip()
         if not entry_id:
             raise ValueError(f"Diary block {block_number} has an empty ID field")
-        if len(lines) < 2 or not lines[1].startswith("DATA:"):
-            raise ValueError(f"Diary block {block_number} is missing a DATA field")
-        entry_date = lines[1][len("DATA:"):].strip()
+        if len(lines) < 2 or not lines[1].startswith(("DATE:", "DATA:")):
+            raise ValueError(f"Diary block {block_number} is missing a DATE field")
+        # DATA: is the label used by files exported before the English version.
+        entry_date = lines[1][len("DATE:"):].strip()
         if not entry_date:
-            raise ValueError(f"Diary block {block_number} has an empty DATA field")
+            raise ValueError(f"Diary block {block_number} has an empty DATE field")
         if entry_id in parsed_ids:
             raise ValueError(f"Duplicate diary entry ID: {entry_id}")
         parsed_ids.add(entry_id)
@@ -270,14 +271,14 @@ def open_editor(filepath: str):
     if system == "Windows":
         startfile = getattr(os, "startfile", None)
         if not callable(startfile):
-            raise RuntimeError("os.startfile não está disponível nesta instalação do Windows")
+            raise RuntimeError("os.startfile is not available in this Windows installation")
         startfile(filepath)
     elif system == "Darwin": # macOS
         subprocess.call(["open", filepath])
     else: # Linux
         subprocess.call(["xdg-open", filepath])
     
-    input(f"\nPressione ENTER quando terminar de editar e guardar o ficheiro...")
+    input(f"\nPress ENTER when you have finished editing and saved the file...")
 
 def _has_unsaved_edits(filepath: str, exported: Optional[bytes]) -> bool:
     """Tell whether the file holds text that exists nowhere else."""
@@ -290,16 +291,16 @@ def _has_unsaved_edits(filepath: str, exported: Optional[bytes]) -> bool:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="WoFF Journal Editor - Editar o Diário de Bordo")
+    ap = argparse.ArgumentParser(description="WoFF Journal Editor - Edit the pilot diary")
     selector = ap.add_mutually_exclusive_group(required=True)
-    selector.add_argument("--pilot", help="Nome do piloto (deve ser único)")
-    selector.add_argument("--pilot-id", help="ID persistente da carreira")
-    ap.add_argument("--db", default=None, help="Caminho direto para a base de dados SQLite")
+    selector.add_argument("--pilot", help="Pilot name (must be unique)")
+    selector.add_argument("--pilot-id", help="Persistent career ID")
+    ap.add_argument("--db", default=None, help="Direct path to the SQLite database")
     args = ap.parse_args(argv)
 
     db_path = args.db if args.db else get_db_path()
     if not os.path.exists(db_path):
-        print(f"[ERRO] Base de dados não encontrada: {db_path}")
+        print(f"[ERROR] Database not found: {db_path}")
         return 1
 
     conn = sqlite3.connect(db_path)
@@ -315,7 +316,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 pilot_name=args.pilot,
             )
         except CareerResolutionError as error:
-            print(f"[ERRO] {error}", file=sys.stderr)
+            print(f"[ERROR] {error}", file=sys.stderr)
             return 2
 
         with tempfile.NamedTemporaryFile(
@@ -324,34 +325,34 @@ def main(argv: Optional[list[str]] = None) -> int:
             tmp_path = tmp.name
 
         print(
-            f"A exportar diário de {career.name} "
-            f"[{career.pilot_id}] para {tmp_path}..."
+            f"Exporting the diary of {career.name} "
+            f"[{career.pilot_id}] to {tmp_path}..."
         )
         export_diary_to_file(conn, career.pilot_id, tmp_path)
         exported = Path(tmp_path).read_bytes()
 
-        print("A abrir o editor de texto...")
+        print("Opening the text editor...")
         open_editor(tmp_path)
         
-        print("A importar alterações do ficheiro...")
+        print("Importing the changes from the file...")
         try:
             backup_path = import_diary_from_file(conn, tmp_path, career.pilot_id)
         except ValueError as error:
-            print(f"[ERRO] {error}", file=sys.stderr)
+            print(f"[ERROR] {error}", file=sys.stderr)
             return 2
         imported = True
-        print(f"✓ Backup pré-importação guardado em: {backup_path}")
-        print("✓ Diário atualizado com sucesso na Base de Dados!")
+        print(f"✓ Pre-import backup saved at: {backup_path}")
+        print("✓ Diary updated in the database!")
         return 0
     finally:
         conn.close()
         if tmp_path is not None and os.path.exists(tmp_path):
             if not imported and _has_unsaved_edits(tmp_path, exported):
                 print(
-                    "[AVISO] As alterações não foram importadas. O texto editado "
-                    f"foi guardado em: {tmp_path}\n"
-                    "Execute o editor novamente e copie as suas alterações desse "
-                    "ficheiro para o novo. Depois apague-o, porque contém o diário.",
+                    "[WARNING] The changes were not imported. The edited text "
+                    f"was kept at: {tmp_path}\n"
+                    "Run the editor again and copy your changes from that "
+                    "file to the new one. Then delete it, because it holds the diary.",
                     file=sys.stderr,
                 )
             else:

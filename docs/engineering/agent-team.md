@@ -128,7 +128,7 @@ Não foram criados, por falta de evidência de que ajudariam agora:
 |---|---|
 | Testador separado | Quem implementa já tem o contexto; separar cria repasse sem ganho |
 | Arquiteto ou planejador | O perfil Spec Architect já atende às issues do SDD |
-| Segurança | Aplicativo local e sem rede; os testes de privacidade cobrem os contratos atuais. Rever em #154 ou antes de uma distribuição pública |
+| Segurança | Aplicativo local e sem rede; os testes de privacidade cobrem os contratos atuais. Mantido em #154, que criou o modelo de ameaças e o `SEC-GATE` sem exigir um agente próprio. Rever antes de uma distribuição pública |
 | RPG | Depende do Product Gate C; as regras atuais cabem no `woff-backend` |
 | Teste com o jogo real | Exige o WoFF no Windows do Sebastian |
 

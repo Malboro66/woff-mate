@@ -62,7 +62,7 @@ def _roster(runtime):
     return state
 
 
-@pytest.mark.parametrize("status,event", [("Wounded", "ferido"), ("KIA", "abatido")])
+@pytest.mark.parametrize("status,event", [("Wounded", "was wounded"), ("KIA", "was shot down")])
 def test_homonym_status_changes_only_one_member(complete_roster_domain, status, event):
     db, _, _ = complete_roster_domain
     assert _import(complete_roster_domain, [_member("a"), _member("b")]) is not None
@@ -165,7 +165,7 @@ def test_homonym_absence_needs_distinct_generation_confirmation_and_replays_once
     assert _import(complete_roster_domain, [_member("a")], generation=2)
     assert emitted_events == [("missing", ids["Synthetic town b"])]
     assert len(_stored_state(db)["diary"]) == 1
-    assert "Perdi o contacto" in _stored_state(db)["diary"][0][-1]
+    assert "I lost contact" in _stored_state(db)["diary"][0][-1]
     assert _roster(complete_roster_domain).roster_candidate is None
     committed = _stored_state(db)
     assert _import(complete_roster_domain, [_member("a")], generation=2)
@@ -193,7 +193,7 @@ def test_third_homonym_arrival_and_order_changes_are_idempotent(
     assert emitted_events == [("new", ids["Synthetic town c"])]
     assert len(_roster(complete_roster_domain).wingmen) == 3
     diary = _stored_state(db)["diary"]
-    assert len(diary) == 1 and "novo elemento" in diary[0][-1]
+    assert len(diary) == 1 and "new member" in diary[0][-1]
     assert _import(complete_roster_domain, [_member("b"), _member("c"), _member("a")])
     assert _import(complete_roster_domain, [_member("a"), _member("b"), _member("c")])
     assert _ids(db) == ids

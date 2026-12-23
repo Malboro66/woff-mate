@@ -16,10 +16,10 @@ from woff.decode.common import unscramble
 
 def catalog_squadrons(scratchpad_dir: str, db_path: str):
     if not os.path.exists(scratchpad_dir):
-        log.warning(f"Pasta Scratchpad não encontrada: {scratchpad_dir}")
+        log.warning(f"Scratchpad folder not found: {scratchpad_dir}")
         return
 
-    log.info(f"A catalogar esquadrões de: {scratchpad_dir}")
+    log.info(f"Cataloging squadrons from: {scratchpad_dir}")
     
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
@@ -57,8 +57,8 @@ def catalog_squadrons(scratchpad_dir: str, db_path: str):
                 count += 1
                 
             except Exception as e:
-                log.error(f"Erro ao ler esquadrão {filename}: {e}")
+                log.error(f"Could not read squadron {filename}: {e}")
 
     conn.commit()
     conn.close()
-    log.info(f"✓ {count} esquadrões catalogados na base de dados.")
+    log.info(f"✓ {count} squadrons cataloged in the database.")

@@ -34,7 +34,7 @@ unselected form to list pilots and their stable IDs.
 directory, it exits with status `2` and does not create a report. A parse or
 write failure exits with status `1`; the final report is replaced only after the
 complete temporary artifact has been written successfully. Numeric zero and
-Boolean false are preserved and are not labelled `Vazio`.
+Boolean false are preserved and are not labelled `Empty`.
 
 ## Invalid configuration
 
@@ -259,7 +259,7 @@ commit, nothing from that source generation is stored. The next change to the
 file, or the next start, imports it again without duplicates. While a diary
 entry keeps failing, newer missions in the same file also stay out, and the log
 reports `Mission import rolled back`, `Persistence rejected`, or
-`Erro no pipeline de processamento` for that attempt.
+`Processing pipeline error` for that attempt.
 
 Missions stored without a diary by earlier versions are not filled in, except
 that the latest mission in the file still receives a missing diary entry.
@@ -332,25 +332,25 @@ A validated backup was created when you see the following message. On Windows,
 this does not include a directory-`fsync` guarantee and does not guarantee survival after sudden power loss:
 
 ```text
-Backup de migração criado: <sanitized backup path>
+Migration backup created: <sanitized backup path>
 ```
 
 When migration fails but automatic restoration succeeds, the original error is raised and recovery is confirmed by:
 
 ```text
-Migração falhou. Restauração automática concluída a partir de: <sanitized backup path>
+Migration failed. Automatic restore completed from: <sanitized backup path>
 ```
 
 If restoration also fails, stop using the database. The named backup is preserved:
 
 ```text
-Migração falhou e a restauração automática também falhou. Backup preservado em: <sanitized backup path>
+Migration failed and the automatic restore failed too. Backup kept at: <sanitized backup path>
 ```
 
 If a recorded backup is missing, restoration fails and this dedicated message does not claim preservation:
 
 ```text
-Migração falhou e o backup de migração registrado está indisponível em: <sanitized backup path>
+Migration failed and the recorded migration backup is unavailable at: <sanitized backup path>
 ```
 
 Keep every backup and follow the offline procedure in [Database migrations and recovery](database-migrations.md).
