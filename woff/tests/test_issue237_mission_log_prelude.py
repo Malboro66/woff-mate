@@ -46,7 +46,7 @@ def _values(parser: WoFFMissionLogParser) -> tuple:
 def test_engine_lines_do_not_change_the_mission(start: str, newline: str) -> None:
     expected = _values(_parse(MISSION + DEBRIEF))
     assert expected[:5] == (
-        "1916-09-21", "11:49", "Albatros DI", "Clear", "Completed"
+        "1916-09-21", "11:49", "Albatros DI", "Clear", ""
     )
     text = (ENGINE + start + MISSION + DEBRIEF).replace("\n", newline)
     assert _values(_parse(text)) == expected
@@ -84,6 +84,20 @@ def test_minimal_sample_of_the_issue() -> None:
     )
     assert parser.mission is not None
     assert (parser.mission.date, parser.mission.time) == ("1916-09-21", "11:49")
+
+
+def test_end_of_simulation_does_not_claim_a_completed_mission() -> None:
+    # In a real log this line also closed a mission in which the pilot died.
+    parser = _parse(ENGINE + STAMP + MISSION + DEBRIEF)
+    assert parser.mission is not None
+    assert parser.mission.result == ""
+    assert parser.debriefing == "Simulation ended"
+
+
+def test_forced_landing_is_still_a_known_result() -> None:
+    parser = _parse(MISSION + f"{STAMP}Forced landing on friendly field\n" + DEBRIEF)
+    assert parser.mission is not None
+    assert parser.mission.result == "Force-Landed (Friendly Lines)"
 
 
 def test_debrief_words_in_engine_lines_are_not_the_debrief() -> None:

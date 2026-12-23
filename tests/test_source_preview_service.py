@@ -63,7 +63,8 @@ def test_mission_independence_and_current_fixture_counts(dataset):
     assert before.payload.date.value.value == "1917-04-02"
     assert before.payload.time.value.value == "08:25"
     assert before.payload.weather.value.value == "Dynamic"
-    assert before.payload.result.value.value == "Completed"
+    # The end of the simulation does not say what happened to the pilot.
+    assert before.payload.result.evidence is FieldEvidence.UNAVAILABLE
     assert before.payload.formation_count == 5 and before.payload.waypoint_count == 6
     assert type(before.payload.formation_entries) is tuple
     for index in range(1, 7):
@@ -71,6 +72,14 @@ def test_mission_independence_and_current_fixture_counts(dataset):
     after = query(service, "M-01")
     assert before.payload == after.payload
     assert before.payload.career_association == "UNVERIFIED"
+
+
+def test_result_stated_by_the_mission_log_is_shown(dataset):
+    replace_source(dataset, "M-01", mission() + b"\nForced landing on friendly field")
+    preview = query(SourcePreviewService(str(dataset)), "M-01").payload
+    assert isinstance(preview, MissionLogPreview)
+    assert preview.result.evidence is FieldEvidence.PARSED
+    assert preview.result.value.value == "Force-Landed (Friendly Lines)"
 
 
 @pytest.mark.parametrize("formation,waypoints", [(1, 0), (2, 3), (0, 0)])

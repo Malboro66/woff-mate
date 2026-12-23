@@ -39,8 +39,8 @@ def test_internal_text_cannot_end_root(inside: str) -> None:
     assert parser.parse_bytes(_mission_xml(inside), "Mission.log")
     assert parser.mission is not None
     assert (parser.mission.date, parser.mission.time) == ("1915-09-20", "09:30")
-    assert parser.mission.result == "Completed"
-    assert parser.debriefing == "Mission Ended Successfully"
+    assert parser.mission.result == ""
+    assert parser.debriefing == "Simulation ended"
 
 
 @pytest.mark.parametrize(
@@ -57,7 +57,8 @@ def test_root_attributes_and_whitespace_are_valid(
     parser = WoFFMissionLogParser()
     assert parser.parse_bytes(_mission_xml(open_tag=open_tag, close_tag=close_tag), "Mission.log")
     assert parser.mission is not None
-    assert parser.mission.result == "Completed"
+    assert parser.mission.result == ""
+    assert parser.debriefing == "Simulation ended"
 
 
 def test_debrief_starts_after_real_root_and_preserves_normal_format() -> None:
@@ -70,8 +71,8 @@ def test_debrief_starts_after_real_root_and_preserves_normal_format() -> None:
         "Mission.log",
     )
     assert parser.mission is not None
-    assert parser.mission.result == "Completed"
-    assert parser.debriefing == "Mission Ended Successfully"
+    assert parser.mission.result == ""
+    assert parser.debriefing == "Simulation ended"
 
 
 def test_post_xml_forced_landing_still_takes_precedence() -> None:
@@ -142,4 +143,4 @@ def test_xml_declaration_does_not_reinterpret_normalized_unicode() -> None:
     ).encode("utf-8")
     assert parser.parse_bytes(document, "Mission.log")
     assert parser.briefing == "Équipage décollé"
-    assert parser.debriefing == "Mission Ended Successfully"
+    assert parser.debriefing == "Simulation ended"
