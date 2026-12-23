@@ -1,0 +1,200 @@
+"""Operations and Pilot Dossier blocks, built only from the supplied contracts."""
+from __future__ import annotations
+
+from typing import Callable, Optional, Sequence
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
+
+from ..ui_contracts import (
+    MissionId, MissionSummary, OperationsSnapshot, PilotDossierSnapshot, PilotIdentityView,
+    PilotStatistics, ScreenState,
+)
+from ..ui_theme import SIZES
+from .formatting import (
+    coverage_text, duration_text, field_text, mission_text, service_text, slot_text,
+)
+from .painting import ASSETS, PaperCard, portrait_pixmap
+from .widgets import NARROW, Columns, Field, ImageHook, StatPanel, link, pad, text
+
+OpenMission = Callable[[MissionId], None]
+
+
+def _column(*parts: QWidget) -> QWidget:
+    """Blocks from the top down, at their own height."""
+    column = QWidget()
+    layout = QVBoxLayout(column)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(SIZES["space.3"])
+    for part in parts:
+        layout.addWidget(part)
+    layout.addStretch(1)
+    return column
+
+
+class OperationsCard(PaperCard):
+    """The latest mission beside the career it belongs to."""
+
+    def __init__(self, snapshot: OperationsSnapshot, open_mission: OpenMission,
+                 open_log: Callable[[], None]) -> None:
+        super().__init__()
+        parts: list[tuple[QWidget, int]] = []
+        if snapshot.recent_missions:
+            latest = snapshot.recent_missions[0]  # The contract orders newest first.
+            parts.append((_column(
+                text("Latest mission", "paperMuted"),
+                text(field_text(latest.title), "paperDisplay"),
+                text(mission_text(latest), "paper"),
+                link("Open mission", lambda: open_mission(latest.mission_id)),
+            ), 3))
+        elif snapshot.envelope.state is ScreenState.READY:
+            parts.append((_column(
+                text("Latest mission", "paperMuted"),
+                text("No recent mission in this overview", "paperTitle"),
+                text("The mission log may still list earlier flights.", "paper"),
+                link("Open mission log", open_log),
+            ), 3))
+        pilot = snapshot.pilot
+        if pilot is not None:
+            parts.append((_column(
+                text("Career identity", "paperMuted"),
+                Field("Pilot", field_text(pilot.display_name)),
+                Field("Squadron", field_text(pilot.squadron_label)),
+                Field("Status", field_text(pilot.status)),
+            ), 2))
+        layout = QVBoxLayout(self)
+        pad(layout)
+        self._columns = Columns(parts, gap="space.8")
+        layout.addWidget(self._columns)
+
+    def adapt(self, width: int) -> None:
+        self._columns.adapt(width)
+
+
+def operations_statistics(statistics: PilotStatistics) -> StatPanel:
+    return StatPanel(_statistics(statistics)[:4])
+
+
+def dossier_statistics(statistics: PilotStatistics) -> StatPanel:
+    return StatPanel(_statistics(statistics))
+
+
+def _statistics(statistics: PilotStatistics) -> list:
+    return [
+        ("Missions", statistics.missions, field_text(statistics.missions)),
+        ("Flight time", statistics.flight_minutes, duration_text(statistics.flight_minutes)),
+        ("Claims", statistics.claims, field_text(statistics.claims)),
+        ("Confirmed victories", statistics.confirmed_victories, field_text(statistics.confirmed_victories)),
+        ("Skill", statistics.skill, field_text(statistics.skill)),
+        ("Reputation", statistics.reputation, field_text(statistics.reputation)),
+    ]
+
+
+class Portrait(QLabel):
+    """The approved exemplar or the neutral tile; an image never supplies identity."""
+
+    WIDE, SMALL = QSize(200, 250), QSize(104, 130)
+
+    def __init__(self, exemplar: bool, name: str) -> None:
+        super().__init__()
+        self._path = ASSETS / "portraits" / (
+            "ui_portrait_synthetic_aster_master.png" if exemplar else "ui_portrait_unavailable.svg")
+        self.setAccessibleName(f"Portrait of {name}" if exemplar else "Portrait unavailable")
+        self._box, self._ratio = self.WIDE, 1.0
+
+    def draw(self, ratio: float) -> None:
+        self._ratio = ratio
+        self.setPixmap(portrait_pixmap(self._path, self._box, ratio))
+        self.setFixedSize(self._box)
+
+    def adapt(self, width: int) -> None:
+        box = self.SMALL if width < NARROW else self.WIDE
+        if box != self._box:
+            self._box = box
+            self.draw(self._ratio)
+
+
+class IdentityCard(PaperCard):
+    """Portrait, name and the four identity fields of the dossier."""
+
+    def __init__(self, snapshot: PilotDossierSnapshot, pilot: PilotIdentityView, exemplar: bool,
+                 image: ImageHook) -> None:
+        super().__init__()
+        self._portrait = Portrait(exemplar, field_text(pilot.display_name))
+        image(self._portrait.draw)
+        frame = QVBoxLayout()
+        frame.setSpacing(SIZES["space.2"])
+        frame.addWidget(self._portrait)
+        if not exemplar:
+            frame.addWidget(text("Portrait unavailable", "paperMuted"))
+        frame.addStretch(1)
+        body = QVBoxLayout()
+        body.setSpacing(SIZES["space.1"])
+        body.addWidget(text("Career identity", "paperMuted"))
+        body.addWidget(text(field_text(pilot.display_name), "paperDisplay"))
+        body.addSpacing(SIZES["space.2"])
+        self._fields = [
+            Field("Service", service_text(pilot.affiliation)),
+            Field("Squadron", field_text(pilot.squadron_label)),
+            Field("Status", field_text(pilot.status)),
+            Field("Simulator slot", slot_text(pilot.source_slot)),
+        ]
+        self._grid = QGridLayout()
+        self._grid.setHorizontalSpacing(SIZES["space.8"])
+        self._grid.setVerticalSpacing(SIZES["space.3"])
+        body.addLayout(self._grid)
+        body.addSpacing(SIZES["space.4"])
+        body.addStretch(1)
+        body.addWidget(text(coverage_text(snapshot.envelope), "paperMuted"))
+        # A grid keeps the portrait column as wide as the portrait and its caption.
+        layout = QGridLayout(self)
+        pad(layout)
+        layout.setHorizontalSpacing(SIZES["space.6"])
+        layout.addLayout(frame, 0, 0)
+        layout.addLayout(body, 0, 1)
+        layout.setColumnStretch(1, 1)
+        self._columns = 0
+        self._arrange(2)
+
+    def adapt(self, width: int) -> None:
+        self._portrait.adapt(width)
+        self._arrange(1 if width < NARROW else 2)
+
+    def _arrange(self, columns: int) -> None:
+        if columns == self._columns:
+            return
+        self._columns = columns
+        self._grid.setColumnStretch(0, 1)
+        self._grid.setColumnStretch(1, columns - 1)
+        for index, item in enumerate(self._fields):
+            self._grid.removeWidget(item)
+            self._grid.addWidget(item, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
+
+
+def dossier_footer(latest: Optional[MissionSummary], open_mission: OpenMission) -> Columns:
+    """The latest mission, when one is known, and the record that this source lacks."""
+    parts: list[tuple[QWidget, int]] = []
+    if latest is not None:
+        mission_id = latest.mission_id
+        parts.append((_sheet(PaperCard(), (
+            text("Latest mission", "paperTitle"),
+            text(f"{field_text(latest.title)}, {mission_text(latest)}", "paper"),
+            link("Open mission", lambda: open_mission(mission_id)),
+        )), 2))
+    panel = QFrame()
+    panel.setObjectName("panel")
+    parts.append((_sheet(panel, (
+        text("Decorations", "feltTitle"),
+        text("Not available. The current source does not provide this record."),
+    )), 1))
+    return Columns(parts)
+
+
+def _sheet(frame: QFrame, parts: Sequence[QWidget]) -> QFrame:
+    layout = QVBoxLayout(frame)
+    pad(layout)
+    layout.setSpacing(SIZES["space.2"])
+    for part in parts:
+        layout.addWidget(part)
+    layout.addStretch(1)
+    return frame

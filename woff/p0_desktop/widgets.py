@@ -1,7 +1,7 @@
 """Small read-only building blocks shared by the screens."""
 from __future__ import annotations
 
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional, Protocol, Sequence, runtime_checkable
 
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent
@@ -21,6 +21,14 @@ NARROW = 720
 
 # Registers an image that is redrawn when the device pixel ratio changes.
 ImageHook = Callable[[Callable[[float], None]], None]
+
+
+@runtime_checkable
+class Adaptive(Protocol):
+    """A block that chooses its layout from the logical content width."""
+
+    def adapt(self, width: int) -> None: ...
+
 
 _TONES = {
     Tone.INFO: COLORS["color.state.info"],
@@ -135,7 +143,9 @@ class StatPanel(QFrame):
         if columns == self.columns:
             return
         for index in range(max(columns, self.columns)):
-            self._grid.setColumnStretch(index, 1 if index < columns else 0)
+            # In a row of six, the flight time needs more room than a count to stay on one line.
+            wide = 3 if columns > 4 and index == 1 else 2
+            self._grid.setColumnStretch(index, wide if index < columns else 0)
         self.columns = columns
         for index, cell in enumerate(self._cells):
             self._grid.removeWidget(cell)

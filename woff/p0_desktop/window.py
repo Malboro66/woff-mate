@@ -1,7 +1,7 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from typing import Callable, Optional, Protocol, Union
+from typing import Callable, Optional, Protocol
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import (
@@ -13,18 +13,19 @@ from PySide6.QtWidgets import (
 )
 
 from ..ui_contracts import (
-    MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot, PilotId, ScreenState,
-    SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
+    MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot, PilotId,
+    ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
 )
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
 from .formatting import (
-    coverage_text, date_text, duration_text, field_text as _field_text, mission_text, service_text, slot_text,
+    coverage_text, date_text, field_text as _field_text, mission_text, slot_text,
 )
 from .notices import Action, notice_for
-from .painting import ASSETS, heading_families, portrait_pixmap, svg_pixmap
+from .overview import IdentityCard, OperationsCard, dossier_footer, dossier_statistics, operations_statistics
+from .painting import ASSETS, heading_families, svg_pixmap
 from .widgets import (
-    Columns, FocusReveal, NoticeFrame, Page, StatPanel, action_row, card, restyle, text,
+    Adaptive, Columns, FocusReveal, NoticeFrame, Page, action_row, card, restyle, text,
 )
 
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
@@ -125,7 +126,7 @@ class P0Window(QMainWindow):
         self._page_images: list[Callable[[float], None]] = []
         self._image_ratio = 0.0
         # Page parts that change their layout with the content width.
-        self._page_parts: list[Union[Columns, StatPanel]] = []
+        self._page_parts: list[Adaptive] = []
         self.setWindowTitle("WoFF Mate — Synthetic P0")
         self.setWindowIcon(QIcon(str(ASSETS / "branding/woff_mate_app.ico")))
         self.resize(1440, 900)
@@ -447,7 +448,7 @@ class P0Window(QMainWindow):
         """Add a block to the page and let it follow the content width."""
         self.page_layout.addSpacing(SIZES[gap])
         self.page_layout.addWidget(widget, stretch)
-        if isinstance(widget, (Columns, StatPanel)):
+        if isinstance(widget, Adaptive):
             self._page_parts.append(widget)
 
     def _card(self, title: str, lines: list[str]) -> None:
@@ -547,38 +548,35 @@ class P0Window(QMainWindow):
             # After any focus change, which would otherwise interrupt the speech.
             self._announce(notice.spoken, urgent=envelope.state is ScreenState.ERROR)
 
+    def _open_mission(self, mission_id: MissionId) -> None:
+        self.navigate("MIS-01")
+
+    def _latest_mission(self, dossier: PilotDossierSnapshot) -> Optional[MissionSummary]:
+        """The dossier has no missions; use the overview only when both describe this career."""
+        if dossier.envelope.state is not ScreenState.READY:
+            return None
+        _, overview = self.fixtures.snapshot("OPR-01", self.active_career_id, "ready")
+        if (not isinstance(overview, OperationsSnapshot)
+                or overview.envelope.state is not ScreenState.READY
+                or not self.active_career_id == dossier.pilot_id == overview.pilot_id):
+            return None
+        return overview.recent_missions[0] if overview.recent_missions else None
+
     def _content(self, snapshot: Snapshot) -> None:
-        if isinstance(snapshot, (OperationsSnapshot, PilotDossierSnapshot)):
-            if snapshot.pilot:
-                pilot = snapshot.pilot
-                self._card("Career identity", [
-                    _field_text(pilot.display_name),
-                    f"Service: {service_text(pilot.affiliation)}",
-                    f"Squadron: {_field_text(pilot.squadron_label)}",
-                    f"Status: {_field_text(pilot.status)}",
-                ])
-                if self.destination == "DOS-01":
-                    portrait = QLabel()
-                    path = (ASSETS / "portraits/ui_portrait_synthetic_aster_master.png"
-                            if self.current_case_id == "pilot-ready" else
-                            ASSETS / "portraits/ui_portrait_unavailable.svg")
-                    self._page_image(lambda ratio: portrait.setPixmap(
-                        portrait_pixmap(path, QSize(200, 250), ratio)))
-                    portrait.setAccessibleName(f"Portrait of {_field_text(pilot.display_name)}" if self.current_case_id == "pilot-ready" else "Portrait unavailable")
-                    self._place(portrait)
-            if snapshot.statistics:
-                stats = snapshot.statistics
-                self._place(StatPanel([
-                    ("Missions", stats.missions, _field_text(stats.missions)),
-                    ("Flight time", stats.flight_minutes, duration_text(stats.flight_minutes)),
-                    ("Claims", stats.claims, _field_text(stats.claims)),
-                    ("Confirmed victories", stats.confirmed_victories, _field_text(stats.confirmed_victories)),
-                ]))
-            if isinstance(snapshot, OperationsSnapshot):
-                latest = snapshot.recent_missions[:1]  # The contract orders newest first.
-                self._card("Latest mission", (
-                    [_field_text(latest[0].title), mission_text(latest[0])] if latest
-                    else ["No recent mission in this overview"]))
+        if isinstance(snapshot, OperationsSnapshot):
+            if (snapshot.pilot is not None or snapshot.recent_missions
+                    or snapshot.envelope.state is ScreenState.READY):
+                self._place(OperationsCard(snapshot, self._open_mission, lambda: self.navigate("MIS-01")))
+            if snapshot.statistics is not None:
+                self._place(operations_statistics(snapshot.statistics))
+        elif isinstance(snapshot, PilotDossierSnapshot):
+            if snapshot.pilot is not None:
+                self._place(IdentityCard(snapshot, snapshot.pilot,
+                                         self.current_case_id == "pilot-ready", self._page_image))
+            if snapshot.statistics is not None:
+                self._place(dossier_statistics(snapshot.statistics))
+            if snapshot.envelope.state is ScreenState.READY:
+                self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission))
         elif isinstance(snapshot, MissionsSnapshot):
             for mission in snapshot.missions:
                 self._card(_field_text(mission.title), [mission_text(mission)])
