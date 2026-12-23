@@ -86,6 +86,6 @@ source-level truncation detection.
   truncate, inaccessible and batch-rejection tests.
 - `EVAL-CATALOG-STABILITY-002`: synthetic stable update, replay, batch
   success and SQL rollback tests.
-- Issue #29 still owns central database connections/locks.
+- Connections and locks belong to `DatabaseManager` (Issue #29).
 - Issue #46 still owns the future TEXT-to-BLOB migration.
 - Neither of these issues is implicitly completed by #98.

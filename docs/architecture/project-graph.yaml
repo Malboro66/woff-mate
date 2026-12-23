@@ -753,8 +753,9 @@ evals:
     enforced_by: [woff/tests/test_decode_common.py]
   EVAL-CATALOG-001:
     work_items: [issue-29]
-    status: planned
+    status: implemented
     evidence: Catalogers share the central connection policy and atomic batch behavior.
+    enforced_by: [woff/tests/test_issue29_cataloger_connections.py]
   EVAL-BLOB-001:
     work_items: [issue-46]
     status: planned
@@ -1045,7 +1046,7 @@ work_items:
   issue-29:
     title: Centralize SQLite connections used by catalogers
     module: persistence
-    state: backlog
+    state: done
     evals: [EVAL-CATALOG-001]
     gates: [Q0, Q1, Q2]
     depends_on:
@@ -1156,11 +1157,11 @@ work_items:
   issue-46:
     title: Store decoded squadron payloads without hex amplification
     module: persistence
-    state: blocked
+    state: backlog
     evals: [EVAL-BLOB-001]
     gates: [Q0, Q1, Q2, Q4]
     depends_on:
-      - {id: issue-29, status: unsatisfied}
+      - {id: issue-29, status: satisfied}
       - {id: issue-98, status: satisfied}
   issue-47:
     title: Decode obfuscated files without per-token allocations
