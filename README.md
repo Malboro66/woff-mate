@@ -259,6 +259,7 @@ pip install --require-hashes -r requirements/dev.txt
 pip install --no-build-isolation --no-deps -e .
 python scripts/validate_project_graph.py
 python -m pytest -q
+ruff check .
 pyright
 ```
 

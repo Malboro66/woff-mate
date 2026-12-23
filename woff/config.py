@@ -299,8 +299,10 @@ def load_config(path: str) -> WatchdogConfig:
                 log.info(f"✓ Auto-detection succeeded! config.json created at: {p}")
             else:
                 log.warning("⚠ Auto-detection found the game in the Registry, but the default folders do not exist:")
-                if not valid_pilots: log.warning(f"  -> Pilots not found at: {pilots_path}")
-                if not valid_logs: log.warning(f"  -> Logs not found at: {logs_path}")
+                if not valid_pilots:
+                    log.warning(f"  -> Pilots not found at: {pilots_path}")
+                if not valid_logs:
+                    log.warning(f"  -> Logs not found at: {logs_path}")
                 log.warning("Edit config.json manually with the correct paths.")
                 
             return default_cfg

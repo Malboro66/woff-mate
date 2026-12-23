@@ -322,18 +322,30 @@ class WoFFXMLParser:
     def _parse_result(self, raw: str) -> str:
         """Normaliza o resultado da missão através de heurísticas de texto."""
         rl = raw.lower()
-        if not rl:                                               return "Uneventful"
-        if any(k in rl for k in ("kia","killed","dead")):       return "Shot Down — KIA"
-        if "wound" in rl and ("shot" in rl or "down" in rl):   return "Shot Down — Wounded"
-        if "shot down" in rl or "abgeschossen" in rl:           return "Shot Down — Survived"
-        if "force" in rl and "enemy" in rl:                     return "Force-Landed (Enemy Lines)"
-        if "force" in rl and "land" in rl:                      return "Force-Landed (Friendly Lines)"
-        if "crash" in rl:                                        return "Crash Landing — Survived"
-        if "emergency" in rl:                                    return "Emergency Landing"
-        if "damage" in rl:                                       return "Aircraft Damaged (Returned)"
-        if "major" in rl:                                        return "Major Engagement"
-        if "minor" in rl:                                        return "Minor Engagement"
-        if "uneventful" in rl:                                   return "Uneventful"
+        if not rl:
+            return "Uneventful"
+        if any(k in rl for k in ("kia", "killed", "dead")):
+            return "Shot Down — KIA"
+        if "wound" in rl and ("shot" in rl or "down" in rl):
+            return "Shot Down — Wounded"
+        if "shot down" in rl or "abgeschossen" in rl:
+            return "Shot Down — Survived"
+        if "force" in rl and "enemy" in rl:
+            return "Force-Landed (Enemy Lines)"
+        if "force" in rl and "land" in rl:
+            return "Force-Landed (Friendly Lines)"
+        if "crash" in rl:
+            return "Crash Landing — Survived"
+        if "emergency" in rl:
+            return "Emergency Landing"
+        if "damage" in rl:
+            return "Aircraft Damaged (Returned)"
+        if "major" in rl:
+            return "Major Engagement"
+        if "minor" in rl:
+            return "Minor Engagement"
+        if "uneventful" in rl:
+            return "Uneventful"
         return raw.strip()
 
     def _parse_victories(self, root: ET.Element, source_name: str):

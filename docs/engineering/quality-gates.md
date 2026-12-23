@@ -94,6 +94,7 @@ Baseline commands:
 python scripts/validate_project_graph.py
 python -m pytest path/to/focused_test.py -q
 python -m pytest -q
+ruff check .
 pyright
 git diff --check
 ```

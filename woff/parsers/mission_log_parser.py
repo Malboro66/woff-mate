@@ -261,9 +261,11 @@ class WoFFMissionLogParser:
         
         if "forced landing on friendly field" in text_after_xml.lower():
             self.debriefing = "Forced landing on friendly field"
-            if self.mission: self.mission.result = "Force-Landed (Friendly Lines)"
+            if self.mission:
+                self.mission.result = "Force-Landed (Friendly Lines)"
         elif "MissionEnded" in text_after_xml:
             self.debriefing = "Mission Ended Successfully"
-            if self.mission: self.mission.result = "Completed"
-            
+            if self.mission:
+                self.mission.result = "Completed"
+
         return True

@@ -158,17 +158,28 @@ def test_missing_modified_and_manifest_changed_clear_payload(dataset):
                                   "unverified", "outside", "traversal", "original-overlap", "same-copy"])
 def test_manifest_validation(dataset, change):
     records = json.loads(dataset.read_text(encoding="utf-8"))
-    if change == "duplicate": records.append(records[0].copy())
-    elif change == "missing": records.pop()
-    elif change == "wrong-category": records[0]["category"] = "PilotClaims"
-    elif change == "basename": records[0]["basename"] = "Pilot8Squads.txt"
-    elif change == "hash": records[0]["sha256_before"] = "z" * 64
-    elif change == "no-hash": del records[0]["sha256_before"]
-    elif change == "unverified": records[0]["stable_acquisition"] = False
-    elif change == "outside": records[0]["copied_input"] = str(dataset.parent / "Pilot1Squads.txt")
-    elif change == "traversal": records[0]["copied_input"] = str(dataset.parent / "inputs/../Pilot1Squads.txt")
-    elif change == "original-overlap": records[0]["actual_source"] = records[0]["copied_input"]
-    elif change == "same-copy": records[1].update({k: records[0][k] for k in ("basename", "copied_input")})
+    if change == "duplicate":
+        records.append(records[0].copy())
+    elif change == "missing":
+        records.pop()
+    elif change == "wrong-category":
+        records[0]["category"] = "PilotClaims"
+    elif change == "basename":
+        records[0]["basename"] = "Pilot8Squads.txt"
+    elif change == "hash":
+        records[0]["sha256_before"] = "z" * 64
+    elif change == "no-hash":
+        del records[0]["sha256_before"]
+    elif change == "unverified":
+        records[0]["stable_acquisition"] = False
+    elif change == "outside":
+        records[0]["copied_input"] = str(dataset.parent / "Pilot1Squads.txt")
+    elif change == "traversal":
+        records[0]["copied_input"] = str(dataset.parent / "inputs/../Pilot1Squads.txt")
+    elif change == "original-overlap":
+        records[0]["actual_source"] = records[0]["copied_input"]
+    elif change == "same-copy":
+        records[1].update({k: records[0][k] for k in ("basename", "copied_input")})
     dataset.write_text(json.dumps(records), encoding="utf-8")
     with pytest.raises(CopyInputError):
         VerifiedCopyInputs(str(dataset))
@@ -275,12 +286,20 @@ def test_access_denial_is_sanitized(dataset, monkeypatch):
 def test_explicit_size_and_output_limits(dataset, kind, monkeypatch):
     from woff import source_preview_inputs as module
     alias = "S-01"
-    if kind == "file": replace_source(dataset, alias, b"x" * (module.MAX_FILE_BYTES + 1))
-    elif kind == "records": replace_source(dataset, alias, b"x\n" * (module.MAX_RECORDS + 1))
-    elif kind == "rows": alias = "M-01"; replace_source(dataset, alias, mission(101, 6))
-    elif kind == "field": replace_source(dataset, alias, squads(1).replace(b"Fictional sector 1", b"x" * 1001))
-    elif kind == "entities": alias = "M-01"; replace_source(dataset, alias, b'<!DOCTYPE test><Mission><Params/></Mission>')
-    elif kind == "total": monkeypatch.setattr(module, "MAX_TOTAL_BYTES", 1)
+    if kind == "file":
+        replace_source(dataset, alias, b"x" * (module.MAX_FILE_BYTES + 1))
+    elif kind == "records":
+        replace_source(dataset, alias, b"x\n" * (module.MAX_RECORDS + 1))
+    elif kind == "rows":
+        alias = "M-01"
+        replace_source(dataset, alias, mission(101, 6))
+    elif kind == "field":
+        replace_source(dataset, alias, squads(1).replace(b"Fictional sector 1", b"x" * 1001))
+    elif kind == "entities":
+        alias = "M-01"
+        replace_source(dataset, alias, b"<!DOCTYPE test><Mission><Params/></Mission>")
+    elif kind == "total":
+        monkeypatch.setattr(module, "MAX_TOTAL_BYTES", 1)
     result = query(SourcePreviewService(str(dataset)), alias)
     assert result.failure is PreviewFailure.LIMIT and result.payload is None
 

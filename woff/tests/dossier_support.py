@@ -8,14 +8,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-import pytest
 
-from ..campaign_engine import CampaignEngine
-from ..database import DatabaseManager
 from ..handler import FileProcessor
 from ..ingestion.outcome import ProcessingReason
 from ..parsers.dossier_parser import WoFFDossierParser
-from .test_dossier_parser import _encode_dossier
 
 
 def verified_dossier_lines(
@@ -99,13 +95,3 @@ class CompleteRosterDomainHarness(FileProcessor):
             roster_complete=True,
         )
         return None if pilot_id else ProcessingReason.PERSISTENCE_REJECTED
-
-
-@pytest.fixture
-def complete_roster_domain(tmp_path):
-    db = DatabaseManager(str(tmp_path / "complete-domain.sqlite"))
-    harness = CompleteRosterDomainHarness(
-        db, CampaignEngine(db), stability_timeout=0.1, stability_interval=0.001,
-    )
-    yield db, harness, tmp_path / "Pilot1Dossier.txt"
-    db.close()

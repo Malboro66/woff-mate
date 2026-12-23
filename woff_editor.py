@@ -278,7 +278,7 @@ def open_editor(filepath: str):
     else: # Linux
         subprocess.call(["xdg-open", filepath])
     
-    input(f"\nPress ENTER when you have finished editing and saved the file...")
+    input("\nPress ENTER when you have finished editing and saved the file...")
 
 def _has_unsaved_edits(filepath: str, exported: Optional[bytes]) -> bool:
     """Tell whether the file holds text that exists nowhere else."""
