@@ -958,6 +958,10 @@ completed scoped work items. The cycle 3.5.0 aggregate is still
   `woff/tests/test_win_registry_discovery.py` and
   `woff/tests/test_privacy_contracts.py`; OFFManager5 is a synthetic
   forward-compatibility probe, not proof of a live installation.
+- `EVAL-CATALOG-001` is enforced by
+  `woff/tests/test_issue29_cataloger_connections.py`. Medal and squadron
+  batches use a `DatabaseManager` transaction under its lock, roll back
+  completely, and can be repeated. No schema changes.
 
 ### Pilot provenance regression evidence — Issue #99
 

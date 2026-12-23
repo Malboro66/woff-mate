@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from ..database import DatabaseManager
 from ..ingestion.snapshot import StableSnapshotReader, SnapshotFailure, SnapshotFailureKind
 from ..squadron_cataloger import catalog_squadrons
 
@@ -22,11 +23,8 @@ def _scramble(payload_hex: str) -> bytes:
 
 
 def _seed(db: Path, squad: str = "Esc 15", raw: str = "DEADBEEF") -> None:
+    DatabaseManager(str(db)).close()
     with sqlite3.connect(db) as conn:
-        conn.execute(
-            "CREATE TABLE IF NOT EXISTS squadrons (id TEXT PRIMARY KEY, "
-            "name TEXT, raw_data TEXT, source_file TEXT)"
-        )
         conn.execute(
             "INSERT INTO squadrons VALUES (?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET raw_data=excluded.raw_data",
@@ -51,7 +49,11 @@ def _reader(*, read=None) -> StableSnapshotReader:
 
 
 def _catalog(scratchpad: Path, db: Path, *, reader=None) -> None:
-    catalog_squadrons(str(scratchpad), str(db), reader=reader or _reader())
+    manager = DatabaseManager(str(db))
+    try:
+        catalog_squadrons(str(scratchpad), manager, reader=reader or _reader())
+    finally:
+        manager.close()
 
 
 @pytest.fixture
@@ -363,7 +365,7 @@ def test_concurrent_writer_cannot_invalidate_the_batch(sample, monkeypatch):
         conn.set_trace_callback(write_during_preflight)
         return conn
 
-    monkeypatch.setattr("woff.squadron_cataloger.sqlite3.connect", traced_connect)
+    monkeypatch.setattr("woff.database.sqlite3.connect", traced_connect)
     _catalog(folder, db)
     monkeypatch.undo()
     assert attempts == ["blocked", "blocked"]

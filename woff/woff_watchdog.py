@@ -347,9 +347,9 @@ class WoFFWatchdog:
                     scratchpad_path = os.path.join(os.path.dirname(path), "Scratchpad")
 
             if medals_path:
-                catalog_medals(medals_path, self.config.export_path)
+                catalog_medals(medals_path, self.db_manager)
             if scratchpad_path:
-                catalog_squadrons(scratchpad_path, self.config.export_path)
+                catalog_squadrons(scratchpad_path, self.db_manager)
 
         # ──────────────────────────────────────────────────────────────
         # SINCRONIZAÇÃO INICIAL DE TODOS OS PILOTOS

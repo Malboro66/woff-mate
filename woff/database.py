@@ -385,20 +385,27 @@ class DatabaseManager:
 
     @contextmanager
     def transaction(
-        self, *, commit_fence: Optional[Callable[[], ContextManager[None]]] = None
+        self,
+        *,
+        commit_fence: Optional[Callable[[], ContextManager[None]]] = None,
+        immediate: bool = False,
     ):
         """Run a composable transaction with an optional outer-commit fence.
 
         The fence is entered only at the outermost SQLite COMMIT, under the
         existing DB lock, and held until that COMMIT returns. Ordinary callers
         and nested transactions keep their original contract.
+
+        ``immediate`` takes the SQLite write lock before the first read, so
+        another connection cannot commit between a caller's reads and writes.
+        A nested call joins the outer transaction and cannot upgrade it.
         """
         with self._lock:
             conn = self._get_conn()
             depth = getattr(self._local, "transaction_depth", 0)
             outermost = depth == 0
             if outermost:
-                conn.execute("BEGIN")
+                conn.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
                 self._local.transaction_rollback_only = False
                 self._local.transaction_commit_fences = []
             self._local.transaction_depth = depth + 1

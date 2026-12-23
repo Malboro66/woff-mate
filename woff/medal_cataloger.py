@@ -8,52 +8,48 @@ Permite que a app saiba que medalhas existem e associe os ícones.
 ══════════════════════════════════════════════════════════════════
 """
 
+from __future__ import annotations
+
+import logging
 import os
 import re
-import sqlite3
-import logging
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .database import DatabaseManager
 
 log = logging.getLogger("WoFFWatch")
 
-def catalog_medals(medals_dir: str, db_path: str):
+# "(Country) Name.bmp"
+_MEDAL_FILENAME = re.compile(r"\((.*?)\)\s*(.*?)\.bmp", re.IGNORECASE)
+
+
+def catalog_medals(medals_dir: str, db_manager: DatabaseManager) -> None:
+    """Add the medals of one folder to the catalog, all of them or none.
+
+    The caller owns ``db_manager`` and closes it.
+    """
     if not os.path.exists(medals_dir):
         log.warning(f"Medals folder not found: {medals_dir}")
         return
 
     log.info(f"Cataloging medals from: {medals_dir}")
-    
-    # Regex para extrair "(País) Nome.bmp"
-    pattern = re.compile(r"\((.*?)\)\s*(.*?)\.bmp", re.IGNORECASE)
-    
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-    
-    # Criar tabela se não existir
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS medals_catalog (
-            id TEXT PRIMARY KEY,
-            country TEXT,
-            name TEXT,
-            filename TEXT,
-            UNIQUE(country, name)
-        )
-    """)
+
+    medals: list[tuple[str, str, str, str]] = []
+    for filename in os.listdir(medals_dir):
+        match = _MEDAL_FILENAME.match(filename)
+        if match and filename.lower().endswith(".bmp"):
+            country = match.group(1).strip()
+            name = match.group(2).strip()
+            medal_id = f"{country}_{name}".replace(" ", "_").lower()
+            medals.append((medal_id, country, name, filename))
 
     count = 0
-    for filename in os.listdir(medals_dir):
-        if filename.lower().endswith(".bmp"):
-            match = pattern.match(filename)
-            if match:
-                country = match.group(1).strip()
-                name = match.group(2).strip()
-                medal_id = f"{country}_{name}".replace(" ", "_").lower()
-                
-                cursor.execute("""
-                    INSERT OR IGNORE INTO medals_catalog (id, country, name, filename)
-                    VALUES (?, ?, ?, ?)
-                """, (medal_id, country, name, filename))
-                count += cursor.rowcount
-
-    conn.commit()
-    conn.close()
+    with db_manager.transaction() as conn:
+        for medal in medals:
+            count += conn.execute(
+                "INSERT OR IGNORE INTO medals_catalog (id, country, name, filename) "
+                "VALUES (?, ?, ?, ?)",
+                medal,
+            ).rowcount
     log.info(f"✓ {count} new medals cataloged in the database.")
