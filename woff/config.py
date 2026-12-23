@@ -21,7 +21,7 @@ import math
 import ntpath
 import os
 import stat
-import tempfile
+import uuid
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 from typing import Any, List, Tuple
@@ -239,25 +239,34 @@ class WatchdogConfig:
 
 
 def _save_detected_config(path: Path, config: WatchdogConfig) -> bool:
-    """Save a detected configuration whole or not at all; a failure is not fatal."""
-    temporary: Path | None = None
+    """Save a detected configuration whole or not at all; a failure is not fatal.
+
+    The temporary name is chosen here because, on Windows, ``tempfile`` before
+    Python 3.13 retries almost without end in a folder that refuses new files.
+    """
+    temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    created = False
     try:
-        with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.",
-            suffix=".tmp", delete=False,
-        ) as f:
-            temporary = Path(f.name)
+        with open(temporary, "x", encoding="utf-8") as f:
+            created = True
             json.dump(config.to_dict(), f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(temporary, path)
+        created = False
         return True
     except (OSError, ValueError) as error:
-        log.warning(f"⚠ The detected configuration could not be saved at {path}: {error}")
-        if temporary is not None:
+        log.warning(
+            f"⚠ The detected configuration could not be saved at {path}: {error}\n"
+            f"  Detected database path: {config.export_path}"
+        )
+        return False
+    finally:
+        if created:
             try:
                 temporary.unlink(missing_ok=True)
             except OSError as cleanup_error:
                 log.warning(f"Could not remove {temporary}: {cleanup_error}")
-        return False
 
 
 def load_config(path: str) -> WatchdogConfig:

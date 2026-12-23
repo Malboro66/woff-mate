@@ -114,25 +114,55 @@ def test_valid_autodetected_configuration_is_persisted_after_validation(tmp_path
     assert config_path.is_file()
 
 
-@pytest.mark.parametrize("failing", ["os.replace", "json.dump"])
-def test_detected_paths_are_used_when_the_configuration_cannot_be_saved(tmp_path, caplog, failing):
+@pytest.fixture
+def detected_game(tmp_path):
     base = tmp_path / "game"
     pilots = base / "campaigns" / "CampaignData" / "Pilots"
     logs = base / "Logs"
     pilots.mkdir(parents=True)
     logs.mkdir()
+    with patch("woff.win_registry.get_woff_install_path", return_value=str(base)):
+        yield [str(pilots), str(logs)]
+
+
+@pytest.mark.parametrize("failing", ["builtins.open", "json.dump", "os.replace"])
+def test_detected_paths_are_used_when_the_configuration_cannot_be_saved(
+    tmp_path, caplog, detected_game, failing
+):
     target = tmp_path / "settings"
     target.mkdir()
 
     with (
-        patch("woff.win_registry.get_woff_install_path", return_value=str(base)),
-        patch(f"woff.config.{failing}", side_effect=PermissionError("denied")),
+        patch(failing, side_effect=PermissionError("denied")) as attempt,
         caplog.at_level("INFO", logger="WoFFWatch"),
     ):
         config = load_config(str(target / "config.json"))
 
-    assert config.watch_paths == [str(pilots), str(logs)]
+    assert attempt.call_count == 1
+    assert config.watch_paths == detected_game
     assert list(target.iterdir()) == []
     assert "could not be saved" in caplog.text
+    assert "denied" in caplog.text
+    assert config.export_path in caplog.text
     assert "config.json created" not in caplog.text
     assert "Auto-detection failed" not in caplog.text
+
+
+def test_interrupted_save_leaves_no_file(tmp_path, detected_game):
+    target = tmp_path / "settings"
+    target.mkdir()
+
+    with patch("json.dump", side_effect=KeyboardInterrupt):
+        with pytest.raises(KeyboardInterrupt):
+            load_config(str(target / "config.json"))
+
+    assert list(target.iterdir()) == []
+
+
+def test_configuration_is_never_saved_through_tempfile(tmp_path, detected_game):
+    """On Windows before Python 3.13, tempfile hangs in a protected folder."""
+    with patch("tempfile._mkstemp_inner", side_effect=AssertionError("tempfile used")):
+        config = load_config(str(tmp_path / "config.json"))
+
+    assert config.watch_paths == detected_game
+    assert (tmp_path / "config.json").is_file()
