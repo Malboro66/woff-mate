@@ -86,7 +86,7 @@ except ImportError as e:
         f"\n[ERRO] Falha ao carregar módulos internos: {type(e).__name__} - {e}\n"
         "Certifica-te que todos os ficheiros do projeto estão na pasta correta.\n"
         "Se o problema persistir, reinstala as dependências:\n"
-        "  pip install watchdog pywin32\n",
+        "  pip install watchdog\n",
         file=sys.stderr,
     )
     sys.exit(1)
