@@ -14,3 +14,4 @@
 - Evidência da rodada de revisão: contra `dff62bf`, cinco casos novos falham por asserção (foco, "Skip to content" e três de homônimos longos), e a verificação de contraste falhava antes da cor da lista. Depois da correção: suíte completa com 3129 aprovados, 7 ignorados e as mesmas 2 falhas da #177; Pyright sem erro; grafo, `--smoke` e `git diff --check` sem erro
 - Pendência de texto: `docs/ui/p0-functional-desktop.md` ainda diz que toda navegação leva o foco ao título, sem a exceção da rolagem restaurada
 - Aguardando: Sebastian, sobre como tratar a evidência da #177 presa a `window.py`; nova revisão do woff-reviewer; conferência no Windows de fontes, troca de monitor com escala diferente e fala do Narrator ou NVDA
+- Segunda revisão: um P2, a lista aberta do seletor cortava o slot em estilos sem lista flutuante (como "Windows"). Corrigido pela sessão principal, com os 6 casos do teste também nesse estilo; sem nova revisão, pelo limite de duas rodadas.
