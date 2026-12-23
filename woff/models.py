@@ -54,14 +54,14 @@ class WoFFPilot:
     aerodrome:    str = ""
     sector:       str = ""
     startDate:    str = ""
-    enlisted:     str = "" 
+    enlisted:     str = ""
     # ``None`` means that this source did not provide pilot status.  A real
     # ``Active`` value remains distinct and writable when supplied by an
     # authoritative source.
     status:       Optional[str] = None
     notes:        str = ""
     photo:        str = ""
-    
+
     # Estatísticas extraídas do Dossier
     birthDate:    str = ""
     birthPlace:   str = ""
@@ -73,7 +73,7 @@ class WoFFPilot:
     killsCount:   Optional[int] = None
     skill:        Optional[int] = None
     reputation:   Optional[int] = None
-    
+
     # Source metadata may be absent; missing is not a writable empty string.
     source_file:  Optional[str] = None
     last_updated: Optional[str] = None

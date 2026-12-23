@@ -132,6 +132,8 @@ jobs:
           woff/tests/test_issue142_access_only_events.py
       - name: Exercise discovery log rotation on Windows
         run: python -m pytest woff/tests/test_discovery_retention.py -q
+      - name: Exercise verified source copies on Windows
+        run: python -m pytest tests/test_source_preview_service.py -q
       - name: Exercise SQLite worker lifecycle on Windows
         run: >-
           python -m pytest -q

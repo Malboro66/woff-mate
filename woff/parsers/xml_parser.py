@@ -2,11 +2,11 @@
 """
 Parser de XML (parsers/xml_parser.py)
 ══════════════════════════════════════════════════════════════════
-Responsável por fazer o parse dos ficheiros XML de campanha do 
+Responsável por fazer o parse dos ficheiros XML de campanha do
 WoFF BHaH II.
 
-O WoFF guarda a carreira do piloto em XML. O esquema exacto pode 
-variar entre versões — este parser usa busca flexível de elementos 
+O WoFF guarda a carreira do piloto em XML. O esquema exacto pode
+variar entre versões — este parser usa busca flexível de elementos
 (usando um índice O(1) na raiz) e estratégias de fallback.
 ══════════════════════════════════════════════════════════════════
 """
@@ -78,7 +78,7 @@ class WoFFXMLParser:
         """Procura texto de elemento. Usa índice global se for a raiz, senão itera localmente."""
         if node is self._root:
             return self._find_in_root(*tags)
-            
+
         tags_lower = {t.lower() for t in tags}
         for elem in node.iter():
             tag_l = elem.tag.split(":")[-1].lower()
@@ -143,7 +143,7 @@ class WoFFXMLParser:
 
         self._root = root
         self._root_idx = self._build_index(root)
-        
+
         self.pilot       = None
         self.missions    = []
         self.victories   = []
@@ -177,16 +177,16 @@ class WoFFXMLParser:
             self._find(root, "PilotName","Name","FullName","pilot_name","NomPilote","Pilotname") or
             self._find_attr(root, "name", "Pilot","pilot")
         )
-        
+
         # Se não encontrámos uma tag explícita de nome de piloto, abortamos o parse deste XML
         if not found_name:
             return
-            
+
         p.name = found_name
-        
+
         # Corrigido: Removido "Title" da lista de rank (Title é o título da missão)
         p.rank      = self._find(root, "Rank","CurrentRank","Grade","rank") or ""
-        
+
         p.nation    = normalize_nation_evidence(
             self._find(root, "Nation","Country","Side","Service","Pays","nation") or ""
         )
@@ -222,7 +222,7 @@ class WoFFXMLParser:
                         m.pilotId = self.pilot.id
                         m.source_file = self.pilot.source_file or ""
                         self.missions.append(m)
-                        
+
         # Fallback: Mission diretamente sob root
         if not self.missions:
             for elem in root.findall(".//Mission"):

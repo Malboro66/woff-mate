@@ -37,6 +37,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - The arrival entry of a newly imported career is dated with the enlistment instead of the current campaign date. Entries already stored are not changed.
 - A claim the game rejected is stored as not confirmed instead of undecided. Claims already stored are corrected when the Claims file is read again.
 - Squadron files are cataloged from the simulator's `Squadrons` folder. Only a `Scratchpad` folder was looked for before. Files that did not change since the last start are not read again.
+- Discovery logging recovers from an interrupted write of a session header, refuses symbolic links in place of its numbered and temporary files, and on POSIX systems keeps the log's permissions in new segments. On Windows, new segments inherit the folder's permissions (#48).
 - Combat stress can no longer become negative, and a rank read for the first time is no longer narrated as a promotion (#76).
 - A database error while live imports are being recovered no longer stops the monitoring or passes as a finished recovery; it is retried (#142).
 - Databases created by a version from 2026-07-30 to 2026-08-04 open again; the missing link between wingmen and pilots is added after a backup. Some upgraded databases from that period are still rejected; see `docs/database-migrations.md`.

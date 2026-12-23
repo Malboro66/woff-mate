@@ -23,6 +23,9 @@ behind that graph.
 
 ## Current logical modules
 
+These are the main modules. The complete list is in
+[`project-graph.yaml`](project-graph.yaml).
+
 | Module | Responsibility | Main paths |
 |---|---|---|
 | `foundation` | Package identity and canonical versions | `woff/__init__.py`, `woff/version.py` |
@@ -56,9 +59,9 @@ persistence   ingestion
 `governance` is independent from runtime modules. Runtime modules must never
 import the validator or PyYAML.
 
-The graph records allowed and forbidden module dependencies. Its first version
-validates declared relationships and source ownership. Static import enforcement
-may be added later in a separate, reviewed change.
+The graph records allowed and forbidden module dependencies. The validator
+checks the declared relationships, source ownership and the static imports of each
+file. It does not see an import built at run time.
 
 ## Safety invariants
 
@@ -99,14 +102,10 @@ edit.
 ## Known architectural work
 
 The graph describes current ownership and intended dependency direction. It does
-not declare open design debt solved. Examples remain tracked in GitHub:
+not declare open design debt solved. Open debt is tracked in GitHub issues, not in
+this list.
 
-- Issue #29 centralizes SQLite connections used by catalogers.
-- Issue #34 introduces transaction composition across repositories.
-- Issue #36 bounds event scheduling.
-- Issue #45 validates configuration before startup.
-
-These issues must update the graph only when their implementation changes a
+An issue must update the graph only when its implementation changes a
 declared relationship, invariant, eval, gate, or dependency.
 
 ## Validation
@@ -119,5 +118,6 @@ python -m pytest woff/tests/test_architecture_contracts.py -q
 ```
 
 Validation fails for missing paths, unmapped production files, duplicate
-ownership, unknown modules, dependency cycles, invalid eval or gate references,
+ownership, an import that `may_depend_on` does not list, an implemented eval without
+a `test_*.py` file, a future `updated` date, unknown modules, dependency cycles, invalid eval or gate references,
 inconsistent satisfied dependencies, and invalid cycle membership.

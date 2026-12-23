@@ -2,7 +2,7 @@
 """
 Módulo de Eventos e Processamento (handler.py)
 ══════════════════════════════════════════════════════════════════
-Implementa o padrão Pipeline para desacoplar a escuta de ficheiros 
+Implementa o padrão Pipeline para desacoplar a escuta de ficheiros
 do processamento de domínio (Parse, DB, RPG).
 ══════════════════════════════════════════════════════════════════
 """

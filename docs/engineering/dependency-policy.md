@@ -63,7 +63,8 @@ data source does not give a reliable severity. The maintainer then classifies it
 | No fixed version, or the vulnerable code is not used | Record an exception |
 
 An exception is an ID in `EXCEPTIONS` in `scripts/audit_dependency_locks.py` and
-a row below, with the reason and a review date at most 90 days ahead.
+a row below, with the reason and the same review date, at most 90 days ahead. After
+that date the audit reports the finding again.
 
 | ID | Package | Reason | Review by |
 |---|---|---|---|

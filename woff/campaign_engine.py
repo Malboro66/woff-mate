@@ -2,7 +2,7 @@
 """
 Motor de Campanha (campaign_engine.py)
 ══════════════════════════════════════════════════════════════════
-Orquestra a Fase 2 e 3. Lê a Base de Dados, chama o RPGSystem e 
+Orquestra a Fase 2 e 3. Lê a Base de Dados, chama o RPGSystem e
 o NarrativeGenerator, e guarda os resultados.
 ══════════════════════════════════════════════════════════════════
 """

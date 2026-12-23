@@ -2,7 +2,7 @@
 """
 WoFF Query Tool (CLI)
 ══════════════════════════════════════════════════════════════════
-Ferramenta de linha de comando para consultar os dados extraídos 
+Ferramenta de linha de comando para consultar os dados extraídos
 pelo WoFF Watchdog. Lê diretamente da Base de Dados SQLite.
 ══════════════════════════════════════════════════════════════════
 """
@@ -148,7 +148,7 @@ def list_pilots(conn, c: Colors, args):
             str(pilot["pilot_id"]),
         )
     )
-    
+
     if args.format != "table":
         export_data(
             pilots,
@@ -171,7 +171,7 @@ def list_pilots(conn, c: Colors, args):
     if not pilots:
         print(f"{c.YELLOW}No pilot found in the database.{c.RESET}")
         return
-        
+
     for p in pilots:
         status_color = c.GREEN if p["status"] in ("Active", "In Service") else c.RED
         print(f"{c.BOLD}{p['name']}{c.RESET} ({p['rank']})")
@@ -203,11 +203,11 @@ def show_pilot_details(
 ) -> bool:
     cursor = conn.execute("SELECT * FROM pilots WHERE id = ?", (career.pilot_id,))
     p = cursor.fetchone()
-    
+
     if not p:
         emit_diagnostic("[ERROR] The selected career was not found.")
         return False
-        
+
     minutes = _flight_minutes(conn, career.pilot_id, p["missions"])
     print(f"\n{c.HEADER}{c.BOLD}🧑‍✈️ Pilot Profile{c.RESET}")
     print("-" * 60)
@@ -236,19 +236,19 @@ def show_pilot_details(
 def show_rpg_stats(conn, pilot_id, c: Colors):
     cursor = conn.execute("SELECT * FROM pilot_rpg_stats WHERE pilotId = ?", (pilot_id,))
     stats = cursor.fetchone()
-    
+
     print(f"\n{c.CYAN}🧠 RPG State (Phase 2){c.RESET}")
     print("-" * 60)
     if not stats:
         print("  No RPG data calculated.")
         return
-        
+
     fatigue, morale, stress = stats["fatigue"], stats["morale"], stats["stress"]
-    
+
     f_color = get_color(c, fatigue, 40, 70)
     m_color = get_color(c, morale, 60, 30, reverse=True)
     s_color = get_color(c, stress, 40, 70)
-    
+
     print(f"  Fatigue: {f_color}{fatigue}/100{c.RESET} {'█' * (fatigue // 10)}")
     print(f"  Morale : {m_color}{morale}/100{c.RESET} {'█' * (morale // 10)}")
     print(f"  Stress : {s_color}{stress}/100{c.RESET} {'█' * (stress // 10)}")
@@ -262,7 +262,7 @@ def show_missions(conn, pilot_id, c: Colors, args):
         WHERE m.pilotId = ?
     """
     params = [pilot_id]
-    
+
     if args.since:
         query += " AND m.date >= ?"
         params.append(args.since)
@@ -272,13 +272,13 @@ def show_missions(conn, pilot_id, c: Colors, args):
     if args.result:
         query += " AND m.result LIKE ?"
         params.append(f"%{args.result}%")
-        
+
     query += " ORDER BY m.date DESC, m.time DESC LIMIT ?"
     params.append(args.limit)
-    
+
     cursor = conn.execute(query, params)
     missions = [dict(row) for row in cursor.fetchall()]
-    
+
     if args.format != "table":
         export_data(
             missions,
@@ -301,7 +301,7 @@ def show_missions(conn, pilot_id, c: Colors, args):
     if not missions:
         print("  No missions match the given filters.")
         return
-        
+
     for m in missions:
         dmg = f" {c.RED}[Damaged]{c.RESET}" if m["damageReceived"] == 1 else ""
         wnd = f" {c.RED}[Wounded]{c.RESET}" if m["woundsReceived"] == 1 else ""
@@ -315,17 +315,17 @@ def show_diary(conn, pilot_id, c: Colors, args):
         WHERE d.pilotId = ?
     """
     params = [pilot_id]
-    
+
     if args.since:
         query += " AND d.entry_date >= ?"
         params.append(args.since)
-        
+
     query += " ORDER BY d.entry_date DESC LIMIT ?"
     params.append(args.limit)
-    
+
     cursor = conn.execute(query, params)
     entries = [dict(row) for row in cursor.fetchall()]
-    
+
     if args.format != "table":
         export_data(entries, args.format, ["pilot_id", "entry_date", "narrative"])
         return
@@ -335,7 +335,7 @@ def show_diary(conn, pilot_id, c: Colors, args):
     if not entries:
         print("  The diary is empty.")
         return
-        
+
     for d in entries:
         print(f"{c.YELLOW}{d['entry_date']}{c.RESET}")
         indented_narrative = textwrap.indent(d['narrative'], '  ')
@@ -362,7 +362,7 @@ def show_wingmen(conn, pilot_id, c: Colors, args):
     finally:
         if owns_read:
             conn.rollback()
-    
+
     if args.format != "table":
         export_data(
             wingmen,
@@ -376,7 +376,7 @@ def show_wingmen(conn, pilot_id, c: Colors, args):
     if not wingmen:
         print("  No wingmen found.")
         return
-        
+
     for w in wingmen:
         status_color = c.GREEN if w["status"] == "In Service" else c.RED
         print(f"  {w['rank']} {w['fName']} {w['sName']} (Skill: {w['skill']}) - {status_color}{w['status']}{c.RESET}")
@@ -394,13 +394,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--config", default="config.json", help="Path to config.json")
     ap.add_argument("--db", default=None, help="Direct path to the SQLite database")
     ap.add_argument("--no-color", action="store_true", help="Disable ANSI colors in the output")
-    
+
     ap.add_argument("--limit", type=int, default=10, help="Maximum number of records to show (default: 10)")
     ap.add_argument("--since", help="Show records from this date on (format: YYYY-MM-DD)")
     ap.add_argument("--type", help="Filter missions by type (e.g. Patrol, Bombing)")
     ap.add_argument("--result", help="Filter missions by result (e.g. KIA, Damaged, Completed)")
     ap.add_argument("--format", choices=["table", "json", "csv", "md"], default="table", help="Output format")
-    
+
     args = ap.parse_args(argv)
 
     detail_count = sum((args.missions, args.diary, args.wingmen))
@@ -459,10 +459,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                     show_wingmen(conn, career.pilot_id, c, args)
                 if args.diary:
                     show_diary(conn, career.pilot_id, c, args)
-                    
+
             if args.format == "table" and not (args.missions or args.wingmen or args.diary):
                 print(f"\n{c.YELLOW}Tip: add --missions, --wingmen or --diary to see more.{c.RESET}")
-                
+
     except (QueryConfigurationError, FileNotFoundError) as error:
         emit_diagnostic(f"[ERROR] {error}")
         return int(ExitCode.USAGE_ERROR)

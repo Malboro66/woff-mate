@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from copy import deepcopy
+from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -15,6 +16,7 @@ import yaml
 
 from scripts.validate_project_graph import (
     GraphValidationError,
+    _validate_module_imports,
     load_graph,
     main,
     validate_graph,
@@ -521,6 +523,92 @@ def test_implemented_eval_requires_enforcement_paths(
         ),
     ):
         validate_graph(REPOSITORY_ROOT, graph)
+
+
+@pytest.mark.parametrize("path", ["README.md", "LICENSE", "woff/database.py", "woff/tests/conftest.py"])
+def test_implemented_eval_requires_a_test_file(path: str) -> None:
+    graph = _graph()
+    graph["evals"]["EVAL-GOV-001"]["enforced_by"] = [path]  # type: ignore[index]
+
+    with pytest.raises(GraphValidationError, match="must name at least one test_"):
+        validate_graph(REPOSITORY_ROOT, graph)
+
+
+@pytest.mark.parametrize(
+    "updated", [None, "2026-12-23", date.today() + timedelta(days=2)]
+)
+def test_project_graph_rejects_a_missing_malformed_or_future_date(updated: object) -> None:
+    graph = _graph()
+    graph["updated"] = updated
+
+    with pytest.raises(GraphValidationError, match="updated must be a date"):
+        validate_graph(REPOSITORY_ROOT, graph)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "import woff.store",
+        "from woff import store",
+        "from woff.store import Database",
+        "from . import store",
+        "from .store import Database",
+        "def later():\n    from .store import Database",
+    ],
+)
+def test_import_of_an_undeclared_module_is_rejected(tmp_path: Path, statement: str) -> None:
+    package = tmp_path / "woff"
+    package.mkdir()
+    (package / "store.py").write_text("class Database: ...\n", encoding="utf-8")
+    (package / "rules.py").write_text(f"import os\n{statement}\n", encoding="utf-8")
+    owners = {"woff/store.py": "persistence", "woff/rules.py": "domain"}
+    modules: dict[str, dict[str, list[str]]] = {
+        "persistence": {"may_depend_on": []},
+        "domain": {"may_depend_on": []},
+    }
+
+    with pytest.raises(GraphValidationError, match=r"woff/rules\.py:\d+ imports woff/store\.py"):
+        _validate_module_imports(tmp_path, modules, owners)
+
+    modules["domain"]["may_depend_on"] = ["persistence"]
+    _validate_module_imports(tmp_path, modules, owners)
+
+
+def test_script_import_of_a_neighbour_file_is_checked(tmp_path: Path) -> None:
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "probe.py").write_text("", encoding="utf-8")
+    (tmp_path / "scripts" / "audit.py").write_text("import probe\n", encoding="utf-8")
+    owners = {"scripts/probe.py": "desktop", "scripts/audit.py": "governance"}
+    modules = {"desktop": {"may_depend_on": []}, "governance": {"may_depend_on": []}}
+
+    with pytest.raises(GraphValidationError, match=r"scripts/audit\.py:1 imports scripts/probe\.py"):
+        _validate_module_imports(tmp_path, modules, owners)
+
+
+@pytest.mark.parametrize("content", [b"def broken(:\n", b"x = 1\0\n", b"x = '\xff'\n"])
+def test_unreadable_source_is_a_validation_error(tmp_path: Path, content: bytes) -> None:
+    (tmp_path / "broken.py").write_bytes(content)
+
+    with pytest.raises(GraphValidationError, match=r"cannot parse source file broken\.py"):
+        _validate_module_imports(
+            tmp_path, {"domain": {"may_depend_on": []}}, {"broken.py": "domain"}
+        )
+
+
+def test_source_with_a_declared_encoding_is_read(tmp_path: Path) -> None:
+    (tmp_path / "old.py").write_bytes(b"# -*- coding: latin-1 -*-\nx = '\xe9'\n")
+    _validate_module_imports(
+        tmp_path, {"domain": {"may_depend_on": []}}, {"old.py": "domain"}
+    )
+
+
+@pytest.mark.parametrize("content", [b"updated: 2026-13-45\n", b"title: \xff\n"])
+def test_unreadable_graph_value_is_a_validation_error(tmp_path: Path, content: bytes) -> None:
+    path = tmp_path / "graph.yaml"
+    path.write_bytes(content)
+
+    with pytest.raises(GraphValidationError, match="invalid YAML"):
+        load_graph(path)
 
 
 @pytest.mark.parametrize("enforced_by", [None, []])

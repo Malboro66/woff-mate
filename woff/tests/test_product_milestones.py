@@ -114,9 +114,8 @@ def test_product_path_and_cycle_ownership_are_executable() -> None:
     assert cycles["cycle-3.4.0"]["state"] == "active"
     assert evals["EVAL-CYCLE-340-001"]["status"] == "planned"
     assert items["issue-44"]["state"] == "done"
-    assert {items[item_id]["state"] for item_id in {
-        "issue-43", "issue-76", "issue-101"
-    }} == {"backlog"}
+    # Open work may advance; the validator requires implemented evals when done.
+    assert {items[item_id]["state"] for item_id in {"issue-43", "issue-76"}} == {"done"}
     assert items["issue-96"]["state"] == "done"
     assert items["issue-187"]["state"] == "done"
     assert items["issue-101"]["depends_on"][-1] == {"id": "issue-96", "status": "satisfied"}
@@ -293,8 +292,8 @@ def test_r1_follow_ups_are_registered_without_implicit_cycle_membership() -> Non
         "issue-142": (
             {"issue-42", "issue-122"},
             {"EVAL-STARTUP-RECURSIVE-001"},
-            "backlog",
-            "planned",
+            "done",
+            "implemented",
         ),
         "issue-143": (
             {"issue-34"},
@@ -317,7 +316,7 @@ def test_r1_follow_ups_are_registered_without_implicit_cycle_membership() -> Non
         "issue-146": (
             {"issue-34", "issue-39", "issue-95"},
             {"EVAL-DERIVED-RECOVERY-001"},
-            "backlog",
+            "done",
             "implemented",
         ),
         "issue-147": (
@@ -452,14 +451,13 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
         assert (ROOT / evidence_path).is_file()
     assert "#151 must be resolved" not in quality
     assert "#151 is now implemented" in quality
-    assert "still-open GitHub issue" in quality
-    assert "#142 and other applicable unresolved findings" in quality
+    assert "#142 remains an unresolved" not in quality
+    assert "Gate A remains unapproved: #87, the required affected-scope R1 repeat" in quality
     assert "The #152 repository-protection guardrail is complete" in quality
     assert "#153 and #154 are implemented" in quality
     assert "#155 is pre-release work" in quality
     assert "Product Gate A remains unapproved." in quality
     assert "Treat #151's real-root output/input isolation as implemented" in policy
-    assert "open GitHub issue awaits maintainer reconciliation" in policy
     assert "#152's repository controls are also enforced and recorded" in policy
     assert "#153 supply-chain hardening and #154 permanent security-governance" in policy
     assert "#155 remains pre-release work" in policy

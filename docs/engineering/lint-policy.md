@@ -19,7 +19,7 @@ Measured with Ruff 0.17.8 on 2026-12-23, before any correction:
 | `BLE` | Broad `except Exception` | 30 | Next batches |
 | `I` | Import order | 136 | Next batches |
 | `UP` | Older `typing` forms | 678 | Next batches |
-| `W` | Trailing and missing white space | 289 | Next batches |
+| `W` | Trailing and missing white space | 289 | Required |
 
 `E501` (line length) and `ruff format` are not used: they would rewrite most of
 the repository without finding a defect.

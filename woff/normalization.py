@@ -2,11 +2,11 @@
 """
 Módulo de Normalização (normalization.py)
 ══════════════════════════════════════════════════════════════════
-Contém as funções de lógica para limpar, padronizar e normalizar 
+Contém as funções de lógica para limpar, padronizar e normalizar
 dados extraídos dos ficheiros XML e TXT do WoFF BHaH II.
 
-As tabelas de mapeamento e expressões regulares estão importadas 
-do módulo maps.py, garantindo uma separação clara entre dados 
+As tabelas de mapeamento e expressões regulares estão importadas
+do módulo maps.py, garantindo uma separação clara entre dados
 estáticos e lógica de processamento.
 ══════════════════════════════════════════════════════════════════
 """
@@ -140,11 +140,11 @@ def normalize_status(
     if not raw or not raw.strip():
         return None
     value = raw.strip()
-    
+
     for pattern, status in STATUS_PATTERNS:
         if pattern.search(value):
             return status
-            
+
     if WOUND_RE.search(value):
         severity = ""
         if root is not None:
@@ -157,7 +157,7 @@ def normalize_status(
         if SEVERE_RE.search(severity):
             return "Seriously Wounded"
         return "Lightly Wounded"
-        
+
     return None
 
 
@@ -280,38 +280,38 @@ def canonical_mission_order_key(
 
 def normalize_coordinates(raw: str) -> Optional[float]:
     """
-    Converte o formato de coordenadas do WoFF (ex: N50*23'34.6102") 
+    Converte o formato de coordenadas do WoFF (ex: N50*23'34.6102")
     para graus decimais (ex: 50.3928339), ideal para APIs de mapas.
     Suporta N, S, E, W.
     """
     if not raw:
         return None
-        
+
     raw = raw.strip().upper()
-    
+
     # Regex para extrair Direção, Graus, Minutos e Segundos
     # Exemplo de match: N50*23'34.6102" ou E2*36'50.609
     match = re.match(r"^([NSEW])(\d{1,3})\*(\d{1,2})'(\d{1,2}(?:\.\d+)?)[\"\u201d]?$", raw)
     if not match:
         log.debug(f"Unrecognized coordinate: '{raw}'")
         return None
-        
+
     direction, deg_str, min_str, sec_str = match.groups()
-    
+
     try:
         degrees = float(deg_str)
         minutes = float(min_str)
         seconds = float(sec_str)
-        
+
         # Fórmula de conversão DMS para Decimal
         decimal_degrees = degrees + (minutes / 60.0) + (seconds / 3600.0)
-        
+
         # Sul e Oeste são negativos
         if direction in ('S', 'W'):
             decimal_degrees *= -1
-            
+
         return round(decimal_degrees, 6) # Precisão de 6 casas é suficiente para mapas
-        
+
     except ValueError as e:
         log.warning(f"Could not convert coordinate '{raw}': {e}")
         return None

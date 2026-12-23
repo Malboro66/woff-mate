@@ -2,7 +2,7 @@
 """
 Catalogador de Medalhas (medal_cataloger.py)
 ══════════════════════════════════════════════════════════════════
-Lê a pasta de imagens de medalhas do jogo e popula a tabela 
+Lê a pasta de imagens de medalhas do jogo e popula a tabela
 'medals_catalog' na Base de Dados SQLite.
 Permite que a app saiba que medalhas existem e associe os ícones.
 ══════════════════════════════════════════════════════════════════

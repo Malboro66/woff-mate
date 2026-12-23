@@ -11,11 +11,9 @@ select = [
     "E7",  # statement form
     "E9",  # files that do not parse
     "F",   # Pyflakes: unused or undefined names
+    "W",   # trailing white space and the end of a file
 ]
 
 [lint.per-file-ignores]
 # The recorded UI adoption evidence holds the SHA-256 of this file.
 "scripts/ui_adoption_support.py" = ["F401"]
-# Another change is open in these parsers. Remove these lines with the next batch.
-"woff/parsers/dossier_parser.py" = ["E701"]
-"woff/parsers/pilot_data_parser.py" = ["E401", "E701", "E702"]

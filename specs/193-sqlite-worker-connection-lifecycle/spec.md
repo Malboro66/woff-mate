@@ -1,7 +1,7 @@
 # Specification
 
 Issue: #193
-Status: Approved
+Status: Implemented
 Revision: 2
 Baseline: 28d6e94d732f99a71ac3482490cac3c60d24cacd
 Owner: maintainer
@@ -362,5 +362,5 @@ Revision 1 approved-spec commit: 0d7886faf80933dd07f5a4a533a6859c99438e59
 
 ## Implementation record
 
-Integrated revision/PR: —
-Validation evidence: —
+Integrated revision/PR: PR #198, `da96f3e5ab04b64a2053d28c75f3c8ed34a1f8fa`
+Validation evidence: https://github.com/Malboro66/woff-mate/issues/193 (post-merge reconciliation of 2026-10-18, with the limited Python 3.14 exception the maintainer approved); the Windows CI job runs the lifecycle tests

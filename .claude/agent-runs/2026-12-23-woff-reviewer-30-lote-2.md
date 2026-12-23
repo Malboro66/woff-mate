@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar o segundo lote do lint (#30) no commit `986be10`, sem mudança de comportamento
+- Resultado: entregue; "pronto para PR"
+- Causa, se não foi entregue: não se aplica
+- Evidência: comparação de bytes e de árvores sintáticas dos arquivos, hashes de evidência e testes focados
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: nenhum achado; pediu que a PR explique as duas categorias juntas
+- Aguardando: CI

@@ -29,8 +29,9 @@ Use o woff-team-monitor para revisar a equipe.
 
 Ciclo de uma tarefa de código: o implementador entrega código e testes, o
 `woff-reviewer` revisa em contexto novo, o implementador corrige e a PR é aberta.
-Faça no máximo duas rodadas de revisão; se ainda houver defeito P1, a tarefa volta
-a ser delimitada com o Sebastian.
+Faça no máximo duas rodadas de revisão; se a segunda ainda achar defeito P1, a
+tarefa volta a ser delimitada com o Sebastian antes de seguir para merge. A
+correção feita depois da última rodada aparece na PR como não revisada.
 
 Ordem para uma tela nova: `woff-ux-designer` especifica, `woff-frontend`
 implementa. Se faltar um dado, `woff-backend` trata a origem em tarefa separada.
@@ -56,6 +57,11 @@ do trabalho:
 - Revisão: defeitos P1/P2/P3 encontrados pelo woff-reviewer, ou não revisada
 - Aguardando: nada | quem e o quê
 ```
+
+Quem implementou grava o registro, inclusive quando foi a sessão principal. O
+`woff-reviewer` não grava: quem o chamou anexa a conclusão dele no campo
+"Revisão". Não inclua caminhos locais nem dados pessoais. Quando a PR entrar com a
+pendência resolvida, atualize o resultado na próxima PR do mesmo assunto.
 
 Tarefas bloqueadas também são registradas. Sem registro, o monitor não consegue
 distinguir um agente travado de um que não foi chamado.
@@ -156,3 +162,7 @@ primeiras dez tarefas.
 | Data | Agente | Versão | Pontuação | Causa e decisão | Evidência |
 |---|---|---|---|---|---|
 | 2026-12-22 | Todos | 1 | Não avaliado | Criação da equipe | Sem tarefas executadas |
+| 2026-12-23 | `woff-frontend` | 1 → 2 | 7 de 10 | Gatilho 2: texto cortado ou alargando a tela em duas tarefas. Causa: definição, que não pedia teste com texto longo. Ajustados os passos 5 e 6; o 6 também pedia `--smoke` e capturas inaplicáveis à prévia de cópias reais | [avaliação](../../.claude/agent-runs/2026-12-23-woff-team-monitor-revisao.md), [#228](https://github.com/Malboro66/woff-mate/pull/228), [#229](https://github.com/Malboro66/woff-mate/pull/229), [#216](https://github.com/Malboro66/woff-mate/pull/216) |
+| 2026-12-23 | `woff-backend` | 1 | Não avaliado | Evidência insuficiente: o único registro (#48) é do teste inicial, anterior à regra sobre temporários. Mantido | [avaliação](../../.claude/agent-runs/2026-12-23-woff-team-monitor-revisao.md) |
+| 2026-12-23 | `woff-ux-designer` | 1 | Não avaliado | Evidência insuficiente: uma tarefa, entregue, sem gatilho. Mantido | [avaliação](../../.claude/agent-runs/2026-12-23-woff-team-monitor-revisao.md) |
+| 2026-12-23 | `woff-reviewer` | 1 | Não avaliado | Nenhum gatilho; evidência insuficiente sobre P1 não detectados, porque o Codex Review quase não rodou. Mantido | [avaliação](../../.claude/agent-runs/2026-12-23-woff-team-monitor-revisao.md) |
