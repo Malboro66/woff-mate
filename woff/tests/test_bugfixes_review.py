@@ -103,6 +103,8 @@ class TestLatestMissionIntegration(unittest.TestCase):
         self.db_path = tmp.name
         self.db = DatabaseManager(self.db_path)
         self.engine = MagicMock(spec=CampaignEngine)
+        self.engine.process_mission_end.return_value = True
+        self.engine.record_mission_diaries.return_value = True
         self.processor = FileProcessor(self.db, self.engine)
 
     def tearDown(self):
@@ -176,6 +178,14 @@ class TestLatestMissionIntegration(unittest.TestCase):
         conn = self.db._get_conn()
         row = conn.execute("SELECT date, time FROM missions WHERE id=? AND pilotId=?", (mission_id, pilot_id)).fetchone()
         self.assertEqual(tuple(row), ("1917-06-15", "14:30"))
+        self.engine.record_mission_diaries.assert_called_once()
+        earlier = self.engine.record_mission_diaries.call_args.args[1]
+        self.assertEqual(
+            conn.execute(
+                "SELECT date FROM missions WHERE id=?", tuple(earlier)
+            ).fetchall(),
+            [("1917-01-01",)],
+        )
 
 
 class TestDiaryDeduplication(unittest.TestCase):

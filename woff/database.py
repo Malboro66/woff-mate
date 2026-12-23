@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import (
     Any,
     Callable,
+    Collection,
     ContextManager,
     Dict,
     List,
@@ -122,6 +123,7 @@ class MergeWriteOutcome:
 
     pilot_id: str
     updated_mission_ids: frozenset[str]
+    inserted_mission_ids: frozenset[str] = frozenset()
 
 
 def _version_tuple(version: str) -> Tuple[int, ...]:
@@ -3151,6 +3153,7 @@ class DatabaseManager:
                     return MergeWriteOutcome(
                         pilot_id,
                         mission_counts.updated_mission_ids,
+                        mission_counts.inserted_mission_ids,
                     )
                 return pilot_id
         except sqlite3.IntegrityError as e:
@@ -3186,6 +3189,14 @@ class DatabaseManager:
     ) -> Optional[str]:
         """Return the persisted ID selected by the mission natural key."""
         return self._missions.get_id_by_natural_key(pilot_id, mission)
+
+    def get_missions_by_ids(
+        self, pilot_id: str, mission_ids: Collection[str]
+    ) -> List[dict]:
+        return self._missions.get_missions_by_ids(pilot_id, mission_ids)
+
+    def mission_has_diary(self, pilot_id: str, mission_id: str) -> bool:
+        return self._rpg.mission_has_diary(pilot_id, mission_id)
 
     def get_pilot_game_date(self, pilot_id: str) -> Optional[str]:
         return self._pilots.get_pilot_game_date(pilot_id)

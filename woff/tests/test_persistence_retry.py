@@ -320,9 +320,8 @@ def test_partial_generation_replay_recomputes_corrected_pending_mission(
     assert handler.scheduler.submit(str(log_path), "modified")
     assert first_derived_read.wait(2)
     connection = database._get_conn()
-    assert connection.execute("SELECT date FROM missions").fetchall() == [
-        ("1917-04-06",)
-    ]
+    # Mission and derived state share one transaction: nothing is visible yet.
+    assert connection.execute("SELECT date FROM missions").fetchall() == []
     assert connection.execute(
         "SELECT COUNT(*) FROM diary_entries"
     ).fetchone() == (0,)
