@@ -65,10 +65,12 @@ source-level truncation detection.
 ## Persistence / errors
 
 - An empty directory is a no-op, never a delete instruction.
-- The names, sizes and modification times of the last committed batch are kept
-  as one SHA-256 digest in `meta`, written in the same transaction. A start that
-  finds the same digest reads no file. A rejected batch is not remembered. A file
-  rewritten with the same size **and** the same modification time is not noticed.
+- The folder and the names, sizes and modification times of the last committed
+  batch are kept as one SHA-256 digest in `meta`, written in the same
+  transaction. A start that finds the same digest, and a stored payload for every
+  file, reads no file. A rejected batch is not remembered. Two changes are not
+  noticed: a file rewritten with the same size **and** the same modification
+  time, and a stored payload altered directly in the database.
 - An invalid member rejects the **whole selected batch**. Existing rows and
   other valid candidates remain unchanged.
 - Once staged, the existing-row length/type preflight runs before any
@@ -79,7 +81,7 @@ source-level truncation detection.
 - One bounded warning/error records the **category only** (empty, truncated,
   shorter-than-stored, unsupported-stored, unsupported, unsupported-name,
   unsupported-file, inaccessible,
-  changed-generation, timeout or sqlite-write).
+  changed-generation, timeout, sqlite-read or sqlite-write).
   It does not include paths, source names, original bytes or payload content.
 - A later successful run may apply data after a rejection; rejected input
   itself is never persisted.

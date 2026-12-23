@@ -569,7 +569,9 @@ evals:
     work_items: [issue-98]
     status: implemented
     evidence: Synthetic stable generations commit in one transaction, roll back on batch failure and replay without rewriting unchanged rows.
-    enforced_by: [woff/tests/test_issue98_squadron_catalog.py]
+    enforced_by:
+      - woff/tests/test_issue98_squadron_catalog.py
+      - woff/tests/test_squadrons_folder_lookup.py
   EVAL-PILOT-PROVENANCE-001:
     work_items: [issue-99]
     status: implemented
