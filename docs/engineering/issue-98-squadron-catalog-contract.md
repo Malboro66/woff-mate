@@ -1,6 +1,6 @@
 # Issue #98 — Squadron catalog-generation contract
 
-Scope: Scratchpad `*.txt` catalog input only. No WoFF source writes, schema
+Scope: squadron `*.txt` catalog input only. No WoFF source writes, schema
 migration, medal catalog changes, or shared SQLite connection-policy changes.
 
 ## Admission
@@ -39,10 +39,10 @@ a WoFF specification: a different installation or game version could use another
 shape, and its batch would be rejected with stored rows retained.
 
 On 2026-12-23 the maintainer ran this cataloger on Windows against the real
-`CampaignData\Squadrons` folder and all 517 `*.txt` files were admitted. That
-installation has no `CampaignData\Scratchpad` folder, the only name the watchdog
-looks for at startup, so the watchdog does not catalog its squadrons. Changing
-the folder lookup is outside this contract.
+`CampaignData\Squadrons` folder and all 517 `*.txt` files were admitted. The
+`CampaignData\Scratchpad` folder examined on 2026-10-18 was not present there. At
+startup the watchdog therefore looks for `Squadrons` first, inside or beside each
+watched folder, and for `Scratchpad` only when no `Squadrons` folder exists.
 
 ### Detection limits
 
@@ -65,6 +65,12 @@ source-level truncation detection.
 ## Persistence / errors
 
 - An empty directory is a no-op, never a delete instruction.
+- The folder and the names, sizes and modification times of the last committed
+  batch are kept as one SHA-256 digest in `meta`, written in the same
+  transaction. A start that finds the same digest, and a stored payload for every
+  file, reads no file. A rejected batch is not remembered. Two changes are not
+  noticed: a file rewritten with the same size **and** the same modification
+  time, and a stored payload altered directly in the database.
 - An invalid member rejects the **whole selected batch**. Existing rows and
   other valid candidates remain unchanged.
 - Once staged, the existing-row length/type preflight runs before any
@@ -75,7 +81,7 @@ source-level truncation detection.
 - One bounded warning/error records the **category only** (empty, truncated,
   shorter-than-stored, unsupported-stored, unsupported, unsupported-name,
   unsupported-file, inaccessible,
-  changed-generation, timeout or sqlite-write).
+  changed-generation, timeout, sqlite-read or sqlite-write).
   It does not include paths, source names, original bytes or payload content.
 - A later successful run may apply data after a rejection; rejected input
   itself is never persisted.
