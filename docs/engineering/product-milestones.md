@@ -79,8 +79,8 @@ satisfied by the [repeated R2](r2-ui-architecture-review-repeat.md) at integrate
 `main` `f394ece9d139b9af1a0ae14faea5d7982816a33a`. It records **GO / Recommend
 Retain — PySide6 + Qt Widgets 6.11.2**. `review-r2` is done and its eval is
 Implemented for the completed technical review; this does not accept the ADR.
-After this governance record is reviewed and integrated, the separate explicit
-maintainer toolkit-retention ADR decision may occur. A scope-impact
+The separate explicit maintainer decision
+accepted the ADR on 2026-10-05. A scope-impact
 determination may cover only unrelated, non-material intervening changes between
 the repeated R2 review revision and the final decision revision; it cannot
 replace the mandatory repeat R2.
@@ -154,7 +154,7 @@ A long engineering sequence can legitimately have no new user-visible capability
 
 The current priority is to convert the strong foundation into demonstrable product increments without weakening reliability.
 
-1. Correct or explicitly disposition the blocking findings from the failed first **R1** review.
+1. Repeat the affected **R1** scope. The blocking findings of the failed first review, #142 to #147, are corrected.
 2. Preserve the deterministic native Windows/local validation completed through #145.
 3. Resolve the remaining cycle 3.3.0 evidence/gate decision, including #87 and maintainer approval.
 4. Treat #151's real-root output/input isolation as implemented by merge commit `a585525caca2767fa373c2cbf185431c9fcea76c`, already present in the R2-audited `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is now closed as Completed. #152's repository controls are also enforced and recorded. Before Gate A consideration, repeat the affected R1 scope against the corrected integrated revision, resolve the remaining evidence gap #87 (#96 and #142 are completed), and produce the reliable-companion/recovery demonstration.

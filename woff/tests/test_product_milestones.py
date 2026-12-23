@@ -452,6 +452,7 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
     assert "#151 must be resolved" not in quality
     assert "#151 is now implemented" in quality
     assert "#142 remains an unresolved" not in quality
+    assert "Gate A remains unapproved: #87, the required affected-scope R1 repeat" in quality
     assert "The #152 repository-protection guardrail is complete" in quality
     assert "#153 and #154 are implemented" in quality
     assert "#155 is pre-release work" in quality

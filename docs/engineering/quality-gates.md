@@ -273,7 +273,7 @@ requires the retained architecture decision **and explicit approval of every
 applicable Product Gate A/B decision under Q5**. Satisfying technical gate
 conditions without the required revision-valid Full Application Review,
 product-demonstrability record and explicit maintainer approval is insufficient.
-The former blockers #96 and #142 are completed, through PR #182 and PR #215. Their
+The former blockers #96 and #142 are completed, through PR #182 and PRs #215 and #223. Their
 completion alone approves no gate.
 
 The [first R2 review](r2-ui-architecture-review.md) audited integrated `main`

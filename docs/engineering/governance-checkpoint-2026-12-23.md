@@ -23,7 +23,7 @@ and GitHub again before a decision: this page is dated, not live.
 | Dossier ranks | #195 closed; PR #200 | Scoped to the attested ranks |
 | Same-name careers | #87 **open**, blocked on evidence | Member of cycle 3.3.0 |
 | Cycle 3.3.0 | Active; only #87 and the maintainer's approval remain, tracked in #50 | CI does not close it |
-| Cycle 3.4.0 | Active; only #101 remains | Real Dossiers list part of the squadron, so a transfer cannot be confirmed |
+| Cycle 3.4.0 | Active; only #101 remains | Needs evidence that tells a transfer from an incomplete roster |
 | UI toolkit | ADR accepted on 2026-10-05: PySide6 + Qt Widgets 6.11.2 | Does not authorize P1 |
 | Security governance | #152, #153 and #154 closed; private vulnerability reporting is on | #155 stays open until the first public binary |
 | RPG and social simulation | Draft domain contract, PR #238 | A draft authorizes no implementation; needs Gate C |

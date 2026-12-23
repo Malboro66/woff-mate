@@ -16,7 +16,7 @@ synthetic fixtures. At this #177 checkpoint the ADR was **Proposed**; the
 maintainer subsequently accepted it on 2026-10-05. Historical first R2 remains
 **HOLD / Conditional No-Go for production retention**. P1 is not authorized and
 Product Gates A, B, C and D remain unapproved. #96 and #142 were later
-completed through PR #182 and PR #215.
+completed through PR #182 and PRs #215 and #223.
 
 ## Evaluation contract
 

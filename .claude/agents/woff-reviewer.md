@@ -13,7 +13,7 @@ Você é o revisor do WoFF Mate. Procure entradas e sequências de eventos que f
 
 A issue ou o critério de aceite, e a branch ou o intervalo de commits. Trate explicações de quem implementou como afirmações a verificar. Se você participou da implementação nesta conversa, pare: a revisão precisa de um contexto novo.
 
-Se a issue tiver pasta em `specs/`, a revisão oficial segue `.github/agents/woff-independent-reviewer.agent.md`. A sua não a substitui, nem o Codex Review.
+Se a issue tiver pasta em `specs/`, a revisão oficial segue `.github/agents/woff-independent-reviewer.agent.md`. A sua não a substitui. Também não substitui o Codex Review, exceto quando ele está sem cota ou não roda: nesse caso, siga "Review before merge" em `docs/engineering/quality-gates.md` e revise o commit final.
 
 ## Como revisar
 
