@@ -256,6 +256,21 @@ def _startup_source_generations(
     return tuple(sorted(evidence))
 
 
+def _find_game_folder(watch_paths: list[str], *names: str) -> Optional[str]:
+    """Return the first named folder inside or beside a watched path.
+
+    Every watched path is checked for one name before the next name is tried.
+    """
+    for name in names:
+        for path in watch_paths:
+            root = os.path.normpath(path)
+            for parent in (root, os.path.dirname(root)):
+                candidate = os.path.join(parent, name)
+                if os.path.isdir(candidate):
+                    return candidate
+    return None
+
+
 class WoFFWatchdog:
     """
     Classe principal que gere o ciclo de vida do watchdog.
@@ -326,30 +341,15 @@ class WoFFWatchdog:
                 self.observers.append(obs)
                 obs.start()
 
-        # Procurar as pastas 'Medals' e 'Scratchpad' em todos os caminhos válidos
-            medals_path = None
-            scratchpad_path = None
-            for path in valid:
-                if not medals_path and os.path.exists(os.path.join(path, "Medals")):
-                    medals_path = os.path.join(path, "Medals")
-                if not medals_path and os.path.exists(
-                    os.path.join(os.path.dirname(path), "Medals")
-                ):
-                    medals_path = os.path.join(os.path.dirname(path), "Medals")
-
-                if not scratchpad_path and os.path.exists(
-                    os.path.join(path, "Scratchpad")
-                ):
-                    scratchpad_path = os.path.join(path, "Scratchpad")
-                if not scratchpad_path and os.path.exists(
-                    os.path.join(os.path.dirname(path), "Scratchpad")
-                ):
-                    scratchpad_path = os.path.join(os.path.dirname(path), "Scratchpad")
+            # WoFF keeps squadron files in 'Squadrons'; 'Scratchpad' is the
+            # folder that earlier versions looked for.
+            medals_path = _find_game_folder(valid, "Medals")
+            squadrons_path = _find_game_folder(valid, "Squadrons", "Scratchpad")
 
             if medals_path:
                 catalog_medals(medals_path, self.config.export_path)
-            if scratchpad_path:
-                catalog_squadrons(scratchpad_path, self.config.export_path)
+            if squadrons_path:
+                catalog_squadrons(squadrons_path, self.config.export_path)
 
         # ──────────────────────────────────────────────────────────────
         # SINCRONIZAÇÃO INICIAL DE TODOS OS PILOTOS

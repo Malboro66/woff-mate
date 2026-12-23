@@ -1,6 +1,6 @@
 # Issue #98 — Squadron catalog-generation contract
 
-Scope: Scratchpad `*.txt` catalog input only. No WoFF source writes, schema
+Scope: squadron `*.txt` catalog input only. No WoFF source writes, schema
 migration, medal catalog changes, or shared SQLite connection-policy changes.
 
 ## Admission
@@ -39,10 +39,10 @@ a WoFF specification: a different installation or game version could use another
 shape, and its batch would be rejected with stored rows retained.
 
 On 2026-12-23 the maintainer ran this cataloger on Windows against the real
-`CampaignData\Squadrons` folder and all 517 `*.txt` files were admitted. That
-installation has no `CampaignData\Scratchpad` folder, the only name the watchdog
-looks for at startup, so the watchdog does not catalog its squadrons. Changing
-the folder lookup is outside this contract.
+`CampaignData\Squadrons` folder and all 517 `*.txt` files were admitted. The
+`CampaignData\Scratchpad` folder examined on 2026-10-18 was not present there. At
+startup the watchdog therefore looks for `Squadrons` first, inside or beside each
+watched folder, and for `Scratchpad` only when no `Squadrons` folder exists.
 
 ### Detection limits
 

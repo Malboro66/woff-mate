@@ -984,6 +984,7 @@ class TestWatchdogStartup(unittest.TestCase):
     def test_startup_failure_rolls_back_observer_scheduler_and_database(self):
         tmp_dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp_dir)
+        os.mkdir(os.path.join(tmp_dir, "Medals"))
         config = WatchdogConfig(
             watch_paths=[tmp_dir], export_path=os.path.join(tmp_dir + "-outputs", "rollback.db")
         )
@@ -997,7 +998,7 @@ class TestWatchdogStartup(unittest.TestCase):
             woff_watchdog, "Observer", return_value=observer
         ), patch.object(
             woff_watchdog, "catalog_medals", side_effect=RuntimeError("catalog failed")
-        ), patch.object(woff_watchdog.os.path, "exists", return_value=True):
+        ):
             watchdog = woff_watchdog.WoFFWatchdog(config)
             with self.assertRaisesRegex(RuntimeError, "catalog failed"):
                 watchdog.start()
