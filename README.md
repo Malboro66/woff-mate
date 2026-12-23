@@ -247,6 +247,7 @@ revision-bound historical evidence.
 - [Product demonstrability and full-application reviews](docs/engineering/product-milestones.md)
 - [Progressive autonomy](docs/engineering/autonomy.md)
 - [Dependency and CI action policy](docs/engineering/dependency-policy.md)
+- [RPG and social simulation domain contract (draft)](docs/architecture/rpg-domain-contract.md)
 - [Threat model](docs/security/threat-model.md)
 
 ## Development
