@@ -82,13 +82,18 @@ class NarrativeGenerator:
 
         return narrative
 
+    def generate_arrival_event(self, rank: Optional[str]) -> str:
+        """Gera a chegada de um piloto novo. ``rank`` só quando é o da chegada."""
+        role = f" como {rank}" if rank else ""
+        return f"Cheguei à esquadrilha{role}. Sinto uma mistura de ansiedade e patriotismo. É o início da minha jornada nestes céus."
+
     def generate_life_event(self, new_status: Optional[str], old_status: Optional[str], new_rank: str, old_rank: Optional[str]) -> Optional[str]:
         """Gera texto para eventos de vida (ferimentos, promoções, etc.)"""
         event_text = ""
         
         # Se o piloto é novo (old_status é None)
         if old_status is None and new_status is not None:
-            return f"Cheguei à esquadrilha como {new_rank}. Sinto uma mistura de ansiedade e patriotismo. É o início da minha jornada nestes céus."
+            return self.generate_arrival_event(new_rank)
         
         # Mudança de Status (Ferimentos / Hospital / Licença)
         if (
@@ -109,8 +114,8 @@ class NarrativeGenerator:
                 elif "leave" in old_s:
                     event_text += "Regressei da licença. A paz e o sossego acabaram, mas é bom estar de volta com os rapazes.\n"
                     
-        # Promoção
-        if old_rank != new_rank and new_rank:
+        # Promoção: sem posto anterior conhecido não há mudança a narrar.
+        if old_rank and new_rank and old_rank != new_rank:
             if event_text:
                 event_text += "\n"
             event_text += f"Fui promovido a {new_rank}! É uma honra, mas também traz um peso extra nos ombros. Os camaradas festejaram no mess esta noite."

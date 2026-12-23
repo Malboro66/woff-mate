@@ -260,7 +260,10 @@ class CampaignEngine:
             and stored.status is not None
             and stored.status != pilot.status
         )
-        rank_changed = bool(pilot.rank) and (stored.rank or "") != pilot.rank
+        # A rank learned for the first time is not evidence of a promotion.
+        rank_changed = bool(
+            stored.rank and pilot.rank and stored.rank != pilot.rank
+        )
         if status_changed or rank_changed:
             event_status = pilot.status if status_changed else stored.status
             narrative = narrative_generator.generate_life_event(
@@ -272,6 +275,20 @@ class CampaignEngine:
             if narrative:
                 effects.append(("life", narrative))
         return effects, transfer, roster_action
+
+    @staticmethod
+    def _plan_arrival_effects(
+        pilot: WoFFPilot, start_date: Optional[str]
+    ) -> List[Tuple[str, str]]:
+        """Derive the arrival entry of a career seen for the first time."""
+        if not start_date:
+            # The career itself is valid, so an unknown date only omits the entry.
+            log.warning("Arrival event omitted: category=missing-start-date")
+            return []
+        # The Dossier states the current rank. It is known to be the arrival
+        # rank only while the source reports that no mission has been flown.
+        arrival_rank = pilot.rank if pilot.missions == 0 else None
+        return [("life", narrative_generator.generate_arrival_event(arrival_rank))]
 
     def process_dossier_import(
         self,
@@ -384,6 +401,9 @@ class CampaignEngine:
                         )
                         if effects and not event_date:
                             raise _DossierWriteRejected("missing-game-date")
+                    else:
+                        event_date = normalize_date(pilot.startDate)
+                        effects = self._plan_arrival_effects(pilot, event_date)
                     if roster_action == "candidate":
                         if stored is None:
                             raise RuntimeError(

@@ -719,12 +719,14 @@ evals:
     enforced_by: [woff/tests/test_command_contracts.py]
   EVAL-RPG-DOMAIN-001:
     work_items: [issue-76]
-    status: planned
+    status: implemented
     evidence: First import, unchanged state, promotion, and status transition select exactly the intended life event.
+    enforced_by: [woff/tests/test_issue76_life_events.py]
   EVAL-RPG-DOMAIN-002:
     work_items: [issue-76]
-    status: planned
+    status: implemented
     evidence: Derived fatigue, morale, and stress remain within their documented bounds for every accepted input.
+    enforced_by: [woff/tests/test_issue76_life_events.py]
   EVAL-DISC-001:
     work_items: [issue-48]
     status: implemented

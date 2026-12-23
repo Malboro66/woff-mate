@@ -19,6 +19,8 @@ from .test_roster_identity import _ids, _import, _member, _roster
 from .test_wingman_identity_evidence import _parse_single_wingman
 from .test_wingman_identity_migration import _legacy_database
 
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
+
 
 def _field(member, index, value):
     fields = member.split(";")

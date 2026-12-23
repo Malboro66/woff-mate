@@ -284,16 +284,12 @@ class TestNewPilotWelcomeMessage(unittest.TestCase):
         assert narrative is not None
         self.assertIn("Cheguei à esquadrilha", narrative)
 
-    def test_empty_string_old_status_incorrectly_triggers_promotion_text(self):
-        """Documenta o comportamento ERRADO que ocorria quando None virava ''
-        antes de chegar aqui (o bug em si, não o fix)."""
+    def test_missing_previous_rank_is_never_narrated_as_promotion(self):
+        """Sem posto anterior conhecido, nem mesmo '' pode virar promoção."""
         narrative = narrative_generator.generate_life_event(
             new_status="Active", old_status="", new_rank="Lieutenant", old_rank=""
         )
-        self.assertIsNotNone(narrative)
-        assert narrative is not None
-        self.assertIn("Fui promovido", narrative)
-        self.assertNotIn("Cheguei à esquadrilha", narrative)
+        self.assertIsNone(narrative)
 
     def test_campaign_engine_passes_none_through_for_new_pilot(self):
         tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)

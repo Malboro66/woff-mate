@@ -16,6 +16,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
+- The first import of a career now writes the pilot's arrival in the diary, dated with the career start. Careers already stored are not changed (#76).
 - The journal editor keeps the edited text file, and shows its path, when the import is not completed.
 - Every newly imported mission now gets a diary entry, saved together with the mission. Missions already stored without one are not changed (#146).
 - README presentation now uses English as the primary project language.
@@ -23,6 +24,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- Combat stress can no longer become negative, and a rank read for the first time is no longer narrated as a promotion (#76).
 - A database error while live imports are being recovered no longer stops the monitoring or passes as a finished recovery; it is retried (#142).
 - Databases created by a version from 2026-07-30 to 2026-08-04 open again; the missing link between wingmen and pilots is added after a backup. Some upgraded databases from that period are still rejected; see `docs/database-migrations.md`.
 - A pilot's death is recorded: the Dossier status `Deceased` is recognized, and missions in which the pilot was shot down or died are no longer stored as `Completed` or, in newly generated diary entries, narrated as a safe landing. Being shot down now adds stress like a crash. Diary entries already written for earlier missions are kept.

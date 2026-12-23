@@ -27,6 +27,8 @@ from .test_wingman_identity_migration import _LEGACY_SQUAD_MEMBERS_DDL
 
 import woff_query
 
+pytestmark = pytest.mark.usefixtures("no_arrival_entry")
+
 
 def _homonyms(*, partial=True, second=True, day=10, wounded=False):
     lines = _physical_lines(second_pilot=second, day=day)
