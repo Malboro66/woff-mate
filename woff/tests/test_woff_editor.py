@@ -435,3 +435,101 @@ def test_main_reports_blank_narrative_as_invalid_without_success(
     assert "empty narrative" in streams.err
     assert _entries(diary_db) == before
     assert _backup_paths(tmp_path) == []
+
+
+@pytest.fixture
+def editor_files(tmp_path, monkeypatch):
+    """Send the exported diary to an isolated folder and list what remains."""
+    folder = tmp_path / "editor"
+    folder.mkdir()
+    monkeypatch.setattr(woff_editor.tempfile, "tempdir", str(folder))
+    return lambda: list(folder.iterdir())
+
+
+def _run_editor(tmp_path, monkeypatch, edit):
+    monkeypatch.setattr(woff_editor, "open_editor", edit)
+    return woff_editor.main(
+        ["--db", str(tmp_path / "diary.sqlite"), "--pilot-id", "bob"]
+    )
+
+
+def _replace(old, new):
+    def edit(filepath):
+        path = Path(filepath)
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+        )
+
+    return edit
+
+
+def test_rejected_import_keeps_edited_text(
+    diary_db, tmp_path, monkeypatch, capsys, editor_files
+):
+    diary_db.execute(
+        "INSERT INTO diary_entries VALUES "
+        "('bob-2', 'bob', NULL, '1917-01-03', 'Second entry')"
+    )
+    diary_db.commit()
+    before = _entries(diary_db)
+
+    def edit(filepath):
+        _replace("Bob original", "A long rewritten entry")(filepath)
+        _replace("Second entry", "")(filepath)
+
+    assert _run_editor(tmp_path, monkeypatch, edit) == 2
+
+    (kept,) = editor_files()
+    assert "A long rewritten entry" in kept.read_text(encoding="utf-8")
+    assert str(kept) in capsys.readouterr().err
+    assert _entries(diary_db) == before
+
+
+@pytest.mark.parametrize("error", [RuntimeError, sqlite3.OperationalError])
+def test_unexpected_import_failure_keeps_edited_text(
+    diary_db, tmp_path, monkeypatch, capsys, editor_files, error
+):
+    def fail(*_args):
+        raise error("synthetic failure")
+
+    monkeypatch.setattr(woff_editor, "import_diary_from_file", fail)
+    with pytest.raises(error, match="synthetic failure"):
+        _run_editor(tmp_path, monkeypatch, _replace("Bob original", "Edited"))
+
+    (kept,) = editor_files()
+    assert "Edited" in kept.read_text(encoding="utf-8")
+    assert str(kept) in capsys.readouterr().err
+
+
+def test_interruption_after_editing_keeps_edited_text(
+    diary_db, tmp_path, monkeypatch, editor_files
+):
+    def interrupted(filepath):
+        _replace("Bob original", "Edited")(filepath)
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        _run_editor(tmp_path, monkeypatch, interrupted)
+    assert len(editor_files()) == 1
+
+
+def test_file_without_edits_is_removed_when_editor_fails(
+    diary_db, tmp_path, monkeypatch, capsys, editor_files
+):
+    def unavailable(_filepath):
+        raise FileNotFoundError("editor")
+
+    with pytest.raises(FileNotFoundError):
+        _run_editor(tmp_path, monkeypatch, unavailable)
+    assert editor_files() == []
+    assert "AVISO" not in capsys.readouterr().err
+
+
+def test_successful_import_removes_edited_file(
+    diary_db, tmp_path, monkeypatch, capsys, editor_files
+):
+    edit = _replace("Bob original", "Edited")
+    assert _run_editor(tmp_path, monkeypatch, edit) == 0
+    assert editor_files() == []
+    assert "AVISO" not in capsys.readouterr().err
+    assert "Edited" in [row[4] for row in _entries(diary_db)]

@@ -119,7 +119,7 @@ class RPGSystem:
                 stress += contacts * 4
                 
                 result = str(m.get("result", "")).lower()
-                if "force" in result or "crash" in result:
+                if any(word in result for word in ("force", "crash", "shot down")):
                     stress += 20
             except Exception:
                 continue

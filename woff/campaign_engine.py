@@ -7,7 +7,7 @@ o NarrativeGenerator, e guarda os resultados.
 ══════════════════════════════════════════════════════════════════
 """
 import logging
-from typing import Dict, List, Literal, Optional, Sequence, Tuple
+from typing import Collection, Dict, List, Literal, Optional, Sequence, Tuple
 
 from .database import DatabaseManager, DossierState, DossierWingmanState
 from .identity import PilotIdentityEvidence, PilotIdentityKind
@@ -104,6 +104,34 @@ class CampaignEngine:
         log.info(
             f"  ✓ RPG Atualizado: Fadiga={fatigue} | Moral={morale} | Stress={stress}"
         )
+        return True
+
+    def record_mission_diaries(
+        self, pilot_id: str, mission_ids: Collection[str]
+    ) -> bool:
+        """Write the diary entry of each newly stored mission, oldest first.
+
+        The pilot's RPG state is not touched: it follows the latest mission
+        only, through process_mission_end. All entries commit or none do.
+        """
+        missions = self.db_manager.get_missions_by_ids(pilot_id, mission_ids)
+        if len(missions) != len(mission_ids):
+            return False
+        try:
+            with self.db_manager.transaction():
+                for mission in missions:
+                    narrative = narrative_generator.generate(
+                        mission["pilotName"], mission
+                    )
+                    if not narrative or not self.db_manager.save_diary_entry(
+                        pilot_id=pilot_id,
+                        mission_id=mission["id"],
+                        entry_date=mission["date"],
+                        narrative=narrative,
+                    ):
+                        raise _DiaryWriteRejected
+        except _DiaryWriteRejected:
+            return False
         return True
 
     @staticmethod

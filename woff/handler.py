@@ -19,11 +19,12 @@ import time
 import threading
 import weakref
 from contextlib import contextmanager, nullcontext
-from typing import Any, Callable, ContextManager, Iterator, Optional, List, Sequence
+from typing import Any, Callable, ContextManager, Iterable, Iterator, Optional, List, Sequence
 
 from watchdog.events import FileSystemEventHandler
 
 from .campaign_namespace import (
+    canonical_windows_path,
     CampaignNamespaceError, CampaignNamespaceResolver, campaign_namespace_label,
 )
 from .database import (
@@ -42,6 +43,7 @@ from .ingestion.outcome import (
     PersistenceRetryPolicy,
     VerifiedProcessingInput,
     classify_transient_sqlite_error,
+    is_storage_failure,
 )
 from .ingestion.snapshot import (
     FileGeneration,
@@ -179,6 +181,8 @@ class FileProcessor:
         # Keep it namespace-keyed as well, so sibling sources and path moves
         # cannot bypass a confirmed boundary while SQLite is unavailable.
         self._confirmed_vacancies: dict[tuple[str, int], PilotSlotBinding] = {}
+        # One token per path whose latest attempt hit an unavailable database.
+        self._storage_failures: dict[str, object] = {}
         # Optional handler-owned filesystem safety fence for production observers.
         # Direct FileProcessor users retain the previous standalone contract.
         self._source_commit_guard: Optional[Callable[..., None]] = None
@@ -193,9 +197,20 @@ class FileProcessor:
         Every discarded attempt has already rolled back. An exhausted budget
         is reported as an incomplete inventory, never as accepted data.
         """
+        key = canonical_windows_path(path)
+        earlier_failure = self._storage_failures.get(key)
         for remaining in range(_SOURCE_SETTLE_ATTEMPTS - 1, -1, -1):
             try:
-                return attempt()
+                outcome = attempt()
+                if (
+                    self._storage_failures.get(key) is earlier_failure
+                    and outcome.reason is not ProcessingReason.RETRY_TERMINATED
+                ):
+                    self._storage_failures.pop(key, None)
+                return outcome
+            except sqlite3.Error as error:
+                self._note_storage_failure(path, error)
+                raise
             except _PilotSourceUnsettled as error:
                 if not remaining:
                     if self._source_unsettled is not None:
@@ -204,6 +219,20 @@ class FileProcessor:
                 log.debug("Pilot source changed during import; rereading.")
                 self._retry_sleep(_SOURCE_SETTLE_DELAY_SECONDS)
         raise AssertionError("unreachable")
+
+    def _note_storage_failure(self, path: str, error: BaseException) -> None:
+        """Remember that the latest attempt for ``path`` could not be stored."""
+        if is_storage_failure(error):
+            self._storage_failures[canonical_windows_path(path)] = object()
+
+    def has_unstored_work(self, paths: Iterable[str]) -> bool:
+        """Report sources or confirmed vacancies the database did not accept."""
+        if any(canonical_windows_path(path) in self._storage_failures for path in paths):
+            return True
+        return any(
+            self.db_manager.get_slot_binding(*key) == binding
+            for key, binding in list(self._confirmed_vacancies.items())
+        )
 
     def _transaction_commit_fence(
         self, snapshot: Optional[StableFileSnapshot], verify_generation: bool
@@ -358,7 +387,8 @@ class FileProcessor:
             raise
         except PilotIdentityError as error:
             return self._identity_rejection(path, error)
-        except Exception:
+        except Exception as error:
+            self._note_storage_failure(path, error)
             log.exception("Erro no pipeline de processamento para %s", _safe_filename(path))
             return ProcessingOutcome.permanent(
                 ProcessingReason.UNEXPECTED_ERROR
@@ -526,8 +556,8 @@ class FileProcessor:
                 rejection = self._process_xml(path, snapshot)
             elif ext in SUPPORTED_WATCHED_EXTENSIONS:
                 # The pilot-family commit fence lives inside the actual
-                # SQLite write transactions. Do not extend it across the
-                # separate, post-commit mission-derivation replay contract.
+                # SQLite write transactions, which include every
+                # mission-derived diary and RPG write.
                 if self._source_commit_guard is not None:
                     rejection = self._process_text(
                         path, filename, snapshot,
@@ -565,6 +595,7 @@ class FileProcessor:
             )
             return ProcessingOutcome.permanent(ProcessingReason.IDENTITY_REJECTED)
         except sqlite3.Error as error:
+            self._note_storage_failure(path, error)
             reason = classify_transient_sqlite_error(error)
             if reason is not None:
                 log.warning(
@@ -581,7 +612,8 @@ class FileProcessor:
             return ProcessingOutcome.permanent(
                 ProcessingReason.SQLITE_PERMANENT
             )
-        except Exception:
+        except Exception as error:
+            self._note_storage_failure(path, error)
             log.exception(
                 "Erro no pipeline de processamento para %s", _safe_filename(path)
             )
@@ -672,8 +704,14 @@ class FileProcessor:
         source_snapshot: Optional[StableFileSnapshot] = None,
         verify_generation: bool = True,
     ) -> Optional[str]:
+        """Commit one source's missions together with their derived state.
+
+        Every newly stored mission gets its diary entry, and the latest one
+        also refreshes the RPG state, inside the mission transaction. Any
+        failure rolls back the whole source, so a mission can never remain
+        without its diary; the unacknowledged source file is the retry input.
+        """
         latest_mission = get_latest_mission(parser)
-        mission_id = None
         try:
             with self.db_manager.transaction(
                 commit_fence=self._transaction_commit_fence(
@@ -699,9 +737,11 @@ class FileProcessor:
                 if isinstance(merge_result, MergeWriteOutcome):
                     pilot_id = merge_result.pilot_id
                     updated_mission_ids = merge_result.updated_mission_ids
+                    inserted_mission_ids = merge_result.inserted_mission_ids
                 else:
                     pilot_id = merge_result
                     updated_mission_ids = frozenset()
+                    inserted_mission_ids = frozenset()
 
                 if latest_mission is not None:
                     mission_id = self.db_manager.get_mission_id_by_natural_key(
@@ -709,35 +749,52 @@ class FileProcessor:
                     )
                     if not mission_id:
                         raise _MissionDerivedWriteRejected
-                    if mission_id in updated_mission_ids:
-                        derived_result = self.campaign_engine.process_mission_end(
-                            pilot_id,
-                            mission_id,
-                            replace_existing_diary=True,
-                        )
-                        if derived_result is not True:
-                            raise _MissionDerivedWriteRejected
-                        if guard is not None and source_snapshot is not None:
-                            guard(
-                                source_snapshot.path, source_snapshot,
-                                verify_generation=verify_generation,
-                            )
-                        return pilot_id
+                    self._write_mission_derived_state(
+                        pilot_id,
+                        mission_id,
+                        inserted_mission_ids,
+                        refreshed=mission_id in updated_mission_ids,
+                    )
                 if guard is not None and source_snapshot is not None:
                     guard(
                         source_snapshot.path, source_snapshot,
                         verify_generation=verify_generation,
                     )
         except _MissionDerivedWriteRejected:
-            return None
-
-        if mission_id is not None:
-            derived_result = self.campaign_engine.process_mission_end(
-                pilot_id, mission_id
+            log.error(
+                "Mission import rolled back: category=%s",
+                ProcessingReason.PERSISTENCE_REJECTED.value,
             )
-            if derived_result is not True:
-                return None
+            return None
         return pilot_id
+
+    def _write_mission_derived_state(
+        self,
+        pilot_id: str,
+        latest_mission_id: str,
+        inserted_mission_ids: frozenset[str],
+        *,
+        refreshed: bool,
+    ) -> None:
+        """Derive diary and RPG state inside the caller's mission transaction."""
+        earlier = inserted_mission_ids - {latest_mission_id}
+        if earlier and self.campaign_engine.record_mission_diaries(
+            pilot_id, earlier
+        ) is not True:
+            raise _MissionDerivedWriteRejected
+        if refreshed:
+            derived_result = self.campaign_engine.process_mission_end(
+                pilot_id, latest_mission_id, replace_existing_diary=True
+            )
+        elif self.db_manager.mission_has_diary(pilot_id, latest_mission_id):
+            # An unchanged replay is already complete, not a rejected write.
+            return
+        else:
+            derived_result = self.campaign_engine.process_mission_end(
+                pilot_id, latest_mission_id
+            )
+        if derived_result is not True:
+            raise _MissionDerivedWriteRejected
 
     def _dependent_identity(
         self, path: str, source_name: str, slot_epoch: Optional[int] = None
@@ -1342,7 +1399,18 @@ class WoFFEventHandler(FileSystemEventHandler):
                 self._startup_inventory_epoch += 1
                 self._startup_inventory_rejected = True
                 return
-        dossier_paths = self.processor.vacancy_paths_for_directory(path)
+        try:
+            dossier_paths = self.processor.vacancy_paths_for_directory(path)
+        except sqlite3.Error as error:
+            # An exception here would end the Observer thread, and later file
+            # changes would be missed while the inventory still looked complete.
+            log.error(
+                "Directory vacancy reconciliation incomplete: category=%s",
+                type(error).__name__,
+            )
+            if ".txt" in self.watched_extensions:
+                self._invalidate_live_inventory("directory-vacancy-database-error")
+            return
         for dossier_path in dossier_paths:
             if not self.scheduler.submit(
                 dossier_path,

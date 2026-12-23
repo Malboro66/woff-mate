@@ -47,6 +47,14 @@ class RpgRepository(BaseRepository):
             log.exception("Erro ao salvar RPG stats")
             raise
 
+    def mission_has_diary(self, pilot_id: str, mission_id: str) -> bool:
+        """Tell whether one mission already owns its diary entry."""
+        with self._lock:
+            return self._fetch_one(
+                "SELECT 1 FROM diary_entries WHERE pilotId = ? AND missionId = ?",
+                (pilot_id, mission_id),
+            ) is not None
+
     def save_diary_entry(
         self,
         pilot_id: str,

@@ -251,6 +251,19 @@ the existing value until a higher-authority or same-source correction arrives.
 of currently associated victory rows; neither record is deleted or rewritten.
 Report only the category and counters, never the claim text or database.
 
+### Mission and diary commit boundary
+
+New missions, their diary entries, and the pilot's RPG state commit in one
+transaction. If any of them fails permanently, or WoFF Mate stops before the
+commit, nothing from that source generation is stored. The next change to the
+file, or the next start, imports it again without duplicates. While a diary
+entry keeps failing, newer missions in the same file also stay out, and the log
+reports `Mission import rolled back`, `Persistence rejected`, or
+`Erro no pipeline de processamento` for that attempt.
+
+Missions stored without a diary by earlier versions are not filled in, except
+that the latest mission in the file still receives a missing diary entry.
+
 ### Future schema
 
 A **future schema** error means the database was created by a newer, incompatible application version. WoFF Mate rejects it before migration or backup. Do not edit its version or attempt a downgrade. Install a compatible newer application and keep the database unchanged.
@@ -293,7 +306,8 @@ category, and attempt count. The active path is released, while its terminal
 generation remains in a cache bounded by scheduler capacity. A late unchanged
 notification is rejected without new persistence attempts. Changed bytes
 receive their own bounded processing budget and replace the terminal marker if
-they also exhaust retries.
+they also exhaust retries. Only the recovery of an incomplete pilot
+inventory reconsiders an unchanged generation.
 
 During orderly shutdown, an active attempt finishes, each retained retry is
 cancelled with a diagnostic, and an already accepted latest event receives one
@@ -380,7 +394,9 @@ watched path.
 While running, WoFF Mate rechecks the watched roots about once per second. When
 the inventory is unambiguous again it replays the current sources and vacancies,
 then logs `Pilot reconciliation recovered from a verified inventory`. No restart
-is needed. An ambiguity that already exists at launch still makes startup fail.
+is needed. `recovery-database-error` and `recovery-not-persisted` mean that the
+database could not be read or written during that recheck, for example because
+another program had locked it; the recheck is repeated until it succeeds. An ambiguity that already exists at launch still makes startup fail.
 
 A file that is merely rewritten during an import is not an ambiguity. That
 attempt is rolled back and the file is read again, at most three times.
