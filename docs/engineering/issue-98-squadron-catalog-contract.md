@@ -38,6 +38,12 @@ a read-only check recorded on PR #208 on 2026-10-18. It is an empirical rule, no
 a WoFF specification: a different installation or game version could use another
 shape, and its batch would be rejected with stored rows retained.
 
+On 2026-12-23 the maintainer ran this cataloger on Windows against the real
+`CampaignData\Squadrons` folder and all 517 `*.txt` files were admitted. That
+installation has no `CampaignData\Scratchpad` folder, the only name the watchdog
+looks for at startup, so the watchdog does not catalog its squadrons. Changing
+the folder lookup is outside this contract.
+
 ### Detection limits
 
 A file cut exactly after a separator is lexically valid. It is admitted when it
