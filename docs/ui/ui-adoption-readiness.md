@@ -51,6 +51,7 @@ The archive describes the window integrated at `f394ece9`, and `tests/test_ui_ad
 checks `woff/p0_desktop/` against that revision. Every other input must still match
 the working tree. Later changes to the window are not covered by this evidence and
 need their own physical Windows check.
+The package metadata keeps its own bounded comparison from #187.
 
 ## Canonical entry and optional installation
 
