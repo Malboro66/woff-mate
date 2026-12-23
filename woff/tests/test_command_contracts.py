@@ -195,7 +195,7 @@ def test_missing_database_is_a_usage_failure_on_stderr_without_creation(
 
     assert result.returncode == 2
     assert result.stdout == ""
-    assert "Base de dados" in result.stderr
+    assert "Database not found" in result.stderr
     assert not database.exists()
 
 
@@ -209,7 +209,7 @@ def test_sqlite_failure_is_a_runtime_failure_on_stderr(
 
     assert result.returncode == 1
     assert result.stdout == ""
-    assert "ERRO SQL" in result.stderr
+    assert "SQL ERROR" in result.stderr
 
 
 def test_existing_malformed_query_config_is_not_silently_ignored(
@@ -370,8 +370,8 @@ def test_parse_file_accepts_valid_zero_record_pilot_files(
     )
 
     assert result.returncode == 0, result.stderr
-    assert "Missões extraídas do log: 0" in result.stderr
-    assert "Vitórias extraídas: 0" in result.stderr
+    assert "Missions extracted from the log: 0" in result.stderr
+    assert "Victories extracted: 0" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -430,7 +430,7 @@ def test_invalid_watch_paths_fail_before_database_creation(
     )
 
     assert result.returncode == 2
-    assert "Nenhum caminho válido" in result.stderr
+    assert "No valid path" in result.stderr
     assert not database.exists()
 
 
@@ -469,12 +469,12 @@ def test_report_uses_selected_config_and_renders_zero_as_zero(
     )
 
     assert result.returncode == 0
-    assert "Diagnóstico não autoritativo: estrutura legada não verificada" in (tmp_path / "woff_data_report.txt").read_text(encoding="utf-8")
+    assert "Non-authoritative diagnostic: unverified legacy structure" in (tmp_path / "woff_data_report.txt").read_text(encoding="utf-8")
     report = (tmp_path / "woff_data_report.txt").read_text(encoding="utf-8")
-    assert "Nº Total de Missões: 0" in report
-    assert "Vitórias Confirmadas: 0" in report
+    assert "Total Missions: 0" in report
+    assert "Confirmed Victories: 0" in report
     assert "Skill: 0" in report
-    assert "Nº Total de Missões: Vazio" not in report
+    assert "Total Missions: Empty" not in report
 
 
 @pytest.mark.parametrize("filename", ["Pilot1Log.txt", "Pilot1Claims.txt"])
@@ -497,9 +497,9 @@ def test_report_accepts_valid_zero_record_pilot_files(
 
     assert result.returncode == 0, result.stderr
     report = (tmp_path / "woff_data_report.txt").read_text(encoding="utf-8")
-    assert f"FONTE: {filename.lower()}" in report
-    assert "Missões extraídas: 0" in report
-    assert "Vitórias extraídas: 0" in report
+    assert f"SOURCE: {filename.lower()}" in report
+    assert "Missions extracted: 0" in report
+    assert "Victories extracted: 0" in report
 
 
 @pytest.mark.parametrize("filename", ["Pilot1Log.txt", "Pilot1Claims.txt"])
@@ -521,7 +521,7 @@ def test_report_rejects_malformed_zero_record_pilot_files(
     )
 
     assert result.returncode == 1
-    assert "Falha ao processar" in result.stderr
+    assert "Could not process" in result.stderr
     assert not (tmp_path / "woff_data_report.txt").exists()
 
 
@@ -563,7 +563,7 @@ def test_report_rejects_partially_parsed_pilot_files(
     )
 
     assert result.returncode == 1
-    assert "Falha ao processar" in result.stderr
+    assert "Could not process" in result.stderr
     assert not (tmp_path / "woff_data_report.txt").exists()
 
 
@@ -596,7 +596,7 @@ def test_report_rejects_structurally_incomplete_pilot_sources(
     )
 
     assert result.returncode == 1
-    assert "Falha ao processar" in result.stderr
+    assert "Could not process" in result.stderr
     assert not (tmp_path / "woff_data_report.txt").exists()
 
 
@@ -644,7 +644,7 @@ def test_report_without_valid_paths_fails_without_an_artifact(
 
     assert result.returncode == 2
     assert result.stdout == ""
-    assert "Nenhum caminho válido" in result.stderr
+    assert "No valid path" in result.stderr
     assert not (tmp_path / "woff_data_report.txt").exists()
 
 

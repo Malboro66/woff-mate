@@ -389,7 +389,7 @@ class FileProcessor:
             return self._identity_rejection(path, error)
         except Exception as error:
             self._note_storage_failure(path, error)
-            log.exception("Erro no pipeline de processamento para %s", _safe_filename(path))
+            log.exception("Processing pipeline error for %s", _safe_filename(path))
             return ProcessingOutcome.permanent(
                 ProcessingReason.UNEXPECTED_ERROR
             )
@@ -615,7 +615,7 @@ class FileProcessor:
         except Exception as error:
             self._note_storage_failure(path, error)
             log.exception(
-                "Erro no pipeline de processamento para %s", _safe_filename(path)
+                "Processing pipeline error for %s", _safe_filename(path)
             )
             return ProcessingOutcome.permanent(
                 ProcessingReason.UNEXPECTED_ERROR
@@ -1525,28 +1525,28 @@ class WoFFEventHandler(FileSystemEventHandler):
 
     def _execute_pipeline(self, path: str, event_type: str):
         """Método executado na thread pool."""
-        log.info("Detectado [%s]: %s", event_type, _safe_filename(path))
+        log.info("Detected [%s]: %s", event_type, _safe_filename(path))
         return self.processor.process(path, event_type)
 
     def _execute_retry_pipeline(
         self, path: str, event_type: str, previous_outcome: Any
     ) -> ProcessingOutcome:
         """Process a coalesced event while suppressing an identical generation."""
-        log.info("Detectado [%s]: %s", event_type, _safe_filename(path))
+        log.info("Detected [%s]: %s", event_type, _safe_filename(path))
         return self.processor.process(path, event_type, previous_outcome)
 
     def _execute_persistence_retry_pipeline(
         self, path: str, event_type: str, previous_outcome: ProcessingOutcome
     ) -> ProcessingOutcome:
         """Replay retained verified input without reopening mutable source bytes."""
-        log.info("A repetir persistência [%s]: %s", event_type, _safe_filename(path))
+        log.info("Retrying persistence [%s]: %s", event_type, _safe_filename(path))
         return self.processor.replay(previous_outcome, event_type)
 
     def _execute_dependency_retry_pipeline(
         self, path: str, event_type: str, previous_outcome: ProcessingOutcome
     ) -> ProcessingOutcome:
         """Replay retained bytes after the matching Dossier is persisted."""
-        log.info("A liberar dependência [%s]: %s", event_type, _safe_filename(path))
+        log.info("Releasing dependency [%s]: %s", event_type, _safe_filename(path))
         return self.processor.replay_dependency(previous_outcome, event_type)
 
     def _dependency_key_for_event(
@@ -1559,5 +1559,5 @@ class WoFFEventHandler(FileSystemEventHandler):
         return self.scheduler.metrics()
 
     def shutdown(self):
-        log.info("A aguardar conclusão das threads de processamento...")
+        log.info("Waiting for the processing threads to finish...")
         self.scheduler.shutdown()

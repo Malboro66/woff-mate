@@ -188,7 +188,7 @@ def test_discovery_never_previews_activation_like_file(tmp_path: Path) -> None:
 
     log_text = log_path.read_text(encoding="utf-8")
     assert "SYNTHETIC-SECRET-MUST-NOT-BE-LOGGED" not in log_text
-    assert "preview bloqueado pela política de privacidade" in log_text.lower()
+    assert "preview blocked by the privacy policy" in log_text.lower()
 
 
 def test_discovery_previews_known_woff_pilot_log(tmp_path: Path) -> None:
@@ -240,9 +240,9 @@ def test_unknown_supported_file_is_metadata_only_before_ingestion(
 
     logged = log_path.read_text(encoding="utf-8")
     assert "notes.txt" in logged
-    assert "Tamanho:" in logged
+    assert "Size:" in logged
     assert "PRIVATE-CONTENT-MUST-NOT-BE-READ" not in logged
-    assert "preview bloqueado pela política de privacidade" in logged.lower()
+    assert "preview blocked by the privacy policy" in logged.lower()
 
 
 def test_identity_dependency_diagnostic_omits_personal_data_and_digest(

@@ -32,19 +32,19 @@ EMPTY_DETAIL_CONTRACTS = (
             "damageReceived",
             "woundsReceived",
         ),
-        "Nenhuma missão encontrada",
+        "No missions match",
         id="missions",
     ),
     pytest.param(
         "--diary",
         ("pilot_id", "entry_date", "narrative"),
-        "Diário vazio.",
+        "The diary is empty.",
         id="diary",
     ),
     pytest.param(
         "--wingmen",
         ("pilot_id", "rank", "fName", "sName", "status", "skill", "bio"),
-        "Nenhum wingman encontrado.",
+        "No wingmen found.",
         id="wingmen",
     ),
 )
@@ -179,7 +179,7 @@ def test_valid_pilot_without_records_preserves_machine_readable_empty_output(
 
     assert result.returncode == int(ExitCode.SUCCESS)
     assert result.stderr == ""
-    assert "Perfil do Piloto" not in result.stdout
+    assert "Pilot Profile" not in result.stdout
 
     if format_name == "json":
         assert json.loads(result.stdout) == []
@@ -213,5 +213,5 @@ def test_valid_pilot_without_records_preserves_table_output(
 
     assert result.returncode == int(ExitCode.SUCCESS)
     assert result.stderr == ""
-    assert "Perfil do Piloto" in result.stdout
+    assert "Pilot Profile" in result.stdout
     assert table_empty_message in result.stdout

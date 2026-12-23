@@ -172,15 +172,15 @@ def test_future_database_is_rejected_without_any_changes(tmp_path, caplog):
     _write_versioned_database(path, "99.0")
     before = path.read_bytes()
 
-    with pytest.raises(UnsupportedSchemaVersion, match="schema futuro 99.0"):
+    with pytest.raises(UnsupportedSchemaVersion, match="future schema 99.0"):
         DatabaseManager(str(path))
 
     assert path.read_bytes() == before
     assert _meta(path)["schema_version"] == "99.0"
     assert not list(tmp_path.glob("future.sqlite-*"))
     assert not (tmp_path / ".woff-migration-backups").exists()
-    assert "Backup de migração criado:" not in caplog.text
-    assert "Restauração automática" not in caplog.text
+    assert "Migration backup created:" not in caplog.text
+    assert "Automatic restore" not in caplog.text
 
 
 def test_future_schema_committed_in_wal_is_seen_and_files_are_unchanged(tmp_path):
@@ -501,7 +501,7 @@ def test_database_migration_guide_documents_versioning_backup_and_recovery_contr
     assert "SQLite may open or create WAL coordination sidecars such as `-shm`" in guide
     for item in (".woff-migration-backups/", "<database>.YYYYMMDDHHMMSS[.<counter>].backup.sqlite", "Connection.backup()", "PRAGMA integrity_check", "without overwriting", "never deletes migration backups automatically"):
         assert item in guide
-    for message in ("Backup de migração criado:", "Migração falhou. Restauração automática concluída a partir de:", "Migração falhou e a restauração automática também falhou. Backup preservado em:", "Migração falhou e o backup de migração registrado está indisponível em:"):
+    for message in ("Migration backup created:", "Migration failed. Automatic restore completed from:", "Migration failed and the automatic restore failed too. Backup kept at:", "Migration failed and the recorded migration backup is unavailable at:"):
         assert message in guide
     assert "PowerShell" in guide and "C:\\WoFFMate\\data" in guide
     assert "mode=ro" in guide and "uri=True" in guide
@@ -608,7 +608,7 @@ def test_readme_and_guides_preserve_the_approved_compatibility_contract():
 def test_troubleshooting_guide_covers_safe_diagnostics_and_recovery_messages():
     root = Path(__file__).parents[2]
     guide = (root / "docs" / "troubleshooting.md").read_text(encoding="utf-8")
-    for item in ("PowerShell", "woff-watchdog --version", "future schema", "database is locked", "Backup de migração criado:", "Migração falhou. Restauração automática concluída a partir de:", "Migração falhou e a restauração automática também falhou. Backup preservado em:", "Migração falhou e o backup de migração registrado está indisponível em:", "unknown WoFF format"):
+    for item in ("PowerShell", "woff-watchdog --version", "future schema", "database is locked", "Migration backup created:", "Migration failed. Automatic restore completed from:", "Migration failed and the automatic restore failed too. Backup kept at:", "Migration failed and the recorded migration backup is unavailable at:", "unknown WoFF format"):
         assert item in guide
     assert "does not include a directory-`fsync` guarantee" in guide
     assert "does not guarantee survival after sudden power loss" in guide

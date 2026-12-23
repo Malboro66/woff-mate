@@ -295,7 +295,7 @@ Before changing a supported existing database, WoFF Mate creates a consistent SQ
 The backup uses SQLite `Connection.backup()`, not a live-file copy. The success message is emitted only after `Connection.backup()` completes, `PRAGMA integrity_check` succeeds, and both SQLite connections close. Directory synchronization is requested through `_fsync_directory()` only on platforms supported by that implementation. Windows does not receive the same directory-`fsync` guarantee. The message confirms a validated backup; it does not guarantee that the file will survive a sudden power loss.
 
 ```text
-Backup de migração criado: <sanitized backup path>
+Migration backup created: <sanitized backup path>
 ```
 
 WoFF Mate never deletes migration backups automatically. All valid backups remain until manual removal, including after successful or failed restoration.
@@ -303,19 +303,19 @@ WoFF Mate never deletes migration backups automatically. All valid backups remai
 If migration fails and automatic restoration succeeds, the original migration error is raised after:
 
 ```text
-Migração falhou. Restauração automática concluída a partir de: <sanitized backup path>
+Migration failed. Automatic restore completed from: <sanitized backup path>
 ```
 
 If both migration and restoration fail, the restoration error remains visible and the backup remains available:
 
 ```text
-Migração falhou e a restauração automática também falhou. Backup preservado em: <sanitized backup path>
+Migration failed and the automatic restore failed too. Backup kept at: <sanitized backup path>
 ```
 
 If a recorded backup disappears before restoration, restoration fails without claiming that the backup was preserved:
 
 ```text
-Migração falhou e o backup de migração registrado está indisponível em: <sanitized backup path>
+Migration failed and the recorded migration backup is unavailable at: <sanitized backup path>
 ```
 
 ## Offline manual restoration on Windows

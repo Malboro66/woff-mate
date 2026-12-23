@@ -45,16 +45,16 @@ try:
     from watchdog.observers import Observer
 except ImportError:
     print(
-        "\n[ERRO] Falha ao carregar a biblioteca 'watchdog'.\n"
-        "Para corrigir, executa no terminal:\n"
+        "\n[ERROR] Could not load the 'watchdog' library.\n"
+        "To fix it, run in a terminal:\n"
         "  pip install watchdog\n",
         file=sys.stderr,
     )
     sys.exit(1)
 except Exception as e:
     print(
-        f"\n[ERRO] Ocorreu um erro inesperado: {type(e).__name__} - {e}\n"
-        "Verifica a tua instalação do Python e do pacote 'watchdog'.",
+        f"\n[ERROR] Unexpected error: {type(e).__name__} - {e}\n"
+        "Check your Python installation and the 'watchdog' package.",
         file=sys.stderr,
     )
     sys.exit(1)
@@ -83,16 +83,16 @@ try:
     from .parsers.dossier_parser import WoFFDossierParser
 except ImportError as e:
     print(
-        f"\n[ERRO] Falha ao carregar módulos internos: {type(e).__name__} - {e}\n"
-        "Certifica-te que todos os ficheiros do projeto estão na pasta correta.\n"
-        "Se o problema persistir, reinstala as dependências:\n"
+        f"\n[ERROR] Could not load internal modules: {type(e).__name__} - {e}\n"
+        "Make sure every project file is in the right folder.\n"
+        "If the problem persists, reinstall the dependencies:\n"
         "  pip install watchdog pywin32\n",
         file=sys.stderr,
     )
     sys.exit(1)
 except Exception as e:
     print(
-        f"\n[ERRO] Ocorreu um erro ao carregar os módulos: {type(e).__name__} - {e}",
+        f"\n[ERROR] Could not load the modules: {type(e).__name__} - {e}",
         file=sys.stderr,
     )
     sys.exit(1)
@@ -293,19 +293,19 @@ class WoFFWatchdog:
 
         for p in valid:
             log.info(
-                "  ✓ Monitorizar namespace: %s",
+                "  ✓ Watching namespace: %s",
                 campaign_namespace_label(campaign_namespace_for_root(p)),
             )
         for p in missing:
             log.warning(
-                "  ✗ Namespace não encontrado: %s",
+                "  ✗ Namespace not found: %s",
                 campaign_namespace_label(campaign_namespace_for_root(p)),
             )
 
         if not valid:
             log.error(
-                "\nNenhum caminho válido encontrado!\n"
-                "Edita o config.json com os caminhos correctos.\n"
+                "\nNo valid path found!\n"
+                "Edit config.json with the correct paths.\n"
             )
             self.db_manager.close()
             return False
@@ -388,7 +388,7 @@ class WoFFWatchdog:
                     startup_evidence = _startup_source_generations(repeat_sources)
                     record_evidence(startup_evidence)
                 self._reconcile_vacant_slots(valid)
-                log.info("A sincronizar dados iniciais dos pilotos...")
+                log.info("Synchronizing initial pilot data...")
 
             if startup_sources:
                 self._submit_source_phases(startup_sources)
@@ -429,11 +429,11 @@ class WoFFWatchdog:
             raise
 
         self._watched_roots = valid
-        log.info(f"\nWatchdog activo — {len(valid)} caminho(s) em monitorização")
-        log.info(f"Base de Dados: {self.config.export_path}")
+        log.info(f"\nWatchdog active — {len(valid)} path(s) watched")
+        log.info(f"Database: {self.config.export_path}")
         if self.discovery and self.discovery.enabled:
             log.info(f"Discovery log: {self.config.discovery_log_path}")
-        log.info("Pressiona Ctrl+C para parar.\n")
+        log.info("Press Ctrl+C to stop.\n")
         return True
 
     @property
@@ -613,18 +613,18 @@ class WoFFWatchdog:
 
 
 # ──────────────────────────────────────────────────────────────
-# MODO DEBUG --parse-file
+# DEBUG MODE --parse-file
 # ──────────────────────────────────────────────────────────────
 
 def run_parse_file(file_path: str) -> int:
     """Parse one supported file and return a stable process-level status."""
     sep = "═" * 60
     log.info(f"\n{sep}")
-    log.info(f"🎯 MODO DEBUG --parse-file: {file_path}")
+    log.info(f"🎯 DEBUG MODE --parse-file: {file_path}")
     log.info(sep)
 
     if not os.path.isfile(file_path):
-        log.error(f"Ficheiro não encontrado: {file_path}")
+        log.error(f"File not found: {file_path}")
         return int(ExitCode.USAGE_ERROR)
 
     ext = os.path.splitext(file_path)[1].lower()
@@ -633,20 +633,20 @@ def run_parse_file(file_path: str) -> int:
     if ext == ".xml":
         parser = WoFFXMLParser()
         if not parser.parse(file_path):
-            log.error("Parser não encontrou dados válidos.")
+            log.error("The parser found no valid data.")
             return int(ExitCode.RUNTIME_ERROR)
-        log.info(f"Piloto: {parser.pilot.name if parser.pilot else 'N/A'}")
+        log.info(f"Pilot: {parser.pilot.name if parser.pilot else 'N/A'}")
         log.info(
-            f"Missões: {len(parser.missions)} | "
-            f"Vitórias: {len(parser.victories)}"
+            f"Missions: {len(parser.missions)} | "
+            f"Victories: {len(parser.victories)}"
         )
         return int(ExitCode.SUCCESS)
 
     if ext == ".txt" and fnmatch(fname, "pilot*dossier.txt"):
-        log.info("\n--- 🗄️ A DESOFUSCAR DOSSIER BINÁRIO ---")
+        log.info("\n--- 🗄️ DECODING BINARY DOSSIER ---")
         parser = WoFFDossierParser()
         if not parser.parse(file_path):
-            log.error("Parser não encontrou dados válidos.")
+            log.error("The parser found no valid data.")
             return int(ExitCode.RUNTIME_ERROR)
         log.info(
             "Dossier diagnostic only: structure=%s; detailed members are not a complete roster.",
@@ -654,40 +654,40 @@ def run_parse_file(file_path: str) -> int:
         )
         if parser.pilot:
             affiliation = parser.pilot.affiliation.presentation()
-            log.info("\n--- 🧑‍✈️ DADOS DO PILOTO ---")
-            log.info(f"Nome: {parser.pilot.name}")
+            log.info("\n--- 🧑‍✈️ PILOT DATA ---")
+            log.info(f"Name: {parser.pilot.name}")
             log.info(
-                f"Patente: {parser.pilot.rank} | "
-                f"Nação: {affiliation.nation_label or 'Vazio'} | "
-                f"Serviço: {affiliation.service_label or 'Vazio'}"
+                f"Rank: {parser.pilot.rank} | "
+                f"Nation: {affiliation.nation_label or 'Empty'} | "
+                f"Service: {affiliation.service_label or 'Empty'}"
             )
             log.info(
-                f"Esquadrão: {parser.pilot.squadron} | "
+                f"Squadron: {parser.pilot.squadron} | "
                 f"Base: {parser.pilot.aerodrome}"
             )
             log.info(
                 f"Status: {parser.pilot.status} | Skill: {parser.pilot.skill}"
             )
             log.info(
-                f"Missões: {parser.pilot.missions} | "
-                f"Minutos Voo: {parser.pilot.flminutes}"
+                f"Missions: {parser.pilot.missions} | "
+                f"Flight minutes: {parser.pilot.flminutes}"
             )
             log.info(
-                f"Vitórias: {parser.pilot.killsCount} | "
-                f"Reputação: {parser.pilot.reputation}"
+                f"Victories: {parser.pilot.killsCount} | "
+                f"Reputation: {parser.pilot.reputation}"
             )
             log.info(
-                f"Data Nasc.: {parser.pilot.birthDate} "
+                f"Born: {parser.pilot.birthDate} "
                 f"({parser.pilot.birthPlace})"
             )
-            log.info(f"Foto ID: {parser.pilot.photo}")
-            log.info(f"Biografia: {parser.pilot.notes[:150]}...")
+            log.info(f"Photo ID: {parser.pilot.photo}")
+            log.info(f"Biography: {parser.pilot.notes[:150]}...")
         if parser.decorations:
-            log.info("\n--- 🎖️ MEDALHAS RECEBIDAS ---")
+            log.info("\n--- 🎖️ MEDALS RECEIVED ---")
             for decoration in parser.decorations:
                 log.info(f"  -> {decoration.name} ({decoration.date})")
         if parser.wingmen:
-            log.info("\n--- 👥 MEMBROS DO ESQUADRÃO (AI) ---")
+            log.info("\n--- 👥 SQUADRON MEMBERS (AI) ---")
             for wingman in parser.wingmen:
                 log.info(
                     f"  -> {wingman.rank} {wingman.fName} {wingman.sName} "
@@ -700,33 +700,33 @@ def run_parse_file(file_path: str) -> int:
     if ext == ".log" and fname == "mission.log":
         parser = WoFFMissionLogParser()
         if not parser.parse(file_path):
-            log.error("Parser não encontrou dados válidos.")
+            log.error("The parser found no valid data.")
             return int(ExitCode.RUNTIME_ERROR)
-        log.info("\n--- 📜 BRIEFING DA MISSÃO ---")
+        log.info("\n--- 📜 MISSION BRIEFING ---")
         log.info(parser.briefing[:300] + "..." if len(parser.briefing) > 300 else parser.briefing)
-        log.info("\n--- 🛩️ DADOS DA MISSÃO ---")
+        log.info("\n--- 🛩️ MISSION DATA ---")
         mission = parser.mission
         if mission:
-            log.info(f"Data: {mission.date} | Tempo: {mission.weather}")
-            log.info(f"Aeronave do Jogador: {mission.aircraft}")
+            log.info(f"Date: {mission.date} | Weather: {mission.weather}")
+            log.info(f"Player aircraft: {mission.aircraft}")
             if parser.pilot:
                 affiliation = parser.pilot.affiliation.presentation()
                 log.info(
-                    f"Esquadrão: {parser.pilot.squadron} "
-                    f"| Nação: {affiliation.nation_label or 'Vazio'} "
-                    f"| Serviço: {affiliation.service_label or 'Vazio'}"
+                    f"Squadron: {parser.pilot.squadron} "
+                    f"| Nation: {affiliation.nation_label or 'Empty'} "
+                    f"| Service: {affiliation.service_label or 'Empty'}"
                 )
-        log.info("\n--- 👥 MEMBROS DO ESQUADRÃO (Flight) ---")
+        log.info("\n--- 👥 SQUADRON MEMBERS (Flight) ---")
         for member in parser.squad_members:
             log.info(member)
-        log.info("\n--- 🗺️ PLANO DE VOO ---")
+        log.info("\n--- 🗺️ FLIGHT PLAN ---")
         for waypoint in parser.flight_plan:
             log.info(
                 f"  -> {waypoint['type']} | Alt: {waypoint['altitude']}m | "
                 f"Lat: {waypoint['lat']} | Lon: {waypoint['lon']}"
             )
         log.info("\n--- 📝 DEBRIEFING ---")
-        log.info(parser.debriefing or "Sem debriefing textual encontrado.")
+        log.info(parser.debriefing or "No debriefing text found.")
         return int(ExitCode.SUCCESS)
 
     pilot_patterns = ("pilot*log.txt", "pilot*claims.txt", "pilot*squads.txt")
@@ -736,28 +736,28 @@ def run_parse_file(file_path: str) -> int:
         if not parser.is_complete or (
             not parsed and not parser.valid_empty
         ):
-            log.error("Parser não encontrou dados válidos.")
+            log.error("The parser found no valid data.")
             return int(ExitCode.RUNTIME_ERROR)
         if parser.pilot:
-            log.info("\n--- 🧑‍✈️ DADOS DO PILOTO ---")
-            log.info(f"Nome (ID): {parser.pilot.name}")
-            log.info(f"Esquadrão: {parser.pilot.squadron}")
-            log.info(f"Aeronave Atual: {parser.pilot.aircraft}")
+            log.info("\n--- 🧑‍✈️ PILOT DATA ---")
+            log.info(f"Name (ID): {parser.pilot.name}")
+            log.info(f"Squadron: {parser.pilot.squadron}")
+            log.info(f"Current aircraft: {parser.pilot.aircraft}")
             log.info(f"Base: {parser.pilot.aerodrome}")
-            log.info(f"Patente: {parser.pilot.rank}")
-        log.info(f"\nMissões extraídas do log: {len(parser.missions)}")
+            log.info(f"Rank: {parser.pilot.rank}")
+        log.info(f"\nMissions extracted from the log: {len(parser.missions)}")
         for mission in parser.missions[:3]:
             log.info(
                 f"  -> [{mission.date}] {mission.missionType} ({mission.aircraft})"
             )
-        log.info(f"\nVitórias extraídas: {len(parser.victories)}")
+        log.info(f"\nVictories extracted: {len(parser.victories)}")
         for victory in parser.victories[:3]:
             log.info(
                 f"  -> [{victory.date}] {victory.enemyType} ({victory.victoryType})"
             )
         return int(ExitCode.SUCCESS)
 
-    log.error(f"Ficheiro não suportado para parse: {os.path.basename(file_path)}")
+    log.error(f"File not supported for parsing: {os.path.basename(file_path)}")
     return int(ExitCode.USAGE_ERROR)
 
 
@@ -787,36 +787,36 @@ def _print_banner(stream: Optional[TextIO] = None) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     """Ponto de entrada da aplicação."""
     ap = argparse.ArgumentParser(
-        description="WoFF BHaH II Watchdog — sincroniza campanha com WoFFBase",
+        description="WoFF BHaH II Watchdog — synchronizes the campaign with WoFFBase",
         formatter_class=argparse.RawTextHelpFormatter,
         epilog="""
-Exemplos:
-  python -m woff.woff_watchdog                            Monitorização normal
-  python -m woff.woff_watchdog --parse-file "A:\\...\\Pilot1Dossier.txt"  Testa um ficheiro
-  python -m woff.woff_watchdog --discover                 Regista todos os ficheiros detectados
-  python -m woff.woff_watchdog --verbose                  Log detalhado (DEBUG)
+Examples:
+  python -m woff.woff_watchdog                            Normal monitoring
+  python -m woff.woff_watchdog --parse-file "A:\\...\\Pilot1Dossier.txt"  Test one file
+  python -m woff.woff_watchdog --discover                 Record every detected file
+  python -m woff.woff_watchdog --verbose                  Detailed log (DEBUG)
 """,
     )
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     ap.add_argument(
         "--config",
         default="config.json",
-        help="Caminho para config.json (padrão: config.json)",
+        help="Path to config.json (default: config.json)",
     )
     ap.add_argument(
         "--discover",
         action="store_true",
-        help="Modo descoberta: regista todos os ficheiros detectados",
+        help="Discovery mode: record every detected file",
     )
     ap.add_argument(
         "--parse-file",
         default="",
-        help="Testa a extração de um ficheiro específico sem iniciar o watchdog",
+        help="Test the extraction of one file without starting the watchdog",
     )
     ap.add_argument(
         "--verbose",
         action="store_true",
-        help="Log detalhado (DEBUG)",
+        help="Detailed log (DEBUG)",
     )
     args = ap.parse_args(argv)
 
@@ -828,7 +828,7 @@ Exemplos:
     try:
         cfg = load_config(args.config)
     except InvalidConfigurationError as error:
-        log.error("Configuração inválida: %s", error)
+        log.error("Invalid configuration: %s", error)
         return int(ExitCode.USAGE_ERROR)
     logging.getLogger().setLevel(
         logging.DEBUG if args.verbose else getattr(logging, cfg.log_level)
@@ -839,13 +839,13 @@ Exemplos:
         try:
             return run_parse_file(args.parse_file)
         except Exception as error:
-            log.error("Falha ao processar ficheiro: %s", error)
+            log.error("Could not process file: %s", error)
             return int(ExitCode.RUNTIME_ERROR)
 
     if not any(os.path.isdir(path) for path in cfg.watch_paths):
         log.error(
-            "\nNenhum caminho válido encontrado!\n"
-            "Edita o config.json com os caminhos correctos.\n"
+            "\nNo valid path found!\n"
+            "Edit config.json with the correct paths.\n"
         )
         return int(ExitCode.USAGE_ERROR)
 
@@ -856,7 +856,7 @@ Exemplos:
             return int(ExitCode.RUNTIME_ERROR)
         dog.run_forever()
     except Exception as error:
-        log.error("Falha ao iniciar ou executar o watchdog: %s", error)
+        log.error("Could not start or run the watchdog: %s", error)
         return int(ExitCode.RUNTIME_ERROR)
     return int(ExitCode.SUCCESS)
 

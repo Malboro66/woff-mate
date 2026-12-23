@@ -105,18 +105,18 @@ class WoFFMissionLogParser:
         self.flight_plan: List[Dict[str, Any]] = []
 
     def parse(self, path: str) -> bool:
-        log.info(f"[LOG] Analisando Log de Missão: {os.path.basename(path)}")
+        log.info(f"[LOG] Parsing mission log: {os.path.basename(path)}")
         try:
             with open(path, "rb") as f:
                 data = f.read()
         except Exception as e:
-            log.error(f"  Falha ao ler {path}: {e}")
+            log.error(f"  Could not read {path}: {e}")
             return False
         return self.parse_bytes(data, os.path.basename(path))
 
     def parse_bytes(self, data: bytes, source_name: str) -> bool:
         """Parse verified bytes without reopening their source path."""
-        log.info(f"[LOG] Analisando snapshot: {source_name}")
+        log.info(f"[LOG] Parsing snapshot: {source_name}")
         self.mission = None
         self.pilot = None
         self.briefing = ""
@@ -140,7 +140,7 @@ class WoFFMissionLogParser:
         # 2. Extrair Parâmetros e Briefing
         params = root.find("Params")
         if params is None:
-            log.warning("  Tag <Params> não encontrada no XML do log. Abortando parse.")
+            log.warning("  <Params> tag not found in the log XML. Parsing stopped.")
             return False
             
         date_str = params.get("Date", "")  # Formato confirmado: 9/20/1915

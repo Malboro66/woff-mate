@@ -120,25 +120,25 @@ class WoFFXMLParser:
 
     def parse(self, path: str) -> bool:
         """Inicia o parsing do ficheiro XML."""
-        log.info(f"[XML] Analisando: {os.path.basename(path)}")
+        log.info(f"[XML] Parsing: {os.path.basename(path)}")
         try:
             with open(path, "rb") as source:
                 data = source.read()
             return self.parse_bytes(data, os.path.basename(path))
         except Exception as e:
-            log.error(f"  Falha ao ler {path}: {e}")
+            log.error(f"  Could not read {path}: {e}")
             return False
 
     def parse_bytes(self, data: bytes, source_name: str) -> bool:
         """Parse verified bytes without reopening their source path."""
-        log.info(f"[XML] Analisando snapshot: {source_name}")
+        log.info(f"[XML] Parsing snapshot: {source_name}")
         try:
             root = ET.fromstring(data)
         except ET.ParseError as e:
-            log.error(f"  Erro de XML em {source_name}: {e}")
+            log.error(f"  XML error in {source_name}: {e}")
             return False
         except Exception as e:
-            log.error(f"  Falha ao ler snapshot {source_name}: {e}")
+            log.error(f"  Could not read snapshot {source_name}: {e}")
             return False
 
         self._root = root
@@ -156,14 +156,14 @@ class WoFFXMLParser:
 
         if self.pilot:
             log.info(
-                f"  ✓ Piloto: {self.pilot.name} | "
-                f"Missões: {len(self.missions)} | "
-                f"Vitórias: {len(self.victories)} | "
-                f"Condecorações: {len(self.decorations)}"
+                f"  ✓ Pilot: {self.pilot.name} | "
+                f"Missions: {len(self.missions)} | "
+                f"Victories: {len(self.victories)} | "
+                f"Decorations: {len(self.decorations)}"
             )
             return True
 
-        log.debug(f"  Sem dados de piloto em: {source_name}")
+        log.debug(f"  No pilot data in: {source_name}")
         return False
 
     def _parse_pilot(self, root: ET.Element, path: str):

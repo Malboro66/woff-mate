@@ -448,7 +448,7 @@ class PilotRepository(BaseRepository):
                 )
                 return (row[0], row[1]) if row else (None, None)
             except sqlite3.Error:
-                log.exception("Erro ao buscar estado do piloto por ID")
+                log.exception("Could not load pilot state by ID")
                 return None, None
 
     def resolve_bound_dossier_id(
@@ -493,7 +493,7 @@ class PilotRepository(BaseRepository):
                 )
                 return str(rows[0][0]) if len(rows) == 1 else None
             except sqlite3.Error:
-                log.exception("Erro ao resolver pilot_id")
+                log.exception("Could not resolve pilot_id")
                 return None
 
     def get_pilot_id_by_name(self, pilot_name: str) -> Optional[str]:
@@ -524,7 +524,7 @@ class PilotRepository(BaseRepository):
                 start_date = normalize_date(str(row[0] or ""))
                 return start_date or None
             except sqlite3.Error:
-                log.exception("Erro ao buscar data do jogo")
+                log.exception("Could not load the game date")
                 return None
 
     def get_mission_and_history(
