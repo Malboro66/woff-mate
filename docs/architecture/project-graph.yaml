@@ -695,7 +695,9 @@ evals:
     work_items: [issue-44]
     status: implemented
     evidence: Closing-element text inside a comment or CDATA does not truncate Mission XML.
-    enforced_by: [woff/tests/test_issue44_xml_boundary.py]
+    enforced_by:
+      - woff/tests/test_issue44_xml_boundary.py
+      - woff/tests/test_issue237_mission_log_prelude.py
   EVAL-PARSE-SEM-001:
     work_items: [issue-74]
     status: implemented

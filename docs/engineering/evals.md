@@ -802,7 +802,8 @@ roster-generation, transfer-baseline, and incomplete-input policy.
 Cycle 3.4.0 is `active`. Issues #28, #35, #37, #38, #41, #44, #74, #75, #79, #80,
 #81, #82, #96, #97, #136, #139, and #140 are complete. Issue #44 completed
 through PR #204, with `EVAL-XML-001` enforced by
-`woff/tests/test_issue44_xml_boundary.py`. Issues #43, #76 and #101 remain
+`woff/tests/test_issue44_xml_boundary.py` and, for the engine log lines before the
+mission data (#237), `woff/tests/test_issue237_mission_log_prelude.py`. Issues #43, #76 and #101 remain
 incomplete; #96 completed through PR #182 and no longer blocks #101.
 Transfer work remains backlog, and the aggregate cycle eval remains planned.
 `EVAL-CYCLE-340-001` aggregates all twenty members and remains planned until
