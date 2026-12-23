@@ -17,6 +17,10 @@ from woff.ui_contracts import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+if sys.platform == 'win32':
+    # Qt's offscreen platform finds no system font on Windows and draws every
+    # glyph as a square box, so text would be measured at a width nobody sees.
+    os.environ.setdefault('QT_QPA_FONTDIR', os.path.join(os.environ['SystemRoot'], 'Fonts'))
 STATES = ("ready", "loading", "empty", "missing", "stale/unavailable", "error")
 
 
