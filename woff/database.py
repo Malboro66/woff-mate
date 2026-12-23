@@ -829,7 +829,7 @@ class DatabaseManager:
                     elif published and backup_path.exists():
                         backup_path.unlink()
                         self._fsync_directory(backup_dir)
-                except Exception as error:
+                except Exception as error:  # noqa: BLE001 - kept and reported with the backup failure
                     recovery_error = error
                 if (
                     not published

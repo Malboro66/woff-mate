@@ -197,7 +197,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             report.flush()
             os.fsync(report.fileno())
         os.replace(temporary_path, output_path)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - remove the partial file, then exit with an error
         if temporary_path is not None:
             try:
                 temporary_path.unlink()

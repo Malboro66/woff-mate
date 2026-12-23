@@ -138,7 +138,7 @@ class WoFFMissionLogParser:
         try:
             with open(path, "rb") as f:
                 data = f.read()
-        except Exception as e:
+        except (OSError, ValueError) as e:
             log.error(f"  Could not read {path}: {e}")
             return False
         return self.parse_bytes(data, os.path.basename(path))

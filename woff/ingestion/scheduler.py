@@ -355,7 +355,7 @@ class EventScheduler:
         self._metrics["retried"] += 1
         try:
             self._executor.submit(self._run, key, event)
-        except Exception:
+        except Exception:  # noqa: BLE001 - any refusal must release the state
             self._metrics["queued"] -= 1
             self._metrics["rejected"] += 1
             self._metrics["submission_failures"] += 1
@@ -378,7 +378,7 @@ class EventScheduler:
             if self._worker_task_cleanup is not None:
                 try:
                     self._worker_task_cleanup()
-                except Exception as error:
+                except Exception as error:  # noqa: BLE001 - cleanup failure is recorded, never lost with the worker
                     thread_id = threading.get_ident()
                     error_type = type(error).__name__
                     with self._lock:
@@ -718,7 +718,7 @@ class EventScheduler:
             self._metrics["dependency_replays"] += 1
             try:
                 self._executor.submit(self._run, key, event, outcome)
-            except Exception:
+            except Exception:  # noqa: BLE001 - any refusal must release the state
                 self._metrics["queued"] -= 1
                 self._metrics["rejected"] += 1
                 self._metrics["submission_failures"] += 1
@@ -736,7 +736,7 @@ class EventScheduler:
         self._metrics["dependency_deferred"] += 1
         try:
             self._start_dependency_monitor_locked()
-        except Exception:
+        except Exception:  # noqa: BLE001 - any failure must undo the deferred state
             waiting = self._deferred_by_dependency.get(dependency_key)
             if waiting is not None:
                 waiting.discard(key)
@@ -881,7 +881,7 @@ class EventScheduler:
             self._metrics["dependency_replays"] += 1
             try:
                 self._executor.submit(self._run, key, event, outcome)
-            except Exception:
+            except Exception:  # noqa: BLE001 - any refusal must release the state
                 self._metrics["queued"] -= 1
                 self._metrics["rejected"] += 1
                 self._metrics["submission_failures"] += 1

@@ -125,7 +125,7 @@ class SourcePreviewService:
                                    PreviewProvenance(request.selection, verified_at, policy))
         except CopyInputError as error:
             return self._failed(request, input_failure(error))
-        except Exception:
+        except Exception:  # noqa: BLE001 - the preview hides the exception to protect private data
             # Deliberately do not format/log/serialize the exception or traceback.
             return self._failed(request, PreviewFailure.PARSER)
 

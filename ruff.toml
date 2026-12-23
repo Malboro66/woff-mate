@@ -10,6 +10,7 @@ select = [
     "E4",  # import placement
     "E7",  # statement form
     "E9",  # files that do not parse
+    "BLE", # broad `except Exception` without a stated reason
     "F",   # Pyflakes: unused or undefined names
     "W",   # trailing white space and the end of a file
 ]
@@ -17,3 +18,5 @@ select = [
 [lint.per-file-ignores]
 # The recorded UI adoption evidence holds the SHA-256 of this file.
 "scripts/ui_adoption_support.py" = ["F401"]
+# Another change is open in this module (#246). Remove this line with the next batch.
+"woff/discovery.py" = ["BLE001"]
