@@ -122,7 +122,7 @@ class RPGSystem:
                 result = str(m.get("result", "")).lower()
                 if any(word in result for word in ("force", "crash", "shot down")):
                     stress += 20
-            except Exception:
+            except Exception:  # noqa: BLE001 - one damaged mission must not stop the others
                 continue
 
         # Variável Estocástica: Traumas persistentes ou alívio

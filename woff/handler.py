@@ -443,7 +443,7 @@ class FileProcessor:
                         ProcessingReason.SLOT_VACANT
                     )
                 return ProcessingOutcome.reconciled(ProcessingReason.SLOT_UNCHANGED)
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - classified below; the vacancy is deferred
                 reason = classify_transient_sqlite_error(error)
                 log.warning(
                     "Vacancy persistence deferred: namespace=%s slot=%d "
