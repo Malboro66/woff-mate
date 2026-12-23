@@ -15,9 +15,26 @@ import pytest
 from scripts import ui_adoption_support as policy
 
 ROOT = Path(__file__).resolve().parents[1]
+# Revision that integrated the #177 evidence, with every input as it was tested.
+TESTED_REVISION = 'f394ece9d139b9af1a0ae14faea5d7982816a33a'
+# Sources that kept evolving after #177. The archive is checked against the
+# tested revision for these paths only, so it says nothing about the current
+# window. Every other input must still match the working tree.
+SUPERSEDED = ('woff/p0_desktop/',)
+
+
+def _historical_p0_input_names() -> set[str]:
+    tested = subprocess.check_output(
+        ['git', 'ls-tree', '-r', '--name-only', TESTED_REVISION, '--', *SUPERSEDED], cwd=ROOT, text=True
+    ).splitlines()
+    assert tested, 'Tested window sources must stay reachable'
+    current = policy.provenance()['input_sha256']
+    return {name for name in current if not name.startswith(SUPERSEDED)} | set(tested)
 
 
 def _historical_p0_input_bytes(name: str) -> bytes:
+    if name.startswith(SUPERSEDED):
+        return subprocess.check_output(['git', 'show', f'{TESTED_REVISION}:{name}'], cwd=ROOT)
     raw = (ROOT / name).read_bytes()
     if name != 'pyproject.toml':
         return raw
@@ -46,6 +63,14 @@ def test_preview_exclusion_does_not_weaken_historical_p0_metadata_check(monkeypa
     monkeypatch.setattr(Path, 'read_bytes', changed)
     with pytest.raises(AssertionError, match='Unapproved package metadata drift'):
         _historical_p0_input_bytes('pyproject.toml')
+
+
+def test_only_the_superseded_window_is_read_from_the_tested_revision(monkeypatch):
+    actual = Path.read_bytes
+    monkeypatch.setattr(Path, 'read_bytes', lambda path: actual(path) + b'drift')
+    for name in _historical_p0_input_names() - {'pyproject.toml'}:
+        drifted = _historical_p0_input_bytes(name).endswith(b'drift')
+        assert drifted is not name.startswith('woff/p0_desktop/'), name
 
 
 def test_optional_dependency_policy():
@@ -145,7 +170,7 @@ def test_pre_fix_evidence_remains_intact_and_truthful():
                  for v in ('310', '314') for kind in ('bundled', 'inventory')}
     required |= {f'{kind}-windows-py{v}.json' for v in ('310', '314') for kind in ('source', 'hosted-uia')}
     assert set(index['sha256']) == required
-    expected_inputs = set(policy.provenance()['input_sha256'])
+    expected_inputs = _historical_p0_input_names()
     for relative, expected in index['sha256'].items():
         path = evidence / relative
         assert hashlib.sha256(path.read_bytes()).hexdigest() == expected
@@ -211,7 +236,7 @@ w.close()
     assert result.returncode == 0, result.stderr
 
 
-def test_post_fix_evidence_is_complete_and_bound_to_current_candidate():
+def test_post_fix_evidence_is_complete_and_bound_to_tested_candidate():
     root = ROOT / 'docs/ui/evidence/issue-177-correction'
     index = json.loads((root / 'index.json').read_text())
     assert index['physical_windows10_delta'] == 'pending'
@@ -225,7 +250,7 @@ def test_post_fix_evidence_is_complete_and_bound_to_current_candidate():
                  for v in ('310', '314') for name in ('bundled', 'inventory')}
     required |= {f'windows-py{v}/hosted-uia.json' for v in ('310', '314')}
     assert set(index['sha256']) == required
-    current = policy.provenance()['input_sha256']
+    current = _historical_p0_input_names()
     for relative, digest in index['sha256'].items():
         path = root / relative
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
@@ -234,7 +259,7 @@ def test_post_fix_evidence_is_complete_and_bound_to_current_candidate():
         assert record['revision'] == index['execution_revision']
         assert record['input_tree_dirty'] is False
         inputs = record['input_sha256']
-        assert set(inputs) == set(current)
+        assert set(inputs) == current
         assert record['input_digest'] == hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
         for name, expected in inputs.items():
             raw = _historical_p0_input_bytes(name)
@@ -318,7 +343,7 @@ def test_physical_windows10_completion_preserves_raw_reports_and_attestation():
     assert record['environment']['python'] == '3.10.11'
     assert all(v == policy.VERSION for v in record['environment']['versions'].values())
     inputs = record['input_sha256']
-    assert set(inputs) == set(policy.provenance()['input_sha256'])
+    assert set(inputs) == _historical_p0_input_names()
     assert record['input_digest'] == hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
     for name, expected in inputs.items():
         data = _historical_p0_input_bytes(name)
