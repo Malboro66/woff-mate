@@ -40,6 +40,11 @@ _DOSSIER_CURRENT_FIXED_LAST_INDEX = 100
 # Six validated generations share these physical slots. This is not a
 # universal contract for all WOFF careers or versions.
 _OBSERVED_ROSTER_POSITIONS = frozenset((*range(63, 79), *range(113, 129)))
+_OBSERVED_OBSERVER_POSITIONS = frozenset(range(113, 129))
+# Literal vacant observer record from a real scout-squadron (Jasta 2) capture.
+# Only this exact template means absence: a partially filled record, or the same
+# shape in a pilot slot, stays malformed evidence and rejects the generation.
+_BLANK_OBSERVER_RECORD = ";;;0;0;;0;0;0;0;0;0;0;0;0;0;;;;;0;0;0;0;;;;;;;;"
 # Legacy, already-admitted observed-family ranks: retained only when British
 # source evidence cannot distinguish RFC/RAF from RNAS. Do not widen this
 # ambiguous legacy case or use the diagnostic wingmen vocabulary here.
@@ -588,7 +593,7 @@ class WoFFDossierParser:
                 
                 if self.pilot.status is None and s_clean in (
                     "Active", "In Service", "Wounded", "KIA", "Leave",
-                    "Prisoner", "Dead", "Retired",
+                    "Prisoner", "Dead", "Deceased", "Retired",
                 ):
                     self.pilot.status = s_clean
                     continue
@@ -639,6 +644,11 @@ class WoFFDossierParser:
                     if record_index not in _OBSERVED_ROSTER_POSITIONS:
                         continue
                     if not s or s.casefold() == "n/a":
+                        continue
+                    if (
+                        record_index in _OBSERVED_OBSERVER_POSITIONS
+                        and s == _BLANK_OBSERVER_RECORD
+                    ):
                         continue
                     # An invalid slot remains an error, not evidence of absence.
                     expected_count = 36 if record_index < 79 else 32

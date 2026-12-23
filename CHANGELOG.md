@@ -17,8 +17,14 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 ### Changed
 
 - The journal editor keeps the edited text file, and shows its path, when the import is not completed.
+- Every newly imported mission now gets a diary entry, saved together with the mission. Missions already stored without one are not changed (#146).
 - README presentation now uses English as the primary project language.
 - Project-facing documentation identifies the product as **WoFF Mate**, with the watchdog described as an application subsystem rather than the product name.
+
+### Fixed
+
+- A pilot's death is recorded: the Dossier status `Deceased` is recognized, and missions in which the pilot was shot down or died are no longer stored as `Completed` or, in newly generated diary entries, narrated as a safe landing. Being shot down now adds stress like a crash. Diary entries already written for earlier missions are kept.
+- Dossiers whose unused observer slots hold the simulator's blank record are no longer rejected as `invalid-roster`.
 
 ## [3.2.0]
 

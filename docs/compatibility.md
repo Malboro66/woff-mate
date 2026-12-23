@@ -80,6 +80,9 @@ contain `160`; pilot detail slots are 63-78 and observer detail slots 113-128.
 Index 112 is contextual, not a roster record. Physical blank positions retain
 their indices and advance filename-derived XOR alternation. Pilot-detail
 occupancy at index 81 and the established 36/32-field record widths are checked.
+An observer slot is vacant when it holds `N/A` or the exact 32-field blank
+template observed in a real scout-squadron Dossier: no text, only its fixed zeros.
+That template is not accepted in pilot slots, and any other value in it rejects.
 Malformed recognized slots, invalid required status and decoding/identity
 failures reject the generation; they are never silently omitted.
 
