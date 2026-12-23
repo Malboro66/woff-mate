@@ -12,12 +12,12 @@ document defines the human-readable contract and cycle aggregation rules.
 
 ## Current revision and evidence use
 
-The [integrated governance checkpoint of 2026-10-18](governance-checkpoint-2026-10-18.md)
+The [integrated governance checkpoint of 2026-12-23](governance-checkpoint-2026-12-23.md)
 distinguishes implemented evals from pending aggregate product decisions.
 This catalog's recorded `implemented` status proves only the linked scoped
 evidence, **not** that R1/Gate A, another aggregate cycle, a Draft PR, or a real
-WOFF data capture has passed. In particular, completed #96/#184/#193/#77/#99
-do not waive open #142/#146/#195/#87 work or the Gate A review and demonstration.
+WOFF data capture has passed. In particular, completed #96/#142/#146/#184/#193/#195
+do not waive open #87 work or the Gate A review and demonstration.
 Do not change executable eval statuses to satisfy this checkpoint; modify the
 graph only when supported implementation/review evidence justifies it.
 
@@ -263,7 +263,7 @@ claims that the defects are fixed or that Gate A has passed.
 
 | Eval | Work item | Status | Required evidence or recorded result |
 |---|---|---|---|
-| `EVAL-STARTUP-RECURSIVE-001` | #142 | Planned | Recursive positive startup inventory matches live observation and defers incomplete scans safely |
+| `EVAL-STARTUP-RECURSIVE-001` | #142 | Implemented | Recursive positive startup inventory matches live observation and defers incomplete scans safely |
 | `EVAL-TXN-INTERRUPT-001` | #143 | Implemented | Process-level interruption rolls back outer and nested composable transactions without masking the primary failure; transaction state remains reusable after interruption |
 | `EVAL-LIVE-COMPLETENESS-001` | #144 | Implemented | Parser-proven incomplete Log, Claims, and Squads generations are rejected before persistence; complete and valid zero-record generations remain idempotent |
 | `EVAL-WINDOWS-VALIDATION-001` | #145 | Implemented | Native Windows full-suite/Pyright use deterministic interpreter, file-mode and subprocess-encoding contracts |
@@ -799,11 +799,11 @@ roster-generation, transfer-baseline, and incomplete-input policy.
 | #139 | `EVAL-PRODUCT-POLICY-001` |
 | #140 | `EVAL-P0-FLOW-001`, `EVAL-P0-BOUNDARY-001`, `EVAL-P0-DEMO-001` |
 
-Cycle 3.4.0 is `active`. Issues #28, #35, #37, #38, #41, #44, #74, #75, #79, #80,
+Cycle 3.4.0 is `active`. Issues #28, #35, #37, #38, #41, #43, #44, #74, #75, #76, #79, #80,
 #81, #82, #96, #97, #136, #139, and #140 are complete. Issue #44 completed
 through PR #204, with `EVAL-XML-001` enforced by
 `woff/tests/test_issue44_xml_boundary.py` and, for the engine log lines before the
-mission data (#237), `woff/tests/test_issue237_mission_log_prelude.py`. Issues #43, #76 and #101 remain
+mission data (#237), `woff/tests/test_issue237_mission_log_prelude.py`. Issue #101 remains
 incomplete; #96 completed through PR #182 and no longer blocks #101.
 Transfer work remains backlog, and the aggregate cycle eval remains planned.
 `EVAL-CYCLE-340-001` aggregates all twenty members and remains planned until

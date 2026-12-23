@@ -29,8 +29,9 @@ Use o woff-team-monitor para revisar a equipe.
 
 Ciclo de uma tarefa de código: o implementador entrega código e testes, o
 `woff-reviewer` revisa em contexto novo, o implementador corrige e a PR é aberta.
-Faça no máximo duas rodadas de revisão; se ainda houver defeito P1, a tarefa volta
-a ser delimitada com o Sebastian.
+Faça no máximo duas rodadas de revisão; se a segunda ainda achar defeito P1, a
+tarefa volta a ser delimitada com o Sebastian antes de seguir para merge. A
+correção feita depois da última rodada aparece na PR como não revisada.
 
 Ordem para uma tela nova: `woff-ux-designer` especifica, `woff-frontend`
 implementa. Se faltar um dado, `woff-backend` trata a origem em tarefa separada.
@@ -56,6 +57,11 @@ do trabalho:
 - Revisão: defeitos P1/P2/P3 encontrados pelo woff-reviewer, ou não revisada
 - Aguardando: nada | quem e o quê
 ```
+
+Quem implementou grava o registro, inclusive quando foi a sessão principal. O
+`woff-reviewer` não grava: quem o chamou anexa a conclusão dele no campo
+"Revisão". Não inclua caminhos locais nem dados pessoais. Quando a PR entrar com a
+pendência resolvida, atualize o resultado na próxima PR do mesmo assunto.
 
 Tarefas bloqueadas também são registradas. Sem registro, o monitor não consegue
 distinguir um agente travado de um que não foi chamado.

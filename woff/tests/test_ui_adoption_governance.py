@@ -52,9 +52,9 @@ def test_ui_toolkit_retention_is_separate_from_p1_live_gates() -> None:
     assert graph["work_items"]["review-r2"]["state"] == "done"
     assert graph["evals"]["EVAL-R2-REVIEW-001"]["status"] == "implemented"
     assert graph["work_items"]["issue-96"]["state"] == "done"
-    assert graph["work_items"]["issue-142"]["state"] == "backlog"
+    assert graph["work_items"]["issue-142"]["state"] == "done"
     assert graph["evals"]["EVAL-WINGMAN-IDENTITY-001"]["status"] == "implemented"
-    assert graph["evals"]["EVAL-STARTUP-RECURSIVE-001"]["status"] == "planned"
+    assert graph["evals"]["EVAL-STARTUP-RECURSIVE-001"]["status"] == "implemented"
 
 
 def test_adr_records_maintainer_available_platform_scope_without_claiming_windows11() -> None:
@@ -116,7 +116,7 @@ def test_clean_machine_and_release_obligations_remain_deferred_not_waived() -> N
     assert "clean-machine" in ui_gate
     assert "full-Q4/release/Product-Gate-D evidence" in ui_gate
     assert "Product Gate A and Product Gate B remain fully authoritative and unapproved" in ui_gate
-    assert "#142 remains an unresolved Gate A/P1 blocker" in ui_gate
+    assert "Their completion alone approves no gate" in ui_gate
     assert "explicit approval of every applicable Product Gate A/B decision under Q5" in ui_gate
 
     assert "Physical Windows 11 and clean-machine end-user execution are not prerequisites to toolkit retention" in policy

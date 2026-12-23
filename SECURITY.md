@@ -8,7 +8,7 @@ WoFF Mate is under active development. Security fixes are applied to the current
 
 Please do not report security vulnerabilities in public GitHub Issues.
 
-Use GitHub's private vulnerability reporting feature for this repository when it is available. If private reporting is not available, contact the maintainer through a private GitHub-supported channel rather than posting exploit details publicly.
+Use the [private vulnerability report form](https://github.com/Malboro66/woff-mate/security/advisories/new) of this repository. If the form is not available, contact the maintainer through a private GitHub-supported channel rather than posting exploit details publicly.
 
 Include enough information to reproduce and assess the issue, such as:
 

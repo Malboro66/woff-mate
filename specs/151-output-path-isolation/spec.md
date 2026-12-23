@@ -1,7 +1,7 @@
 # Specification
 
 Issue: #151
-Status: Approved
+Status: Implemented
 Revision: 1
 Baseline: 9601ec29dc6640e1c932d156c9860406a0775205
 Owner: maintainer
@@ -450,5 +450,5 @@ clear the prior approval record before requesting new maintainer approval.
 
 ## Implementation record
 
-Integrated revision/PR: —
-Validation evidence: —
+Integrated revision/PR: PR #160, `a585525caca2767fa373c2cbf185431c9fcea76c`
+Validation evidence: Issue #151, closed as completed; `woff/tests/test_output_path_isolation.py`, also run by the Windows CI job

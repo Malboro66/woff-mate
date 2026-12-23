@@ -208,13 +208,13 @@ versão exata do WoFF ainda não foi confirmada
 
 **Active development — no public release or approved Product Gate A–D.** The application version is sourced from `woff/version.py`; schema and configuration versions evolve independently. The technical, architectural and issue-specific progress of the project must not be confused with product-release readiness.
 
-The dated [2026-10-18 governance checkpoint](docs/engineering/governance-checkpoint-2026-10-18.md) documents the retained toolkit, completed reliability work and outstanding evidence. The current code, GitHub issues/PRs and independent revision-bound reviews take precedence over older descriptions. A green CI run or a successful fixture-backed UI preview is not a live-data, launcher or release approval.
+The dated [2026-12-23 governance checkpoint](docs/engineering/governance-checkpoint-2026-12-23.md) documents the retained toolkit, completed reliability work and outstanding evidence. The current code, GitHub issues/PRs and independent revision-bound reviews take precedence over older descriptions. A green CI run or a successful fixture-backed UI preview is not a live-data, launcher or release approval.
 
 ## Documentation
 
 The 2026-08-13 approved Master Plan remains the historical product direction.
 For **current decisions and next steps**, use the
-[2026-10-18 integrated governance checkpoint](docs/engineering/governance-checkpoint-2026-10-18.md)
+[2026-12-23 integrated governance checkpoint](docs/engineering/governance-checkpoint-2026-12-23.md)
 alongside the executable project graph, eval catalog, quality gates, and
 [product/review policy](docs/engineering/product-milestones.md). The checkpoint
 does not itself approve Product Gates A-D; dated R1/R2 reviews remain
@@ -222,7 +222,7 @@ revision-bound historical evidence.
 
 - [Architecture](docs/architecture/modular-monolith.md)
 - [Executable project graph](docs/architecture/project-graph.yaml)
-- [Integrated governance checkpoint — 2026-10-18](docs/engineering/governance-checkpoint-2026-10-18.md)
+- [Integrated governance checkpoint — 2026-12-23](docs/engineering/governance-checkpoint-2026-12-23.md)
 - [R1 integrity review (historical FAIL)](docs/engineering/r1-integrity-baseline.md)
 - [First R2 review (historical HOLD)](docs/engineering/r2-ui-architecture-review.md)
 - [Repeated R2 review (technical GO)](docs/engineering/r2-ui-architecture-review-repeat.md)

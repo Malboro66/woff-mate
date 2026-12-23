@@ -23,6 +23,9 @@ behind that graph.
 
 ## Current logical modules
 
+These are the main modules. The complete list is in
+[`project-graph.yaml`](project-graph.yaml).
+
 | Module | Responsibility | Main paths |
 |---|---|---|
 | `foundation` | Package identity and canonical versions | `woff/__init__.py`, `woff/version.py` |
@@ -99,14 +102,10 @@ edit.
 ## Known architectural work
 
 The graph describes current ownership and intended dependency direction. It does
-not declare open design debt solved. Examples remain tracked in GitHub:
+not declare open design debt solved. Open debt is tracked in GitHub issues, not in
+this list.
 
-- Issue #29 centralizes SQLite connections used by catalogers.
-- Issue #34 introduces transaction composition across repositories.
-- Issue #36 bounds event scheduling.
-- Issue #45 validates configuration before startup.
-
-These issues must update the graph only when their implementation changes a
+An issue must update the graph only when its implementation changes a
 declared relationship, invariant, eval, gate, or dependency.
 
 ## Validation
