@@ -47,6 +47,11 @@ revision. Review/integration of the governance record precedes the separate
 explicit maintainer ADR decision. Historical archive and issue/PR status wording
 remains unchanged as a record of its original checkpoint.
 
+The archive describes the window integrated at `f394ece9`, and `tests/test_ui_adoption.py`
+checks `woff/p0_desktop/` against that revision. Every other input must still match
+the working tree. Later changes to the window are not covered by this evidence and
+need their own physical Windows check.
+
 ## Canonical entry and optional installation
 
 For this phase the supported UI paths are a source checkout and the separate
