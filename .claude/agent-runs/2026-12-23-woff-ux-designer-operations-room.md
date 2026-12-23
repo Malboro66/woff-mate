@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-ux-designer, versão 1
+- Tarefa e critério de aceite: transformar a proposta visual aprovada em especificação implementável do shell, OPR-01, DOS-01, MIS-01 e avisos de estado
+- Resultado: entregue
+- Causa, se não foi entregue: não se aplica
+- Evidência: `docs/ui/operations-room-screens.md`; `woff/tests/test_ui_development_standard.py`, `test_architecture_contracts.py` e `test_sdd_governance.py`: 141 aprovados; `git diff --check` limpo. Em clone descartável, um byte a mais em `woff/p0_desktop/window.py` fez 2 testes de `tests/test_ui_adoption.py` falharem, um arquivo novo em `woff/assets/ui/` fez 3 falharem, e `woff/ui_theme.py` registrado no grafo não causou falha
+- Tentativas que falharam e o que mostraram: nenhuma
+- Revisão: não revisada. Nenhuma tela nova foi construída; textos longos, 200% e Windows físico dependem da implementação
+- Aguardando: Sebastian, sobre desvincular da árvore atual o arquivo de evidências do #177 (inclui a fonte e o `p0_desktop.spec`)
