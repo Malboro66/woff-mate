@@ -28,15 +28,19 @@ def _seed(db: Path, squad: str = "Esc 15", raw: str = "DEADBEEF") -> None:
         conn.execute(
             "INSERT INTO squadrons VALUES (?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET raw_data=excluded.raw_data",
-            (squad, squad, raw, squad + ".txt"),
+            (squad, squad, bytes.fromhex(raw), squad + ".txt"),
         )
 
 
 def _rows(db: Path) -> list[tuple[str, str, str]]:
     with sqlite3.connect(db) as conn:
-        return conn.execute(
+        rows = conn.execute(
             "SELECT id, raw_data, source_file FROM squadrons ORDER BY id"
         ).fetchall()
+    return [
+        (squad, raw.hex().upper() if isinstance(raw, bytes) else raw, source)
+        for squad, raw, source in rows
+    ]
 
 
 def _reader(*, read=None) -> StableSnapshotReader:
@@ -203,11 +207,11 @@ def test_later_shorter_member_rejects_earlier_valid_member(sample, caplog):
 def test_unknown_existing_storage_type_is_preserved(sample, caplog):
     folder, db = sample
     with sqlite3.connect(db) as conn:
-        conn.execute("UPDATE squadrons SET raw_data = ?", (b"\xde\xad",))
+        conn.execute("UPDATE squadrons SET raw_data = ?", ("DEAD",))
     (folder / "Esc 15.txt").write_bytes(_scramble("41424344"))
     with caplog.at_level(logging.WARNING):
         _catalog(folder, db)
-    assert _rows(db) == [("Esc 15", b"\xde\xad", "Esc 15.txt")]
+    assert _rows(db) == [("Esc 15", "DEAD", "Esc 15.txt")]
     assert "unsupported-stored" in caplog.text
 
 
@@ -282,7 +286,7 @@ def test_observed_encoded_shape_is_admitted(sample):
     # breaks between tokens, inside a token and after the last separator.
     (folder / "Esc 15.txt").write_bytes(b"0\x80A\xff\r\n4\r\n1\x9cFF\xc3\r\n")
     _catalog(folder, db)
-    assert _rows(db) == [("Esc 15", "000a41ff", "Esc 15.txt")]
+    assert _rows(db) == [("Esc 15", "000A41FF", "Esc 15.txt")]
 
 
 def test_first_seen_malformed_generation_is_not_inserted(sample, caplog):

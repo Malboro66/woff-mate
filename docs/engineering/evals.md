@@ -962,6 +962,10 @@ completed scoped work items. The cycle 3.5.0 aggregate is still
   `woff/tests/test_issue29_cataloger_connections.py`. Medal and squadron
   batches use a `DatabaseManager` transaction under its lock, roll back
   completely, and can be repeated. No schema changes.
+- `EVAL-BLOB-001` is enforced by
+  `woff/tests/test_issue46_squadron_payload_blob.py`. It covers byte equality,
+  backup, restore after a failure, reopening, text that is not hexadecimal,
+  and repeated cataloging.
 
 ### Pilot provenance regression evidence — Issue #99
 

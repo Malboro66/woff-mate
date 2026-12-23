@@ -15,8 +15,8 @@ migration, medal catalog changes, or shared SQLite connection-policy changes.
    than two bytes.
 5. Stage every validated generation before starting the SQLite write batch.
 6. Within one SQLite transaction that takes the write lock first, preflight every staged replacement against its
-   existing row before writing catalog rows. A nonempty stored TEXT payload
-   is retained when the new decoded hexadecimal string is shorter; reject
+   existing row before writing catalog rows. A nonempty stored BLOB payload
+   is retained when the new decoded payload is shorter; reject
    the **entire batch** with `shorter-than-stored`. If an existing non-NULL
    payload has an unsupported storage type, reject with `unsupported-stored`
    rather than overwriting unknown data.
@@ -87,5 +87,5 @@ source-level truncation detection.
 - `EVAL-CATALOG-STABILITY-002`: synthetic stable update, replay, batch
   success and SQL rollback tests.
 - Connections and locks belong to `DatabaseManager` (Issue #29).
-- Issue #46 still owns the future TEXT-to-BLOB migration.
+- Payloads are stored as BLOB since schema 3.6 (Issue #46).
 - Neither of these issues is implicitly completed by #98.

@@ -758,8 +758,9 @@ evals:
     enforced_by: [woff/tests/test_issue29_cataloger_connections.py]
   EVAL-BLOB-001:
     work_items: [issue-46]
-    status: planned
+    status: implemented
     evidence: A hexadecimal TEXT to BLOB migration preserves bytes and reopens safely.
+    enforced_by: [woff/tests/test_issue46_squadron_payload_blob.py]
   EVAL-SCHEMA-CONTRACT-001:
     work_items: [issue-77]
     status: implemented
@@ -1157,7 +1158,7 @@ work_items:
   issue-46:
     title: Store decoded squadron payloads without hex amplification
     module: persistence
-    state: backlog
+    state: done
     evals: [EVAL-BLOB-001]
     gates: [Q0, Q1, Q2, Q4]
     depends_on:
