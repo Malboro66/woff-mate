@@ -171,8 +171,9 @@ class IdentityCard(PaperCard):
             self._grid.addWidget(item, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
 
 
-def dossier_footer(latest: Optional[MissionSummary], open_mission: OpenMission) -> Columns:
-    """The latest mission, when one is known, and the record that this source lacks."""
+def dossier_footer(latest: Optional[MissionSummary], open_mission: OpenMission,
+                   decorations: Optional[Sequence[str]] = None) -> Columns:
+    """The latest mission, when one is known, and the awards; None is a source without them."""
     parts: list[tuple[QWidget, int]] = []
     if latest is not None:
         mission_id = latest.mission_id
@@ -183,10 +184,11 @@ def dossier_footer(latest: Optional[MissionSummary], open_mission: OpenMission) 
         )), 2))
     panel = QFrame()
     panel.setObjectName("panel")
-    parts.append((_sheet(panel, (
-        text("Decorations", "feltTitle"),
-        text("Not available. The current source does not provide this record."),
-    )), 1))
+    if decorations is None:
+        lines = ["Not available. The current source does not provide this record."]
+    else:
+        lines = list(decorations) or ["No decoration in the imported record."]
+    parts.append((_sheet(panel, (text("Decorations", "feltTitle"), *map(text, lines))), 1))
     return Columns(parts)
 
 

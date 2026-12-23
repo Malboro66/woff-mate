@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- An experimental, read-only window shows the careers stored in the local database: `python woff_desktop.py --config config.json`.
 - Stable snapshot ingestion and bounded retry foundations.
 - Open-source project documentation, including contribution and security guidance.
 - Discovery logs are limited to 10 MiB with rotation, and repeated previews are recorded once per segment (#48).

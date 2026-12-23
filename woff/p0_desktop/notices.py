@@ -65,10 +65,12 @@ _SOURCES = {
     SnapshotReason.SOURCE_UNREADABLE: (Tone.ERROR, "error", "{View} could not be read"),
     SnapshotReason.SNAPSHOT_EXPIRED: (Tone.WARNING, "stale", "This is an older record"),
 }
+_SYNTHETIC_VIEW = " in this synthetic view"
 _UNCHANGED = "Your records were not changed."
 
 
-def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False) -> Optional[Notice]:
+def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False,
+               synthetic: bool = True) -> Optional[Notice]:
     """Return the page notice, or None when a ready view has nothing to report."""
     view = VIEWS[screen]
     state, reason = envelope.state, envelope.reason
@@ -94,14 +96,15 @@ def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False) 
     if state is ScreenState.LOADING:
         return build(Tone.INFO, "information", "Loading {view}.")
     if state is ScreenState.EMPTY:
-        return build(Tone.INFO, "information", EMPTY_MESSAGES[screen],
+        empty = EMPTY_MESSAGES[screen]
+        return build(Tone.INFO, "information", empty if synthetic else empty.replace(_SYNTHETIC_VIEW, ""),
                      ("The source was read and returned no records.",))
     if state is ScreenState.MISSING:
         if reason is SnapshotReason.CAREER_NOT_SELECTED:
             return build(Tone.INFO, "information", "Select a career",
                          ("Choose a career above to open this view.",), (Action.CAREER,))
-        owner = "synthetic view has no source" if screen == "SYS-01" else (
-            "synthetic career has no source for this view")
+        owner = "view has no source" if screen == "SYS-01" else "career has no source for this view"
+        owner = f"synthetic {owner}" if synthetic else owner
         return build(Tone.WARNING, "information", "No source for {view}", (f"This {owner}.",), status)
     if state is ScreenState.STALE_OR_UNAVAILABLE and reason is not None:
         tone, icon, title = _SOURCES[reason]

@@ -1,0 +1,371 @@
+"""Stored careers as the immutable screen snapshots of ``ui_contracts``.
+
+Every request opens the database again, reads one consistent generation and closes it,
+so a new request shows what the watchdog has imported since. Nothing is written.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import sqlite3
+from typing import Callable, Mapping, Optional, Sequence, TypeVar
+
+from .career_selection import list_careers
+from .career_views import CareerNotes, Decoration
+from .nation import NationService
+from .normalization import normalize_date, normalize_time
+from .repositories.career_reader import CareerReader, Row
+from .ui_contracts import (
+    Completeness, ContractVersion, DiaryEntryId, DiaryEntryView, FailureCode, FieldUnavailable,
+    FieldValue, Freshness, MissionId, MissionOrderPolicy, MissionSummary, MissionsSnapshot,
+    OperationsSnapshot, PilotDossierSnapshot, PilotId, PilotIdentityView, PilotStatistics,
+    SanitizedFailure, ScreenState, SnapshotEnvelope, SnapshotReason, SourceAuthority,
+    SquadronIdentityView, SquadronMemberId, SquadronMemberView, SquadronSnapshot,
+    SystemStatusSnapshot, UnavailableReason, WarDiarySnapshot, Warning, WarningCode,
+)
+
+CONTRACT = ContractVersion("career-database-v1")
+RECENT_MISSIONS = 5
+_ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
+_NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
+_UNKNOWN = UnavailableReason.UNKNOWN
+
+Connect = Callable[[], sqlite3.Connection]
+Result = TypeVar("Result")
+Read = Callable[[CareerReader], Result]
+
+
+@dataclass(frozen=True)
+class StoredCareer:
+    """What tells one stored career from another, homonyms included."""
+
+    pilot_id: PilotId
+    display_name: FieldValue[str]
+    source_slot: FieldValue[int]
+    service: FieldValue[str]
+    squadron: FieldValue[str]
+
+
+def _text(value: object) -> FieldValue[str]:
+    text = value.strip() if isinstance(value, str) else ""
+    return FieldValue.known(text) if text else FieldValue.unavailable(_NOT_SUPPLIED)
+
+
+def _number(value: object) -> FieldValue[int]:
+    return FieldValue.known(value) if type(value) is int else FieldValue.unavailable(_NOT_SUPPLIED)
+
+
+def _date(date: object) -> str:
+    return normalize_date(date if isinstance(date, str) else None)
+
+
+def _moment(date: object, time: object) -> Optional[datetime]:
+    """The game clock, labelled UTC because the contract needs a zone; never converted."""
+    day = _date(date)
+    clock = normalize_time(time if isinstance(time, str) else None)
+    return datetime.fromisoformat(f"{day}T{clock}").replace(tzinfo=timezone.utc) if day and clock else None
+
+
+def _day(date: object) -> FieldValue[datetime]:
+    moment = _moment(date, "00:00")
+    return FieldValue.known(moment) if moment else FieldValue.unavailable(_UNKNOWN)
+
+
+def _imported_at(value: object) -> FieldValue[datetime]:
+    """The import time, which the watchdog stores as the local time of this computer."""
+    try:
+        return FieldValue.known(datetime.fromisoformat(str(value)).astimezone(timezone.utc))
+    except (ValueError, OverflowError, OSError):
+        return FieldValue.unavailable(_UNKNOWN)
+
+
+def _service(nation: object) -> FieldValue[str]:
+    shown = NationService(nation if isinstance(nation, str) else "").presentation()
+    return _text(shown.service_label or shown.nation_label)
+
+
+def _envelope(state: ScreenState, observed_at: FieldValue[datetime], *, warnings: Sequence[WarningCode] = (),
+              gaps: Sequence[str] = (), reason: Optional[SnapshotReason] = None) -> SnapshotEnvelope:
+    stored = state in {ScreenState.READY, ScreenState.EMPTY}
+    return SnapshotEnvelope(
+        state=state, reason=reason, observed_at=observed_at,
+        # The import time is known; whether the game has moved on since is not.
+        freshness=Freshness.UNKNOWN, freshness_policy=FieldValue.unavailable(_NOT_SUPPLIED),
+        source_authority=(SourceAuthority.APPLICATION_RECORDS if stored else SourceAuthority.APPLICATION_QUERY),
+        contract_version=CONTRACT,
+        completeness=Completeness.PARTIAL if gaps else Completeness.COMPLETE,
+        warnings=tuple(Warning(code) for code in warnings),
+        unavailable_fields=tuple(FieldUnavailable(name, _UNKNOWN) for name in gaps),
+        failure=SanitizedFailure(FailureCode.QUERY_FAILED) if state is ScreenState.ERROR else None,
+    )
+
+
+def _without_records(reason: SnapshotReason) -> SnapshotEnvelope:
+    state = {
+        SnapshotReason.CAREER_NOT_SELECTED: ScreenState.MISSING,
+        SnapshotReason.SOURCE_MISSING: ScreenState.MISSING,
+        SnapshotReason.QUERY_FAILED: ScreenState.ERROR,
+    }.get(reason, ScreenState.STALE_OR_UNAVAILABLE)
+    return _envelope(state, FieldValue.unavailable(_UNKNOWN), reason=reason)
+
+
+def _claims_are_complete(pilot: Row, claims: Sequence[Row]) -> bool:
+    """Whether the stored claim records cover every claim and victory the Dossier counts."""
+    pending, victories = pilot["claimsCount"], pilot["killsCount"]
+    return (isinstance(pending, int) and isinstance(victories, int) and len(claims) >= pending
+            and sum(row["confirmed"] == 1 for row in claims) >= victories)
+
+
+def _claim_counts(pilot: Row, missions: Sequence[Row], claims: Sequence[Row]
+                  ) -> Mapping[object, tuple[FieldValue[int], FieldValue[int]]]:
+    """Claims and confirmations by mission ID, from the stored claim records.
+
+    Zero needs evidence. It is stated only while the records cover the Dossier counters,
+    the mission itself reports no further claim, and no claim without a mission could
+    belong to it. An undecided claim leaves the confirmations unknown.
+    """
+    unknown: FieldValue[int] = FieldValue.unavailable(_UNKNOWN)
+    known = {row["id"] for row in missions}
+    loose_days = {_date(row["date"]) for row in claims if row["missionId"] not in known}
+    filed = Counter(row["missionId"] for row in claims)
+    confirmed = Counter(row["missionId"] for row in claims if row["confirmed"] == 1)
+    undecided = {row["missionId"] for row in claims if row["confirmed"] is None}
+    complete = _claims_are_complete(pilot, claims)
+    counts = {}
+    for row in missions:
+        mission, reported = row["id"], row["claimsCount"]
+        if ("" in loose_days or _date(row["date"]) in loose_days
+                or isinstance(reported, int) and reported > filed[mission]
+                or not filed[mission] and not complete):
+            counts[mission] = (unknown, unknown)
+        else:
+            counts[mission] = (FieldValue.known(filed[mission]),
+                               unknown if mission in undecided else FieldValue.known(confirmed[mission]))
+    return counts
+
+
+def _undated(missions: Sequence[Row]) -> list[Row]:
+    """Missions that the closed contract cannot order, because their date or time is unknown."""
+    return [row for row in missions if _moment(row["date"], row["time"]) is None]
+
+
+def _missions(owner: PilotId, pilot: Row, rows: Sequence[Row], claims: Sequence[Row]
+              ) -> tuple[MissionSummary, ...]:
+    """Every mission with a date and time, newest first."""
+    counts = _claim_counts(pilot, rows, claims)
+    shown = []
+    for row in rows:
+        moment = _moment(row["date"], row["time"])
+        if moment is not None:
+            shown.append((moment, MissionSummary(
+                MissionId(str(row["id"])), owner, FieldValue.known(moment),
+                _text(row["missionType"]), _text(row["result"]), *counts[row["id"]])))
+    shown.sort(key=lambda dated: dated[1].mission_id.value)
+    shown.sort(key=lambda dated: dated[0], reverse=True)
+    return tuple(mission for _, mission in shown)
+
+
+def _recent(missions: tuple[MissionSummary, ...], undated: Sequence[Row]) -> tuple[MissionSummary, ...]:
+    """The newest missions, or none while an undated flight may be newer than all of them."""
+    if missions and undated:
+        newest = f"{missions[0].occurred_at.value:%Y-%m-%d}"
+        if any(not _date(row["date"]) or _date(row["date"]) >= newest for row in undated):
+            return ()
+    return missions[:RECENT_MISSIONS]
+
+
+def _identity(owner: PilotId, pilot: Row, slot: Optional[int]) -> PilotIdentityView:
+    nation = pilot["nation"]
+    affiliation = NationService(nation if isinstance(nation, str) else "")
+    return PilotIdentityView(
+        owner, _text(pilot["name"]), _number(slot),
+        (FieldValue.known(affiliation.presentation()) if affiliation.nation_raw
+         else FieldValue.unavailable(_NOT_SUPPLIED)),
+        FieldValue.unavailable(_NOT_SUPPLIED), _text(pilot["squadron"]), _text(pilot["status"]))
+
+
+def _flight_minutes(pilot: Row, missions: Sequence[Row]) -> FieldValue[int]:
+    """The sum of the mission durations, only while every flight of the career is stored.
+
+    ``pilots.flminutes`` is not used: in the Dossier examined it held the seconds of the
+    campaign clock, 28 for a career whose eight flights add up to 104 minutes.
+    """
+    minutes = [int(text) for text in (str(row["duration"] or "").strip() for row in missions)
+               if text.isascii() and text.isdigit()]
+    if len(minutes) < len(missions) or pilot["missions"] != len(missions):
+        return FieldValue.unavailable(_UNKNOWN)
+    return FieldValue.known(sum(minutes))
+
+
+def _statistics(owner: PilotId, pilot: Row, reader: CareerReader) -> PilotStatistics:
+    # The Dossier counter leaves decided claims out, so only the claim records can be counted.
+    claims = reader.claims(owner.value)
+    return PilotStatistics(
+        missions=_number(pilot["missions"]),
+        flight_minutes=_flight_minutes(pilot, reader.missions(owner.value)),
+        claims=(FieldValue.known(len(claims)) if _claims_are_complete(pilot, claims)
+                else FieldValue.unavailable(_UNKNOWN)),
+        confirmed_victories=_number(pilot["killsCount"]),
+        skill=_number(pilot["skill"]), reputation=_number(pilot["reputation"]))
+
+
+class CareerQueries:
+    """Screen snapshots of one database, for one explicit career at a time."""
+
+    def __init__(self, connect: Connect) -> None:
+        self._connect = connect
+
+    def _read(self, read: Read[Result]) -> Result:
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")  # One generation, even while the watchdog writes.
+            return read(CareerReader(connection))
+
+    def _snapshot(self, owner: Optional[PilotId], build: Callable[[CareerReader, PilotId, Row], Result],
+                  bare: Callable[[SnapshotEnvelope], Result]) -> Result:
+        """Build from the stored career, or say in the contract's words why that is impossible."""
+        if owner is None:
+            return bare(_without_records(SnapshotReason.CAREER_NOT_SELECTED))
+
+        def read(reader: CareerReader) -> Result:
+            pilot = reader.pilot(owner.value)
+            if pilot is None:
+                return bare(_without_records(SnapshotReason.SOURCE_MISSING))
+            return build(reader, owner, pilot)
+
+        try:
+            return self._read(read)
+        except FileNotFoundError:
+            return bare(_without_records(SnapshotReason.SOURCE_UNAVAILABLE))
+        except (sqlite3.Error, ValueError, TypeError):
+            return bare(_without_records(SnapshotReason.QUERY_FAILED))
+
+    def careers(self) -> tuple[StoredCareer, ...]:
+        """Every stored career, by name and slot. Raises when the database cannot be read."""
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            pilots = {str(row["id"]): row for row in CareerReader(connection).pilots()}
+            return tuple(
+                StoredCareer(PilotId(career.pilot_id), _text(pilots[career.pilot_id]["name"]),
+                             _number(career.slot), _service(pilots[career.pilot_id]["nation"]),
+                             _text(pilots[career.pilot_id]["squadron"]))
+                for career in list_careers(connection))
+
+    def operations(self, owner: Optional[PilotId]) -> OperationsSnapshot:
+        def build(reader: CareerReader, career: PilotId, pilot: Row) -> OperationsSnapshot:
+            rows = reader.missions(career.value)
+            undated = _undated(rows)
+            missions = _missions(career, pilot, rows, reader.claims(career.value))
+            return OperationsSnapshot(
+                _envelope(ScreenState.READY, _imported_at(pilot["last_updated"]),
+                          warnings=[WarningCode.PARTIAL_RECORD] if undated else ()),
+                career, _identity(career, pilot, reader.slot(career.value)), _statistics(career, pilot, reader),
+                _recent(missions, undated), _ORDER)
+
+        return self._snapshot(owner, build, lambda envelope: OperationsSnapshot(
+            envelope, owner, None, None, (), _ORDER))
+
+    def dossier(self, owner: Optional[PilotId]) -> PilotDossierSnapshot:
+        def build(reader: CareerReader, career: PilotId, pilot: Row) -> PilotDossierSnapshot:
+            return PilotDossierSnapshot(
+                _envelope(ScreenState.READY, _imported_at(pilot["last_updated"])), career,
+                _identity(career, pilot, reader.slot(career.value)), _statistics(career, pilot, reader))
+
+        return self._snapshot(owner, build, lambda envelope: PilotDossierSnapshot(
+            envelope, owner, None, None))
+
+    def missions(self, owner: Optional[PilotId]) -> MissionsSnapshot:
+        def build(reader: CareerReader, career: PilotId, pilot: Row) -> MissionsSnapshot:
+            rows = reader.missions(career.value)
+            incomplete = bool(_undated(rows))
+            missions = _missions(career, pilot, rows, reader.claims(career.value))
+            if incomplete and not missions:
+                return bare(_without_records(SnapshotReason.SOURCE_UNSUPPORTED))
+            return MissionsSnapshot(
+                _envelope(ScreenState.READY if missions else ScreenState.EMPTY,
+                          _imported_at(pilot["last_updated"]),
+                          warnings=[WarningCode.PARTIAL_RECORD] if incomplete else (),
+                          gaps=["missions.occurred_at"] if incomplete else ()),
+                career, missions, None, _ORDER)
+
+        def bare(envelope: SnapshotEnvelope) -> MissionsSnapshot:
+            return MissionsSnapshot(envelope, owner, (), None, _ORDER)
+
+        return self._snapshot(owner, build, bare)
+
+    def diary(self, owner: Optional[PilotId]) -> WarDiarySnapshot:
+        def build(reader: CareerReader, career: PilotId, pilot: Row) -> WarDiarySnapshot:
+            entries = []
+            for row in reader.diary(career.value):
+                moment = _moment(row["entry_date"], row["mission_time"]) or _moment(row["entry_date"], "00:00")
+                entries.append(DiaryEntryView(
+                    DiaryEntryId(str(row["id"])), career,
+                    (FieldValue.known(MissionId(str(row["missionId"]))) if row["missionId"]
+                     else FieldValue.unavailable(_NOT_SUPPLIED)),
+                    FieldValue.known(moment) if moment else FieldValue.unavailable(_UNKNOWN),
+                    _text(row["narrative"])))
+            return WarDiarySnapshot(
+                _envelope(ScreenState.READY if entries else ScreenState.EMPTY,
+                          _imported_at(pilot["last_updated"])), career, tuple(entries))
+
+        return self._snapshot(owner, build, lambda envelope: WarDiarySnapshot(envelope, owner, ()))
+
+    def squadron(self, owner: Optional[PilotId]) -> SquadronSnapshot:
+        def build(reader: CareerReader, career: PilotId, pilot: Row) -> SquadronSnapshot:
+            members = tuple(
+                SquadronMemberView(
+                    SquadronMemberId(str(row["id"])), career,
+                    _text(" ".join(str(row[part]).strip() for part in ("rank", "fName", "sName") if row[part])),
+                    FieldValue.unavailable(_NOT_SUPPLIED), FieldValue.unavailable(_NOT_SUPPLIED))
+                for row in reader.members(career.value))
+            partial = bool(members) and reader.roster_is_partial(career.value)
+            return SquadronSnapshot(
+                _envelope(ScreenState.READY if members else ScreenState.EMPTY,
+                          _imported_at(pilot["last_updated"]),
+                          warnings=[WarningCode.PARTIAL_RECORD] if partial else ()),
+                career, None,
+                SquadronIdentityView(FieldValue.unavailable(_NOT_SUPPLIED), _text(pilot["squadron"])),
+                members, None)
+
+        return self._snapshot(owner, build, lambda envelope: SquadronSnapshot(
+            envelope, owner, None, None, (), None))
+
+    def notes(self, owner: PilotId) -> CareerNotes:
+        """Facts beside the screens; one that cannot be read never hides the others."""
+        def decorations(reader: CareerReader) -> tuple[Decoration, ...]:
+            return tuple(Decoration(str(row["name"]), _day(row["date"]))
+                         for row in reader.decorations(owner.value) if row["name"])
+
+        def member_status(reader: CareerReader) -> tuple[tuple[SquadronMemberId, str], ...]:
+            return tuple((SquadronMemberId(str(row["id"])), str(row["status"]))
+                         for row in reader.members(owner.value) if row["status"])
+
+        def undated(reader: CareerReader) -> int:
+            return len(_undated(reader.missions(owner.value)))
+
+        return CareerNotes(self._fact(decorations), self._fact(member_status), self._fact(undated))
+
+    def _fact(self, read: Read[Result]) -> Optional[Result]:
+        try:
+            return self._read(read)
+        except (sqlite3.Error, FileNotFoundError, ValueError):
+            return None
+
+    def status(self) -> SystemStatusSnapshot:
+        def read(reader: CareerReader) -> SystemStatusSnapshot:
+            pilots = reader.pilots()
+            imported = [moment.value for moment in (_imported_at(row["last_updated"]) for row in pilots)
+                        if moment.value is not None]
+            count = f"{len(pilots)} {'career' if len(pilots) == 1 else 'careers'} stored."
+            return SystemStatusSnapshot(
+                _envelope(ScreenState.READY, FieldValue.known(max(imported)) if imported
+                          else FieldValue.unavailable(_UNKNOWN)), FieldValue.known(count), ())
+
+        try:
+            return self._read(read)
+        except FileNotFoundError:
+            reason = SnapshotReason.SOURCE_UNAVAILABLE
+        except (sqlite3.Error, ValueError):
+            reason = SnapshotReason.QUERY_FAILED
+        return SystemStatusSnapshot(_without_records(reason), None, ())

@@ -1234,7 +1234,7 @@ assert cells(1, Qt.ItemDataRole.ToolTipRole)[2:] == [long, 'Unknown', 'Unknown �
 assert cells(1, Qt.ItemDataRole.AccessibleTextRole)[4] == 'Claims: Unknown — source conflict'
 assert cells(0, Qt.ItemDataRole.AccessibleTextRole)[5] == 'Confirmed: Not available — incomplete'
 widths = [view.columnWidth(c) for c in range(6)]
-assert [widths[c] for c in (0, 1, 3, 4, 5)] == [126, 84, 110, 88, 112] and widths[2] >= 200
+assert [widths[c] for c in (0, 1, 3, 4, 5)] == [126, 84, 132, 88, 112] and widths[2] >= 200
 assert picked(w) == 'm-5' and w.heading.hasFocus()  # Selected without taking the focus.
 view.selectRow(3); assert picked(w) == 'm-2' and '1' in panel(w)
 view.selectRow(4); assert picked(w) == 'm-3' and '7' in panel(w)
@@ -1570,3 +1570,76 @@ for size in ((1440, 900), (680, 520)):
         Paints.count = 0; QTest.qWait(150)
         assert Paints.count <= len(w.findChildren(QLabel)), (size, screen, Paints.count)
 ''')
+
+
+@pytest.mark.skipif(__import__('importlib').util.find_spec('PySide6') is None,
+                    reason='Optional P0 toolkit unavailable')
+def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Path) -> None:
+    sys.path.insert(0, str(ROOT / 'tests'))
+    from career_database_support import career_database
+    path = career_database(tmp_path)
+    code = '''
+import sys
+from PySide6.QtWidgets import QApplication, QLabel
+from woff.career_queries import CareerQueries
+from woff.p0_desktop.window import P0Window
+from woff_desktop import DatabasePresentation
+from woff_query import connect_db
+app = QApplication([])
+w = P0Window(live=DatabasePresentation(CareerQueries(lambda: connect_db(sys.argv[1]))))
+w.show(); app.processEvents()
+def said():
+    app.processEvents()
+    return [l.text() for l in w.findChildren(QLabel) if l.isVisibleTo(w)]
+assert 'ynthetic' not in w.windowTitle() + w.career.accessibleName() and not w.state_picker.isVisible()
+wanted = {
+    'OPR-01': ('Balloon Busting', '1 h 44 min'),
+    'DOS-01': ('Fictional Aster', 'Portrait unavailable', 'Fictional Cross, 2 Apr 1917'),
+    'MIS-01': ('The balloon came down.',),
+    'SQD-01': ('Captain Fictional Birch', 'Status: In Service'),
+    'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
+    'RPT-01': ('No source for report library', 'This career has no source for this view.'),
+    'SYS-01': ('2 careers stored.',),
+}
+for career in range(2):
+    w.career.setCurrentIndex(career)
+    for screen, phrases in wanted.items():
+        w.navigate(screen)
+        shown = said()
+        assert not any('ynthetic' in line or 'P0' in line for line in shown), (screen, shown)
+        if career == 0:
+            assert all(phrase in shown for phrase in phrases), (screen, shown)
+        elif screen not in ('RPT-01', 'SYS-01', 'DOS-01'):
+            assert not any(phrase in shown for phrase in phrases), (screen, shown)
+w.navigate('DOS-01'); assert 'No decoration in the imported record.' in said()
+w.navigate('MIS-01'); assert 'No missions recorded.' in said()
+w.career.setCurrentIndex(0); w.navigate('OPR-01')
+w._open_mission(w.current_snapshot.recent_missions[1].mission_id)
+assert w.destination == 'MIS-01' and 'Escort' in said()
+# A long diary opens page by page, and a link lands on the page of its entry.
+import sqlite3
+from PySide6.QtWidgets import QPushButton
+db = sqlite3.connect(sys.argv[1])
+db.executemany("INSERT INTO diary_entries VALUES (?, 'career-aster-1', NULL, '1917-03-01', ?)",
+               [(f'old-{n:03}', f'Old day {n:03}.') for n in range(60)])
+db.execute("UPDATE missions SET time = '' WHERE id = 'm-3'")
+db.commit(); db.close()
+left_out = '1 recorded mission has no complete date and time, so the mission log cannot list it.'
+w.navigate('OPR-01'); assert left_out in said() and 'No recent mission in this overview' in said()
+w.navigate('DOS-01'); assert 'Latest mission' not in said()
+w.navigate('MIS-01'); assert left_out in said()
+def press(label): next(b for b in w.page.findChildren(QPushButton) if b.text() == label).click()
+w.navigate('JRN-01'); assert 'Entries 1 to 50 of 63.' in said() and 'Old day 046.' in said()
+assert 'Old day 047.' not in said()
+press('Next entries'); assert 'Entries 51 to 63 of 63.' in said() and 'Old day 047.' in said()
+assert w.heading.hasFocus() and w.scroll_area.verticalScrollBar().value() == 0
+press('Previous entries'); assert 'Entries 1 to 50 of 63.' in said()
+from woff.ui_contracts import DiaryEntryId
+w._open_diary_entry(DiaryEntryId('old-059')); assert 'Old day 059.' in said()
+w.career.setCurrentIndex(1); w.career.setCurrentIndex(0); assert 'Entries 1 to 50 of 63.' in said()
+w.close()
+'''
+    result = subprocess.run([sys.executable, '-c', code, str(path)], cwd=ROOT,
+                            env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
