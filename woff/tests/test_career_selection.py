@@ -6,8 +6,10 @@ import csv
 import io
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Optional
 from unittest.mock import Mock
 
 import pytest
@@ -60,6 +62,7 @@ def same_name_database(tmp_path: Path) -> Path:
                 time TEXT,
                 missionType TEXT,
                 aircraft TEXT,
+                duration TEXT,
                 result TEXT,
                 damageReceived INTEGER,
                 woundsReceived INTEGER
@@ -101,9 +104,9 @@ def same_name_database(tmp_path: Path) -> Path:
                 ('career-unique', 31, 32, 33, 'U-updated');
             INSERT INTO missions VALUES
                 ('mission-a', 'career-a', '1917-01-01', '08:00',
-                 'A-only mission', 'A Aircraft', 'A result', 0, 0),
+                 'A-only mission', 'A Aircraft', '40', 'A result', 0, 0),
                 ('mission-b', 'career-b', '1917-01-02', '09:00',
-                 'B-only mission', 'B Aircraft', 'B result', 0, 0);
+                 'B-only mission', 'B Aircraft', '50', 'B result', 0, 0);
             INSERT INTO diary_entries VALUES
                 ('diary-a', 'career-a', 'mission-a', '1917-01-01',
                  'A-only diary'),
@@ -129,6 +132,34 @@ def _query(
     )
     streams = capsys.readouterr()
     return status, streams.out, streams.err
+
+
+@pytest.mark.parametrize(("flown", "duration", "expected"), [
+    (2, "17", "57"),
+    (3, "17", "Unknown"),
+    (2, "", "Unknown"),
+    (2, None, "Unknown"),
+])
+def test_flight_minutes_add_up_the_missions_and_ignore_the_stored_clock(
+    same_name_database: Path,
+    capsys: pytest.CaptureFixture[str],
+    flown: int,
+    duration: Optional[str],
+    expected: str,
+) -> None:
+    with closing(sqlite3.connect(same_name_database)) as connection, connection:
+        connection.execute(
+            "UPDATE pilots SET missions=? WHERE id='career-a'", (flown,)
+        )
+        connection.execute(
+            "INSERT INTO missions (id, pilotId, date, duration) "
+            "VALUES ('mission-a2', 'career-a', '1917-01-03', ?)", (duration,)
+        )
+    status, output, _error = _query(
+        same_name_database, capsys, "--pilot-id", "career-a"
+    )
+    assert status == 0
+    assert f"Flight minutes: {expected}\n" in output
 
 
 def test_table_details_and_rpg_use_the_explicit_career_id(

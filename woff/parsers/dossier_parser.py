@@ -560,9 +560,8 @@ class WoFFDossierParser:
             self.pilot.killsCount = parse_pilot_integer(
                 17, "killsCount", _DOSSIER_UNSIGNED_INTEGER
             )
-            self.pilot.flminutes = parse_pilot_integer(
-                11, "flminutes", _DOSSIER_UNSIGNED_INTEGER
-            )
+            # Indexes 9-11 are the campaign clock (hour, minute, second). No
+            # Dossier field is known to hold the flight time of the career.
             self.pilot.skill = parse_pilot_integer(
                 41, "skill", _DOSSIER_UNSIGNED_INTEGER
             )
@@ -576,7 +575,8 @@ class WoFFDossierParser:
             if photo_id and photo_id.isascii() and photo_id.isdigit():
                 self.pilot.photo = photo_id
             
-            # Datas (Campanha e Alistamento)
+            # Datas: 6-8 é a data atual da campanha, que avança com o jogo;
+            # 12-14 é o alistamento, a chegada ao esquadrão.
             d, m, y = safe_get(6), safe_get(7), safe_get(8)
             if d and m and y:
                 self.pilot.startDate = normalize_date(f"{d}/{m}/{y}")

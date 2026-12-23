@@ -179,7 +179,7 @@ the main column without changing reading order.
 | UI label | Concept | Rule |
 |---|---|---|
 | Missions | `missions` | Show an authoritative integer, including `0`; never substitute zero for invalid input. |
-| Flight Time | `flminutes` | Format for display as `H h MM min` without changing the source value. |
+| Flight Time | `flight_minutes` | Sum of the mission durations, never the stored `pilots.flminutes`. Format for display as `H h MM min`. |
 | Claims | `claims_count` | Never label or total claims as confirmed victories. |
 | Confirmed Victories | `confirmed_victories` | Show only the supplied confirmed count. |
 | Skill | `skill` | Show the supplied value without inventing a percentage, tier, or description. |

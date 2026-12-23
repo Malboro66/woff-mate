@@ -551,7 +551,7 @@ class TestHandlerIntegration(unittest.TestCase):
         pilot_id = pilot[0]
         self.assertEqual(
             pilot[1:],
-            ("Updated Squadron", 2, 60, 1, 1, 50, 10),
+            ("Updated Squadron", 2, None, 1, 1, 50, 10),
         )
         self.assertEqual(
             connection.execute(

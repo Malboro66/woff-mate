@@ -25,11 +25,13 @@ def _dossier(
     status: str = "Active",
     missions: str = "0",
     start: tuple[str, str, str] = ("6", "4", "1917"),
+    enlisted: tuple[str, str, str] = ("6", "4", "1917"),
     first_name: str = "James",
 ) -> bytes:
     fields = {
         1: "Britain", 3: rank, 4: first_name, 5: "Hartley",
-        6: start[0], 7: start[1], 8: start[2], 11: "0", 16: "0", 17: "0",
+        6: start[0], 7: start[1], 8: start[2],
+        12: enlisted[0], 13: enlisted[1], 14: enlisted[2], 16: "0", 17: "0",
         41: "60", 46: missions, 52: "0", 60: status, 83: "No. 56 Squadron",
         84: "SE.5a", 88: "Filescamp", 89: "Arras",
     }
@@ -84,9 +86,36 @@ def test_arrival_rank_is_omitted_when_the_career_already_flew(runtime):
     assert "Captain" not in narrative
 
 
-def test_unknown_start_date_omits_the_arrival_but_keeps_the_career(runtime):
+UNKNOWN = ("Null", "Null", "Null")
+
+
+def test_arrival_is_dated_with_the_enlistment_not_the_campaign_clock(runtime):
+    """Indexes 6-8 follow the campaign, here past the last mission of the career."""
     database, processor, path = runtime
-    _import(processor, path, _dossier(start=("Null", "Null", "Null")))
+    _import(processor, path, _dossier(start=("23", "4", "1917"), missions="8"))
+
+    [(entry_date, _mission, _narrative)] = _diary(database)
+    assert entry_date == "1917-04-06"
+
+
+def test_campaign_date_dates_the_arrival_only_before_the_first_mission(runtime):
+    database, processor, path = runtime
+    _import(processor, path, _dossier(enlisted=UNKNOWN))
+
+    [(entry_date, _mission, _narrative)] = _diary(database)
+    assert entry_date == "1917-04-06"
+
+
+@pytest.mark.parametrize(("start", "missions"), [
+    (UNKNOWN, "0"), (("23", "4", "1917"), "8"),
+])
+def test_unknown_arrival_date_omits_the_entry_but_keeps_the_career(
+    runtime, start, missions
+):
+    database, processor, path = runtime
+    _import(processor, path, _dossier(
+        start=start, enlisted=UNKNOWN, missions=missions,
+    ))
 
     assert _diary(database) == []
     assert database._get_conn().execute(

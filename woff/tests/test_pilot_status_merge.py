@@ -18,7 +18,7 @@ from .dossier_support import verified_fixture
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 
 
-STATUS_STATS = (12, 845, 7, 5, 68, 420)
+STATUS_STATS = (12, None, 7, 5, 68, 420)
 LOG_DATA = (
     "1\n6;4;1917;10;30;Arras;Filescamp;OP;SE.5a;;45;100;"
     "SE.5a;No. 56 Sqn;troops;Target;N50;E2;;Mission completed.\n"
@@ -65,7 +65,7 @@ def _dossier_bytes(status: str | None, *, rank: str = "Captain") -> bytes:
         6: "6",
         7: "4",
         8: "1917",
-        11: str(STATUS_STATS[1]),
+        11: "28",  # campaign clock seconds, never flight time
         16: str(STATUS_STATS[2]),
         17: str(STATUS_STATS[3]),
         41: str(STATUS_STATS[4]),

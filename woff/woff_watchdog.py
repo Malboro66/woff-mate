@@ -671,10 +671,7 @@ def run_parse_file(file_path: str) -> int:
             log.info(
                 f"Status: {parser.pilot.status} | Skill: {parser.pilot.skill}"
             )
-            log.info(
-                f"Missions: {parser.pilot.missions} | "
-                f"Flight minutes: {parser.pilot.flminutes}"
-            )
+            log.info(f"Missions: {parser.pilot.missions}")
             log.info(
                 f"Victories: {parser.pilot.killsCount} | "
                 f"Reputation: {parser.pilot.reputation}"
