@@ -190,8 +190,8 @@ architecture only. It would **not** authorize P1, live WoFF/SQLite integration,
 launcher integration, or satisfy Product Gate A/B. Those capabilities remain
 blocked until every applicable Product Gate A/B decision has been explicitly
 approved under Q5; satisfying technical gate conditions alone is insufficient.
-Unresolved P1 findings such as #96 and #142 remain blockers under those gate
-contracts.
+Any unresolved P1 finding remains a blocker under those gate contracts; #96 and
+#142, open when this was written, were completed later.
 
 This re-scope does not change the historical first R2 HOLD record. Relevant
 adoption-readiness changes must still be integrated and followed by a new

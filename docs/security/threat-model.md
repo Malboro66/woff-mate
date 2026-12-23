@@ -42,7 +42,7 @@ becomes a finding only when a reproduction or structural evidence supports it.
 | ID | Threat | Kind | Current controls | Left open |
 |---|---|---|---|---|
 | T1 | A malformed or hostile local file stops the program, uses its resources or corrupts the import | Both | Stable snapshots with a size limit, bounded queues and retries, strict parsers, XML entity expansion refused: `woff/tests/test_stable_snapshot.py`, `woff/tests/test_issue147_snapshot_bounds.py`, `woff/tests/test_ingestion_scheduler.py`, `woff/tests/test_numeric_parser.py`, `woff/tests/test_issue44_xml_boundary.py`, `woff/tests/test_security_governance.py` | The limit covers source bytes, not what a parser builds from them |
-| T2 | WoFF Mate loses, mixes or overwrites campaign data, or changes a game file | Data safety | Transactions, backups before migration, output kept away from game folders: `woff/tests/test_composable_transactions.py`, `woff/tests/test_database_manager.py`, `woff/tests/test_output_path_isolation.py`, `woff/tests/test_career_selection.py` | Squadron catalog replacement: #98. Same-name career in the same slot: #87 |
+| T2 | WoFF Mate loses, mixes or overwrites campaign data, or changes a game file | Data safety | Transactions, backups before migration, output kept away from game folders: `woff/tests/test_composable_transactions.py`, `woff/tests/test_database_manager.py`, `woff/tests/test_output_path_isolation.py`, `woff/tests/test_career_selection.py` | Same-name career in the same slot: #87 |
 | T3 | A compromised package or GitHub Action runs in CI or enters a build | Adversarial | Hashed locks, actions fixed by commit, weekly audit: `docs/engineering/dependency-policy.md`, `woff/tests/test_dependency_policy.py`, `.github/workflows/dependency-audit.yml` | The inputs listed as not fixed in the dependency policy |
 | T4 | A pull request adds harmful code or uses CI to reach a secret | Adversarial | `main` accepts only pull requests with passing checks; workflows have read-only permission, no secret and no privileged trigger: `docs/engineering/main-protection-2026-09-27.md`, `woff/tests/test_security_governance.py` | No approving review is required, so the maintainer's own review is the control |
 | T5 | A credential is committed, collected or logged | Both | Known credential formats and local data files are rejected in the repository; activation data is never read: `woff/tests/test_security_governance.py`, `woff/tests/test_privacy_contracts.py` | The check knows only common formats and only current files, not the Git history |
@@ -56,8 +56,7 @@ enforced by the project graph. This table only points to them.
 
 | Gap | How to close it |
 |---|---|
-| Private vulnerability reporting was off on 2026-12-23, so `SECURITY.md` has no working private form to point to | The maintainer turns it on in the repository's security settings |
-| The state of GitHub secret scanning and push protection could not be read | The maintainer checks it on the same page |
+| The state of GitHub secret scanning and push protection could not be read | The maintainer checks it in the repository's security settings |
 | No credential scan covers the whole Git history | Run one before the first public release, with #155 |
 | Entity-expansion protection comes from the Expat version bundled with Python, and was tested only with the versions CI uses | Keep the regression test in every supported Python job |
 

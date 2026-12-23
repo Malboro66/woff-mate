@@ -9,7 +9,7 @@ criteria.
 
 ## Proportionality and current-state checkpoint
 
-The [2026-10-18 integrated governance checkpoint](governance-checkpoint-2026-10-18.md)
+The [2026-12-23 integrated governance checkpoint](governance-checkpoint-2026-12-23.md)
 records the observed repository baseline and the distinction between integrated
 evidence, Draft PRs, and gate decisions. Revalidate it against current `main`
 and GitHub before relying on issue statuses. This checkpoint grants no gate,
@@ -219,8 +219,7 @@ The [first R1 Integrity Baseline](r1-integrity-baseline.md) audited integrated
 `main` `f8da6c3d4da3264c025303d851f8bd2fcf1d8f4b` and returned
 **FAIL — confirmed blocking defects exist**. **Product Gate A is not approved.**
 Gate A consideration requires correction or existing-governance disposition of
-the blocking R1 findings, deterministic native Windows/local validation through
-#145, the applicable #87/cycle evidence, revision-valid Full Application Review
+the blocking R1 findings, the applicable #87/cycle evidence, revision-valid Full Application Review
 evidence for the corrected integrated revision, a reproducible
 reliable-companion/recovery demonstration, and explicit maintainer approval.
 CI success alone cannot satisfy or approve this gate.
@@ -231,12 +230,12 @@ correctly identified #151 as a blocker at its historical audited revision.
 `a585525caca2767fa373c2cbf185431c9fcea76c`; focused local regressions and the
 native Windows CI step verify the output/input-isolation contract. PR #174
 reconciled the versioned governance state, and GitHub Issue #151 is closed as
-Completed. The former **still-open GitHub issue** state is therefore historical
-and resolved; it is not a current implementation or Gate A blocker. Gate A
-remains unapproved: #142 and other applicable unresolved findings, the required
-affected-scope R1 repeat, applicable cycle evidence, reliable-companion/recovery
-demonstration and explicit maintainer approval remain outstanding. Issue #96 was
-completed through PR #182 and is no longer an open blocker. The #152
+Completed. It is not a current implementation or Gate A blocker. The R1 findings
+#142 to #147 are also corrected and closed. Gate A remains unapproved: #87, the
+required affected-scope R1 repeat, applicable cycle evidence, the
+reliable-companion/recovery demonstration and explicit maintainer approval remain
+outstanding. Issue #96 was completed through PR #182 and is no longer an open
+blocker. The #152
 repository-protection guardrail is complete: active GitHub ruleset `24065034` and its
 [revision-bound evidence](main-protection-2026-09-27.md) enforce and record the
 required control. This completion is repository governance, not an application
@@ -274,8 +273,8 @@ requires the retained architecture decision **and explicit approval of every
 applicable Product Gate A/B decision under Q5**. Satisfying technical gate
 conditions without the required revision-valid Full Application Review,
 product-demonstrability record and explicit maintainer approval is insufficient.
-In particular, #142 remains an unresolved Gate A/P1 blocker; #96 was completed
-through PR #182 and must not be counted as an open blocker.
+The former blockers #96 and #142 are completed, through PR #182 and PRs #215 and #223. Their
+completion alone approves no gate.
 
 The [first R2 review](r2-ui-architecture-review.md) audited integrated `main`
 `bfa7647ac94cafba658a077e52a55a3c2240a4dd` after #140/P0 completion and
@@ -414,8 +413,8 @@ now integrated through PR #178; the repeated R2 at `f394ece9` recommends retenti
 `review-r2` is done and its eval Implemented as a technical review, while the
 explicit ADR decision was accepted on 2026-10-05 and every Product Gate remains
 unapproved. The review is a
-product-review checkpoint, not another release-cycle issue. Issues #43, #76 and #101
-remain incomplete; #44 completed through PR #204 and #96 is also completed.
+product-review checkpoint, not another release-cycle issue. Issue #101
+remains incomplete; #43, #44, #76 and #96 are completed.
 Therefore cycle 3.4.0 and `EVAL-CYCLE-340-001` remain active/planned. The historical
 [#136 closure discrepancy](evals.md#136-closure-discrepancy) is resolved by the
 implementation merged through PR #164. No aggregate tracker is declared for 3.4.0;
@@ -434,6 +433,23 @@ implementation merged through PR #164. No aggregate tracker is declared for 3.4.
 | Privacy/security boundary | Q0, Q1, applicable Q3/Q4, and Q5 public-release evidence |
 | Schema | Q0, Q1, Q2, Q4 |
 | Release | Q1, applicable Q2, Q3, Q4, privacy/security release evidence, and the product gate |
+
+## Review before merge
+
+1. Wait for the Codex Review of the final commit to finish. Its findings are
+   answered or corrected before the merge, not after it.
+2. If Codex reports a usage limit or does not run, the review by
+   [`woff-reviewer`](agent-team.md) replaces it for that pull request. It runs in a
+   new context, on the final commit, and its conclusion goes in the pull request
+   description, together with the sentence "Codex Review unavailable".
+3. An open P1 blocks the merge. A P2 or P3 that is not corrected is listed in the
+   description with the reason, and the maintainer accepts it by merging.
+4. A correction made after the last review is itself reviewed, or the description
+   says that it was not.
+
+This replaces Codex Review only while it is unavailable. It does not replace the
+Independent Reviewer of an SDD issue, a Full Application Review, or the
+maintainer's merge decision.
 
 ## Pull request evidence
 

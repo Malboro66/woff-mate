@@ -11,17 +11,16 @@ A technically healthier codebase is valuable even when it adds no visible capabi
 
 This document supplements rather than replaces `quality-gates.md`, the project graph, issue acceptance criteria, Codex Review policy, or maintainer approval.
 
-## Current integrated checkpoint — 2026-10-18
+## Current integrated checkpoint — 2026-12-23
 
-The [revision-bound governance reconciliation](governance-checkpoint-2026-10-18.md)
+The [2026-12-23 governance checkpoint](governance-checkpoint-2026-12-23.md)
 records integrated `main` at
-`d230d1e139a49e1746e9e24fb70b0adc9905d8ab`, the accepted toolkit
-ADR and the independently observed open and closed issue/PR states. **R1's
+`18736cd`, the accepted toolkit
+ADR and the observed open and closed issue/PR states. **R1's
 original FAIL, the first R2 HOLD and the repeated R2 GO remain immutable
 historical results for their specific audited SHAs.** Issue #96 and the
-Windows/SQLite work #184/#193 were completed; #142 (Draft PR #203), #146,
-#195 and #87 still need their own resolution or disposition, and #98 remains
-a distinct unmerged P3 Draft PR #208. This is a status snapshot, not a new R1
+Windows/SQLite work #184/#193 were completed, and so were #142, #146, #195 and
+#98. #87 still needs its own resolution or disposition. This is a status snapshot, not a new R1
 Full Application Review.
 
 **Product Gates A, B, C and D remain unapproved.** PySide6 + Qt Widgets 6.11.2
@@ -68,8 +67,8 @@ audited integrated `main` at `bfa7647ac94cafba658a077e52a55a3c2240a4dd`
 after #140/P0 integration and returned **HOLD / Conditional No-Go for production
 retention**. It found no new priority:P0 or priority:P1 UI defect and confirmed
 the fixture-only boundary, but adoption-readiness evidence was incomplete under
-the governance in force at that revision. The ADR therefore remains Proposed,
-P1 remains unauthorized, and no Product Gate is approved.
+the governance in force at that revision. At that revision the ADR
+therefore remained Proposed, P1 unauthorized, and no Product Gate approved.
 
 Issue #175 later re-scopes the future toolkit-retention evidence to the
 maintainer's available validation environment. That governance change does not
@@ -80,8 +79,8 @@ satisfied by the [repeated R2](r2-ui-architecture-review-repeat.md) at integrate
 `main` `f394ece9d139b9af1a0ae14faea5d7982816a33a`. It records **GO / Recommend
 Retain — PySide6 + Qt Widgets 6.11.2**. `review-r2` is done and its eval is
 Implemented for the completed technical review; this does not accept the ADR.
-After this governance record is reviewed and integrated, the separate explicit
-maintainer toolkit-retention ADR decision may occur. A scope-impact
+The separate explicit maintainer decision
+accepted the ADR on 2026-10-05. A scope-impact
 determination may cover only unrelated, non-material intervening changes between
 the repeated R2 review revision and the final decision revision; it cannot
 replace the mandatory repeat R2.
@@ -155,10 +154,10 @@ A long engineering sequence can legitimately have no new user-visible capability
 
 The current priority is to convert the strong foundation into demonstrable product increments without weakening reliability.
 
-1. Correct or explicitly disposition the blocking findings from the failed first **R1** review.
-2. Restore deterministic native Windows/local validation through #145.
+1. Repeat the affected **R1** scope. The blocking findings of the failed first review, #142 to #147, are corrected.
+2. Preserve the deterministic native Windows/local validation completed through #145.
 3. Resolve the remaining cycle 3.3.0 evidence/gate decision, including #87 and maintainer approval.
-4. Treat #151's real-root output/input isolation as implemented by merge commit `a585525caca2767fa373c2cbf185431c9fcea76c`, already present in the R2-audited `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is now closed as Completed. The earlier **open GitHub issue awaits maintainer reconciliation** condition is resolved and retained here only as historical wording. #152's repository controls are also enforced and recorded. Before Gate A consideration, repeat the affected R1 scope against the corrected integrated revision, resolve remaining current blockers including #142 (with #96 completed through PR #182), and produce the reliable-companion/recovery demonstration.
+4. Treat #151's real-root output/input isolation as implemented by merge commit `a585525caca2767fa373c2cbf185431c9fcea76c`, already present in the R2-audited `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is now closed as Completed. #152's repository controls are also enforced and recorded. Before Gate A consideration, repeat the affected R1 scope against the corrected integrated revision, resolve the remaining evidence gap #87 (#96 and #142 are completed), and produce the reliable-companion/recovery demonstration.
 5. Use the completed and integrated **#81** immutable read-only presentation/query contracts, built on the #136 domain contract integrated through PR #164, as authoritative input to the remaining UI evidence sequence.
 6. Use the completed and integrated **#82** Conditional Go feasibility evidence and the [explicit post-spike P0 authorization](../architecture/adr-ui-toolkit.md#post-spike-p0-authorization-2026-09-28): PySide6 + Qt Widgets 6.11.2 for the experimental fixture-backed prototype; the ADR was still Proposed at this historical P0 checkpoint.
 7. Preserve the integrated and completed **#140 — P0 Functional Desktop Prototype** at `bfa7647ac94cafba658a077e52a55a3c2240a4dd` as experimental, fixture-backed product-demonstrability evidence.

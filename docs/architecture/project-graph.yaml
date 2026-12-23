@@ -1,5 +1,5 @@
 version: 1
-updated: 2026-10-18
+updated: 2026-12-23
 
 project:
   repository: Malboro66/woff-mate
@@ -903,7 +903,7 @@ evals:
   EVAL-UI-ADOPTION-PACKAGE-001:
     work_items: [issue-177]
     status: implemented
-    evidence: Separate fixture-only adoption spec and endpoint packaging/startup probes preserve historical P0 and headless specs. Native UIA collection is window-scoped and revision/hash-bound. Physical Windows 10 Pro build 19045 delta passed at real 100/125/150/200 percent scaling, with unchanged raw physical reports for the run 8 candidate and separate maintainer attestation in docs/ui/evidence/issue-177-physical-windows10/README.md. Bounded evidence is complete and integrated through PR 178 at main f394ece9d139b9af1a0ae14faea5d7982816a33a; the repeated R2 recommends retention, while explicit maintainer ADR acceptance remains pending.
+    evidence: Separate fixture-only adoption spec and endpoint packaging/startup probes preserve historical P0 and headless specs. Native UIA collection is window-scoped and revision/hash-bound. Physical Windows 10 Pro build 19045 delta passed at real 100/125/150/200 percent scaling, with unchanged raw physical reports for the run 8 candidate and separate maintainer attestation in docs/ui/evidence/issue-177-physical-windows10/README.md. Bounded evidence is complete and integrated through PR 178 at main f394ece9d139b9af1a0ae14faea5d7982816a33a; the repeated R2 recommends retention, and the maintainer accepted the ADR separately on 2026-10-05.
     enforced_by: [ui_adoption.spec, scripts/validate_ui_adoption_windows.ps1, tests/test_ui_adoption.py]
   EVAL-UI-ADOPTION-LICENSE-001:
     work_items: [issue-177]
@@ -913,12 +913,17 @@ evals:
   EVAL-R2-REVIEW-001:
     work_items: [review-r2]
     status: implemented
-    evidence: Repeated R2 Full Application Review at integrated main f394ece9d139b9af1a0ae14faea5d7982816a33a records GO / Recommend Retain — PySide6 + Qt Widgets 6.11.2 in docs/engineering/r2-ui-architecture-review-repeat.md. Integrated tree 30ff40214a23d46776c5b74b29e3b2227f2065ef equals final evidence head e70c040b82496f1108d34a914885f9e5fb04799c tree. The first review at bfa7647ac94cafba658a077e52a55a3c2240a4dd remains immutable HOLD / Conditional No-Go for production retention. Implemented means the technical review is recorded, not formal ADR acceptance. ADR remains Proposed pending a separate explicit maintainer decision after this governance record is reviewed and integrated. Native QComboBox programmatic UIA SetFocus limitation remains disclosed; keyboard focus and both selectors passed independently. Issues 96 and 142 remain Gate A/P1 blockers, not toolkit-retention blockers. P1 is not authorized and Product Gates A-D remain unapproved.
+    evidence: Repeated R2 Full Application Review at integrated main f394ece9d139b9af1a0ae14faea5d7982816a33a records GO / Recommend Retain — PySide6 + Qt Widgets 6.11.2 in docs/engineering/r2-ui-architecture-review-repeat.md. Integrated tree 30ff40214a23d46776c5b74b29e3b2227f2065ef equals final evidence head e70c040b82496f1108d34a914885f9e5fb04799c tree. The first review at bfa7647ac94cafba658a077e52a55a3c2240a4dd remains immutable HOLD / Conditional No-Go for production retention. Implemented means the technical review is recorded, not formal ADR acceptance. The maintainer accepted the ADR separately on 2026-10-05. Native QComboBox programmatic UIA SetFocus limitation remains disclosed; keyboard focus and both selectors passed independently. Issues 96 and 142, open Gate A/P1 blockers at the time of the review, were completed later. P1 is not authorized and Product Gates A-D remain unapproved.
     enforced_by: [docs/engineering/r2-ui-architecture-review-repeat.md, woff/tests/test_ui_adoption_governance.py, woff/tests/test_product_milestones.py]
   EVAL-STARTUP-RECURSIVE-001:
     work_items: [issue-142]
-    status: planned
+    status: implemented
     evidence: Positive startup reconciliation covers the same approved recursive namespace as live observation, admits every supported pre-existing source through bounded snapshot processing, and fails or defers incomplete scans without fabricating absence.
+    enforced_by:
+      - woff/tests/test_issue142_recursive_startup.py
+      - woff/tests/test_issue142_safety_contract.py
+      - woff/tests/test_issue142_live_recovery.py
+      - woff/tests/test_issue142_access_only_events.py
   EVAL-TXN-INTERRUPT-001:
     work_items: [issue-143]
     status: implemented
@@ -1169,7 +1174,7 @@ work_items:
   issue-43:
     title: Supply associated victory details to mission narratives
     module: application
-    state: backlog
+    state: done
     evals: [EVAL-NARR-001]
     gates: [Q0, Q1, Q6-CYCLE-3.4.0]
     depends_on:
@@ -1210,7 +1215,7 @@ work_items:
   issue-48:
     title: Bound discovery log size and retention
     module: ingestion
-    state: backlog
+    state: done
     evals: [EVAL-DISC-001]
     gates: [Q0, Q1, Q3]
     depends_on:
@@ -1305,7 +1310,7 @@ work_items:
   issue-76:
     title: Enforce life-event and derived RPG domain invariants
     module: application
-    state: backlog
+    state: done
     evals: [EVAL-RPG-DOMAIN-001, EVAL-RPG-DOMAIN-002]
     gates: [Q0, Q1, Q6-CYCLE-3.4.0]
     depends_on: []
@@ -1483,7 +1488,7 @@ work_items:
   issue-142:
     title: Reconcile pre-existing nested campaign files during watchdog startup
     module: ingestion
-    state: backlog
+    state: done
     evals: [EVAL-STARTUP-RECURSIVE-001]
     gates: [Q0, Q1, Q3, Q4, Q5]
     depends_on:
@@ -1516,7 +1521,7 @@ work_items:
   issue-146:
     title: Reconcile mission persistence with permanent derived-state failures
     module: application
-    state: backlog
+    state: done
     evals: [EVAL-DERIVED-RECOVERY-001]
     gates: [Q0, Q1, Q2, Q3, Q5]
     depends_on:
