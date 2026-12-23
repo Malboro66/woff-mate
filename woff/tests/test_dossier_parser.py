@@ -89,7 +89,7 @@ class TestWoFFDossierParser(unittest.TestCase):
         self.mock_lines[6] = "20"
         self.mock_lines[7] = "9"
         self.mock_lines[8] = "1915"
-        self.mock_lines[11] = "1520"  # flminutes
+        self.mock_lines[9:12] = ["5", "45", "28"]  # campaign clock: hour, minute, second
         self.mock_lines[12] = "11"
         self.mock_lines[13] = "11"
         self.mock_lines[14] = "1918"
@@ -128,7 +128,8 @@ class TestWoFFDossierParser(unittest.TestCase):
         self.assertEqual(self.parser.pilot.missions, 10)
         self.assertEqual(self.parser.pilot.claimsCount, 5)
         self.assertEqual(self.parser.pilot.killsCount, 3)
-        self.assertEqual(self.parser.pilot.flminutes, 1520)
+        # Index 11 is the second of the campaign clock, not flight time.
+        self.assertIsNone(self.parser.pilot.flminutes)
         self.assertEqual(self.parser.pilot.skill, 75)
         self.assertEqual(self.parser.pilot.reputation, 800)
         self.assertEqual(self.parser.pilot.startDate, "1915-09-20")
@@ -319,7 +320,6 @@ class TestWoFFDossierParser(unittest.TestCase):
             (46, "missions"),
             (16, "claimsCount"),
             (17, "killsCount"),
-            (11, "flminutes"),
             (41, "skill"),
         )
 
@@ -356,7 +356,6 @@ class TestWoFFDossierParser(unittest.TestCase):
             (46, "missions"),
             (16, "claimsCount"),
             (17, "killsCount"),
-            (11, "flminutes"),
             (41, "skill"),
             (52, "reputation"),
         )
@@ -381,7 +380,7 @@ class TestWoFFDossierParser(unittest.TestCase):
 
     def test_explicit_zero_remains_authoritative_for_pilot_numeric_fields(self):
         lines = self.mock_lines.copy()
-        for index in (46, 16, 17, 11, 41, 52):
+        for index in (46, 16, 17, 41, 52):
             lines[index] = "0"
         parser = WoFFDossierParser()
 
@@ -399,11 +398,10 @@ class TestWoFFDossierParser(unittest.TestCase):
                 parser.pilot.missions,
                 parser.pilot.claimsCount,
                 parser.pilot.killsCount,
-                parser.pilot.flminutes,
                 parser.pilot.skill,
                 parser.pilot.reputation,
             ),
-            (0, 0, 0, 0, 0, 0),
+            (0, 0, 0, 0, 0),
         )
 
     def test_dossier_integer_values_outside_sqlite_range_remain_missing(self):

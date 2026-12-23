@@ -136,7 +136,18 @@ def test_rejected_claim_is_never_told_as_a_kill(campaign: ClaimCampaign) -> None
     text = campaign.texts()[6]
     assert f"I submitted a claim for an enemy {ALBATROS}." in text
     assert "shoot" not in text and "confirmed" not in text.lower()
-    assert campaign.rows("SELECT COUNT(*) FROM victories WHERE confirmed=1") == [(0,)]
+    assert campaign.rows("SELECT confirmed FROM victories") == [(0,)]
+
+
+def test_reimport_settles_a_rejected_claim_stored_without_a_decision(
+    campaign: ClaimCampaign,
+) -> None:
+    """Earlier versions stored ``Status : Rejected`` as an unknown decision."""
+    campaign.import_missions(6)
+    campaign.import_claims(_claim(6, status="Rejected"))
+    campaign.change("UPDATE victories SET confirmed=NULL")
+    campaign.import_claims(_claim(6, status="Rejected"))
+    assert campaign.rows("SELECT confirmed FROM victories") == [(0,)]
 
 
 @pytest.mark.parametrize("change", [

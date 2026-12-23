@@ -94,7 +94,6 @@ def _write_report(report: TextIO, valid_paths: list[str]) -> None:
                     ("Photo ID", pilot.photo, "Index 100"),
                     ("Current Squadron", pilot.squadron, "Index 83"),
                     ("Current Aircraft", pilot.aircraft, "Index 84"),
-                    ("Flight Minutes", pilot.flminutes, "Index 11"),
                     ("Total Missions", pilot.missions, "Index 46"),
                     ("Confirmed Victories", pilot.killsCount, "Index 17"),
                     ("Skill", pilot.skill, "Index 41"),

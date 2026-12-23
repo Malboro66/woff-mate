@@ -309,13 +309,25 @@ class CampaignEngine:
         return effects, transfer, roster_action
 
     @staticmethod
+    def _arrival_date(pilot: WoFFPilot) -> Optional[str]:
+        """Return the enlistment date, or the campaign date of an unflown career.
+
+        ``startDate`` follows the campaign clock, so once missions have been
+        flown it no longer says when the pilot arrived.
+        """
+        enlisted = normalize_date(pilot.enlisted)
+        if enlisted or pilot.missions != 0:
+            return enlisted or None
+        return normalize_date(pilot.startDate) or None
+
+    @staticmethod
     def _plan_arrival_effects(
-        pilot: WoFFPilot, start_date: Optional[str]
+        pilot: WoFFPilot, arrival_date: Optional[str]
     ) -> List[Tuple[str, str]]:
         """Derive the arrival entry of a career seen for the first time."""
-        if not start_date:
+        if not arrival_date:
             # The career itself is valid, so an unknown date only omits the entry.
-            log.warning("Arrival event omitted: category=missing-start-date")
+            log.warning("Arrival event omitted: category=missing-arrival-date")
             return []
         # The Dossier states the current rank. It is known to be the arrival
         # rank only while the source reports that no mission has been flown.
@@ -434,7 +446,7 @@ class CampaignEngine:
                         if effects and not event_date:
                             raise _DossierWriteRejected("missing-game-date")
                     else:
-                        event_date = normalize_date(pilot.startDate)
+                        event_date = self._arrival_date(pilot)
                         effects = self._plan_arrival_effects(pilot, event_date)
                     if roster_action == "candidate":
                         if stored is None:

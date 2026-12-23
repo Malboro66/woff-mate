@@ -27,14 +27,14 @@ c = conn.cursor()
 print("═" * 60)
 print("1. TABLE: pilots")
 print("─" * 60)
-c.execute("SELECT id, name, squadron, status, missions, flminutes, skill, killsCount FROM pilots")
+c.execute("SELECT id, name, squadron, status, missions, skill, killsCount FROM pilots")
 pilots = c.fetchall()
 if not pilots:
     print("  ⚠ No pilot found!")
 else:
     for p in pilots:
         print(f"  ID={p['id']} | Name={p['name']} | Squadron={p['squadron']} | "
-              f"Status={p['status']} | Missions={p['missions']} | Min={p['flminutes']} | "
+              f"Status={p['status']} | Missions={p['missions']} | "
               f"Skill={p['skill']} | Kills={p['killsCount']}")
 
 # ── 2. MISSÕES ──

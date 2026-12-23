@@ -177,6 +177,23 @@ def list_pilots(conn, c: Colors, args):
         print(f"  Missions: {p['missions']} | Victories: {p['killsCount']}")
         print()
 
+def _flight_minutes(conn, pilot_id: str, flown: Optional[int]) -> Optional[int]:
+    """Add up the mission durations, or None when any flight is not accounted for.
+
+    ``pilots.flminutes`` is not used: earlier versions filled it with the
+    seconds of the campaign clock.
+    """
+    rows = conn.execute(
+        "SELECT duration FROM missions WHERE pilotId = ?", (pilot_id,)
+    ).fetchall()
+    durations = [str(row["duration"] or "").strip() for row in rows]
+    if len(durations) != flown or not all(
+        text.isascii() and text.isdigit() for text in durations
+    ):
+        return None
+    return sum(int(text) for text in durations)
+
+
 def show_pilot_details(
     conn, career: CareerSelection, c: Colors
 ) -> bool:
@@ -187,6 +204,7 @@ def show_pilot_details(
         emit_diagnostic("[ERROR] The selected career was not found.")
         return False
         
+    minutes = _flight_minutes(conn, career.pilot_id, p["missions"])
     print(f"\n{c.HEADER}{c.BOLD}🧑‍✈️ Pilot Profile{c.RESET}")
     print("-" * 60)
     slot = career.slot if career.slot is not None else "not linked"
@@ -205,7 +223,7 @@ def show_pilot_details(
     print(f"{c.BOLD}Photo ID:{c.RESET} {p['photo']}")
     print(f"\n{c.CYAN}Career Statistics:{c.RESET}")
     print(f"  Missions flown: {p['missions']}")
-    print(f"  Flight minutes: {p['flminutes']}")
+    print(f"  Flight minutes: {'Unknown' if minutes is None else minutes}")
     print(f"  Confirmed victories: {p['killsCount']}")
     print(f"  Claims: {p['claimsCount']}")
     print(f"  Skill: {p['skill']} | Reputation: {p['reputation']}")

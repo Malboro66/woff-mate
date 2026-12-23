@@ -32,7 +32,7 @@ STAT_FIELDS = (
     "skill",
     "reputation",
 )
-AUTHORITATIVE_STATS = (12, 845, 7, 5, 68, 420)
+AUTHORITATIVE_STATS = (12, None, 7, 5, 68, 420)
 
 
 class TestPilotStatisticMerge(unittest.TestCase):
@@ -64,7 +64,7 @@ class TestPilotStatisticMerge(unittest.TestCase):
             3: "Captain",
             4: "James",
             5: "Hartley",
-            11: str(stats[1]),
+            11: "28",  # campaign clock seconds, never flight time
             16: str(stats[2]),
             17: str(stats[3]),
             41: str(stats[4]),
@@ -280,8 +280,8 @@ class TestPilotStatisticMerge(unittest.TestCase):
 
     def test_authoritative_zero_overwrites_older_statistics(self):
         self._persist_dossier()
-        self._persist_dossier((0, 0, 0, 0, 0, 0))
-        self.assertEqual(self._pilot_row()[:6], (0, 0, 0, 0, 0, 0))
+        self._persist_dossier((0, None, 0, 0, 0, 0))
+        self.assertEqual(self._pilot_row()[:6], (0, None, 0, 0, 0, 0))
 
     def test_reprocessing_partial_sources_is_idempotent(self):
         self._persist_dossier()
