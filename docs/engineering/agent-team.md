@@ -156,3 +156,7 @@ primeiras dez tarefas.
 | Data | Agente | Versão | Pontuação | Causa e decisão | Evidência |
 |---|---|---|---|---|---|
 | 2026-12-22 | Todos | 1 | Não avaliado | Criação da equipe | Sem tarefas executadas |
+| 2026-12-23 | `woff-frontend` | 1 → 2 | 7 de 10 | Gatilho 2: texto cortado ou alargando a tela em duas tarefas. Causa: definição, que não pedia teste com texto longo. Ajustados os passos 5 e 6; o 6 também pedia `--smoke` e capturas inaplicáveis à prévia de cópias reais | [avaliação](../../.claude/agent-runs/2026-12-23-woff-team-monitor-revisao.md), [#228](https://github.com/Malboro66/woff-mate/pull/228), [#229](https://github.com/Malboro66/woff-mate/pull/229), [#216](https://github.com/Malboro66/woff-mate/pull/216) |
+| 2026-12-23 | `woff-backend` | 1 | Não avaliado | Evidência insuficiente: o único registro (#48) é do teste inicial, anterior à regra sobre temporários. Mantido | [avaliação](../../.claude/agent-runs/2026-12-23-woff-team-monitor-revisao.md) |
+| 2026-12-23 | `woff-ux-designer` | 1 | Não avaliado | Evidência insuficiente: uma tarefa, entregue, sem gatilho. Mantido | [avaliação](../../.claude/agent-runs/2026-12-23-woff-team-monitor-revisao.md) |
+| 2026-12-23 | `woff-reviewer` | 1 | Não avaliado | Nenhum gatilho; evidência insuficiente sobre P1 não detectados, porque o Codex Review quase não rodou. Mantido | [avaliação](../../.claude/agent-runs/2026-12-23-woff-team-monitor-revisao.md) |
