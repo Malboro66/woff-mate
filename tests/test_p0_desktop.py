@@ -190,7 +190,7 @@ w.set_fixture_state('stale/unavailable'); app.processEvents()
 assert w.current_snapshot.envelope.state is ScreenState.STALE_OR_UNAVAILABLE
 assert not any(label.text() == 'Latest mission' for label in w.findChildren(QLabel))
 retry = next(button for button in w.findChildren(QPushButton)
-             if button.text() == 'Retry fixture view')
+             if button.text() == 'Retry view')
 retry.click(); app.processEvents()
 assert w.current_snapshot.envelope.state is ScreenState.READY
 assert any(label.text() == 'Latest mission' for label in w.findChildren(QLabel))
@@ -211,14 +211,14 @@ from woff.p0_desktop.window import P0Window
 from woff.ui_contracts import ScreenState
 app = QApplication([])
 w = P0Window(); w.show(); app.processEvents()
-career_label = next(label for label in w.findChildren(QLabel) if label.text() == 'CAREER')
+career_label = next(label for label in w.findChildren(QLabel) if label.text() == 'Career')
 assert career_label.objectName() == 'muted'
 w.set_fixture_state('error'); app.processEvents()
 failure_message = w.current_snapshot.envelope.failure.message
 notice = next(frame for frame in w.findChildren(QFrame) if frame.objectName() == 'notice')
 assert [label.text() for label in notice.findChildren(QLabel)].count(failure_message) == 1
 retry = next(button for button in w.findChildren(QPushButton)
-             if button.text() == 'Retry fixture view')
+             if button.text() == 'Retry view')
 retry.click(); app.processEvents()
 assert w.current_snapshot.envelope.state is ScreenState.READY
 empty_messages = {
@@ -286,7 +286,7 @@ class Altered(FixturePresentation):
         super().__init__(); self.change = change
     def snapshot(self, screen, career_id, state='ready'):
         case, value = super().snapshot(screen, career_id, state)
-        if isinstance(value, OperationsSnapshot) and value.pilot and value.statistics:
+        if screen in ('OPR-01', 'DOS-01') and value.pilot and value.statistics:
             value = self.change(value)
         return case, value
 '''
@@ -319,7 +319,8 @@ for screen in w.nav_buttons:
         for label in w.findChildren(QLabel):
             if label.objectName() == 'paper': assert size(label) == 16
             if label.objectName() == 'muted': assert size(label) == 14
-            if not label.text(): continue
+            # A hidden label keeps the geometry of its last layout, which nobody sees.
+            if not label.text() or not label.isVisible(): continue
             needed = label.heightForWidth(label.width()) if label.wordWrap() else label.sizeHint().height()
             assert label.height() >= needed, (screen, state, label.text(), label.height(), needed)
             if not label.wordWrap(): assert label.width() >= label.sizeHint().width(), label.text()
@@ -332,6 +333,11 @@ for child in [w.skip, *w.nav_buttons.values()]:
     if previous is not None: assert not child.geometry().intersects(previous.geometry())
     previous = child
 assert previous.geometry().bottom() < w.rail.height()
+# The compact bar hides the data class; the wide one must show it whole.
+data_class = next(l for l in w.findChildren(QLabel) if l.text() == 'Synthetic data, read-only')
+assert not data_class.isVisible()
+w.resize(1280, 720); settle()
+assert data_class.isVisible() and data_class.width() >= data_class.sizeHint().width()
 w.close()
 ''', scale)
 
@@ -348,13 +354,13 @@ assert w.heading.hasFocus()
 assert all(item in (None, w.heading) for item in seen), seen
 w.state_picker.setFocus(); w.set_fixture_state('error'); settle()
 assert w.state_picker.hasFocus()
-retry = button(w, 'Retry fixture view'); retry.setFocus(); seen.clear()
+retry = button(w, 'Retry view'); retry.setFocus(); seen.clear()
 QTest.keyClick(retry, Qt.Key.Key_Space); settle()
 assert w.current_snapshot.envelope.state is ScreenState.READY
 assert w.heading.hasFocus(), app.focusWidget()
 assert all(item in (None, w.heading) for item in seen), seen
 w.set_fixture_state('error'); settle()
-w.skip.setFocus(); button(w, 'Retry fixture view').click(); settle()
+w.skip.setFocus(); button(w, 'Retry view').click(); settle()
 assert w.heading.hasFocus()
 for screen in w.nav_buttons:
     w.nav_buttons[screen].setFocus(); seen.clear()
@@ -380,7 +386,7 @@ w.navigate('OPR-01'); w.navigate('DOS-01'); w.navigate('OPR-01'); settle()
 assert bar.value() == 60
 w.set_fixture_state('error'); settle(); w.set_fixture_state('ready'); settle()
 assert bar.value() == 60
-w.set_fixture_state('error'); settle(); button(w, 'Retry fixture view').click(); settle()
+w.set_fixture_state('error'); settle(); button(w, 'Retry view').click(); settle()
 assert bar.value() == 0 and w.heading.hasFocus()  # The focused heading is on screen.
 bar.setValue(60)
 w.career.setCurrentIndex(1); settle(); assert bar.value() == 0
@@ -418,7 +424,7 @@ seen.clear(); w.set_fixture_state('ready'); settle()
 assert bar.value() == offset and area.hasFocus() and set(seen) <= {None, area}, seen
 # Retry returns to the top without passing through the scroll area.
 w.set_fixture_state('error'); settle()
-retry = button(w, 'Retry fixture view'); retry.setFocus(); seen.clear(); retry.click(); settle()
+retry = button(w, 'Retry view'); retry.setFocus(); seen.clear(); retry.click(); settle()
 assert bar.value() == 0 and w.heading.hasFocus() and on_screen(w, w.heading)
 assert area not in seen, seen
 # A career change also starts at the top, on the heading.
@@ -468,20 +474,20 @@ w = P0Window(); w.show(); w.activateWindow(); settle()
 for screen in w.nav_buttons: w.navigate(screen); settle()
 assert spoken == []
 w.navigate('MIS-01')
-for state, word in (('loading', 'Loading'), ('empty', 'Empty'), ('missing', 'Missing'),
-                    ('stale/unavailable', 'Unavailable'), ('error', 'Error')):
+for state, title in (('loading', 'Loading mission log.'), ('empty', 'No missions recorded in this synthetic view.'),
+                     ('missing', 'No source for mission log.'), ('stale/unavailable', 'Mission log not available.'),
+                     ('error', 'The mission log could not be loaded.')):
     spoken.clear(); w.set_fixture_state(state); settle()
     assert len(spoken) == 1, (state, spoken)
     message = spoken[0][0]
-    assert message.startswith(f'Missions. {word}. '), message
+    assert message.startswith(title), message
     box = notice(w)
-    assert box.accessibleName().startswith(f'{word}. ')
+    assert box.accessibleName() == message
     for label in box.findChildren(QLabel):
-        if label.objectName() == 'noticeText': assert label.text() in message
-        if label.objectName() == 'noticeText': assert label.text() in box.accessibleName()
-spoken.clear(); button(w, 'Retry fixture view').click(); settle(); assert spoken == []
+        if label.objectName() == 'noticeText': assert message.count(label.text()) == 1
+spoken.clear(); button(w, 'Retry view').click(); settle(); assert spoken == []
 w.career.setCurrentIndex(1); settle()  # A missing career speaks after focus arrives.
-assert len(spoken) == 1 and 'Missing' in spoken[0][0] and spoken[0][1] is w.heading
+assert len(spoken) == 1 and 'No source for mission log.' in spoken[0][0] and spoken[0][1] is w.heading
 w.close()
 ''')
 
@@ -492,7 +498,7 @@ def test_offscreen_images_follow_the_device_pixel_ratio() -> None:
 w = P0Window(); w.show(); w.resize(680, 520); w.navigate('DOS-01'); settle()
 def portrait(): return next(l for l in w.findChildren(QLabel) if l.accessibleName().startswith('Portrait'))
 def check(ratio):
-    for label, box in ((w.brand_symbol, (24, 24)), (portrait(), (140, 175))):
+    for label, box in ((w.brand_symbol, (24, 24)), (portrait(), (104, 130))):
         pixmap = label.pixmap()
         assert pixmap.devicePixelRatio() == ratio, (label.accessibleName(), pixmap.devicePixelRatio())
         assert pixmap.size().toTuple() == tuple(int(side * ratio) for side in box)
@@ -508,10 +514,10 @@ assert w.heading is heading and heading.hasFocus() and bar.value() == 40 and not
 w.set_fixture_state('error'); settle()
 icon = notice(w).findChild(QLabel, 'noticeIcon')
 assert icon.pixmap().devicePixelRatio() == 1.5
-assert button(w, 'Retry fixture view').icon().availableSizes()[0].width() == 30
+assert button(w, 'Retry view').icon().availableSizes()[0].width() == 30
 w.devicePixelRatioF = lambda: 1.0
 app.sendEvent(w, QEvent(QEvent.Type.ScreenChangeInternal))
-assert icon.pixmap().devicePixelRatio() == 1.0 and icon.pixmap().width() == 20
+assert icon.pixmap().devicePixelRatio() == 1.0 and icon.pixmap().width() == 24
 w.close()
 ''', '2')
 
@@ -525,18 +531,19 @@ from PySide6.QtGui import QImage, QPainter
 from PySide6.QtSvg import QSvgRenderer
 def drawn(icon, color):
     """Render the committed icon here, independently of the window."""
-    source = Path(f'woff/assets/ui/icons/ui_state_{icon}_20_regular.svg').read_text(encoding='utf-8')
-    image = QImage(20, 20, QImage.Format.Format_ARGB32_Premultiplied); image.fill(0)
+    source = Path(f'woff/assets/ui/icons/ui_state_{icon}_24_regular.svg').read_text(encoding='utf-8')
+    image = QImage(24, 24, QImage.Format.Format_ARGB32_Premultiplied); image.fill(0)
     painter = QPainter(image)
     QSvgRenderer(QByteArray(source.replace('currentColor', color).encode())).render(painter)
     painter.end()
     return image
 w = P0Window(); w.show(); settle(); w.navigate('MIS-01')
 for state, color, icon, word in (
-    ('loading', '#77afc2', 'information', 'Loading'), ('empty', '#77afc2', 'information', 'Empty'),
-    ('missing', '#e0b65c', 'unavailable', 'Missing'),
-    ('stale/unavailable', '#e0b65c', 'unavailable', 'Unavailable'),
-    ('error', '#d97872', 'error', 'Error')):
+    ('loading', '#77afc2', 'information', 'Loading mission log.'),
+    ('empty', '#77afc2', 'information', 'No missions recorded in this synthetic view.'),
+    ('missing', '#e0b65c', 'information', 'No source for mission log'),
+    ('stale/unavailable', '#e0b65c', 'stale', 'Mission log not available'),
+    ('error', '#d97872', 'error', 'The mission log could not be loaded')):
     w.set_fixture_state(state); settle()
     box = notice(w); w.findChild(QScrollArea).ensureWidgetVisible(box); settle()
     edge = box.grab().toImage().pixelColor(1, box.height() // 2).name()
@@ -552,16 +559,16 @@ w.close()
 @needs_qt
 def test_offscreen_missing_service_shows_nation_without_inventing_one() -> None:
     _run_offscreen('''
-for raw, nation, service in (('Germany', 'Germany', 'Unknown'), ('France', 'France', 'Unknown'),
-                             ('RFC', 'Britain', 'RFC'), ('', 'Unknown', 'Unknown'),
-                             ('Atlantis', 'Not available — unsupported', 'Unknown')):
+for raw, expected in (('Germany', 'Germany, service unknown'), ('France', 'France, service unknown'),
+                      ('RFC', 'Royal Flying Corps (RFC)'), ('RNAS', 'Royal Naval Air Service (RNAS)'),
+                      ('RAF', 'Royal Air Force (RAF)'), ('', 'Unknown'),
+                      ('Atlantis', 'Not available — unsupported')):
     def change(value, raw=raw):
         return replace(value, pilot=replace(value.pilot,
             affiliation=FieldValue.known(NationService(raw).presentation())))
-    w = P0Window(Altered(change)); w.show(); settle()
-    text = next(t for t in labels(w) if 'Squadron:' in t)
-    assert text.startswith(f'Nation: {nation} · Service: {service} · Squadron: '), text
-    assert not any('None' in t for t in labels(w))
+    w = P0Window(Altered(change)); w.show(); w.navigate('DOS-01'); settle()
+    assert any(text.endswith(expected) for text in labels(w)), (raw, labels(w))
+    assert not any('None' in text for text in labels(w))
     w.close()
 ''')
 
@@ -569,13 +576,14 @@ for raw, nation, service in (('Germany', 'Germany', 'Unknown'), ('France', 'Fran
 @needs_qt
 def test_offscreen_flight_time_is_readable_and_keeps_zero_and_unavailable() -> None:
     _run_offscreen('''
-for value, expected in ((FieldValue.known(90), '1 h 30 min'), (FieldValue.known(0), '0 h 00 min'),
-                        (FieldValue.known(65), '1 h 05 min'), (FieldValue.known(6000), '100 h 00 min'),
+for value, expected in ((FieldValue.known(90), '1 h 30 min'), (FieldValue.known(0), '0 min'),
+                        (FieldValue.known(45), '45 min'), (FieldValue.known(65), '1 h 5 min'),
+                        (FieldValue.known(6000), '100 h 0 min'),
                         (FieldValue.unavailable(UnavailableReason.UNKNOWN), 'Unknown'),
                         (FieldValue.unavailable(UnavailableReason.NOT_SUPPLIED), 'Not available')):
     w = P0Window(Altered(lambda s, value=value: replace(s, statistics=replace(s.statistics, flight_minutes=value))))
-    text = next(t for t in labels(w) if 'Flight time:' in t)
-    assert text.endswith(f'Flight time: {expected}'), text
+    spoken = [item.accessibleName() for item in w.findChildren(QLabel)]
+    assert f'Flight time: {expected}' in spoken and expected in labels(w), (expected, spoken)
     assert w.current_snapshot.statistics.flight_minutes == value
 ''')
 
@@ -583,7 +591,7 @@ for value, expected in ((FieldValue.known(90), '1 h 30 min'), (FieldValue.known(
 @needs_qt
 def test_offscreen_operations_shows_the_supplied_latest_mission() -> None:
     _run_offscreen('''
-absent = 'No recent mission supplied in this overview snapshot.'
+absent = 'No recent mission in this overview'
 def mission(owner, number, day):
     return MissionSummary(MissionId(f'synthetic-mission-{number}'), owner,
         FieldValue.known(datetime(1917, 4, day, 6, tzinfo=timezone.utc)),
@@ -594,8 +602,7 @@ w = P0Window(Altered(lambda s: replace(s, recent_missions=(
 text = labels(w)
 assert absent not in text and 'Latest mission' in text
 assert 'Synthetic patrol 2' in text and 'Synthetic patrol 3' not in text  # Stable-ID tie.
-assert '1917-04-09 · Returned' in text
-assert 'Claims: 2 · Confirmed victories: Unknown' in text
+assert '9 Apr 1917 at 06:00. Returned. Claims: 2. Confirmed: Unknown.' in text
 assert absent in labels(P0Window())
 ''')
 
@@ -606,8 +613,8 @@ def test_offscreen_selector_distinguishes_homonyms_and_keeps_stable_ids() -> Non
 w = P0Window(); w.show(); w.resize(680, 520); settle()
 assert w.size().toTuple() == (680, 520)
 texts = [w.career.itemText(index) for index in range(w.career.count())]
-assert texts == ['Synthetic Pilot Aster · WoFF Pilot 2 · RFC · Synthetic Squadron Cedar',
-                 'Synthetic Pilot Aster · WoFF Pilot 3 · RAF · Synthetic Squadron Cedar']
+assert texts == ['Synthetic Pilot Aster, RFC, Synthetic Squadron Cedar (WoFF Pilot 2)',
+                 'Synthetic Pilot Aster, RAF, Synthetic Squadron Cedar (WoFF Pilot 3)']
 assert [w.career.itemData(i) for i in range(2)] == [c.pilot_id.value for c in w.fixtures.careers]
 assert w.career.toolTip() == texts[0]
 w.career.setCurrentIndex(1); assert w.career.toolTip() == texts[1]
@@ -615,14 +622,18 @@ w.close()
 fixtures = FixturePresentation()
 unknown = FieldValue.unavailable(UnavailableReason.UNKNOWN)
 hidden = FieldValue.unavailable(UnavailableReason.REDACTED)
-fixtures.careers = (replace(fixtures.careers[0], service=unknown, squadron=hidden), fixtures.careers[1])
-assert P0Window(fixtures).career.itemText(0) == (
-    'Synthetic Pilot Aster · WoFF Pilot 2 · Service: Unknown · Squadron: Hidden')
+# An absent detail is omitted here; without a slot, the stable ID separates the namesakes.
+fixtures.careers = (replace(fixtures.careers[0], service=unknown, squadron=hidden),
+                    replace(fixtures.careers[1], source_slot=unknown))
+w = P0Window(fixtures)
+assert [w.career.itemText(index) for index in range(2)] == [
+    'Synthetic Pilot Aster (WoFF Pilot 2)',
+    'Synthetic Pilot Aster, RAF, Synthetic Squadron Cedar (career synthetic-career-03)']
 ''')
 
 
 @needs_qt
-@pytest.mark.parametrize('width', (680, 760))
+@pytest.mark.parametrize('width', (680, 760, 1000))
 @pytest.mark.parametrize('length', (21, 32, 48))
 @pytest.mark.parametrize('style', ('Fusion', 'Windows'))
 def test_offscreen_long_homonyms_keep_their_slot_in_the_selector(style: str, length: int, width: int) -> None:
@@ -645,8 +656,9 @@ for index, slot in enumerate(('WoFF Pilot 2', 'WoFF Pilot 3')):
     selector.setCurrentIndex(index); w.skip.setFocus(); settle()
     painted.clear(); image = selector.grab().toImage(); shown = painted[-1]
     closed.append((shown, image))
-    full = f'{name} · {slot} · RFC · Synthetic Squadron Cedar'
-    assert slot in shown, shown
+    full = f'{name}, RFC, Synthetic Squadron Cedar ({slot})'
+    assert shown.endswith(f'({slot})'), shown
+    assert ('RFC' in shown) is (width >= 1000), shown  # A narrow bar keeps name and slot only.
     assert shown.startswith('Synthetic '), shown  # The name shortens but never disappears.
     option = QStyleOptionComboBox(); selector.initStyleOption(option)
     room = selector.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, option,
@@ -661,7 +673,9 @@ assert closed[0][0] != closed[1][0] and closed[0][1] != closed[1][1]
 selector.setCurrentIndex(0); selector.showPopup(); settle()
 view = selector.view(); row = view.visualRect(view.model().index(1, 0))
 needed = view.fontMetrics().horizontalAdvance(selector.itemText(1))
-assert needed > selector.width() and view.viewport().width() >= needed
+assert view.viewport().width() >= needed
+# With Segoe UI the shortest name can fit the field, so only the others prove the growth.
+assert length < 32 or needed > selector.width(), (needed, selector.width())
 image = view.viewport().grab().toImage(); middle = range(row.top() + 4, row.bottom() - 4)
 back = image.pixelColor(2, row.center().y())
 ink = [x for x in range(image.width()) if any(image.pixelColor(x, y) != back for y in middle)]
@@ -680,4 +694,879 @@ fills = [luminance(image.pixelColor(2, view.visualRect(view.model().index(index,
          for index in (0, 1)]
 assert (max(fills) + 0.05) / (min(fills) + 0.05) >= 3, fills  # The keyboard position stands out.
 selector.hidePopup(); w.close()
+''')
+
+
+# Operations Room: docs/ui/operations-room-screens.md, criteria A, O, D and M.
+
+def test_theme_holds_every_documented_token_without_loading_a_toolkit() -> None:
+    import re
+
+    from woff import ui_theme
+    documented = (ROOT / 'docs/ui/ui-v2-visual-system.md').read_text(encoding='utf-8')
+    added = (ROOT / 'docs/ui/operations-room-screens.md').read_text(encoding='utf-8')
+    colors = dict(re.findall(r'^\| `(color\.[a-z.-]+)` \| `(#[0-9A-F]{6})`', documented + added, re.M))
+    assert len(colors) == 21 and dict(ui_theme.COLORS) == colors
+    sizes = {name: int(value) for name, value in
+             re.findall(r'`((?:space|radius|border|elevation)\.[a-z0-9.]+)=(\d+)`', documented)}
+    assert len(sizes) == 16
+    assert sizes.items() <= ui_theme.SIZES.items()
+    assert {'size.control': 40, 'size.nav': 44, 'size.row': 48,
+            'border.marker': 3}.items() <= ui_theme.SIZES.items()
+    kinds = {name: tuple(map(int, rest)) for name, *rest in
+             re.findall(r'^\| `(type\.[a-z0-9-]+)` \| (\d+) / (\d+) \| (\d+)', documented, re.M)}
+    assert len(kinds) == 8
+    assert {name: (style.size, style.line_height, style.weight)
+            for name, style in ui_theme.TYPE.items()} == kinds
+    code = "import sys, woff.ui_theme; assert not [n for n in sys.modules if n.startswith('PySide')]"
+    subprocess.run([sys.executable, '-c', code], cwd=ROOT, check=True)
+
+
+@needs_qt
+def test_offscreen_paper_tile_is_seamless_and_stays_inside_the_material_limit() -> None:
+    _run_offscreen('''
+from PySide6.QtGui import QColor
+from woff.p0_desktop.painting import paper_image
+from woff.ui_theme import COLORS
+def luminance(color):
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in color.getRgbF()[:3]]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+image = paper_image(); assert image.size().toTuple() == (256, 256)
+base = luminance(QColor(COLORS['color.surface.paper']))
+cells = [[luminance(image.pixelColor(x, y)) for x in range(256)] for y in range(256)]
+shades = {value for row in cells for value in row}
+assert len(shades) >= 4  # Grain and fibers are really there.
+assert max(abs(value - base) for value in shades) <= 0.04 * base
+def step(first, second): return sum(abs(a - b) for a, b in zip(first, second)) / 256
+columns = list(zip(*cells))
+for lines in (cells, columns):  # Joining opposite edges is no rougher than the paper itself.
+    inside = [step(lines[i], lines[i + 1]) for i in range(255)]
+    assert step(lines[255], lines[0]) <= max(inside)
+assert image == paper_image()  # The same paper on every run.
+''')
+
+
+@needs_qt
+def test_offscreen_heading_font_uses_the_bundled_file_and_survives_its_absence(tmp_path: Path) -> None:
+    (tmp_path / 'damaged').mkdir()
+    (tmp_path / 'damaged/SourceSerif4-SemiBold.ttf').write_bytes(b'not a font')
+    _run_offscreen(f'folder = {str(tmp_path)!r}' + '''
+from pathlib import Path
+from PySide6.QtGui import QFontDatabase
+from woff.p0_desktop import painting
+expected = ['Georgia', 'serif']
+if QFontDatabase.hasFamily('Source Serif 4'): expected.insert(0, 'Source Serif 4')
+for name in ('absent', 'damaged'):
+    assert painting.heading_families(Path(folder, name)) == expected
+painting.FONTS = Path(folder, 'absent')
+w = P0Window(); w.show(); settle(); assert w.isVisible() and w.heading.font().families() == expected; w.close()
+# A bundled file wins, under whichever family name the upstream release registers.
+painting._loaded[Path(folder)] = ('Source Serif 4 SemiBold',)
+assert 'Source Serif 4 SemiBold' in painting.heading_families(Path(folder))[:2]
+''')
+def test_window_modules_take_colors_type_and_spacing_from_the_theme() -> None:
+    import re
+    spacing = {'setSpacing', 'addSpacing', 'setContentsMargins', 'setHorizontalSpacing',
+               'setVerticalSpacing', 'setPixelSize', 'setPointSize'}
+    for path in sorted((ROOT / 'woff/p0_desktop').glob('*.py')):
+        source = path.read_text(encoding='utf-8')
+        assert not re.search(r'#[0-9A-Fa-f]{6}\b|font-(?:size|family)', source), path.name
+        for node in ast.walk(ast.parse(source)):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in spacing):
+                literals = [arg.value for arg in node.args if isinstance(arg, ast.Constant)]
+                assert not any(literals), (path.name, node.lineno, literals)
+
+
+_STATE_CASES = '''
+from woff.ui_contracts import (Completeness, FailureCode, Freshness, SanitizedFailure, SnapshotReason,
+                               SourceAuthority, Warning, WarningCode)
+class Forced(FixturePresentation):
+    """Any contract state on any screen, built from the closed catalog in memory."""
+    case = 'ready'
+    def snapshot(self, screen, career_id, state='ready'):
+        kind, reason, codes = self.case
+        source = {'ready': 'ready', 'empty': 'empty', 'loading': 'loading', 'missing': 'missing',
+                  'stale': 'stale/unavailable', 'error': 'error'}[kind]
+        case, value = super().snapshot(screen, career_id, source)
+        failure = SanitizedFailure(FailureCode(reason)) if kind == 'error' else None
+        aged = reason == 'snapshot_expired'
+        observed = FieldValue.known(datetime(2025, 12, 31, 12, tzinfo=timezone.utc))
+        value = replace(value, envelope=replace(value.envelope,
+            reason=SnapshotReason(reason) if reason else None, failure=failure,
+            warnings=tuple(Warning(WarningCode(code)) for code in codes),
+            **({'freshness': Freshness.STALE, 'observed_at': observed,
+                'source_authority': SourceAuthority.SYNTHETIC_RECORDS} if aged else {})))
+        return case, value
+'''
+
+
+@needs_qt
+def test_offscreen_every_state_reason_shows_its_title_messages_and_actions() -> None:
+    _run_offscreen(_STATE_CASES + '''
+from PySide6.QtWidgets import QComboBox
+from woff.ui_theme import COLORS
+views = {'OPR-01': 'operations overview', 'DOS-01': 'pilot dossier', 'MIS-01': 'mission log',
+         'SQD-01': 'squadron roster', 'JRN-01': 'war diary', 'RPT-01': 'report library', 'SYS-01': 'data status'}
+retry, status = 'Retry view', 'View data status'
+rows = (  # state, reason, warning codes, tone, title, extra line, actions
+    ('loading', 'request_pending', (), 'info', 'Loading {view}.', None, ()),
+    ('ready', None, ('source_conflict', 'partial_record'), 'warning', 'Sources disagree', None, (status,)),
+    ('ready', None, ('partial_record', 'redacted_fields'), 'warning', 'Partial record', None, (status,)),
+    ('ready', None, ('redacted_fields', 'freshness_unknown'), 'info', 'Some details are hidden', None, ()),
+    ('ready', None, ('freshness_unknown',), 'warning', 'Age of this record unknown', None, ()),
+    ('missing', 'source_missing', (), 'warning', 'No source for {view}', 'missing', (status,)),
+    ('stale', 'source_unavailable', ('source_unavailable',), 'warning', '{View} not available',
+     'No current value is inferred.', ('overview', status)),
+    ('stale', 'source_truncated', ('source_truncated',), 'warning', '{View} incomplete', None, ('overview', status)),
+    ('stale', 'source_unsupported', ('source_unsupported',), 'warning', '{View} format not supported', None, ('overview', status)),
+    ('stale', 'source_unreadable', ('source_unreadable',), 'error', '{View} could not be read', None, ('overview', status)),
+    ('stale', 'snapshot_expired', ('snapshot_expired',), 'warning', 'This is an older record',
+     'Observed 31 Dec 2025, 12:00 UTC.', ('overview', status)),
+    ('error', 'query_failed', ('query_failed',), 'error', 'The {view} could not be loaded',
+     'Your records were not changed.', (retry, status)),
+    ('error', 'request_timeout', ('request_timeout',), 'error', 'The {view} took too long to load',
+     'Your records were not changed.', (retry, status)),
+    ('error', 'request_cancelled', (), 'info', 'Loading was cancelled', None, (status,)),
+)
+fixtures = Forced(); fixtures.case = rows[0][:3]
+w = P0Window(fixtures); w.show(); settle()
+for screen, view in views.items():
+    for row in rows:
+        kind, reason, codes, tone, title, extra, actions = row
+        fixtures.case = row[:3]; w.navigate(screen); app.processEvents()
+        frames = [f for f in w.findChildren(QFrame) if f.objectName() == 'notice']
+        assert len(frames) == 1, (screen, row)
+        box = frames[0]; texts = [label.text() for label in box.findChildren(QLabel) if label.text()]
+        envelope = w.current_snapshot.envelope
+        messages = [warning.message for warning in envelope.warnings]
+        if envelope.failure and envelope.failure.message not in messages: messages.append(envelope.failure.message)
+        assert len(messages) >= len(codes)
+        if extra == 'missing':
+            extra = ('This synthetic view has no source.' if screen == 'SYS-01'
+                     else 'This synthetic career has no source for this view.')
+        expected = [title.format(view=view, View=view[0].upper() + view[1:]), *messages, *([extra] if extra else [])]
+        assert texts == expected, (screen, texts, expected)
+        assert all(label.textInteractionFlags() & Qt.TextInteractionFlag.TextSelectableByMouse
+                   for label in box.findChildren(QLabel) if label.text())
+        color = {'info': 'info', 'warning': 'warning', 'error': 'error'}[tone]
+        w.scroll_area.ensureWidgetVisible(box)
+        assert box.grab().toImage().pixelColor(1, box.height() // 2).name() == COLORS[f'color.state.{color}'].lower()
+        wanted = [retry if action == 'overview' else action for action in actions
+                  if (action != 'overview' or screen == 'OPR-01') and (action != status or screen != 'SYS-01')]
+        assert [b.text() for b in w.page.findChildren(QPushButton) if b.text() in (retry, status)] == wanted, (screen, row)
+# A clean ready view stays quiet, and an empty one says that the source was read.
+fixtures.case = ('ready', None, ()); w.navigate('MIS-01'); settle()
+assert not [f for f in w.findChildren(QFrame) if f.objectName() == 'notice']
+fixtures.case = ('empty', None, ()); w.navigate('MIS-01'); settle()
+assert [l.text() for l in notice(w).findChildren(QLabel) if l.text()] == [
+    'No missions recorded in this synthetic view.', 'The source was read and returned no records.']
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_unselected_career_points_to_the_selector() -> None:
+    _run_offscreen('''
+w = P0Window(); w.show(); w.activateWindow(); settle()
+w.active_career_id = None; w.navigate('DOS-01'); settle()
+assert [l.text() for l in notice(w).findChildren(QLabel) if l.text()] == [
+    'Select a career', 'Choose a career above to open this view.']
+assert not [b for b in w.findChildren(QPushButton) if b.text() == 'View data status']
+button(w, 'Select career').click(); settle(); assert w.career.hasFocus()
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_retained_record_dates_the_notice_and_keeps_actions_after_content() -> None:
+    _run_offscreen(_STATE_CASES + '''
+class Retained(FixturePresentation):
+    """A last safe overview whose source is currently unavailable."""
+    def snapshot(self, screen, career_id, state='ready'):
+        case, value = super().snapshot(screen, career_id, 'ready')
+        return case, replace(value, envelope=replace(value.envelope, state=ScreenState.STALE_OR_UNAVAILABLE,
+            reason=SnapshotReason.SOURCE_UNAVAILABLE, freshness=Freshness.UNKNOWN))
+w = P0Window(Retained()); w.show(); settle()
+assert 'Observed 1 Jan 2026, 11:59 UTC.' in [l.text() for l in notice(w).findChildren(QLabel)]
+assert 'Synthetic Pilot Aster' in labels(w)
+def top(widget): return widget.mapTo(w.page, QPoint(0, 0)).y()
+content = next(l for l in w.page.findChildren(QLabel) if l.text() == 'Synthetic Pilot Aster')
+assert w.heading.y() < top(notice(w)) < top(content) < top(button(w, 'Retry view'))
+assert top(button(w, 'Retry view')) == top(button(w, 'View data status'))
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_strip_names_the_scenario_in_every_state() -> None:
+    _run_offscreen('''
+w = P0Window(); w.show(); settle()
+strip = w.findChild(QWidget, 'strip')
+for size in ((680, 520), (1440, 900)):
+    w.resize(*size); settle()
+    for screen in w.nav_buttons:
+        for state in ('ready', 'loading', 'empty', 'missing', 'stale/unavailable', 'error'):
+            w.navigate(screen); w.set_fixture_state(state); app.processEvents()
+            envelope = w.current_snapshot.envelope
+            line = ' · '.join((screen, 'Synthetic', w.current_case_id, state, envelope.freshness.value))
+            shown = [l for l in strip.findChildren(QLabel) if l.text() == line]
+            assert len(shown) == 1 and shown[0].visibleRegion().boundingRect() == shown[0].rect(), line
+            assert w.state_picker.isVisible() and strip.width() == w.width()
+            assert line not in [l.text() for l in w.page.findChildren(QLabel)]
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_skip_control_is_painted_over_the_brand_only_while_focused() -> None:
+    _run_offscreen('''
+w = P0Window(); w.show(); w.activateWindow(); settle()
+def brand_row(): return w.rail.grab(w.skip.geometry()).toImage()
+w.career.setFocus(); settle(); resting = brand_row(); positions = [b.y() for b in w.nav_buttons.values()]
+assert w.skip.geometry().intersects(w.brand_name.geometry())
+assert w.skip.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+w.skip.setFocus(); settle()
+assert brand_row() != resting and not w.skip.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+assert [b.y() for b in w.nav_buttons.values()] == positions
+w.career.setFocus(); settle(); assert brand_row() == resting
+w.skip.hide(); settle(); assert brand_row() == resting  # At rest it paints nothing at all.
+w.close()
+''')
+
+
+@needs_qt
+@pytest.mark.parametrize('scale', ('1', '1.25', '1.5', '2'))
+def test_offscreen_no_page_scrolls_sideways_or_clips_a_label(scale: str) -> None:
+    _run_offscreen('''
+w = P0Window(); w.show(); settle()
+for size in ((680, 520), (1000, 700), (1200, 850), (1440, 900)):
+    w.resize(*size); settle(); assert w.size().toTuple() == size
+    for screen in w.nav_buttons:
+        for state in ('ready', 'loading', 'empty', 'missing', 'stale/unavailable', 'error'):
+            w.navigate(screen); w.set_fixture_state(state); app.processEvents()
+            view = w.scroll_area.viewport().width()
+            assert w.page.width() <= view and w.page.minimumSizeHint().width() <= view, (size, screen, state)
+            for label in w.findChildren(QLabel):
+                if not label.text() or not label.isVisible(): continue
+                where = (size, screen, state, label.text())
+                needed = label.heightForWidth(label.width()) if label.wordWrap() else label.sizeHint().height()
+                assert label.height() >= needed, (where, label.height(), needed)
+                if not label.wordWrap(): assert label.width() >= label.sizeHint().width(), where
+                assert label.width() >= label.minimumSizeHint().width(), where
+w.close()
+''', scale)
+
+
+@needs_qt
+def test_offscreen_biplane_is_decoration_that_yields_to_content() -> None:
+    _run_offscreen('''
+def nodes(widget):
+    """Every accessible node of the page, with its name."""
+    found = []
+    def walk(interface):
+        found.append((interface.role(), interface.text(QAccessible.Text.Name)))
+        for index in range(interface.childCount()): walk(interface.child(index))
+    walk(QAccessible.queryAccessibleInterface(widget)); return found
+w = P0Window(); w.show(); w.resize(1440, 900); settle()
+for screen in w.nav_buttons:
+    for state in ('ready', 'loading', 'empty', 'missing', 'stale/unavailable', 'error'):
+        w.navigate(screen); w.set_fixture_state(state); settle()
+        allowed = state == 'error' or (screen == 'OPR-01' and state == 'ready')
+        area = w.page.drawing_area()
+        assert (area is not None) == allowed, (screen, state, area)
+        if allowed:
+            assert area.width() >= 360 and area.height() >= 220
+            assert w.scroll_area.verticalScrollBar().maximum() == 0
+            before = nodes(w.page); children = len(w.page.findChildren(QWidget)); drawn = w.page.grab().toImage()
+            w.page.drawing = None; w.page.update(); settle()
+            assert nodes(w.page) == before and len(w.page.findChildren(QWidget)) == children
+            assert w.page.grab().toImage() != drawn
+w.resize(680, 520); settle()
+for screen, state in (('OPR-01', 'ready'), ('OPR-01', 'error'), ('MIS-01', 'error')):
+    w.navigate(screen); w.set_fixture_state(state); settle(); assert w.page.drawing_area() is None
+w.close()
+''')
+
+
+_WITH_MISSIONS = '''
+from woff.ui_contracts import MissionsSnapshot, PilotId, WarDiarySnapshot
+def flight(owner, name, day, clock, title='Dawn patrol', claims=1, confirmed=0, result='Returned', month=4):
+    def count(value): return value if isinstance(value, FieldValue) else FieldValue.known(value)
+    return MissionSummary(MissionId(name), owner,
+        FieldValue.known(datetime(1917, month, day, *clock, tzinfo=timezone.utc)),
+        FieldValue.known(title), count(result), count(claims), count(confirmed))
+class Demo(FixturePresentation):
+    """In-memory contracts with fictional missions; the catalog stays untouched."""
+    recent = log = None
+    def snapshot(self, screen, career_id, state='ready'):
+        case, value = super().snapshot(screen, career_id, state)
+        if value.envelope.state is ScreenState.READY:
+            if screen == 'OPR-01' and self.recent is not None:
+                return 'in-memory-demo', replace(value, recent_missions=tuple(self.recent))
+            if screen == 'MIS-01' and self.log is not None:
+                return 'in-memory-demo', replace(value, missions=tuple(self.log))
+        return case, value
+owner = PilotId('synthetic-career-02')
+'''
+
+
+@needs_qt
+def test_offscreen_operations_card_states_the_latest_mission_and_identity() -> None:
+    _run_offscreen(_WITH_MISSIONS + '''
+fixtures = Demo(); fixtures.recent = (flight(owner, 'm-1', 17, (6, 10)), flight(owner, 'm-2', 16, (15, 40), 'Line patrol'))
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); settle()
+shown = {l.text(): l for l in w.page.findChildren(QLabel)}
+for expected in ('Latest mission', 'Dawn patrol', '17 Apr 1917 at 06:10. Returned. 1 claim, 0 confirmed.',
+                 'Career identity', 'Synthetic Pilot Aster', 'Synthetic Squadron Cedar', 'Active',
+                 'Where this career stands.'):
+    assert expected in shown, expected
+assert 'Line patrol' not in shown and 'No recent mission in this overview' not in shown
+assert QFontInfo(shown['Dawn patrol'].font()).pixelSize() == 32
+spoken = [l.accessibleName() for l in w.page.findChildren(QLabel)]
+for phrase in ('Pilot: Synthetic Pilot Aster', 'Squadron: Synthetic Squadron Cedar', 'Status: Active',
+               'Missions: 2', 'Flight time: 1 h 30 min', 'Claims: 1', 'Confirmed victories: 0'):
+    assert spoken.count(phrase) == 1, phrase
+def x(name): return shown[name].mapTo(w.page, QPoint(0, 0)).x()
+def y(name): return shown[name].mapTo(w.page, QPoint(0, 0)).y()
+assert x('Career identity') > x('Latest mission') and y('Career identity') == y('Latest mission')
+w.resize(680, 520); settle()
+assert x('Career identity') == x('Latest mission') and y('Career identity') > y('Latest mission')
+button(w, 'Open mission')
+two = flight(owner, 'm-1', 17, (6, 10), claims=2)
+gap = flight(owner, 'm-1', 17, (6, 10), claims=FieldValue.unavailable(UnavailableReason.REDACTED))
+for mission, phrase in ((two, '2 claims, 0 confirmed.'), (gap, 'Claims: Hidden. Confirmed: 0.')):
+    fixtures.recent = (mission,); w.navigate('OPR-01')
+    assert f'17 Apr 1917 at 06:10. Returned. {phrase}' in labels(w)
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_operations_without_a_recent_mission_links_to_the_log() -> None:
+    _run_offscreen('''
+w = P0Window(); w.show(); settle()
+for expected in ('No recent mission in this overview', 'The mission log may still list earlier flights.'):
+    assert expected in labels(w)
+button(w, 'Open mission log').click(); settle(); assert w.destination == 'MIS-01' and w.heading.hasFocus()
+w.navigate('OPR-01'); w.set_fixture_state('empty'); settle()
+assert 'Career identity' in labels(w) and 'Latest mission' not in labels(w)
+assert not w.page.findChildren(QFrame, 'panel') and w.page.drawing_area() is None
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_dossier_statistics_keep_zero_and_unknown_apart() -> None:
+    _run_offscreen('''
+unknown = FieldValue.unavailable(UnavailableReason.UNKNOWN)
+names = ['Missions', 'Flight time', 'Claims', 'Confirmed victories', 'Skill', 'Reputation']
+def statistics(value):
+    def change(snapshot):
+        fields = ('missions', 'flight_minutes', 'claims', 'confirmed_victories', 'skill', 'reputation')
+        return replace(snapshot, statistics=replace(snapshot.statistics, **{field: value for field in fields}))
+    w = P0Window(Altered(change)); w.show(); w.resize(1440, 900); w.navigate('DOS-01'); settle(); return w
+for value, shown, size in ((FieldValue.known(0), '0', 28), (unknown, 'Unknown', 16)):
+    w = statistics(value)
+    panel = w.page.findChildren(QFrame, 'panel')[0]
+    cells = [l for l in panel.findChildren(QLabel) if l.accessibleName()]
+    expected = [f"{name}: {'0 min' if name == 'Flight time' and shown == '0' else shown}" for name in names]
+    assert [l.accessibleName() for l in cells] == expected
+    assert {QFontInfo(l.font()).pixelSize() for l in cells} == {size}
+    for width, columns in ((1440, 6), (1200, 3), (680, 2)):
+        w.resize(width, 900); settle()
+        assert len({l.mapTo(panel, QPoint(0, 0)).x() for l in cells}) == columns, width
+    w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_dossier_explains_decorations_once_and_guards_the_latest_mission() -> None:
+    _run_offscreen(_WITH_MISSIONS + '''
+class Foreign(Demo):
+    """An overview that wrongly answers for another career."""
+    def snapshot(self, screen, career_id, state='ready'):
+        case, value = super().snapshot(screen, career_id, state)
+        if screen == 'OPR-01' and value.envelope.state is ScreenState.READY:
+            other = PilotId('synthetic-career-03')
+            value = replace(value, pilot_id=other, pilot=None,
+                            recent_missions=(flight(other, 'm-9', 20, (9, 0), 'Foreign patrol'),))
+        return case, value
+line = 'Dawn patrol, 17 Apr 1917 at 06:10. Returned. 1 claim, 0 confirmed.'
+fixtures = Demo(); fixtures.recent = (flight(owner, 'm-1', 17, (6, 10)),)
+absent = 'Not available. The current source does not provide this record.'
+for source, latest in ((fixtures, True), (FixturePresentation(), False), (Foreign(), False)):
+    w = P0Window(source); w.show(); w.resize(1440, 900); w.navigate('DOS-01'); settle()
+    text = labels(w)
+    assert text.count('Decorations') == 1 and text.count(absent) == 1 and 'None recorded' not in text
+    assert (line in text) is latest and ('Latest mission' in text) is latest
+    assert not any('Foreign' in item for item in text)
+    panel = w.page.findChildren(QFrame, 'panel')[-1]
+    assert (panel.width() > w.page.width() * 0.9) is (not latest)
+    for screen in w.nav_buttons:
+        for state in ('ready', 'loading', 'empty', 'missing', 'stale/unavailable', 'error'):
+            w.navigate(screen); w.set_fixture_state(state)
+            expected = 1 if (screen, state) == ('DOS-01', 'ready') else 0
+            assert labels(w).count('Decorations') == expected, (screen, state)
+    w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_dossier_identity_and_namesake_isolation() -> None:
+    _run_offscreen('''
+w = P0Window(); w.show(); w.resize(1440, 900); w.navigate('DOS-01'); settle()
+def spoken(): return [l.accessibleName() for l in w.page.findChildren(QLabel)]
+for phrase in ('Service: Royal Flying Corps (RFC)', 'Squadron: Synthetic Squadron Cedar', 'Status: Active',
+               'Simulator slot: WoFF Pilot 2', 'Portrait of Synthetic Pilot Aster'):
+    assert spoken().count(phrase) == 1, phrase
+assert any(t.endswith('record. Observed 1 Jan 2026, 11:59 UTC.') for t in labels(w))
+portrait = next(l for l in w.page.findChildren(QLabel) if l.accessibleName().startswith('Portrait'))
+assert portrait.size().toTuple() == (200, 250) and portrait.focusPolicy() == Qt.FocusPolicy.NoFocus
+w.resize(680, 520); settle(); assert portrait.size().toTuple() == (104, 130)
+w.set_fixture_state('empty'); settle()
+assert 'Portrait unavailable' in spoken() and 'Portrait unavailable' in labels(w)
+assert not w.page.findChildren(QFrame, 'panel')
+w.set_fixture_state('ready'); w.career.setCurrentIndex(1); settle()
+assert not any('Portrait' in name or 'Synthetic' in name for name in spoken())
+assert 'Synthetic Pilot Aster' not in [l.text() for l in w.page.findChildren(QLabel)]
+assert not w.page.findChildren(QFrame, 'field') and not w.page.findChildren(QFrame, 'panel')
+w.close()
+''')
+
+
+_MISSION_LOG = _WITH_MISSIONS + '''
+from woff.p0_desktop.missions import MissionLog, MissionTable
+def table(w): return w.page.findChild(MissionTable)
+def picked(w):
+    rows = table(w).selectionModel().selectedRows()
+    return table(w).mission(rows[0].row()).mission_id.value if rows else None
+def panel(w): return [l.text() for l in w.page.findChild(MissionLog).panel.findChildren(QLabel) if l.isVisibleTo(w)]
+def row_on_screen(w):
+    view = w.scroll_area.viewport(); row = table(w).selected_rect()
+    return view.rect().contains(row.translated(table(w).mapTo(view, QPoint(0, 0))))
+'''
+
+
+@needs_qt
+@pytest.mark.parametrize('size', ('1440, 900', '680, 520'))
+def test_offscreen_open_mission_follows_the_id_among_identical_flights(size: str) -> None:
+    _run_offscreen(_MISSION_LOG + f'size = ({size})' + '''
+twins = [flight(owner, f'm-{number:02}', 17, (6, 10), claims=number) for number in range(1, 41)]
+fixtures = Demo(); fixtures.log = twins; fixtures.recent = (twins[29],)
+w = P0Window(fixtures); w.show(); w.resize(*size); w.activateWindow(); settle()
+seen = []; app.focusChanged.connect(lambda old, new: seen.append(new))
+for screen in ('OPR-01', 'DOS-01'):
+    w.navigate(screen); settle(); seen.clear()
+    button(w, 'Open mission').click(); settle()
+    assert w.destination == 'MIS-01' and picked(w) == 'm-30' and table(w).hasFocus()
+    assert w.heading not in seen and row_on_screen(w), (screen, seen)
+    assert 'Dawn patrol' in panel(w) and '30' in panel(w)
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_open_mission_reports_an_id_that_the_log_lacks() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+spoken = listen()
+fixtures = Demo(); fixtures.recent = (flight(owner, 'm-9', 17, (6, 10)),)
+fixtures.log = [flight(owner, 'm-1', 17, (6, 10)), flight(owner, 'm-2', 17, (6, 10))]
+w = P0Window(fixtures); w.show(); w.activateWindow(); settle()
+button(w, 'Open mission').click(); settle()
+assert [l.text() for l in notice(w).findChildren(QLabel) if l.text()] == [
+    'Mission not found in the log', 'The overview lists it, but this log does not.']
+assert notice(w).property('tone') == 'warning' and w.heading.hasFocus() and len(spoken) == 1
+button(w, 'View data status')
+assert picked(w) is None and panel(w) == ['Select a mission to see its details.']
+# Focus alone is not a choice; the first key press takes the first row.
+table(w).setFocus(); settle(); assert picked(w) is None
+QTest.keyClick(table(w), Qt.Key.Key_Down); settle(); assert picked(w) == 'm-1'
+# The request was used once: a later visit opens normally.
+w.navigate('OPR-01'); w.navigate('MIS-01'); settle()
+assert picked(w) == 'm-1' and not w.page.findChildren(QFrame, 'notice')
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_two_thousand_missions_cost_the_same_as_twenty() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+from woff.p0_desktop import missions as log_module
+asked = set(); original = log_module.MissionModel.data
+def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+    if role == Qt.ItemDataRole.DisplayRole: asked.add(index.row())
+    return original(self, index, role)
+log_module.MissionModel.data = data
+counts = {}
+for amount in (20, 2000):
+    fixtures = Demo()
+    fixtures.log = [flight(owner, f'm-{n:04}', 1 + n % 28, (n % 24, n % 60)) for n in range(amount)]
+    w = P0Window(fixtures); w.show(); w.resize(1440, 900); settle(); asked.clear()
+    w.navigate('MIS-01'); settle()
+    view = table(w); visible = view.viewport().height() // 48 + 1
+    assert view.accessibleName() == f'Mission log, {amount} missions'
+    assert 6 <= len(asked) <= visible + 4, (amount, len(asked), visible)
+    counts[amount] = len(w.page.findChildren(QWidget))
+    w.close()
+assert counts[20] == counts[2000], counts
+''')
+
+
+@needs_qt
+def test_offscreen_mission_rows_keep_order_wording_and_identity() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+def gap(name): return FieldValue.unavailable(UnavailableReason(name))
+long = 'Reconnaissance escort far beyond the fictional lines near the synthetic river ' * 2
+fixtures = Demo(); fixtures.log = [
+    flight(owner, 'm-1', 1, (6, 30)), flight(owner, 'm-2', 1, (6, 0)), flight(owner, 'm-3', 1, (6, 0), claims=7),
+    flight(owner, 'm-4', 9, (9, 5), long, gap('source_conflict'), gap('redacted'), gap('unknown')),
+    flight(owner, 'm-5', 2, (0, 0), claims=gap('not_supplied'), confirmed=gap('truncated'), month=5)]
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.navigate('MIS-01'); settle()
+view = table(w); model = view.model()
+def cells(row, role=Qt.ItemDataRole.DisplayRole): return [model.index(row, c).data(role) for c in range(6)]
+assert [model.headerData(c, Qt.Orientation.Horizontal) for c in range(6)] == [
+    'Date', 'Time', 'Mission', 'Result', 'Claims', 'Confirmed']
+assert [view.mission(row).mission_id.value for row in range(5)] == ['m-5', 'm-4', 'm-1', 'm-2', 'm-3']
+assert cells(0) == ['2 May 1917', '00:00', 'Dawn patrol', 'Returned', 'N/A', 'N/A']
+assert cells(1)[4:] == ['Unknown', 'Hidden'] and cells(2)[:2] == ['1 Apr 1917', '06:30']
+assert cells(1, Qt.ItemDataRole.ToolTipRole)[2:] == [long, 'Unknown', 'Unknown — source conflict', 'Hidden']
+assert cells(1, Qt.ItemDataRole.AccessibleTextRole)[4] == 'Claims: Unknown — source conflict'
+assert cells(0, Qt.ItemDataRole.AccessibleTextRole)[5] == 'Confirmed: Not available — incomplete'
+widths = [view.columnWidth(c) for c in range(6)]
+assert [widths[c] for c in (0, 1, 3, 4, 5)] == [126, 84, 110, 88, 112] and widths[2] >= 200
+assert picked(w) == 'm-5' and w.heading.hasFocus()  # Selected without taking the focus.
+view.selectRow(3); assert picked(w) == 'm-2' and '1' in panel(w)
+view.selectRow(4); assert picked(w) == 'm-3' and '7' in panel(w)
+view.selectRow(1); assert long in panel(w) and 'Unknown — source conflict' in panel(w)
+assert w.page.findChild(MissionLog).panel.accessibleName() == f'Selected mission: {long}, 9 Apr 1917 at 09:05'
+# The same career keeps the ID across pages; another career forgets it.
+view.selectRow(3); w.navigate('DOS-01'); w.navigate('MIS-01'); settle(); assert picked(w) == 'm-2'
+fixtures.log = [flight(owner, 'm-0', 28, (5, 0)), *fixtures.log]
+w.navigate('MIS-01'); settle(); assert picked(w) == 'm-2'
+fixtures.log = [item for item in fixtures.log if item.mission_id.value != 'm-2']
+w.navigate('MIS-01'); settle(); assert picked(w) == 'm-5'
+table(w).selectRow(3); w.career.setCurrentIndex(1); settle()
+assert table(w) is None and w.page.findChild(MissionLog) is None
+w.career.setCurrentIndex(0); settle(); assert picked(w) == 'm-5'
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_mission_keys_move_the_selection_and_tab_leaves_once() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+fixtures = Demo(); fixtures.log = [flight(owner, f'm-{n:02}', 28, (6, 0)) for n in range(40)]
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.activateWindow(); w.navigate('MIS-01'); settle()
+w.state_picker.setFocus(); view = table(w); steps = 0
+while not view.hasFocus():
+    QTest.keyClick(app.focusWidget(), Qt.Key.Key_Tab); steps += 1; assert steps < 5
+assert picked(w) == 'm-00'
+def press(key): QTest.keyClick(view, key); return int(picked(w)[2:])
+keys = Qt.Key
+assert press(keys.Key_Down) == 1 and press(keys.Key_Down) == 2 and press(keys.Key_Up) == 1
+page = press(keys.Key_PageDown); assert page > 5
+assert press(keys.Key_PageUp) < page and press(keys.Key_End) == 39 and row_on_screen(w)
+assert press(keys.Key_Home) == 0 and row_on_screen(w)
+before = w.destination, picked(w), panel(w)
+QTest.keyClick(view, keys.Key_Return); settle(); assert (w.destination, picked(w), panel(w)) == before
+QTest.keyClick(view, keys.Key_Tab); assert not view.hasFocus()
+QTest.keyClick(app.focusWidget(), keys.Key_Backtab); assert view.hasFocus() and picked(w) == 'm-00'
+QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier,
+                 view.visualRect(view.model().index(0, 2)).center())
+assert picked(w) == 'm-00'
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_panel_quotes_only_the_diary_entry_linked_by_id() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+from woff.ui_contracts import DiaryEntryId, DiaryEntryView
+def entry(name, mission, narrative, who=owner):
+    said = narrative if isinstance(narrative, FieldValue) else FieldValue.known(narrative)
+    return DiaryEntryView(DiaryEntryId(name), who, FieldValue.known(MissionId(mission)),
+                          FieldValue.known(datetime(1917, 4, 17, 6, 10, tzinfo=timezone.utc)), said)
+class Diary(Demo):
+    entries = (); diary_owner = owner; diary_state = 'ready'; reads = 0
+    def snapshot(self, screen, career_id, state='ready'):
+        if screen != 'JRN-01': return super().snapshot(screen, career_id, state)
+        self.reads += 1
+        case, value = super().snapshot(screen, career_id, self.diary_state)
+        if self.diary_state == 'ready': value = replace(value, pilot_id=self.diary_owner, entries=self.entries)
+        return case, value
+words = ('synthetic cloud ' * 30).strip()
+fixtures = Diary(); fixtures.log = [flight(owner, f'm-{n}', 17, (6, 10)) for n in range(1, 5)]
+fixtures.entries = (entry('d-9', 'm-1', 'A later note.'), entry('d-1', 'm-1', words),
+                    entry('d-2', 'm-2', FieldValue.unavailable(UnavailableReason.REDACTED)),
+                    entry('d-3', 'm-4', 'A short fictional note.'), *(entry(f'e-{n}', f'x-{n}', 'Filler.') for n in range(20)))
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.activateWindow(); w.navigate('MIS-01'); settle()
+assert fixtures.reads == 1
+def links(): return [b.text() for b in w.page.findChildren(QPushButton) if b.isVisible()]
+def said(row): table(w).selectRow(row); settle(); return panel(w)[-1]
+quote = said(0); assert 260 < len(quote) <= 281 and quote.endswith(('cloud…', 'synthetic…')) and words.startswith(quote[:-1])
+assert links() == ['Open diary entry']
+assert said(1) == 'Hidden' and links() == ['Open diary entry']
+assert said(2) == 'No diary entry is linked to this mission.' and links() == []
+assert said(3) == 'A short fictional note.' and fixtures.reads == 1  # Same date and title, own entry.
+button(w, 'Open diary entry').click(); settle()
+target = app.focusWidget()
+assert w.destination == 'JRN-01' and 'A short fictional note.' in [l.text() for l in target.findChildren(QLabel)]
+assert on_screen(w, target)
+other = PilotId('synthetic-career-03')
+fixtures.diary_owner, fixtures.entries = other, (entry('d-1', 'm-1', 'A foreign secret.', other),)
+w.navigate('MIS-01'); assert said(0) == 'The war diary is not available.' and links() == []
+assert not any('foreign' in text for text in labels(w))
+fixtures.diary_owner = owner
+for state, expected in (('error', 'The war diary is not available.'), ('missing', 'The war diary is not available.'),
+                        ('empty', 'No diary entry is linked to this mission.')):
+    fixtures.diary_state = state; w.navigate('MIS-01'); assert said(0) == expected and links() == []
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_narrow_mission_log_moves_the_counts_to_the_panel() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+fixtures = Demo(); fixtures.log = [flight(owner, f'm-{n:02}', 28, (6, 0)) for n in range(9)]
+hint = 'Claims and confirmed victories are shown below for the selected mission.'
+w = P0Window(fixtures); w.show(); w.navigate('MIS-01')
+for width, hidden, beside in ((1440, False, True), (1200, False, False), (680, True, False)):
+    w.resize(width, 700); settle(); view = table(w); log = w.page.findChild(MissionLog)
+    assert [view.isColumnHidden(c) for c in range(6)] == [False] * 4 + [hidden] * 2
+    assert next(l for l in w.page.findChildren(QLabel) if l.text() == hint).isVisible() is hidden
+    left = view.mapTo(log, QPoint(0, 0)); right = log.panel.pos()
+    assert (right.x() > left.x() + view.width() if beside else right.y() > left.y() + view.height())
+    if beside: assert log.panel.width() == 312
+    else: assert view.viewport().height() == 6 * 48
+    assert view.horizontalScrollBar().maximum() == 0 and picked(w) == 'm-00'
+assert [view.columnWidth(c) for c in (0, 1, 3)] == [104, 60, 88]
+w.close()
+''')
+
+
+# Findings of the first review of the Operations Room.
+
+def test_excerpt_survives_leading_blanks_and_cuts_only_between_words() -> None:
+    pytest.importorskip('woff.p0_desktop.formatting')
+    from woff.p0_desktop.formatting import excerpt
+    assert excerpt(' ' * 300 + 'The cloud lifted at noon.') == 'The cloud lifted at noon.'
+    assert excerpt('\n\t ' * 200 + 'cloud ' * 100) == ('cloud ' * 46).rstrip() + '…'
+    assert excerpt(' ' * 500) == '' and excerpt('') == ''
+    assert excerpt('x' * 400) == 'x' * 280 + '…'
+
+
+_DIARY = _MISSION_LOG + '''
+from woff.ui_contracts import DiaryEntryId, DiaryEntryView
+def entry(name, mission, narrative):
+    return DiaryEntryView(DiaryEntryId(name), owner, FieldValue.known(MissionId(mission)),
+                          FieldValue.known(datetime(1917, 4, 17, 6, 10, tzinfo=timezone.utc)), FieldValue.known(narrative))
+class Diary(Demo):
+    entries = ()
+    def snapshot(self, screen, career_id, state='ready'):
+        case, value = super().snapshot(screen, career_id, state)
+        if screen == 'JRN-01' and value.envelope.state is ScreenState.READY:
+            value = replace(value, entries=tuple(self.entries))
+        return case, value
+'''
+
+
+@needs_qt
+def test_offscreen_panel_never_mixes_two_missions_even_when_it_fails() -> None:
+    _run_offscreen(_DIARY + '''
+from woff.p0_desktop import missions as log_module
+fixtures = Diary()
+fixtures.log = [flight(owner, 'm-1', 17, (6, 10), 'First patrol'), flight(owner, 'm-2', 16, (6, 10), 'Second patrol')]
+fixtures.entries = (entry('d-1', 'm-1', 'Words of the first.'), entry('d-2', 'm-2', ' ' * 300 + 'Words of the second.'))
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.navigate('MIS-01'); settle()
+assert 'Words of the first.' in panel(w)
+table(w).selectRow(1); settle()
+assert 'Second patrol' in panel(w) and 'Words of the second.' in panel(w) and 'Words of the first.' not in panel(w)
+for name in ('excerpt', 'moment_text'):  # Whatever part fails, nothing of the first mission stays.
+    table(w).selectRow(0); settle(); assert 'Words of the first.' in panel(w)
+    original = getattr(log_module, name)
+    def broken(*args): raise RuntimeError('synthetic failure')
+    setattr(log_module, name, broken); table(w).selectRow(1); settle(); setattr(log_module, name, original)
+    box = w.page.findChild(MissionLog).panel
+    assert not any('first' in l.text().lower() for l in box.findChildren(QLabel)), panel(w)
+    assert 'First' not in box.accessibleName() and w._mission_id.value == 'm-2'
+    assert not [b for b in box.findChildren(QPushButton) if b.isVisibleTo(w)]
+w.close()
+''')
+
+
+@needs_qt
+@pytest.mark.parametrize('scale', ('1', '2'))
+def test_offscreen_words_longer_than_a_column_break_and_stay_exact(scale: str) -> None:
+    _run_offscreen(_DIARY + '''
+from PySide6.QtGui import QTextDocument
+name = 'Maximilian Featherstonehaugh Schwarzkoppen'
+word = 'Reconnaissanceballoonescortoverthefrontline'; assert len(word) > 40
+known = FieldValue.known
+class Long(Diary):
+    """Fictional records whose words are wider than any column."""
+    def snapshot(self, screen, career_id, state='ready'):
+        case, value = super().snapshot(screen, career_id, state)
+        if value.envelope.state is not ScreenState.READY: return case, value
+        if screen in ('OPR-01', 'DOS-01'):
+            value = replace(value, pilot=replace(value.pilot, display_name=known(name),
+                            squadron_label=known(word), status=known(word)))
+        elif screen == 'SQD-01':
+            value = replace(value, squadron=replace(value.squadron, display_name=known(word)), members=tuple(
+                replace(m, display_name=known(word), role=known(word)) for m in value.members))
+        elif screen == 'RPT-01':
+            value = replace(value, reports=tuple(replace(r, title=known(word), summary=known(word * 3))
+                                                 for r in value.reports))
+        return case, value
+fixtures = Long()
+fixtures.log = fixtures.recent = [flight(owner, 'm-1', 17, (6, 10), word, result=word)]
+fixtures.entries = (entry('d-1', 'm-1', f'{word * 3} over the lines.'),)
+w = P0Window(fixtures); w.show(); settle()
+for size in ((680, 520), (760, 600), (1000, 700), (1440, 900)):
+    w.resize(*size); settle(); assert w.size().toTuple() == size
+    for screen in w.nav_buttons:
+        w.navigate(screen); settle()
+        view = w.scroll_area.viewport().width()
+        assert w.page.width() <= view and w.page.minimumSizeHint().width() <= view, (size, screen)
+        for label in w.page.findChildren(QLabel):
+            if not label.text() or not label.isVisible(): continue
+            where = (size, screen, label.text()); label.grab()
+            left = label.mapTo(w.page, QPoint(0, 0)).x()
+            assert left >= 0 and left + label.width() <= view, where
+            assert label.height() >= label.heightForWidth(label.width()), where
+            document = label.findChild(QTextDocument)
+            if document is None: continue
+            assert document.size().width() <= label.width(), (where, document.size(), label.size())
+            assert document.size().height() <= label.height(), (where, document.size(), label.size())
+            label.setSelection(0, len(label.text()))
+            assert label.selectedText() == label.text() and label.text().isprintable()
+        shown = labels(w)
+        if screen in ('OPR-01', 'DOS-01'): assert name in shown and word in shown
+        if screen == 'MIS-01': assert f'{word * 3} over the lines.' in shown and word in shown
+w.close()
+''', scale)
+
+
+@needs_qt
+@pytest.mark.parametrize('reason', ('source_unavailable', 'snapshot_expired'))
+def test_offscreen_retained_log_never_shows_another_mission_as_the_requested_one(reason: str) -> None:
+    _run_offscreen(_MISSION_LOG + _STATE_CASES + f'reason = {reason!r}' + '''
+class Retained(Demo):
+    """The last safe log of a source that no longer answers."""
+    def snapshot(self, screen, career_id, state='ready'):
+        case, value = super().snapshot(screen, career_id, state)
+        if screen == 'MIS-01':
+            value = replace(value, envelope=replace(value.envelope, state=ScreenState.STALE_OR_UNAVAILABLE,
+                reason=SnapshotReason(reason), warnings=(Warning(WarningCode(reason)),),
+                freshness=Freshness.STALE if reason == 'snapshot_expired' else Freshness.UNKNOWN))
+        return case, value
+spoken = listen()
+fixtures = Retained(); fixtures.recent = (flight(owner, 'm-9', 17, (6, 10)),)
+fixtures.log = [flight(owner, 'm-1', 17, (6, 10)), flight(owner, 'm-2', 17, (6, 10))]
+w = P0Window(fixtures); w.show(); w.activateWindow(); settle()
+button(w, 'Open mission').click(); settle()
+assert picked(w) is None and panel(w) == ['Select a mission to see its details.']
+said = [l.text() for l in notice(w).findChildren(QLabel) if l.text()]
+assert said[:2] == ['Mission not found in the log', 'The overview lists it, but this log does not.']
+# The age of the log is still told, once each.
+assert ('This is an older record.' if reason == 'snapshot_expired' else 'Mission log not available.') in said
+assert w.current_snapshot.envelope.warnings[0].message in said and 'Observed 1 Jan 2026, 11:59 UTC.' in said
+assert len(set(said)) == len(said) and w.heading.hasFocus() and len(spoken) == 1
+button(w, 'View data status')
+# A present ID is still opened, and an ordinary visit keeps the state notice.
+fixtures.recent = (fixtures.log[1],); w.navigate('OPR-01'); button(w, 'Open mission').click(); settle()
+assert picked(w) == 'm-2' and table(w).hasFocus()
+assert 'Mission not found in the log' not in labels(w)
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_empty_views_show_only_the_supplied_identity() -> None:
+    _run_offscreen('''
+_, ready = FixturePresentation().snapshot('OPR-01', FixturePresentation().careers[0].pilot_id)
+class Counted(FixturePresentation):
+    """An empty view whose contract still carries statistics."""
+    def snapshot(self, screen, career_id, state='ready'):
+        case, value = super().snapshot(screen, career_id, state)
+        if screen in ('OPR-01', 'DOS-01') and state == 'empty': value = replace(value, statistics=ready.statistics)
+        return case, value
+w = P0Window(Counted()); w.show(); settle()
+for screen in ('OPR-01', 'DOS-01'):
+    w.navigate(screen); w.set_fixture_state('empty'); settle()
+    assert w.current_snapshot.statistics is not None
+    assert 'Career identity' in labels(w) and not w.page.findChildren(QFrame, 'panel'), screen
+    assert 'Flight time' not in labels(w)
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_resizing_keeps_the_selected_row_on_screen() -> None:
+    _run_offscreen(_MISSION_LOG + '''
+fixtures = Demo(); fixtures.log = [flight(owner, f'm-{n:04}', 28, (6, 0)) for n in range(2000)]
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.navigate('MIS-01'); settle()
+def inside(): return table(w).viewport().rect().contains(table(w).visualRect(table(w).currentIndex()))
+table(w).select(MissionId('m-1999')); table(w).show_selected(); settle(); assert inside() and row_on_screen(w)
+for size in ((680, 520), (1440, 900), (1000, 700), (1200, 850), (760, 600), (1440, 520), (1440, 900)):
+    w.resize(*size); settle()
+    assert picked(w) == 'm-1999' and inside() and row_on_screen(w), size
+# A row that the reader scrolled away from does not pull the view back.
+table(w).verticalScrollBar().setValue(0); settle(); w.resize(680, 520); settle()
+assert table(w).verticalScrollBar().value() == 0 and w.scroll_area.verticalScrollBar().value() == 0
+w.close()
+''')
+
+
+@needs_qt
+@pytest.mark.parametrize('width', (1440, 680))
+def test_offscreen_cells_stay_on_one_line_with_whole_short_words(width: int) -> None:
+    _run_offscreen(_MISSION_LOG + f'width = {width}' + '''
+from PySide6.QtGui import QFontMetrics
+from woff.p0_desktop import missions as log_module
+drawn = []
+class Recorder(QFontMetrics):
+    def elidedText(self, text, *rest):
+        fitted = super().elidedText(text, *rest); drawn.append((text, fitted)); return fitted
+log_module.QFontMetrics = Recorder
+def gap(name): return FieldValue.unavailable(UnavailableReason(name))
+title = 'Dawn patrol\\nover the fictional lines\\r\\nand the synthetic river'
+reasons = {'source_conflict': 'Unknown', 'unknown': 'Unknown', 'redacted': 'Hidden', 'not_supplied': 'N/A',
+           'truncated': 'N/A', 'unreadable': 'N/A', 'unsupported': 'N/A'}
+fixtures = Demo(); fixtures.log = [
+    flight(owner, f'm-{n}', 17, (6, 10), title, result=gap(reason)) for n, reason in enumerate(reasons)]
+w = P0Window(fixtures); w.show(); w.resize(width, 900); w.navigate('MIS-01'); settle()
+view = table(w); model = view.model()
+for row, short in enumerate(reasons.values()):
+    drawn.clear(); view.selectRow(row); view.scrollTo(model.index(row, 0)); view.viewport().grab()
+    assert (short, short) in drawn, (short, drawn)  # Whole, also in the selected weight.
+    names = [fitted for text, fitted in drawn if text.startswith('Dawn')]
+    assert names and all(name.endswith('…') and name.isprintable() for name in names), names
+full = 'Unknown — source conflict'
+result = model.index(0, 3)
+assert result.data() == 'Unknown' and result.data(Qt.ItemDataRole.ToolTipRole) == full
+assert result.data(Qt.ItemDataRole.AccessibleTextRole) == f'Result: {full}'
+assert model.index(0, 2).data(Qt.ItemDataRole.ToolTipRole) == title
+view.selectRow(0); assert full in panel(w) and title in panel(w)
+w.close()
+''')
+
+
+@needs_qt
+def test_offscreen_idle_window_does_not_keep_repainting() -> None:
+    _run_offscreen('''
+from PySide6.QtCore import QObject
+class Paints(QObject):
+    count = 0
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.Paint and isinstance(obj, QLabel): Paints.count += 1
+        return False
+paints = Paints(); app.installEventFilter(paints)
+w = P0Window(); w.show()
+for size in ((1440, 900), (680, 520)):
+    w.resize(*size)
+    for screen in w.nav_buttons:
+        w.navigate(screen); QTest.qWait(120)
+        Paints.count = 0; QTest.qWait(150)
+        assert Paints.count <= len(w.findChildren(QLabel)), (size, screen, Paints.count)
 ''')

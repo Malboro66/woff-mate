@@ -1,0 +1,188 @@
+"""Visual tokens and shared stylesheet of the read-only desktop windows.
+
+The values belong to ``docs/ui/ui-v2-visual-system.md``; the additions belong to
+``docs/ui/operations-room-screens.md``. This module is plain text and numbers: it
+loads no toolkit, so every desktop window can share one source of truth.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Mapping, Sequence
+
+COLORS: Mapping[str, str] = MappingProxyType({
+    "color.shell.graphite": "#111614",
+    "color.shell.aviation": "#18231F",
+    "color.surface.felt": "#26332D",
+    "color.surface.paper": "#E7D8B8",
+    "color.surface.paper-raised": "#F0E4CA",
+    "color.border.dark": "#46534C",
+    "color.border.paper": "#A99A7C",
+    "color.border.control": "#7E8C84",
+    "color.accent.brass": "#C2A86B",
+    "color.text.on-dark": "#F4EFE2",
+    "color.text.muted-dark": "#C2BCAF",
+    "color.text.ink": "#201D18",
+    "color.text.muted-ink": "#5B5345",
+    "color.state.info": "#77AFC2",
+    "color.state.success": "#82B58A",
+    "color.state.warning": "#E0B65C",
+    "color.state.error": "#D97872",
+    "color.focus.outer": "#F7F2E6",
+    "color.focus.inner": "#7D5A18",
+    "color.selection.paper": "#7D5A18",
+    "color.decor.line": "#5E6E65",
+})
+
+# Logical pixels.
+SIZES: Mapping[str, int] = MappingProxyType({
+    "space.1": 4, "space.2": 8, "space.3": 12, "space.4": 16,
+    "space.6": 24, "space.8": 32, "space.12": 48,
+    "radius.control": 4, "radius.card": 6, "radius.dialog": 8,
+    "border.hairline": 1, "border.emphasis": 2, "border.focus": 2, "border.marker": 3,
+    "elevation.base": 0, "elevation.card": 1, "elevation.overlay": 3,
+    "size.control": 40, "size.nav": 44, "size.row": 48,
+})
+
+
+@dataclass(frozen=True)
+class TypeStyle:
+    size: int
+    line_height: int
+    weight: int
+
+
+TYPE: Mapping[str, TypeStyle] = MappingProxyType({
+    "type.display": TypeStyle(32, 40, 600),
+    "type.heading-1": TypeStyle(24, 32, 600),
+    "type.heading-2": TypeStyle(18, 26, 600),
+    "type.body": TypeStyle(16, 24, 400),
+    "type.body-strong": TypeStyle(16, 24, 600),
+    "type.small": TypeStyle(14, 20, 400),
+    "type.caption": TypeStyle(12, 18, 500),
+    "type.stat": TypeStyle(28, 34, 600),
+})
+
+HEADING_FAMILY = "Source Serif 4"
+HEADING_FALLBACKS = ("Georgia", "serif")
+TEXT_FAMILIES = ("Segoe UI", "Inter", "sans-serif")
+
+# Largest relative-luminance change of the paper texture (UI V2 material limit).
+PAPER_VARIATION = 0.04
+
+
+def _families(names: Sequence[str]) -> str:
+    generic = {"serif", "sans-serif"}
+    return ", ".join(name if name in generic else f"'{name}'" for name in names)
+
+
+def _type(token: str) -> str:
+    style = TYPE[token]
+    return f"font-size: {style.size}px; font-weight: {style.weight};"
+
+
+def stylesheet(heading_families: Sequence[str],
+               text_families: Sequence[str] = TEXT_FAMILIES) -> str:
+    """Return the shared stylesheet for font families that the host resolved."""
+    serif = f"font-family: {_families(heading_families)};"
+    sans = f"font-family: {_families(text_families)};"
+    c, s = COLORS, SIZES
+    hairline, focus, marker = s["border.hairline"], s["border.focus"], s["border.marker"]
+    ring = f"border: {focus}px solid {c['color.focus.outer']};"
+    paper_ring = f"border: {focus}px solid {c['color.focus.inner']};"
+    unused_ring = f"border: {focus}px solid transparent;"
+    on_dark, muted = c["color.text.on-dark"], c["color.text.muted-dark"]
+    ink, muted_ink = c["color.text.ink"], c["color.text.muted-ink"]
+    # Borders replace padding one for one, so focus never moves the text.
+    pad_x, pad_nav = s["space.3"], s["space.4"]
+    return f"""
+QWidget {{ {sans} {_type("type.body")} }}
+QMainWindow, QWidget#shell {{ background: {c["color.shell.aviation"]}; color: {on_dark}; }}
+QLabel {{ background: transparent; color: {on_dark}; }}
+QToolTip {{ background: {c["color.surface.felt"]}; color: {on_dark};
+  border: {hairline}px solid {c["color.border.control"]}; padding: {s["space.1"]}px; }}
+
+QWidget#rail {{ background: {c["color.shell.graphite"]};
+  border-right: {hairline}px solid {c["color.border.dark"]}; }}
+QWidget#context {{ background: {c["color.surface.felt"]};
+  border-bottom: {hairline}px solid {c["color.border.dark"]}; }}
+QWidget#strip {{ background: {c["color.shell.graphite"]};
+  border-top: {hairline}px solid {c["color.border.dark"]}; }}
+QScrollArea, QScrollArea > QWidget > QWidget {{ background: {c["color.shell.aviation"]}; border: 0; }}
+QScrollArea {{ border: {focus}px solid {c["color.shell.aviation"]}; }}
+QScrollArea:focus {{ border-color: {c["color.focus.outer"]}; }}
+
+QLabel#brand {{ {serif} {_type("type.heading-2")} }}
+QLabel#brand[compact="true"] {{ font-size: {TYPE["type.body"].size}px; }}
+QLabel#heading {{ {serif} {_type("type.display")} {unused_ring} qproperty-indent: 0; }}
+QLabel#heading:focus {{ border-color: {c["color.focus.outer"]}; }}
+QLabel#muted {{ color: {muted}; {_type("type.small")} }}
+QLabel#feltTitle, QLabel#noticeState {{ {serif} {_type("type.heading-2")} }}
+QLabel#noticeText {{ {_type("type.small")} }}
+QLabel#stat {{ {serif} {_type("type.stat")} }}
+
+QLabel#paper {{ color: {ink}; }}
+QLabel#paperMuted {{ color: {muted_ink}; {_type("type.small")} }}
+QLabel#paperTitle {{ color: {ink}; {serif} {_type("type.heading-2")} }}
+QLabel#paperHeading {{ color: {ink}; {serif} {_type("type.heading-1")} }}
+QLabel#paperDisplay {{ color: {ink}; {serif} {_type("type.display")} }}
+QFrame#field {{ border: 0; border-bottom: {hairline}px solid {c["color.border.paper"]}; }}
+
+QFrame#panel {{ background: {c["color.surface.felt"]};
+  border: {hairline}px solid {c["color.border.dark"]}; border-radius: {s["radius.card"]}px; }}
+QFrame#notice {{ background: {c["color.surface.felt"]};
+  border-left: {marker}px solid {c["color.state.info"]}; }}
+QFrame#notice[tone="warning"] {{ border-left-color: {c["color.state.warning"]}; }}
+QFrame#notice[tone="error"] {{ border-left-color: {c["color.state.error"]}; }}
+
+QPushButton, QComboBox {{ min-height: {s["size.control"] - 2 * hairline}px; padding: 0 {pad_x}px;
+  border: {hairline}px solid {c["color.border.control"]}; border-radius: {s["radius.control"]}px;
+  background: {c["color.surface.felt"]}; color: {on_dark}; }}
+QPushButton:hover, QComboBox:hover {{ border-color: {c["color.accent.brass"]}; }}
+QPushButton:focus, QComboBox:focus {{ {ring}
+  min-height: {s["size.control"] - 2 * focus}px; padding: 0 {pad_x - focus + hairline}px; }}
+QComboBox {{ background: {c["color.shell.aviation"]}; }}
+QComboBox::drop-down {{ border: 0; width: {s["space.8"]}px; }}
+QComboBox QAbstractItemView {{ background: {c["color.surface.felt"]}; color: {on_dark}; }}
+QComboBox, QComboBox QAbstractItemView {{ selection-background-color: {c["color.accent.brass"]};
+  selection-color: {c["color.shell.aviation"]}; }}
+QWidget#strip QComboBox {{ min-height: {s["space.8"] - 2 * hairline}px; }}
+QWidget#strip QComboBox:focus {{ min-height: {s["space.8"] - 2 * focus}px; }}
+
+QWidget#rail QPushButton {{ min-height: {s["size.nav"]}px; padding: 0 {pad_nav}px; text-align: left;
+  border: 0; border-left: {marker}px solid transparent; border-radius: 0;
+  background: transparent; color: {muted}; }}
+QWidget#rail QPushButton:hover {{ background: {c["color.shell.aviation"]}; color: {on_dark}; }}
+QWidget#rail QPushButton:checked {{ background: {c["color.surface.felt"]}; color: {on_dark};
+  border-left-color: {c["color.accent.brass"]}; font-weight: {TYPE["type.body-strong"].weight}; }}
+QWidget#rail QPushButton:focus {{ min-height: {s["size.nav"] - 2 * focus}px; {ring}
+  padding: 0 {pad_nav - focus}px 0 {pad_nav + marker - focus}px; color: {on_dark}; }}
+QWidget#rail QPushButton:checked:focus {{ padding-left: {pad_nav}px;
+  border-left: {marker}px solid {c["color.accent.brass"]}; }}
+QWidget#rail QPushButton#skip {{ min-height: 0; padding: 0 {pad_x}px; border: 0;
+  background: transparent; color: transparent; }}
+QWidget#rail QPushButton#skip:focus {{ {ring} padding: 0 {pad_x - focus}px;
+  border-radius: {s["radius.control"]}px; background: {c["color.surface.felt"]}; color: {on_dark}; }}
+
+QPushButton#link {{ min-height: {s["space.8"] - 2 * focus}px; padding: 0 {focus}px {hairline}px 0;
+  border: {focus}px solid transparent; border-bottom: {hairline}px solid {muted_ink}; border-radius: 0;
+  background: transparent; color: {ink}; text-align: left; }}
+QPushButton#link:hover {{ border-bottom-color: {c["color.focus.inner"]}; color: {c["color.focus.inner"]}; }}
+QPushButton#link:focus {{ {paper_ring} padding: 0 {focus}px 0 0; }}
+
+QTableView {{ background: transparent; color: {ink}; {unused_ring}
+  selection-background-color: {c["color.surface.paper-raised"]}; selection-color: {ink}; }}
+QTableView:focus {{ border-color: {c["color.focus.inner"]}; }}
+QHeaderView {{ background: transparent; border: 0; }}
+QHeaderView::section {{ background: transparent; color: {muted_ink}; {_type("type.small")}
+  border: 0; border-bottom: {s["border.emphasis"]}px solid {muted_ink}; padding: 0 {s["space.4"]}px; }}
+QTableView[narrow="true"] QHeaderView::section {{ padding: 0 {s["space.2"]}px; }}
+
+QScrollBar:vertical {{ background: {c["color.shell.aviation"]}; width: {s["space.3"]}px; margin: 0; }}
+QScrollBar::handle:vertical {{ background: {c["color.border.control"]}; min-height: {s["space.8"]}px;
+  border: {marker}px solid {c["color.shell.aviation"]}; border-radius: {s["radius.card"]}px; }}
+QTableView QScrollBar:vertical {{ background: {c["color.surface.paper"]}; }}
+QTableView QScrollBar::handle:vertical {{ background: {muted_ink}; border-color: {c["color.surface.paper"]}; }}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
+"""

@@ -9,6 +9,7 @@ def main() -> int:
         raise SystemExit("Usage: python -m woff.p0_desktop [--smoke]")
     app = QApplication(sys.argv)
     window = P0Window()
+    window.fit_to_screen()
     window.show()
     if len(sys.argv) == 2:
         app.processEvents()

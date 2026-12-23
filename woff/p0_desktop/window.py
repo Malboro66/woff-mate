@@ -1,198 +1,88 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Protocol, Union
 
-from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QObject, QRectF, QSize, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import (
-    QAccessible, QAccessibleAnnouncementEvent, QFontDatabase, QFontMetrics, QIcon, QPainter, QPixmap, QResizeEvent,
+    QAccessible, QAccessibleAnnouncementEvent, QColor, QFontMetrics, QIcon, QPainter, QPen, QResizeEvent,
 )
-from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow,
-    QPushButton, QScrollArea, QStyle, QStyleOptionComboBox, QStylePainter, QVBoxLayout, QWidget,
+    QBoxLayout, QComboBox, QHBoxLayout, QLabel, QMainWindow, QPushButton, QScrollArea, QStyle,
+    QStyleOptionComboBox, QStylePainter, QVBoxLayout, QWidget,
 )
 
-from ..nation import NationServicePresentation
 from ..ui_contracts import (
-    Completeness, FieldValue, MissionSummary, PilotId, ScreenState, SnapshotEnvelope,
-    SnapshotReason, UnavailableReason, WarningCode,
+    DiaryEntryId, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
+    PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
 )
+from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
+from .formatting import (
+    coverage_text, date_text, field_text as _field_text, slot_text,
+)
+from .missions import Diary, MissionLog, MissionTable, index_diary
+from .notices import Action, mission_not_found, notice_for
+from .overview import IdentityCard, OperationsCard, dossier_footer, dossier_statistics, operations_statistics
+from .painting import ASSETS, heading_families, svg_pixmap
+from .widgets import (
+    Adaptive, Columns, FocusReveal, NoticeFrame, Page, action_row, card, restyle, text,
+)
 
-_ASSETS = Path(__file__).resolve().parents[1] / "assets/ui"
-_EMPTY_MESSAGES = {
-    "OPR-01": "No operations recorded in this synthetic view.",
-    "DOS-01": "No pilot dossier entries recorded in this synthetic view.",
-    "MIS-01": "No missions recorded in this synthetic view.",
-    "SQD-01": "No squadron members recorded in this synthetic view.",
-    "JRN-01": "No diary entries recorded in this synthetic view.",
-    "RPT-01": "No reports recorded in this synthetic view.",
-    "SYS-01": "No diagnostics recorded in this synthetic view.",
+_Record = Union[MissionId, DiaryEntryId]
+COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
+_PURPOSES = {
+    "OPR-01": "Where this career stands.",
+    "DOS-01": "Who this pilot is and what the record confirms.",
+    "MIS-01": "Recorded flights, newest first.",
 }
-# Text on dark surfaces; state tokens color only the notice edge and its icon.
-_ON_DARK = "#F4EFE2"
+_ON_DARK, _BRASS = COLORS["color.text.on-dark"], COLORS["color.accent.brass"]
 _CAREER_PARTS = Qt.ItemDataRole.UserRole + 1
 _SHORT_NAME = 12  # Approximate characters of a name kept before the details shorten.
-_INFO, _WARNING, _ERROR = "#77AFC2", "#E0B65C", "#D97872"
-_PALETTE = """
-QWidget { font-family: 'Segoe UI', 'Inter', sans-serif; font-size: 16px; }
-QMainWindow, QWidget#shell { background: #18231F; color: #F4EFE2; }
-QWidget#rail { background: #111614; border-right: 1px solid #46534C; }
-QWidget#context { background: #26332D; border-bottom: 1px solid #46534C; }
-QScrollArea, QScrollArea > QWidget > QWidget { background: #18231F; border: 0; }
-QScrollArea { border: 2px solid #18231F; }
-QScrollArea:focus { border-color: #F7F2E6; }
-QLabel#brand { font-family: 'Source Serif 4', Georgia, serif; font-size: 19px; font-weight: bold; color: #F4EFE2; }
-QLabel#heading { font-family: 'Source Serif 4', Georgia, serif; font-size: 28px; font-weight: bold; color: #F4EFE2;
-  border: 2px solid #18231F; }
-QLabel#heading:focus { border-color: #F7F2E6; }
-QLabel#muted, QLabel#caption { color: #C2BCAF; font-size: 14px; }
-QLabel#paper, QLabel#paperTitle { color: #201D18; background: #E7D8B8; }
-QLabel#paperTitle { font-family: 'Source Serif 4', Georgia, serif; font-size: 19px; font-weight: bold; }
-QFrame#card { background: #E7D8B8; border: 1px solid #A99A7C; border-radius: 6px; }
-QFrame#notice { background: #26332D; border-left: 3px solid #77AFC2; }
-QFrame#notice[tone="warning"] { border-left-color: #E0B65C; }
-QFrame#notice[tone="error"] { border-left-color: #D97872; }
-QLabel#noticeState { color: #F4EFE2; font-weight: 600; }
-QLabel#noticeText { color: #F4EFE2; }
-QPushButton, QComboBox { min-height: 40px; padding: 3px 10px; border-radius: 4px;
-  border: 1px solid #46534C; background: #26332D; color: #F4EFE2; text-align: left; }
-QComboBox QAbstractItemView { background: #26332D; color: #F4EFE2; }
-QComboBox, QComboBox QAbstractItemView { selection-background-color: #C2A86B; selection-color: #18231F; }
-QPushButton:hover, QComboBox:hover { border-color: #C2A86B; }
-QPushButton:checked { border-left: 3px solid #C2A86B; padding-left: 8px; background: #334138; }
-QPushButton:focus, QComboBox:focus { border: 2px solid #F7F2E6; padding: 2px 9px; background: #334138; }
-QPushButton#skip { background: #18231F; }
-"""
 
 
-def _palette() -> str:
-    # Fontconfig replaces an absent first family with a sans-serif face, so
-    # headings would lose their serif before Georgia or serif is considered.
-    if QFontDatabase.hasFamily("Source Serif 4"):
-        return _PALETTE
-    return _PALETTE.replace("'Source Serif 4', ", "")
+class Presentation(Protocol):
+    """What the window reads: careers and closed snapshots, never a source."""
 
+    @property
+    def careers(self) -> tuple[CareerOption, ...]: ...
 
-def _svg_pixmap(path: Path, color: str, size: int, ratio: float) -> QPixmap:
-    # #129 masters are immutable currentColor SVG. Resolve color in memory only.
-    data = path.read_text(encoding="utf-8").replace("currentColor", color).encode()
-    renderer = QSvgRenderer(QByteArray(data))
-    if not renderer.isValid():
-        raise ValueError("Invalid committed icon")
-    pixmap = QPixmap(QSize(size, size) * ratio)
-    pixmap.setDevicePixelRatio(ratio)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    renderer.render(painter, QRectF(0, 0, size, size))
-    painter.end()
-    return pixmap
-
-
-def _portrait_pixmap(path: Path, ratio: float) -> QPixmap:
-    pixmap = QPixmap(str(path)).scaled(
-        QSize(140, 176) * ratio, Qt.AspectRatioMode.KeepAspectRatio,
-        Qt.TransformationMode.SmoothTransformation)
-    pixmap.setDevicePixelRatio(ratio)
-    return pixmap
-
-
-def _field_text(value: FieldValue) -> str:
-    if value.value is not None:
-        return str(value.value)
-    reason = value.reason
-    if reason is None:
-        raise ValueError("Unavailable value requires a reason")
-    return {
-        UnavailableReason.UNKNOWN: "Unknown",
-        UnavailableReason.REDACTED: "Hidden",
-        UnavailableReason.SOURCE_CONFLICT: "Unknown — source conflict",
-        UnavailableReason.TRUNCATED: "Not available — incomplete",
-        UnavailableReason.UNREADABLE: "Not available — unreadable",
-        UnavailableReason.UNSUPPORTED: "Not available — unsupported",
-    }.get(reason, "Not available")
-
-
-def _duration_text(minutes: FieldValue[int]) -> str:
-    if minutes.value is None:
-        return _field_text(minutes)
-    return f"{minutes.value // 60} h {minutes.value % 60:02d} min"
-
-
-def _affiliation_text(affiliation: FieldValue[NationServicePresentation]) -> str:
-    """Name nation and service separately; a nation never stands in for a service."""
-    value = affiliation.value
-    if value is None:
-        return f"Service: {_field_text(affiliation)}"
-    nation = ("Not available — unsupported" if value.nation_state == "unsupported"
-              else value.nation_label or "Unknown")
-    return f"Nation: {nation} · Service: {value.service_label or 'Unknown'}"
+    def snapshot(self, screen: str, career_id: Optional[PilotId],
+                 state: str = "ready") -> tuple[str, Snapshot]: ...
 
 
 def _career_parts(option: CareerOption) -> list[str]:
-    """Name, slot and details; joined, they are the full identity of a career."""
-    details = "".join(
-        f" · {_field_text(field)}" if field.value is not None else f" · {name}: {_field_text(field)}"
-        for name, field in (("Service", option.service), ("Squadron", option.squadron)))
-    return [_field_text(option.display_name), f" · WoFF Pilot {_field_text(option.source_slot)}", details]
+    """Name, details and slot; joined, they are the full identity of a career."""
+    details = "".join(f", {field.value}" for field in (option.service, option.squadron)
+                      if field.value is not None)
+    slot = (f" ({slot_text(option.source_slot)})" if option.source_slot.value is not None
+            else f" (career {option.pilot_id.value})")
+    return [_field_text(option.display_name), details, slot]
 
 
 def _fit_career(parts: list[str], metrics: QFontMetrics, room: int) -> str:
     """Shorten the name first, then the details; the slot tells homonyms apart and stays whole."""
-    name, slot, details = parts
+    name, details, slot = parts
     width = metrics.horizontalAdvance
-    if width(name + slot + details) <= room:
-        return name + slot + details
+    if width(name + details + slot) <= room:
+        return name + details + slot
     # Details give way only once the name is down to a recognizable start.
     short = name if len(name) <= _SHORT_NAME else f"{name[:_SHORT_NAME]}…"
     free = room - width(slot)
     name = metrics.elidedText(name, Qt.TextElideMode.ElideRight,
                               max(0, min(free, max(free - width(details), width(short)))))
     details = metrics.elidedText(details, Qt.TextElideMode.ElideRight, max(0, free - width(name)))
-    return name + slot + details
+    return name + details + slot
 
 
-def _mission_lines(mission: MissionSummary) -> list[str]:
-    return [
-        f"{mission.occurred_at.value.date().isoformat() if mission.occurred_at.value else 'Unknown'} · {_field_text(mission.result)}",
-        f"Claims: {_field_text(mission.claims)} · Confirmed victories: {_field_text(mission.confirmed_victories)}",
-    ]
+def _has_payload(snapshot: Snapshot) -> bool:
+    names = ("pilot", "statistics", "recent_missions", "missions", "squadron", "members",
+             "entries", "reports", "profile", "diagnostics")
+    return any(getattr(snapshot, name, None) for name in names)
 
 
-def _notice_style(envelope: SnapshotEnvelope) -> tuple[str, str, str, str]:
-    """Visible state wording, QSS tone, token color and committed state icon."""
-    if envelope.state is ScreenState.ERROR:
-        return "Error", "error", _ERROR, "error"
-    if envelope.state is ScreenState.LOADING:
-        return "Loading", "info", _INFO, "information"
-    if envelope.state is ScreenState.EMPTY:
-        return "Empty", "info", _INFO, "information"
-    if envelope.state is ScreenState.MISSING:
-        if envelope.reason is SnapshotReason.CAREER_NOT_SELECTED:
-            return "No career selected", "info", _INFO, "information"
-        return "Missing", "warning", _WARNING, "unavailable"
-    if envelope.state is ScreenState.STALE_OR_UNAVAILABLE:
-        if envelope.reason is SnapshotReason.SNAPSHOT_EXPIRED:
-            return "Stale", "warning", _WARNING, "stale"
-        return "Unavailable", "warning", _WARNING, "unavailable"
-    if {warning.code for warning in envelope.warnings} <= {WarningCode.REDACTED_FIELDS}:
-        return "Information", "info", _INFO, "information"  # Deliberate, not a fault.
-    word = "Partial record" if envelope.completeness is Completeness.PARTIAL else "Warning"
-    return word, "warning", _WARNING, "partial"
-
-
-def _line(text: str, paper: bool = False, title: bool = False) -> QLabel:
-    label = QLabel(text)
-    label.setObjectName("paperTitle" if title else "paper" if paper else "muted")
-    label.setWordWrap(True)
-    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-    return label
-
-
-class _ElidedSelection(QObject):
-    """Fit the closed career selector without hiding which homonym is selected."""
+class _SelectorPainter(QObject):
+    """Fit the closed selector without hiding which homonym is selected, and draw its arrow."""
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
         if event.type() != QEvent.Type.Paint or not isinstance(obj, QComboBox):
@@ -206,16 +96,39 @@ class _ElidedSelection(QObject):
             QStyle.SubControl.SC_ComboBoxEditField, obj).width()
         parts = obj.currentData(_CAREER_PARTS)
         if parts:
-            option.currentText = _fit_career(parts, option.fontMetrics, room - 4)
+            name, details, slot = parts
+            if obj.window().width() < COMPACT:
+                details = ""  # The open list and the tooltip still show everything.
+            option.currentText = _fit_career([name, details, slot], option.fontMetrics,
+                                             room - SIZES["space.1"])
         painter.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, option)
+        half = SIZES["space.1"]
+        center = QPointF(obj.width() - SIZES["space.4"], obj.height() / 2)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(_ON_DARK), 1.5))
+        painter.drawPolyline([center + QPointF(-half, -half / 2), center + QPointF(0, half / 2),
+                              center + QPointF(half, -half / 2)])
         painter.end()
         return True
 
 
+class _ResizeWatch(QObject):
+    """Start a timer, which owns this filter, whenever the watched widget changes size."""
+
+    def __init__(self, timer: QTimer) -> None:
+        super().__init__(timer)
+        self._timer = timer
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.Resize:
+            self._timer.start()
+        return False
+
+
 class P0Window(QMainWindow):
-    def __init__(self, fixtures: Optional[FixturePresentation] = None) -> None:
+    def __init__(self, fixtures: Optional[Presentation] = None) -> None:
         super().__init__()
-        self.fixtures = fixtures or FixturePresentation()
+        self.fixtures: Presentation = fixtures or FixturePresentation()
         self.active_career_id: Optional[PilotId] = self.fixtures.careers[0].pilot_id
         self.destination = "OPR-01"
         self.fixture_state = "ready"
@@ -227,25 +140,42 @@ class P0Window(QMainWindow):
         # Page images redrawn in place when the device pixel ratio changes.
         self._page_images: list[Callable[[float], None]] = []
         self._image_ratio = 0.0
+        # Page parts that change their layout with the content width.
+        self._page_parts: list[Adaptive] = []
+        # The selected mission belongs to the active career, not to one page.
+        self._mission_id: Optional[MissionId] = None
+        # A link asks for one record; the next page takes the request and the focus.
+        self._requested: Optional[_Record] = None
+        self._arrival: Optional[QWidget] = None
+        # Whether the selected mission is on screen, noted at the last settled window size.
+        self._row_shown = False
+        self._settled_size = QSize()
+        # The strip may wrap only after the window resize, which shortens the page once more.
+        self._resized = QTimer(self, singleShot=True, interval=0)
+        self._resized.timeout.connect(self._keep_row_on_screen)
         self.setWindowTitle("WoFF Mate — Synthetic P0")
-        self.setWindowIcon(QIcon(str(_ASSETS / "branding/woff_mate_app.ico")))
-        self.resize(1200, 850)
+        self.setWindowIcon(QIcon(str(ASSETS / "branding/woff_mate_app.ico")))
+        self.resize(1440, 900)
         self.setMinimumSize(680, 520)
-        self.setStyleSheet(_palette())
+        self.setStyleSheet(stylesheet(heading_families()))
         shell = QWidget()
         shell.setObjectName("shell")
         self.setCentralWidget(shell)
-        outer = QHBoxLayout(shell)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        shell_layout = QVBoxLayout(shell)
+        shell_layout.setContentsMargins(0, 0, 0, 0)
+        shell_layout.setSpacing(0)
+        outer = QHBoxLayout()
+        shell_layout.addLayout(outer, 1)
         rail = QWidget()
         rail.setObjectName("rail")
         self.rail = rail
         rail.setFixedWidth(256)
         rail_layout = QVBoxLayout(rail)
-        rail_layout.setContentsMargins(16, 20, 16, 20)
-        rail_layout.setSpacing(8)
+        rail_layout.setContentsMargins(0, SIZES["space.4"], 0, SIZES["space.4"])
+        rail_layout.setSpacing(0)
         brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(SIZES["space.4"], 0, SIZES["space.4"], 0)
+        brand_row.setSpacing(SIZES["space.2"])
         self.brand_symbol = QLabel()
         brand_row.addWidget(self.brand_symbol)
         self.brand_name = QLabel("WoFF Mate")
@@ -253,18 +183,17 @@ class P0Window(QMainWindow):
         brand_row.addWidget(self.brand_name)
         brand_row.addStretch()
         rail_layout.addLayout(brand_row)
-        rail_layout.addSpacing(22)
         self.skip = QPushButton("Skip to content")
         self.skip.setObjectName("skip")
         self.skip.clicked.connect(lambda: self.heading.setFocus())
         rail_layout.addWidget(self.skip)
-        rail_layout.addSpacing(12)
+        self._lift_skip(rail_layout)
+        rail_layout.addSpacing(SIZES["space.6"])
         self.nav_buttons: dict[str, QPushButton] = {}
         for screen, title, icon in SCREENS[:6]:
             button = self._nav_button(screen, title, icon)
             rail_layout.addWidget(button)
         rail_layout.addStretch()
-        rail_layout.addWidget(_line("SYSTEM", title=False))
         screen, title, icon = SCREENS[6]
         rail_layout.addWidget(self._nav_button(screen, title, icon))
         outer.addWidget(rail)
@@ -275,12 +204,14 @@ class P0Window(QMainWindow):
         outer.addWidget(right, 1)
         context = QWidget()
         context.setObjectName("context")
-        context_layout = QVBoxLayout(context)
-        context_layout.setContentsMargins(24, 12, 24, 12)
-        context_layout.setSpacing(8)
-        career_row = QHBoxLayout()
-        career_row.setSpacing(12)
-        selector_label = QLabel("CAREER")
+        self._context_layout = QHBoxLayout(context)
+        self._context_layout.setSpacing(SIZES["space.4"])
+        selector = QWidget()
+        selector.setMaximumWidth(720)
+        career_row = QHBoxLayout(selector)
+        career_row.setContentsMargins(0, 0, 0, 0)
+        career_row.setSpacing(SIZES["space.4"])
+        selector_label = QLabel("Career")
         selector_label.setObjectName("muted")
         career_row.addWidget(selector_label)
         self.career = QComboBox()
@@ -291,31 +222,25 @@ class P0Window(QMainWindow):
         self.career.currentIndexChanged.connect(self._career_changed)
         career_row.addWidget(self.career, 1)
         self._describe_careers()
-        context_layout.addLayout(career_row)
-        state_row = QHBoxLayout()
-        state_row.setSpacing(12)
-        self.coverage = _line("Synthetic fixture-backed only")
-        state_row.addWidget(self.coverage, 1)
-        self.state_picker = QComboBox()
-        self.state_picker.setAccessibleName("P0 fixture state")
-        for state in ("ready", "loading", "empty", "missing", "stale/unavailable", "error"):
-            self.state_picker.addItem(state)
-        self.state_picker.currentTextChanged.connect(self.set_fixture_state)
-        state_row.addWidget(_line("P0 FIXTURE STATE"))
-        state_row.addWidget(self.state_picker)
-        context_layout.addLayout(state_row)
+        self._context_layout.addWidget(selector, 1)
+        self._context_layout.addStretch()
+        self._data_class = text("Synthetic data, read-only")
+        self._data_class.setWordWrap(False)
+        self._context_layout.addWidget(self._data_class)
         right_layout.addWidget(context)
         scroll = QScrollArea()
         self.scroll_area = scroll
+        scroll.verticalScrollBar().valueChanged.connect(self._note_row)
+        scroll.viewport().installEventFilter(_ResizeWatch(self._resized))
         self._return_to_top_on_skip()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.page = QWidget()
+        self.page = Page()
         self.page_layout = QVBoxLayout(self.page)
-        self.page_layout.setContentsMargins(24, 24, 24, 32)
-        self.page_layout.setSpacing(16)
+        self.page_layout.setSpacing(0)
         scroll.setWidget(self.page)
         right_layout.addWidget(scroll, 1)
+        shell_layout.addWidget(self._demonstration_strip())
         self._render(focus=False)
         # Structural tab order: skip, selector, navigation, status, page controls.
         QWidget.setTabOrder(self.skip, self.career)
@@ -325,11 +250,50 @@ class P0Window(QMainWindow):
             previous = self.nav_buttons[screen]
         QWidget.setTabOrder(previous, self.state_picker)
 
+    def _lift_skip(self, rail_layout: QVBoxLayout) -> None:
+        """Keep the skip control first in the Tab order, over the brand and out of the layout."""
+        rail_layout.removeWidget(self.skip)
+        self.skip.raise_()
+        self.skip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.skip.installEventFilter(FocusReveal(self.skip))
+
+    def _demonstration_strip(self) -> QWidget:
+        """The scenario on screen and its selector, visible in every state."""
+        strip = QWidget()
+        strip.setObjectName("strip")
+        self._strip_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight, strip)
+        margin, edge = SIZES["space.4"], SIZES["space.2"]
+        self._strip_layout.setContentsMargins(margin, edge, margin, edge)
+        self._strip_layout.setSpacing(edge)
+        self.scenario = text("")
+        self._strip_layout.addWidget(self.scenario, 1)
+        state_row = QHBoxLayout()
+        state_row.setSpacing(SIZES["space.3"])
+        self.state_picker = QComboBox()
+        self.state_picker.setAccessibleName("P0 fixture state")
+        for state in ("ready", "loading", "empty", "missing", "stale/unavailable", "error"):
+            self.state_picker.addItem(state)
+        self.state_picker.currentTextChanged.connect(self.set_fixture_state)
+        self.state_picker.installEventFilter(_SelectorPainter(self.state_picker))
+        caption = QLabel("P0 FIXTURE STATE")
+        caption.setObjectName("muted")
+        state_row.addWidget(caption)
+        state_row.addWidget(self.state_picker)
+        state_row.addStretch()
+        self._strip_layout.addLayout(state_row)
+        return strip
+
+    def fit_to_screen(self) -> None:
+        """Open no larger than the free screen area, window frame included."""
+        frame = self.style().pixelMetric(QStyle.PixelMetric.PM_TitleBarHeight, None, self)
+        free = self.screen().availableGeometry().size() - QSize(0, frame)
+        self.resize(self.size().boundedTo(free).expandedTo(self.minimumSize()))
+
     def resizeEvent(self, event: QResizeEvent) -> None:
-        compact = self.width() < 1000
-        self.brand_name.setStyleSheet("font-size: 15px;" if compact else "")
+        compact = self.width() < COMPACT
+        restyle(self.brand_name, "compact", "true" if compact else "false")
         self.nav_buttons["SYS-01"].setText("Data && System\nStatus" if compact else "Data && System Status")
-        size = 24 if compact else 32
+        size = self._brand_size()
         # Native font metrics vary by platform. Reserve the brand's actual
         # width plus symbol, layout spacing and rail margins before shrinking.
         self.brand_name.ensurePolished()
@@ -340,9 +304,57 @@ class P0Window(QMainWindow):
         status = self.nav_buttons["SYS-01"]
         status.setMinimumHeight(status.minimumSizeHint().height())
         button_width = max(button.sizeHint().width() for button in self.nav_buttons.values())
-        self.rail.setFixedWidth(max(184 if compact else 256, brand_width + size + 8 + 32 + 2, button_width + 32))
+        spacing = SIZES["space.2"] + 2 * SIZES["space.4"] + SIZES["border.focus"]
+        self.skip.ensurePolished()
+        skip_width = self.skip.sizeHint().width() + 2 * SIZES["space.2"]
+        self.rail.setFixedWidth(max(184 if compact else 256, brand_width + size + spacing,
+                                    button_width, skip_width))
+        self.skip.setGeometry(QRect(SIZES["space.2"], SIZES["space.3"],
+                                    self.rail.width() - 2 * SIZES["space.2"], SIZES["size.control"]))
+        side, edge = SIZES["space.6" if compact else "space.8"], SIZES["space.3"]
+        self._context_layout.setContentsMargins(side, edge, side, edge)
+        # The strip names the data class too; a compact bar keeps the room for the career.
+        self._data_class.setVisible(not compact)
+        self._strip_layout.setDirection(QBoxLayout.Direction.TopToBottom if compact
+                                        else QBoxLayout.Direction.LeftToRight)
         self._draw_brand(self.devicePixelRatioF())
+        self._adapt_page()
         super().resizeEvent(event)
+        self._keep_row_on_screen()
+
+    def _mission_table(self) -> Optional[MissionTable]:
+        return self.page.findChild(MissionTable)
+
+    def _note_row(self) -> None:
+        """Remember whether the reader sees the selected mission; a resize in progress is no answer."""
+        if self.size() != self._settled_size:
+            return
+        table = self._mission_table()
+        self._row_shown = False
+        if table is not None and table.selected_row() is not None:
+            view = self.scroll_area.viewport()
+            row = table.selected_rect()
+            self._row_shown = view.rect().intersects(row.translated(table.mapTo(view, QPoint(0, 0))))
+
+    def _keep_row_on_screen(self) -> None:
+        """A new layout must not move the selected mission out of the page the reader sees."""
+        table = self._mission_table()
+        if table is not None and self._row_shown:
+            self._settle_layout()
+            self._reveal_row(table)
+        self._settled_size = self.size()
+        self._note_row()
+
+    def _brand_size(self) -> int:
+        return SIZES["space.6" if self.width() < COMPACT else "space.8"]
+
+    def _adapt_page(self) -> None:
+        """Choose the layout from the logical content width: window minus rail and margins."""
+        side = SIZES["space.6" if self.width() < COMPACT else "space.8"]
+        self.page_layout.setContentsMargins(side, SIZES["space.6"], side, side)
+        content = self.width() - self.rail.width() - 2 * side
+        for part in self._page_parts:
+            part.adapt(content)
 
     def event(self, event: QEvent) -> bool:
         handled = super().event(event)
@@ -364,16 +376,15 @@ class P0Window(QMainWindow):
             draw(ratio)
 
     def _draw_brand(self, ratio: float) -> None:
-        size = 24 if self.width() < 1000 else 32
-        self.brand_symbol.setPixmap(_svg_pixmap(
-            _ASSETS / "branding/woff_mate_symbol_light.svg", _ON_DARK, size, ratio))
+        self.brand_symbol.setPixmap(svg_pixmap(
+            ASSETS / "branding/woff_mate_symbol_light.svg", _ON_DARK, self._brand_size(), ratio))
 
     def _draw_navigation(self, ratio: float) -> None:
         for screen, _, icon in SCREENS:
             current = screen == self.destination
-            path = _ASSETS / f"icons/ui_nav_{icon}_20_{'filled' if current else 'regular'}.svg"
+            path = ASSETS / f"icons/ui_nav_{icon}_20_{'filled' if current else 'regular'}.svg"
             self.nav_buttons[screen].setIcon(
-                QIcon(_svg_pixmap(path, "#C2A86B" if current else _ON_DARK, 20, ratio)))
+                QIcon(svg_pixmap(path, _BRASS if current else _ON_DARK, 20, ratio)))
 
     def _page_image(self, draw: Callable[[float], None]) -> None:
         draw(self.devicePixelRatioF())
@@ -389,7 +400,7 @@ class P0Window(QMainWindow):
         # Long names shorten inside the field instead of widening the window.
         # The list and the tooltip keep the full text.
         selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        selector.installEventFilter(_ElidedSelection(selector))
+        selector.installEventFilter(_SelectorPainter(selector))
         selector.view().setTextElideMode(Qt.TextElideMode.ElideRight)
         selector.setToolTip(selector.currentText())
         selector.currentTextChanged.connect(selector.setToolTip)
@@ -451,6 +462,7 @@ class P0Window(QMainWindow):
         self.current_case_id = ""
         self._rendered = None
         self._scroll_offsets.clear()
+        self._mission_id = None
         self.active_career_id = selected
         self.fixture_state = "ready"
         self.state_picker.blockSignals(True)
@@ -489,6 +501,9 @@ class P0Window(QMainWindow):
             # Otherwise Qt hands the focus to an unrelated control on hide.
             focused.clearFocus()
         self._page_images.clear()
+        self._page_parts.clear()
+        self.page.drawing = None
+        self._arrival = None
         while self.page_layout.count():
             item = self.page_layout.takeAt(0)
             if item is not None and item.widget() is not None:
@@ -498,16 +513,17 @@ class P0Window(QMainWindow):
                     widget.setParent(None)
                     widget.deleteLater()
 
-    def _card(self, title: str, lines: list[str]) -> None:
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 16, 18, 16)
-        layout.setSpacing(9)
-        layout.addWidget(_line(title, title=True))
-        for item in lines:
-            layout.addWidget(_line(item, paper=True))
-        self.page_layout.addWidget(card)
+    def _place(self, widget: QWidget, gap: str = "space.6", stretch: int = 0) -> None:
+        """Add a block to the page and let it follow the content width."""
+        self.page_layout.addSpacing(SIZES[gap])
+        self.page_layout.addWidget(widget, stretch)
+        if isinstance(widget, Adaptive):
+            self._page_parts.append(widget)
+
+    def _card(self, title: str, lines: list[str]) -> QWidget:
+        sheet = card(title, lines)
+        self._place(sheet)
+        return sheet
 
     def _remember_scroll(self) -> None:
         if self._rendered is not None:
@@ -521,9 +537,12 @@ class P0Window(QMainWindow):
             widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.show()
+        self._settle_layout()
+        self.scroll_area.verticalScrollBar().setValue(self._scroll_offsets.get(rendered, 0))
+
+    def _settle_layout(self) -> None:
         self.page_layout.activate()
         QCoreApplication.sendEvent(self.scroll_area, QEvent(QEvent.Type.LayoutRequest))
-        self.scroll_area.verticalScrollBar().setValue(self._scroll_offsets.get(rendered, 0))
 
     def _heading_is_visible(self) -> bool:
         return self.scroll_area.verticalScrollBar().value() <= self.heading.y()
@@ -534,35 +553,26 @@ class P0Window(QMainWindow):
                             else QAccessible.AnnouncementPoliteness.Polite)
         QAccessible.updateAccessibility(event)
 
-    def _notice(self, envelope: SnapshotEnvelope, messages: list[str]) -> str:
-        """Add the state notice and return its text for assistive technology."""
-        word, tone, color, icon = _notice_style(envelope)
-        notice = QFrame()
-        notice.setObjectName("notice")
-        notice.setProperty("tone", tone)
-        layout = QVBoxLayout(notice)
-        header = QHBoxLayout()
-        header.setSpacing(8)
-        symbol = QLabel()
-        symbol.setObjectName("noticeIcon")
-        path = _ASSETS / f"icons/ui_state_{icon}_20_regular.svg"
-        self._page_image(lambda ratio: symbol.setPixmap(_svg_pixmap(path, color, 20, ratio)))
-        header.addWidget(symbol)
-        state = QLabel(word)
-        state.setObjectName("noticeState")
-        header.addWidget(state)
-        header.addStretch()
-        layout.addLayout(header)
-        for message in messages:
-            text = _line(message)
-            text.setObjectName("noticeText")
-            layout.addWidget(text)
-        if envelope.observed_at.value:
-            layout.addWidget(_line(f"Observed: {envelope.observed_at.value.isoformat()} · {envelope.freshness.value}"))
-        spoken = " ".join([f"{word}.", *messages])
-        notice.setAccessibleName(spoken)
-        self.page_layout.addWidget(notice)
-        return spoken
+    def _page_header(self, envelope: SnapshotEnvelope, retained: bool) -> None:
+        """Purpose, and on Operations and Missions how much was read and when."""
+        purpose = _PURPOSES.get(self.destination)
+        if purpose is None:
+            return
+        parts: list[tuple[QWidget, int]] = [(text(purpose), 1)]
+        # Without a record, "complete" would describe nothing.
+        if self.destination != "DOS-01" and (retained or envelope.state is ScreenState.EMPTY):
+            coverage = text(coverage_text(envelope))
+            coverage.setWordWrap(False)  # One short line at every supported width.
+            parts.append((coverage, 0))
+        self._place(Columns(parts, gap="space.1"), gap="space.1")
+
+    def _run_action(self, action: Action) -> None:
+        if action is Action.RETRY:
+            self._retry()
+        elif action is Action.STATUS:
+            self.navigate("SYS-01")
+        else:
+            self.career.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _render(self, focus: bool) -> None:
         self._remember_scroll()
@@ -578,52 +588,38 @@ class P0Window(QMainWindow):
         self.heading.setAccessibleName(f"{screen_title} page heading")
         self.heading.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.page_layout.addWidget(self.heading)
-        self.page_layout.addWidget(_line(f"{self.destination}  ·  Synthetic  ·  {case_id}  ·  {envelope.state.value}"))
-        self.coverage.setText(f"Synthetic · {envelope.state.value} · {envelope.freshness.value}")
+        retained = _has_payload(snapshot)
+        self.scenario.setText(" · ".join((self.destination, "Synthetic", case_id,
+                                          envelope.state.value, envelope.freshness.value)))
         for screen, button in self.nav_buttons.items():
             button.setChecked(screen == self.destination)
         self._draw_navigation(self.devicePixelRatioF())
-        announcement = ""
-        if envelope.state in {ScreenState.READY, ScreenState.EMPTY, ScreenState.STALE_OR_UNAVAILABLE}:
-            self._content(snapshot)
-        if envelope.state is not ScreenState.READY or envelope.warnings:
-            messages = list(dict.fromkeys(
-                [warning.message for warning in envelope.warnings]
-                + ([envelope.failure.message] if envelope.failure else [])
-            ))
-            if not messages:
-                messages.append({
-                    ScreenState.LOADING: "Loading the synthetic view.",
-                    ScreenState.EMPTY: _EMPTY_MESSAGES[self.destination],
-                    ScreenState.MISSING: ("Select a career." if envelope.reason is SnapshotReason.CAREER_NOT_SELECTED
-                                          else "This synthetic career has no source for this view."),
-                    ScreenState.STALE_OR_UNAVAILABLE: "This synthetic source is unavailable. No current value is inferred.",
-                }.get(envelope.state, ""))
-            spoken = self._notice(envelope, messages)
-            if envelope.state is not ScreenState.READY:
-                announcement = f"{screen_title}. {spoken}"
-        can_retry = (
-            envelope.state is ScreenState.ERROR
-            and envelope.failure is not None
-            and envelope.failure.retryable
-        ) or (
-            self.destination == "OPR-01"
-            and envelope.state is ScreenState.STALE_OR_UNAVAILABLE
-        )
-        if can_retry:
-            retry = QPushButton("Retry fixture view")
-            retry.setIconSize(QSize(20, 20))
-            retry_path = _ASSETS / "icons/ui_action_retry_20_regular.svg"
-            self._page_image(lambda ratio: retry.setIcon(QIcon(_svg_pixmap(retry_path, _ON_DARK, 20, ratio))))
-            retry.clicked.connect(self._retry)
-            self.page_layout.addWidget(retry)
-        if self.destination != "SYS-01" and envelope.state in {ScreenState.ERROR, ScreenState.MISSING, ScreenState.STALE_OR_UNAVAILABLE}:
-            status = QPushButton("View data status")
-            status.clicked.connect(lambda: self.navigate("SYS-01"))
-            self.page_layout.addWidget(status)
-        self.page_layout.addStretch()
+        self._page_header(envelope, retained)
+        requested, self._requested = self._requested, None
+        notice = notice_for(self.destination, envelope, retained)
+        # Any log with records, a retained one included, may lack the requested ID.
+        lost = (retained and isinstance(snapshot, MissionsSnapshot) and isinstance(requested, MissionId)
+                and all(mission.mission_id != requested for mission in snapshot.missions))
+        if lost:
+            notice = mission_not_found(notice)
+        if notice is not None:
+            self._place(NoticeFrame(notice, self._page_image))
+        if retained:
+            self._content(snapshot, requested, lost)
+        if notice is not None and notice.actions:
+            self._place(action_row(notice.actions, self._run_action, self._page_image))
+        # The mission log uses the free height itself.
+        self.page_layout.addStretch(0 if retained and self.destination == "MIS-01" else 1)
+        if envelope.state is ScreenState.ERROR:
+            self.page.drawing = COLORS["color.border.dark"]
+        elif self.destination == "OPR-01" and envelope.state is ScreenState.READY:
+            self.page.drawing = COLORS["color.decor.line"]
+        self._adapt_page()
         self._restore_scroll((self.destination, envelope.state))
         self.scroll_area.setAccessibleName(f"{screen_title} content")
+        if focus and self._arrival is not None:
+            self._arrive(self._arrival)
+            focus = restore_focus = False
         if (focus or restore_focus) and not self._heading_is_visible():
             # The restored position wins; focus stays where its ring can be seen.
             self.scroll_area.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -632,50 +628,91 @@ class P0Window(QMainWindow):
             self.heading.setFocus(Qt.FocusReason.OtherFocusReason)
         if restore_focus and not focus:
             self._focus_heading()
-        if announcement:
+        self._note_row()
+        if notice is not None and (lost or envelope.state is not ScreenState.READY):
             # After any focus change, which would otherwise interrupt the speech.
-            self._announce(announcement, urgent=envelope.state is ScreenState.ERROR)
+            self._announce(notice.spoken, urgent=envelope.state is ScreenState.ERROR)
 
-    def _content(self, snapshot: Snapshot) -> None:
-        from ..ui_contracts import (OperationsSnapshot, PilotDossierSnapshot, MissionsSnapshot,
-                                    SquadronSnapshot, WarDiarySnapshot, SystemStatusSnapshot)
-        if isinstance(snapshot, (OperationsSnapshot, PilotDossierSnapshot)):
-            if snapshot.pilot:
-                pilot = snapshot.pilot
-                self._card("Career identity", [
-                    f"{_field_text(pilot.display_name)} · WoFF Pilot {_field_text(pilot.source_slot)}",
-                    f"{_affiliation_text(pilot.affiliation)} · Squadron: {_field_text(pilot.squadron_label)}",
-                    f"Status: {_field_text(pilot.status)}",
-                ])
-                if self.destination == "DOS-01":
-                    portrait = QLabel()
-                    path = (_ASSETS / "portraits/ui_portrait_synthetic_aster_master.png"
-                            if self.current_case_id == "pilot-ready" else
-                            _ASSETS / "portraits/ui_portrait_unavailable.svg")
-                    self._page_image(lambda ratio: portrait.setPixmap(_portrait_pixmap(path, ratio)))
-                    portrait.setAccessibleName(f"Portrait of {_field_text(pilot.display_name)}" if self.current_case_id == "pilot-ready" else "Portrait unavailable")
-                    self.page_layout.addWidget(portrait)
-                    if self.current_case_id != "pilot-ready":
-                        self.page_layout.addWidget(_line("Portrait unavailable"))
-            if snapshot.statistics:
-                stats = snapshot.statistics
-                self._card("Service record", [
-                    f"Missions: {_field_text(stats.missions)} · Flight time: {_duration_text(stats.flight_minutes)}",
-                    f"Claims: {_field_text(stats.claims)} · Confirmed victories: {_field_text(stats.confirmed_victories)}",
-                    f"Skill: {_field_text(stats.skill)} · Reputation: {_field_text(stats.reputation)}",
-                ])
-            if isinstance(snapshot, OperationsSnapshot) and (
-                snapshot.pilot is not None
-                or snapshot.statistics is not None
-                or bool(snapshot.recent_missions)
-            ):
-                latest = snapshot.recent_missions[:1]  # The contract orders newest first.
-                self._card("Latest mission", (
-                    [_field_text(latest[0].title), *_mission_lines(latest[0])] if latest
-                    else ["No recent mission supplied in this overview snapshot."]))
+    def _open_mission(self, mission_id: MissionId) -> None:
+        self._requested = mission_id
+        self.navigate("MIS-01")
+
+    def _open_diary_entry(self, entry_id: DiaryEntryId) -> None:
+        self._requested = entry_id
+        self.navigate("JRN-01")
+
+    def _select_mission(self, mission_id: Optional[MissionId]) -> None:
+        self._mission_id = mission_id
+        self._note_row()
+
+    def _reveal_row(self, table: MissionTable) -> None:
+        table.show_selected()
+        row = table.selected_rect()
+        center = table.mapTo(self.page, row.center())
+        self.scroll_area.ensureVisible(0, center.y(), 0, row.height())
+
+    def _arrive(self, target: QWidget) -> None:
+        """Bring the record that a link asked for into view and focus it."""
+        if isinstance(target, MissionTable):
+            self._reveal_row(target)
+        else:
+            self.scroll_area.ensureWidgetVisible(target, 0, SIZES["space.6"])
+        target.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _diary(self, log: MissionsSnapshot) -> Optional[Diary]:
+        """Linked entries of this career only, or None when the diary cannot be used."""
+        if log.envelope.state is not ScreenState.READY:
+            return None
+        _, diary = self.fixtures.snapshot("JRN-01", self.active_career_id, "ready")
+        if (not isinstance(diary, WarDiarySnapshot)
+                or diary.envelope.state not in {ScreenState.READY, ScreenState.EMPTY}
+                or not self.active_career_id == log.pilot_id == diary.pilot_id):
+            return None
+        return index_diary(diary.entries)
+
+    def _mission_log(self, snapshot: MissionsSnapshot, requested: bool, lost: bool) -> None:
+        log = MissionLog(snapshot.missions, self._diary(snapshot), self._select_mission,
+                         self._open_diary_entry)
+        if not lost and not log.table.select(self._mission_id):
+            log.table.select(snapshot.missions[0].mission_id)
+        self._place(log, stretch=1)
+        log.table.verticalScrollBar().valueChanged.connect(self._note_row)
+        if requested and not lost:
+            self._arrival = log.table
+
+    def _latest_mission(self, dossier: PilotDossierSnapshot) -> Optional[MissionSummary]:
+        """The dossier has no missions; use the overview only when both describe this career."""
+        if dossier.envelope.state is not ScreenState.READY:
+            return None
+        _, overview = self.fixtures.snapshot("OPR-01", self.active_career_id, "ready")
+        if (not isinstance(overview, OperationsSnapshot)
+                or overview.envelope.state is not ScreenState.READY
+                or not self.active_career_id == dossier.pilot_id == overview.pilot_id):
+            return None
+        return overview.recent_missions[0] if overview.recent_missions else None
+
+    def _content(self, snapshot: Snapshot,
+                 requested: Optional[_Record], lost: bool) -> None:
+        # An empty view shows only the supplied identity, whatever else the contract holds.
+        empty = snapshot.envelope.state is ScreenState.EMPTY
+        if isinstance(snapshot, OperationsSnapshot):
+            if (snapshot.pilot is not None or snapshot.recent_missions
+                    or snapshot.envelope.state is ScreenState.READY):
+                self._place(OperationsCard(snapshot, self._open_mission, lambda: self.navigate("MIS-01")))
+            if snapshot.statistics is not None and not empty:
+                self._place(operations_statistics(snapshot.statistics))
+        elif isinstance(snapshot, PilotDossierSnapshot):
+            if snapshot.pilot is not None:
+                self._place(IdentityCard(snapshot, snapshot.pilot,
+                                         self.current_case_id == "pilot-ready", self._page_image))
+            if snapshot.statistics is not None and not empty:
+                self._place(dossier_statistics(snapshot.statistics))
+            if snapshot.envelope.state is ScreenState.READY:
+                self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission))
         elif isinstance(snapshot, MissionsSnapshot):
-            for mission in snapshot.missions:
-                self._card(_field_text(mission.title), _mission_lines(mission))
+            if isinstance(requested, MissionId):
+                self._mission_id = None if lost else requested
+            self._mission_log(snapshot, isinstance(requested, MissionId), lost)
         elif isinstance(snapshot, SquadronSnapshot):
             if snapshot.squadron:
                 self._card("Squadron", [_field_text(snapshot.squadron.display_name)])
@@ -684,10 +721,15 @@ class P0Window(QMainWindow):
                     f"Role: {_field_text(member.role)} · Transfer status: {_field_text(member.transfer_status)}"])
         elif isinstance(snapshot, WarDiarySnapshot):
             for entry in snapshot.entries:
-                self._card("War Diary entry", [
-                    f"{entry.occurred_at.value.date().isoformat() if entry.occurred_at.value else 'Unknown'} · Mission {entry.mission_id.value.value if entry.mission_id.value else 'Unknown'}",
+                sheet = self._card("War Diary entry", [
+                    f"{date_text(entry.occurred_at)} · Mission {_field_text(entry.mission_id)}",
                     _field_text(entry.narrative),
                 ])
+                if entry.diary_entry_id == requested:
+                    # A one-time target, like the page heading; Tab never stops here.
+                    sheet.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+                    sheet.setAccessibleName(f"War Diary entry, {date_text(entry.occurred_at)}")
+                    self._arrival = sheet
         elif isinstance(snapshot, ReportsView):
             for report in snapshot.reports:
                 self._card(_field_text(report.title), [_field_text(report.summary)])

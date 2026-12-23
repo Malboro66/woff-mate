@@ -6,6 +6,8 @@ Date: 2026-08-31
 
 Tracks: Issue #79
 
+Implementation screens: [Operations Room screens](operations-room-screens.md)
+
 ## Intent
 
 The visual language is **Operations Room 1917**: a calm, information-dense

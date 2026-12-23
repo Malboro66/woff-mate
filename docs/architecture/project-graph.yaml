@@ -127,6 +127,7 @@ modules:
       - woff/career_selection.py
       - woff/gerar_relatorio.py
       - woff/ui_contracts.py
+      - woff/ui_theme.py
     may_depend_on:
       - foundation
       - domain

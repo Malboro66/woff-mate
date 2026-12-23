@@ -125,7 +125,7 @@ def probe() -> dict:
         app.processEvents()
         assert window.current_snapshot is not None
         assert window.current_snapshot.envelope.state.value == state
-    retry = next(b for b in window.findChildren(QPushButton) if b.text() == "Retry fixture view")
+    retry = next(b for b in window.findChildren(QPushButton) if b.text() == "Retry view")
     retry.setFocus()
     QTest.keyClick(retry, Qt.Key.Key_Space)
     app.processEvents()
