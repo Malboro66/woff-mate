@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar a gravação do `config.json` detectado (#252)
+- Resultado: entregue; duas rodadas, sem defeito de código bloqueante na segunda
+- Causa, se não foi entregue: não se aplica
+- Evidência: simulação do laço de `tempfile` no Windows, falhas injetadas e testes contra o código antigo
+- Tentativas que falharam e o que mostraram: a segunda rodada viu a branch no meio de um rebase, por erro de quem coordenou
+- Revisão: um P2 e três P3 corrigidos; três P3 raros aceitos ou ajustados no texto
+- Aguardando: CI
