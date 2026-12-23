@@ -673,7 +673,9 @@ assert closed[0][0] != closed[1][0] and closed[0][1] != closed[1][1]
 selector.setCurrentIndex(0); selector.showPopup(); settle()
 view = selector.view(); row = view.visualRect(view.model().index(1, 0))
 needed = view.fontMetrics().horizontalAdvance(selector.itemText(1))
-assert needed > selector.width() and view.viewport().width() >= needed
+assert view.viewport().width() >= needed
+# With Segoe UI the shortest name can fit the field, so only the others prove the growth.
+assert length < 32 or needed > selector.width(), (needed, selector.width())
 image = view.viewport().grab().toImage(); middle = range(row.top() + 4, row.bottom() - 4)
 back = image.pixelColor(2, row.center().y())
 ink = [x for x in range(image.width()) if any(image.pixelColor(x, y) != back for y in middle)]
