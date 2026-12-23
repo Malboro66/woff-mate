@@ -676,3 +676,72 @@ fills = [luminance(image.pixelColor(2, view.visualRect(view.model().index(index,
 assert (max(fills) + 0.05) / (min(fills) + 0.05) >= 3, fills  # The keyboard position stands out.
 selector.hidePopup(); w.close()
 ''')
+
+
+# Operations Room: docs/ui/operations-room-screens.md, criteria A, O, D and M.
+
+def test_theme_holds_every_documented_token_without_loading_a_toolkit() -> None:
+    import re
+
+    from woff import ui_theme
+    documented = (ROOT / 'docs/ui/ui-v2-visual-system.md').read_text(encoding='utf-8')
+    added = (ROOT / 'docs/ui/operations-room-screens.md').read_text(encoding='utf-8')
+    colors = dict(re.findall(r'^\| `(color\.[a-z.-]+)` \| `(#[0-9A-F]{6})`', documented + added, re.M))
+    assert len(colors) == 21 and dict(ui_theme.COLORS) == colors
+    sizes = {name: int(value) for name, value in
+             re.findall(r'`((?:space|radius|border|elevation)\.[a-z0-9.]+)=(\d+)`', documented)}
+    assert len(sizes) == 16
+    assert sizes.items() <= ui_theme.SIZES.items()
+    assert {'size.control': 40, 'size.nav': 44, 'size.row': 48,
+            'border.marker': 3}.items() <= ui_theme.SIZES.items()
+    kinds = {name: tuple(map(int, rest)) for name, *rest in
+             re.findall(r'^\| `(type\.[a-z0-9-]+)` \| (\d+) / (\d+) \| (\d+)', documented, re.M)}
+    assert len(kinds) == 8
+    assert {name: (style.size, style.line_height, style.weight)
+            for name, style in ui_theme.TYPE.items()} == kinds
+    code = "import sys, woff.ui_theme; assert not [n for n in sys.modules if n.startswith('PySide')]"
+    subprocess.run([sys.executable, '-c', code], cwd=ROOT, check=True)
+
+
+@needs_qt
+def test_offscreen_paper_tile_is_seamless_and_stays_inside_the_material_limit() -> None:
+    _run_offscreen('''
+from PySide6.QtGui import QColor
+from woff.p0_desktop.painting import paper_image
+from woff.ui_theme import COLORS
+def luminance(color):
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in color.getRgbF()[:3]]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+image = paper_image(); assert image.size().toTuple() == (256, 256)
+base = luminance(QColor(COLORS['color.surface.paper']))
+cells = [[luminance(image.pixelColor(x, y)) for x in range(256)] for y in range(256)]
+shades = {value for row in cells for value in row}
+assert len(shades) >= 4  # Grain and fibers are really there.
+assert max(abs(value - base) for value in shades) <= 0.04 * base
+def step(first, second): return sum(abs(a - b) for a, b in zip(first, second)) / 256
+columns = list(zip(*cells))
+for lines in (cells, columns):  # Joining opposite edges is no rougher than the paper itself.
+    inside = [step(lines[i], lines[i + 1]) for i in range(255)]
+    assert step(lines[255], lines[0]) <= max(inside)
+assert image == paper_image()  # The same paper on every run.
+''')
+
+
+@needs_qt
+def test_offscreen_heading_font_uses_the_bundled_file_and_survives_its_absence(tmp_path: Path) -> None:
+    (tmp_path / 'damaged').mkdir()
+    (tmp_path / 'damaged/SourceSerif4-SemiBold.ttf').write_bytes(b'not a font')
+    _run_offscreen(f'folder = {str(tmp_path)!r}' + '''
+from pathlib import Path
+from PySide6.QtGui import QFontDatabase
+from woff.p0_desktop import painting
+expected = ['Georgia', 'serif']
+if QFontDatabase.hasFamily('Source Serif 4'): expected.insert(0, 'Source Serif 4')
+for name in ('absent', 'damaged'):
+    assert painting.heading_families(Path(folder, name)) == expected
+painting.FONTS = Path(folder, 'absent')
+w = P0Window(); w.show(); settle(); assert w.isVisible() and w.heading.font().families() == expected; w.close()
+# A bundled file wins, under whichever family name the upstream release registers.
+painting._loaded[Path(folder)] = ('Source Serif 4 SemiBold',)
+assert 'Source Serif 4 SemiBold' in painting.heading_families(Path(folder))[:2]
+''')
