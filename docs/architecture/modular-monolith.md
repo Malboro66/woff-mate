@@ -119,5 +119,6 @@ python -m pytest woff/tests/test_architecture_contracts.py -q
 ```
 
 Validation fails for missing paths, unmapped production files, duplicate
-ownership, unknown modules, dependency cycles, invalid eval or gate references,
+ownership, an import that `may_depend_on` does not list, an implemented eval without
+a `test_*.py` file, a future `updated` date, unknown modules, dependency cycles, invalid eval or gate references,
 inconsistent satisfied dependencies, and invalid cycle membership.

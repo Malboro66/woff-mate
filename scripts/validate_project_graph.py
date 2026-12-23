@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import sys
 from collections.abc import Mapping, Sequence
+from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, cast
 
@@ -203,7 +206,9 @@ def _validate_source_coverage(
     repository_root: Path,
     graph: Mapping[str, Any],
     modules: Mapping[str, Any],
-) -> None:
+) -> dict[str, str]:
+    """Return the module that owns each source file."""
+
     source_files = _mapping(graph.get("source_files"), "source_files")
     includes = _string_list(source_files.get("include"), "source_files.include")
     excludes = _string_list(
@@ -251,6 +256,69 @@ def _validate_source_coverage(
         raise GraphValidationError(
             f"module paths map files outside source_files: {outside}"
         )
+    return assignments
+
+
+@lru_cache(maxsize=None)
+def _imported_names(source: str, text: str) -> tuple[tuple[int, str], ...]:
+    """Return the line and absolute dotted name of every import in a file."""
+
+    names: list[tuple[int, str]] = []
+    package = PurePosixPath(source).parent.parts
+    tree = ast.parse(text, filename=source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                names.append((node.lineno, alias.name))
+        elif isinstance(node, ast.ImportFrom):
+            parts = (
+                package[: len(package) - (node.level - 1)] if node.level else ()
+            )
+            base = ".".join((*parts, *((node.module,) if node.module else ())))
+            if base:
+                names.append((node.lineno, base))
+            for alias in node.names:
+                name = f"{base}.{alias.name}" if base else alias.name
+                names.append((node.lineno, name))
+    return tuple(names)
+
+
+def _validate_module_imports(
+    repository_root: Path,
+    modules: Mapping[str, Any],
+    assignments: Mapping[str, str],
+) -> None:
+    """Compare direct imports, found in the source, with ``may_depend_on``.
+
+    Imports built at run time, such as ``importlib.import_module``, are not seen.
+    """
+
+    for source, owner in sorted(assignments.items()):
+        if not source.endswith(".py"):
+            continue
+        allowed = {owner, *modules[owner].get("may_depend_on", [])}
+        text = (repository_root / source).read_text(encoding="utf-8-sig")
+        for line, name in _imported_names(source, text):
+            stem = name.replace(".", "/")
+            for candidate in (f"{stem}.py", f"{stem}/__init__.py"):
+                target = assignments.get(candidate)
+                if target is not None and target not in allowed:
+                    raise GraphValidationError(
+                        f"{source}:{line} imports {candidate} from module {target}, "
+                        f"which modules.{owner}.may_depend_on does not list"
+                    )
+
+
+def _validate_updated(graph: Mapping[str, Any]) -> None:
+    updated = graph.get("updated")
+    # One day of tolerance covers time zones ahead of the machine that validates.
+    if type(updated) is not date or updated > date.today() + timedelta(days=1):
+        raise GraphValidationError("updated must be a date that is not in the future")
+
+
+def _is_test_module(path: str) -> bool:
+    name = PurePosixPath(path).name
+    return name.startswith("test_") and name.endswith(".py")
 
 
 def _validate_existing_paths(
@@ -340,6 +408,11 @@ def _validate_evals(
                 repository_root,
                 enforced_by,
                 f"evals.{eval_id}.enforced_by",
+            )
+        if status == "implemented" and not any(map(_is_test_module, enforced_by)):
+            raise GraphValidationError(
+                f"evals.{eval_id}.enforced_by must name at least one test_*.py file "
+                "when status is implemented"
             )
     return evals
 
@@ -861,10 +934,12 @@ def validate_graph(repository_root: Path, graph: Mapping[str, Any]) -> None:
     version = graph.get("version")
     if type(version) is not int or version != 1:
         raise GraphValidationError("project graph version must be 1")
+    _validate_updated(graph)
 
     modules = _mapping(graph.get("modules"), "modules")
     _validate_module_dependencies(modules)
-    _validate_source_coverage(repository_root, graph, modules)
+    assignments = _validate_source_coverage(repository_root, graph, modules)
+    _validate_module_imports(repository_root, modules, assignments)
     _validate_invariants(repository_root, graph)
 
     work_items = _mapping(graph.get("work_items"), "work_items")

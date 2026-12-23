@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from copy import deepcopy
+from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -15,6 +16,7 @@ import yaml
 
 from scripts.validate_project_graph import (
     GraphValidationError,
+    _validate_module_imports,
     load_graph,
     main,
     validate_graph,
@@ -521,6 +523,55 @@ def test_implemented_eval_requires_enforcement_paths(
         ),
     ):
         validate_graph(REPOSITORY_ROOT, graph)
+
+
+@pytest.mark.parametrize("path", ["README.md", "LICENSE", "woff/database.py", "woff/tests/conftest.py"])
+def test_implemented_eval_requires_a_test_file(path: str) -> None:
+    graph = _graph()
+    graph["evals"]["EVAL-GOV-001"]["enforced_by"] = [path]  # type: ignore[index]
+
+    with pytest.raises(GraphValidationError, match="must name at least one test_"):
+        validate_graph(REPOSITORY_ROOT, graph)
+
+
+@pytest.mark.parametrize(
+    "updated", [None, "2026-12-23", date.today() + timedelta(days=2)]
+)
+def test_project_graph_rejects_a_missing_malformed_or_future_date(updated: object) -> None:
+    graph = _graph()
+    graph["updated"] = updated
+
+    with pytest.raises(GraphValidationError, match="updated must be a date"):
+        validate_graph(REPOSITORY_ROOT, graph)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "import woff.store",
+        "from woff import store",
+        "from woff.store import Database",
+        "from . import store",
+        "from .store import Database",
+        "def later():\n    from .store import Database",
+    ],
+)
+def test_import_of_an_undeclared_module_is_rejected(tmp_path: Path, statement: str) -> None:
+    package = tmp_path / "woff"
+    package.mkdir()
+    (package / "store.py").write_text("class Database: ...\n", encoding="utf-8")
+    (package / "rules.py").write_text(f"import os\n{statement}\n", encoding="utf-8")
+    owners = {"woff/store.py": "persistence", "woff/rules.py": "domain"}
+    modules: dict[str, dict[str, list[str]]] = {
+        "persistence": {"may_depend_on": []},
+        "domain": {"may_depend_on": []},
+    }
+
+    with pytest.raises(GraphValidationError, match=r"woff/rules\.py:\d+ imports woff/store\.py"):
+        _validate_module_imports(tmp_path, modules, owners)
+
+    modules["domain"]["may_depend_on"] = ["persistence"]
+    _validate_module_imports(tmp_path, modules, owners)
 
 
 @pytest.mark.parametrize("enforced_by", [None, []])
