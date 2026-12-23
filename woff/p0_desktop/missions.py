@@ -7,15 +7,15 @@ from PySide6.QtCore import (
     QAbstractTableModel, QEvent, QItemSelection, QItemSelectionModel, QModelIndex, QPersistentModelIndex,
     QRect, QRectF, Qt,
 )
-from PySide6.QtGui import QColor, QFocusEvent, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QFocusEvent, QFontMetrics, QPainter, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QSizePolicy, QStyle, QStyledItemDelegate,
     QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget,
 )
 
-from ..ui_contracts import DiaryEntryId, DiaryEntryView, MissionId, MissionSummary
+from ..ui_contracts import DiaryEntryId, DiaryEntryView, FieldValue, MissionId, MissionSummary
 from ..ui_theme import COLORS, SIZES
-from .formatting import count_text, date_text, excerpt, field_text, moment_text, time_text
+from .formatting import date_text, excerpt, field_text, moment_text, short_text, time_text
 from .painting import PaperCard, theme_font
 from .widgets import MEDIUM, NARROW, Field, link, pad, restyle, text
 
@@ -54,6 +54,12 @@ def _full_text(mission: MissionSummary, column: int) -> str:
                        mission.confirmed_victories)[column - TITLE])
 
 
+def _optional(mission: MissionSummary, column: int) -> Optional[FieldValue]:
+    """The field of a column that shortens when its value is unavailable."""
+    return {RESULT: mission.result, CLAIMS: mission.claims,
+            CONFIRMED: mission.confirmed_victories}.get(column)
+
+
 class MissionModel(QAbstractTableModel):
     """Presents the contract tuple in its own order; text is made only on request."""
 
@@ -76,11 +82,11 @@ class MissionModel(QAbstractTableModel):
             return None
         mission, column = self.missions[index.row()], index.column()
         if role == Qt.ItemDataRole.DisplayRole:
-            if column == CLAIMS:
-                return count_text(mission.claims)
-            if column == CONFIRMED:
-                return count_text(mission.confirmed_victories)
-            return _full_text(mission, column)
+            value = _optional(mission, column)
+            if value is not None and value.value is None:
+                return short_text(value)
+            # A cell is one line; the tooltip and the panel keep the supplied line breaks.
+            return " ".join(_full_text(mission, column).split())
         if role == Qt.ItemDataRole.ToolTipRole:
             return _full_text(mission, column)
         if role == Qt.ItemDataRole.AccessibleTextRole:
@@ -128,11 +134,9 @@ class _RowPainter(QStyledItemDelegate):
             painter.fillRect(QRect(rect.left(), rect.top(), SIZES["border.marker"], rect.height()),
                              QColor(COLORS["color.selection.paper"]))
         shown = str(index.data())
-        mission = self._table.mission(index.row())
-        value = {RESULT: mission.result, CLAIMS: mission.claims,
-                 CONFIRMED: mission.confirmed_victories}.get(column)
+        value = _optional(self._table.mission(index.row()), column)
         absent = value is not None and value.value is None
-        small = self._table.narrow or (absent and column in _COUNTS)
+        small = self._table.narrow or absent
         font = self._title if column == TITLE else self._fonts["type.small" if small else "type.body", selected]
         padding = SIZES["space.2" if self._table.narrow else "space.4"]
         # Right-aligned words may use the empty left padding; numbers never need it.
@@ -212,6 +216,14 @@ class MissionTable(QTableView):
     def show_selected(self) -> None:
         self.scrollTo(self.currentIndex(), QAbstractItemView.ScrollHint.EnsureVisible)
 
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        """A row on screen before the resize is still there after it."""
+        row = self.visualRect(self.currentIndex())
+        shown = row.isValid() and row.top() < event.oldSize().height() and row.bottom() >= 0
+        super().resizeEvent(event)
+        if shown:
+            self.show_selected()
+
     def selected_rect(self) -> QRect:
         """The selected row in the coordinates of the table."""
         row = self.visualRect(self.currentIndex())
@@ -264,6 +276,9 @@ class MissionPanel(PaperCard):
         self._link = link("Open diary entry", lambda: self._open(open_entry))
         self._details = (self._title, self._when, self._result, self._claims, self._confirmed,
                          self._section, self._narrative)
+        self._values: tuple[Callable[[str], None], ...] = (
+            self._title.setText, self._when.setText, self._result.show_value, self._claims.show_value,
+            self._confirmed.show_value, self._narrative.setText)
         for part in (self._hint, *self._details, self._link):
             layout.addWidget(part)
         layout.addStretch(1)
@@ -274,33 +289,34 @@ class MissionPanel(PaperCard):
             open_entry(self._entry.diary_entry_id)
 
     def show_mission(self, mission: Optional[MissionSummary]) -> None:
-        self._entry = None
-        self._hint.setVisible(mission is None)
-        for part in self._details:
-            part.setVisible(mission is not None)
+        # Empty first and compose before showing: a failure on the way leaves an
+        # empty panel, never one mission's title over another's narrative.
+        self._show(("",) * len(self._values), "none", None)
         if mission is None:
-            self.setAccessibleName("Selected mission: none")
-            self._link.hide()
             return
-        title, when = field_text(mission.title), moment_text(mission.occurred_at)
-        self.setAccessibleName(f"Selected mission: {title}, {when}")
-        self._title.setText(title)
-        self._when.setText(when)
-        self._result.show_value(field_text(mission.result))
-        self._claims.show_value(field_text(mission.claims))
-        self._confirmed.show_value(field_text(mission.confirmed_victories))
+        entry = self._diary.get(mission.mission_id) if self._diary is not None else None
         if self._diary is None:
             said = _NO_DIARY
+        elif entry is None:
+            said = _NO_ENTRY
+        elif entry.narrative.value is None:
+            said = field_text(entry.narrative)
         else:
-            self._entry = self._diary.get(mission.mission_id)
-            if self._entry is None:
-                said = _NO_ENTRY
-            elif self._entry.narrative.value is None:
-                said = field_text(self._entry.narrative)
-            else:
-                said = excerpt(self._entry.narrative.value)
-        self._narrative.setText(said)
-        self._link.setVisible(self._entry is not None)
+            said = excerpt(entry.narrative.value)
+        title, when = field_text(mission.title), moment_text(mission.occurred_at)
+        self._show((title, when, field_text(mission.result), field_text(mission.claims),
+                    field_text(mission.confirmed_victories), said), f"{title}, {when}", entry, chosen=True)
+
+    def _show(self, values: tuple[str, ...], name: str, entry: Optional[DiaryEntryView],
+              chosen: bool = False) -> None:
+        self._entry = entry
+        self.setAccessibleName(f"Selected mission: {name}")
+        for show, value in zip(self._values, values):
+            show(value)
+        self._hint.setVisible(not chosen)
+        for part in self._details:
+            part.setVisible(chosen)
+        self._link.setVisible(entry is not None)
 
 
 class MissionLog(QWidget):
@@ -337,8 +353,8 @@ class MissionLog(QWidget):
     def _changed(self, chosen: QItemSelection, dropped: QItemSelection) -> None:
         row = self.table.selected_row()
         mission = self.table.mission(row) if row is not None else None
-        self.panel.show_mission(mission)
         self._selected(mission.mission_id if mission is not None else None)
+        self.panel.show_mission(mission)
 
     def adapt(self, width: int) -> None:
         beside = width >= MEDIUM

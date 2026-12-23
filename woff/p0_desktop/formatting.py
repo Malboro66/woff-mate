@@ -34,8 +34,8 @@ def field_text(value: FieldValue) -> str:
     return _UNAVAILABLE.get(value.reason, "Not available")
 
 
-def count_text(value: FieldValue[int]) -> str:
-    """Short wording for a table count; the full one stays in the tooltip and panel."""
+def short_text(value: FieldValue) -> str:
+    """One whole word for a narrow table cell; the full wording stays in the tooltip and panel."""
     if value.value is not None:
         return str(value.value)
     if value.reason is None:
@@ -113,6 +113,8 @@ def coverage_text(envelope: SnapshotEnvelope) -> str:
 
 
 def excerpt(text: str, limit: int = 280) -> str:
+    """The first words of a narrative; blanks around it carry nothing."""
+    text = text.strip()
     if len(text) <= limit:
         return text
     cut = text[:limit]

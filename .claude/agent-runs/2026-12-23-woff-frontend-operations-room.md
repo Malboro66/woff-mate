@@ -7,5 +7,13 @@
 - Blocos do teste de teclado (`test_keyboard_walkthrough_is_bound_to_the_audited_revision`): os oito foram preservados e o teste passa. O comportamento ao redor mudou: o "Skip to content" sai do layout logo depois do bloco original e só aparece com foco. A conferência física antiga não cobre isso
 - Tentativas que falharam e o que mostraram: o tempo de voo quebrava em duas linhas com colunas iguais, por isso a coluna dele é mais larga na linha única; a fonte de 16 px não cabe nas colunas estreitas da tabela, que usam 14 px abaixo de 720
 - Capturas: `/tmp/wt-visual-cap-QC85`, abertas e comparadas com as aprovadas. No Linux o título aparece em DejaVu Serif, porque Georgia e Source Serif 4 não estão instaladas
-- Revisão: não revisada
+- Revisão: primeira revisão do woff-reviewer, com 1 P1, 2 P2 e 4 P3. Os sete foram corrigidos, cada um com teste que falhava antes, e aguardam nova revisão:
+  - P1: `excerpt` falhava com 280 espaços iniciais e o painel misturava duas missões. O painel agora é limpo e montado antes de aparecer
+  - P2: palavra maior que a coluna alargava a página. Agora quebra dentro da palavra; texto, seleção e cópia continuam exatos
+  - P2: "Open mission" escolhia a primeira linha em registro retido sem o ID pedido. Agora nada é selecionado e o aviso "Mission not found in the log" traz também o estado do registro; a especificação foi ajustada
+  - P3: `empty` mostrava estatísticas; a linha selecionada saía da tela ao redimensionar; título com quebra de linha ocupava duas linhas; "Unknown — source conflict" era cortado em Result
+  - Observação sobre "Reconnaissance escort" a 1440: mantida, porque a especificação fixa as larguras das colunas e do painel
+- Correção da revisão: a primeira tentativa de manter a linha visível falhou porque a faixa inferior quebra depois do redimensionamento; a segunda alterou `eventFilter`, um dos oito blocos do teste de teclado, e foi refeita em um filtro separado
+- Evidência da correção, Linux, Python 3.10: focados 79 aprovados; suíte completa 3177 aprovados, 7 ignorados e as mesmas 3 falhas de `tests/test_ui_adoption.py`. Pyright, grafo, `--smoke` e `git diff --check` sem erro. Capturas com nomes longos em `/tmp/wt-visual-cap-long-kgigszii`
+- Fora do escopo, não corrigido: `woff/source_preview_desktop/window.py` usa rótulos comuns sem rolagem horizontal e pode cortar palavras longas do mesmo modo
 - Aguardando: Sebastian, sobre a evidência da #177 e sobre a fonte Source Serif 4; revisão do woff-reviewer; conferência no Windows de fontes, contraste alto, escala e leitor de tela

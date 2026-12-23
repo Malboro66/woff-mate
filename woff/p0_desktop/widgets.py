@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Callable, Optional, Protocol, Sequence, runtime_checkable
 
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent
+from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QTextDocument, QTextOption
 from PySide6.QtWidgets import (
     QBoxLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLayout, QPushButton, QSizePolicy,
     QVBoxLayout, QWidget,
@@ -18,6 +18,7 @@ from .painting import ASSETS, DRAWING_MINIMUM, PaperCard, draw_biplane, svg_pixm
 # Content widths, in logical pixels, where a layout changes.
 MEDIUM = 1056
 NARROW = 720
+_WORD_LIMIT = 4 * SIZES["space.8"]  # Longer words may break instead of widening a column.
 
 # Registers an image that is redrawn when the device pixel ratio changes.
 ImageHook = Callable[[Callable[[float], None]], None]
@@ -37,9 +38,51 @@ _TONES = {
 }
 
 
+class Prose(QLabel):
+    """Wrapped text that breaks inside a word when the word is wider than the label.
+
+    A label only wraps between words and would cut the rest off. The text itself
+    never changes, so reading, selecting and copying stay exact.
+    """
+
+    def _break_words(self) -> bool:
+        """Set the break rule on the label's own document; True when it was not yet set.
+
+        QLabel restores its default whenever it lays the text out again.
+        """
+        document = self.findChild(QTextDocument)
+        if document is None or not self.wordWrap():
+            return False
+        option = document.defaultTextOption()
+        if option.wrapMode() == QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere:
+            return False
+        option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        document.setDefaultTextOption(option)
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        height = super().heightForWidth(width)
+        return super().heightForWidth(width) if self._break_words() else height
+
+    def minimumSizeHint(self) -> QSize:
+        """Ask for the longest word, but never for more than a narrow column can give."""
+        hint = super().minimumSizeHint()
+        if self.wordWrap():
+            self.ensurePolished()
+            measure = self.fontMetrics().horizontalAdvance
+            word = max((measure(part) for part in self.text().split()), default=0)
+            hint.setWidth(min(word + 2 * SIZES["border.focus"], _WORD_LIMIT))
+        return hint
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().heightForWidth(self.width())  # Lays the text out, if that is still due.
+        self._break_words()
+        super().paintEvent(event)
+
+
 def text(value: str, style: str = "muted") -> QLabel:
     """Selectable text; the style is the object name used by the stylesheet."""
-    label = QLabel(value)
+    label = Prose(value)
     label.setObjectName(style)
     label.setTextFormat(Qt.TextFormat.PlainText)
     label.setWordWrap(True)

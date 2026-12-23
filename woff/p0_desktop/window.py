@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional, Protocol, Union
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPointF, QRect, QSize, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QAccessible, QAccessibleAnnouncementEvent, QColor, QFontMetrics, QIcon, QPainter, QPen, QResizeEvent,
 )
@@ -112,6 +112,19 @@ class _SelectorPainter(QObject):
         return True
 
 
+class _ResizeWatch(QObject):
+    """Start a timer, which owns this filter, whenever the watched widget changes size."""
+
+    def __init__(self, timer: QTimer) -> None:
+        super().__init__(timer)
+        self._timer = timer
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.Resize:
+            self._timer.start()
+        return False
+
+
 class P0Window(QMainWindow):
     def __init__(self, fixtures: Optional[Presentation] = None) -> None:
         super().__init__()
@@ -134,6 +147,12 @@ class P0Window(QMainWindow):
         # A link asks for one record; the next page takes the request and the focus.
         self._requested: Optional[_Record] = None
         self._arrival: Optional[QWidget] = None
+        # Whether the selected mission is on screen, noted at the last settled window size.
+        self._row_shown = False
+        self._settled_size = QSize()
+        # The strip may wrap only after the window resize, which shortens the page once more.
+        self._resized = QTimer(self, singleShot=True, interval=0)
+        self._resized.timeout.connect(self._keep_row_on_screen)
         self.setWindowTitle("WoFF Mate — Synthetic P0")
         self.setWindowIcon(QIcon(str(ASSETS / "branding/woff_mate_app.ico")))
         self.resize(1440, 900)
@@ -211,6 +230,8 @@ class P0Window(QMainWindow):
         right_layout.addWidget(context)
         scroll = QScrollArea()
         self.scroll_area = scroll
+        scroll.verticalScrollBar().valueChanged.connect(self._note_row)
+        scroll.viewport().installEventFilter(_ResizeWatch(self._resized))
         self._return_to_top_on_skip()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -293,6 +314,30 @@ class P0Window(QMainWindow):
         self._draw_brand(self.devicePixelRatioF())
         self._adapt_page()
         super().resizeEvent(event)
+        self._keep_row_on_screen()
+
+    def _mission_table(self) -> Optional[MissionTable]:
+        return self.page.findChild(MissionTable)
+
+    def _note_row(self) -> None:
+        """Remember whether the reader sees the selected mission; a resize in progress is no answer."""
+        if self.size() != self._settled_size:
+            return
+        table = self._mission_table()
+        self._row_shown = False
+        if table is not None and table.selected_row() is not None:
+            view = self.scroll_area.viewport()
+            row = table.selected_rect()
+            self._row_shown = view.rect().intersects(row.translated(table.mapTo(view, QPoint(0, 0))))
+
+    def _keep_row_on_screen(self) -> None:
+        """A new layout must not move the selected mission out of the page the reader sees."""
+        table = self._mission_table()
+        if table is not None and self._row_shown:
+            self._settle_layout()
+            self._reveal_row(table)
+        self._settled_size = self.size()
+        self._note_row()
 
     def _brand_size(self) -> int:
         return SIZES["space.6" if self.width() < COMPACT else "space.8"]
@@ -486,9 +531,12 @@ class P0Window(QMainWindow):
             widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.show()
+        self._settle_layout()
+        self.scroll_area.verticalScrollBar().setValue(self._scroll_offsets.get(rendered, 0))
+
+    def _settle_layout(self) -> None:
         self.page_layout.activate()
         QCoreApplication.sendEvent(self.scroll_area, QEvent(QEvent.Type.LayoutRequest))
-        self.scroll_area.verticalScrollBar().setValue(self._scroll_offsets.get(rendered, 0))
 
     def _heading_is_visible(self) -> bool:
         return self.scroll_area.verticalScrollBar().value() <= self.heading.y()
@@ -543,11 +591,11 @@ class P0Window(QMainWindow):
         self._page_header(envelope, retained)
         requested, self._requested = self._requested, None
         notice = notice_for(self.destination, envelope, retained)
-        lost = (isinstance(snapshot, MissionsSnapshot) and envelope.state is ScreenState.READY
-                and isinstance(requested, MissionId)
+        # Any log with records, a retained one included, may lack the requested ID.
+        lost = (retained and isinstance(snapshot, MissionsSnapshot) and isinstance(requested, MissionId)
                 and all(mission.mission_id != requested for mission in snapshot.missions))
         if lost:
-            notice = mission_not_found(tuple(warning.message for warning in envelope.warnings))
+            notice = mission_not_found(notice)
         if notice is not None:
             self._place(NoticeFrame(notice, self._page_image))
         if retained:
@@ -574,6 +622,7 @@ class P0Window(QMainWindow):
             self.heading.setFocus(Qt.FocusReason.OtherFocusReason)
         if restore_focus and not focus:
             self._focus_heading()
+        self._note_row()
         if notice is not None and (lost or envelope.state is not ScreenState.READY):
             # After any focus change, which would otherwise interrupt the speech.
             self._announce(notice.spoken, urgent=envelope.state is ScreenState.ERROR)
@@ -588,14 +637,18 @@ class P0Window(QMainWindow):
 
     def _select_mission(self, mission_id: Optional[MissionId]) -> None:
         self._mission_id = mission_id
+        self._note_row()
+
+    def _reveal_row(self, table: MissionTable) -> None:
+        table.show_selected()
+        row = table.selected_rect()
+        center = table.mapTo(self.page, row.center())
+        self.scroll_area.ensureVisible(0, center.y(), 0, row.height())
 
     def _arrive(self, target: QWidget) -> None:
         """Bring the record that a link asked for into view and focus it."""
         if isinstance(target, MissionTable):
-            target.show_selected()
-            row = target.selected_rect()
-            center = target.mapTo(self.page, row.center())
-            self.scroll_area.ensureVisible(0, center.y(), 0, row.height())
+            self._reveal_row(target)
         else:
             self.scroll_area.ensureWidgetVisible(target, 0, SIZES["space.6"])
         target.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -617,6 +670,7 @@ class P0Window(QMainWindow):
         if not lost and not log.table.select(self._mission_id):
             log.table.select(snapshot.missions[0].mission_id)
         self._place(log, stretch=1)
+        log.table.verticalScrollBar().valueChanged.connect(self._note_row)
         if requested and not lost:
             self._arrival = log.table
 
@@ -633,17 +687,19 @@ class P0Window(QMainWindow):
 
     def _content(self, snapshot: Snapshot,
                  requested: Optional[_Record], lost: bool) -> None:
+        # An empty view shows only the supplied identity, whatever else the contract holds.
+        empty = snapshot.envelope.state is ScreenState.EMPTY
         if isinstance(snapshot, OperationsSnapshot):
             if (snapshot.pilot is not None or snapshot.recent_missions
                     or snapshot.envelope.state is ScreenState.READY):
                 self._place(OperationsCard(snapshot, self._open_mission, lambda: self.navigate("MIS-01")))
-            if snapshot.statistics is not None:
+            if snapshot.statistics is not None and not empty:
                 self._place(operations_statistics(snapshot.statistics))
         elif isinstance(snapshot, PilotDossierSnapshot):
             if snapshot.pilot is not None:
                 self._place(IdentityCard(snapshot, snapshot.pilot,
                                          self.current_case_id == "pilot-ready", self._page_image))
-            if snapshot.statistics is not None:
+            if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
                 self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission))

@@ -109,13 +109,13 @@ Widths are logical. "Content" is the window minus rail and margins.
 | Content under 1056 | Dossier statistics in 3 columns; mission panel below the table. |
 | Content under 720 | One column; statistics in 2 columns; portrait 104 x 130; `Claims` and `Confirmed` columns hidden. |
 
-At 680 x 520 the page scrolls vertically, never horizontally. At 200%, a 1920 x 1080 display gives 960 x 540, so the narrow layout applies.
+At 680 x 520 the page scrolls vertically, never horizontally. A word wider than its column breaks inside the word. Nothing is inserted into the text, so reading, selecting and copying stay exact. At 200%, a 1920 x 1080 display gives 960 x 540, so the narrow layout applies.
 
 ## 4. Showing values
 
 Zero, unknown and unavailable are three different messages.
 
-| `FieldValue` | Text | In a table count |
+| `FieldValue` | Text | In a table count or result |
 |---|---|---|
 | Known, including `0` | The value | The value |
 | `UNKNOWN` | `Unknown` | `Unknown` |
@@ -195,7 +195,7 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 
 **No recent mission** (`recent_missions` empty, view `ready`): title `No recent mission in this overview`, `type.heading-2`; body `The mission log may still list earlier flights.`; link `Open mission log`. Do not say that no mission was flown: the statistics may show otherwise. This is what the current catalog shows. In `empty`, show only the supplied identity.
 
-**Open mission** goes to MIS-01 with that `mission_id` selected, visible and focused. It is the interim route until MIS-02 exists. Match by ID only. If the log is ready without that ID, select nothing and show a warning notice with the `information` icon: `Mission not found in the log`, body `The overview lists it, but this log does not.`, action `View data status`.
+**Open mission** goes to MIS-01 with that `mission_id` selected, visible and focused. It is the interim route until MIS-02 exists. Match by ID only. If a log with records lacks that ID, whether `ready` or retained in `stale/unavailable`, select nothing and show a warning notice with the `information` icon: `Mission not found in the log`, body `The overview lists it, but this log does not.`, action `View data status`. Never select another mission in its place. If the log has a state notice of its own, its title and lines follow as body lines of this same notice. A log without records keeps its normal state notice.
 
 **Showing the filled case:** the catalog and `fixtures.py` stay unchanged. Tests pass `P0Window(fixtures=...)` an object with the same `careers` and `snapshot(screen, career_id, state)` interface that returns in-memory contracts with synthetic missions. Captures use the same object with case ID `in-memory-demo`, still labelled Synthetic. The normal application does not.
 
@@ -245,7 +245,7 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 | Claims, right-aligned | 88 | `claims` |
 | Confirmed, right-aligned | 112 | `confirmed_victories` |
 
-**Table.** One native table view over a read-only model that holds `MissionsSnapshot.missions`. No widget per row or cell, fixed row height `size.row`, fixed column widths, nothing measured from all rows. Cells use `type.body`; unavailable counts, and every cell under 720 except the title, use `type.small` so that no word is cut. Keep the contract order; headers do not sort. The selected row has raised paper, a marker and weight 600. Cell padding is `space.4`. Under 720, Date, Time and Result become 104, 60 and 88 with `space.2`, the Mission minimum no longer applies, and a line below the table says `Claims and confirmed victories are shown below for the selected mission.` Long titles end in an ellipsis and appear in full in the panel.
+**Table.** One native table view over a read-only model that holds `MissionsSnapshot.missions`. No widget per row or cell, fixed row height `size.row`, fixed column widths, nothing measured from all rows. Cells use `type.body`; unavailable counts and results, and every cell under 720 except the title, use `type.small` so that no word is cut. Keep the contract order; headers do not sort. The selected row has raised paper, a marker and weight 600. Cell padding is `space.4`. Under 720, Date, Time and Result become 104, 60 and 88 with `space.2`, the Mission minimum no longer applies, and a line below the table says `Claims and confirmed victories are shown below for the selected mission.` A title stays on one line, supplied line breaks included; a long one ends in an ellipsis and appears in full in the panel. A selected row that is on screen stays on screen when the window is resized.
 
 **Selection.** The first row starts selected, without taking focus. Selection is a `MissionId` held by the view, not a row number: two missions may share date, time and title. Leave the contract's `selected_mission_id` empty, because it means a detail view. A new snapshot of the same career keeps the ID if present, otherwise the first row. Changing career clears it.
 
@@ -261,7 +261,7 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 
 | Case | Text under `From the war diary` | `Open diary entry` |
 |---|---|---|
-| Entry with narrative | First 280 characters, cut at a word with `…` | Yes |
+| Entry with narrative | First 280 characters after any leading blanks, cut at a word with `…` | Yes |
 | Entry, narrative unavailable | The section 4 text | Yes |
 | No entry for this ID | `No diary entry is linked to this mission.` | No |
 | Diary in another state, or owners differ | `The war diary is not available.` | No |
@@ -289,7 +289,7 @@ MIS-02 is outside this specification.
 
 - O1. With an in-memory mission, the card shows the text of section 6, and `Open mission` selects and focuses the row with the same `MissionId`, even when another row has the same date, time and title.
 - O2. With the catalog, the no-recent-mission text and `Open mission log` appear.
-- O3. An ID absent from the log selects nothing and shows the specified notice.
+- O3. An ID absent from a ready or retained log selects nothing and shows the specified notice.
 
 **DOS-01**
 

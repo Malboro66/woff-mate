@@ -119,7 +119,11 @@ def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False) 
     return build(Tone.ERROR, "error", title, (_UNCHANGED,), (Action.RETRY, *status))
 
 
-def mission_not_found(messages: tuple[str, ...] = ()) -> Notice:
-    """The overview offered a mission whose ID the ready log does not hold."""
+def mission_not_found(state: Optional[Notice] = None) -> Notice:
+    """The overview offered a mission whose ID the log on screen does not hold.
+
+    One notice per page: what the log itself reports follows in the same notice.
+    """
+    also = (f"{state.title}.", *state.lines) if state is not None else ()
     return Notice(Tone.WARNING, "information", "Mission not found in the log",
-                  ("The overview lists it, but this log does not.", *messages), (Action.STATUS,))
+                  ("The overview lists it, but this log does not.", *also), (Action.STATUS,))
