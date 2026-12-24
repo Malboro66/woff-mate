@@ -193,10 +193,12 @@ def test_autonomy_limits_merge_to_reviewed_issue_fixes_and_keeps_release_human()
     ].split("## Permanently human decisions", 1)[0]
     for phrase in (
         "resolves a GitHub issue and contains nothing else",
-        "`woff-reviewer` approved it",
+        "`woff-reviewer` approved the final commit",
+        "every P1 is corrected",
         "CI is green on the final commit",
-        "never covers a change to governance, gates, autonomy or agent definitions",
-        "a public release, a destructive operation",
+        "never covers an SDD issue, a change to governance, gates, autonomy or agent definitions",
+        "a Product Gate, a public release, a destructive operation",
+        "A critical doubt goes to the maintainer before the merge",
         "may withdraw the permission",
     ):
         assert phrase in exception

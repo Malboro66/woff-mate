@@ -57,12 +57,17 @@ The maintainer gave Claude a standing permission to merge a pull request without
 asking each time. It holds only when all of these are true:
 
 - the pull request resolves a GitHub issue and contains nothing else;
-- `woff-reviewer` approved it under
-  [Review before merge](quality-gates.md#review-before-merge), and every P1, P2
-  and P3 is corrected or was accepted by the maintainer;
+- `woff-reviewer` approved the final commit, under
+  [Review before merge](quality-gates.md#review-before-merge);
+- every P1 is corrected, and every P2 and P3 is corrected or was accepted by the
+  maintainer;
 - CI is green on the final commit.
 
-It never covers a change to governance, gates, autonomy or agent definitions, a
+The permission includes marking the pull request ready for review. It belongs to
+the session that talks with the maintainer. The agents in `.claude/agents/` keep
+their own limits and do not merge.
+
+It never covers an SDD issue, a change to governance, gates, autonomy or agent definitions, a
 Product Gate, a public release, a destructive operation, or another decision
 listed below. A critical doubt goes to the maintainer before the merge. The
 maintainer may withdraw the permission at any time, and the

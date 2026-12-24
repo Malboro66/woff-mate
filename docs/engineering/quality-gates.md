@@ -460,7 +460,8 @@ implementation merged through PR #164. No aggregate tracker is declared for 3.4.
 
 This replaces Codex Review only while it is unavailable. It does not replace the
 Independent Reviewer of an SDD issue, a Full Application Review, or the
-maintainer's merge decision.
+maintainer's merge decision, except for
+[reviewed issue fixes](autonomy.md#reviewed-issue-fixes).
 
 ## Pull request evidence
 
