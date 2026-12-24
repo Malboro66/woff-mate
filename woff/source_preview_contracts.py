@@ -8,7 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass, fields, is_dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Optional, Union
 from uuid import UUID
 
 from .ui_contracts import (
@@ -289,16 +288,16 @@ class DiagnosticPreview(_Frozen):
         _count(self.rejected_records)
 
 
-PreviewPayload = Union[PilotSquadsPreview, MissionLogPreview, DiagnosticPreview]
+PreviewPayload = PilotSquadsPreview | MissionLogPreview | DiagnosticPreview
 
 
 @dataclass(frozen=True)
 class PreviewSnapshot(_Frozen):
     request: PreviewRequest
     state: ScreenState
-    payload: Optional[PreviewPayload] = None
-    provenance: Optional[PreviewProvenance] = None
-    failure: Optional[PreviewFailure] = None
+    payload: PreviewPayload | None = None
+    provenance: PreviewProvenance | None = None
+    failure: PreviewFailure | None = None
 
     def __post_init__(self) -> None:
         super().__post_init__()

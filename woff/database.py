@@ -21,24 +21,12 @@ import shutil
 import sqlite3
 import threading
 import time
-from contextlib import ExitStack, contextmanager
+from collections.abc import Callable, Collection, Iterator, Sequence
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import (
-    Callable,
-    Collection,
-    ContextManager,
-    Dict,
-    Iterator,
-    List,
-    Literal,
-    NoReturn,
-    Optional,
-    Sequence,
-    Tuple,
-    overload,
-)
+from typing import Literal, NoReturn, overload
 
 from .campaign_namespace import (
     LEGACY_CAMPAIGN_NAMESPACE,
@@ -95,7 +83,7 @@ class DossierWingmanState:
     first_name: str
     last_name: str
     status: str
-    wingman_id: Optional[str] = None
+    wingman_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -103,7 +91,7 @@ class DossierRosterCandidate:
     """One roster with unconfirmed absences awaiting a matching observation."""
 
     squadron: str
-    wingmen: Tuple[DossierWingmanState, ...]
+    wingmen: tuple[DossierWingmanState, ...]
 
 
 @dataclass(frozen=True)
@@ -111,14 +99,14 @@ class DossierState:
     """Persisted pilot and roster-generation view for one Dossier import."""
 
     pilot_id: str
-    status: Optional[str]
-    rank: Optional[str]
+    status: str | None
+    rank: str | None
     squadron: str
-    dossier_digest: Optional[str]
+    dossier_digest: str | None
     roster_squadron: str
     roster_baseline_pending: bool
-    wingmen: Tuple[DossierWingmanState, ...]
-    roster_candidate: Optional[DossierRosterCandidate]
+    wingmen: tuple[DossierWingmanState, ...]
+    roster_candidate: DossierRosterCandidate | None
     retired_wingman_ids: frozenset[str] = frozenset()
     roster_metadata_present: bool = True
     roster_format_version: int = 0
@@ -134,7 +122,7 @@ class MergeWriteOutcome:
     linked_victory_ids: frozenset[str] = frozenset()
 
 
-def _version_tuple(version: str) -> Tuple[int, ...]:
+def _version_tuple(version: str) -> tuple[int, ...]:
     try:
         return tuple(int(part) for part in version.split("."))
     except ValueError as exc:
@@ -143,7 +131,7 @@ def _version_tuple(version: str) -> Tuple[int, ...]:
         ) from exc
 
 # ── Whitelist de migrações schema (proteção contra SQL Injection) ──
-ALLOWED_MIGRATIONS: Dict[str, Dict[str, str]] = {
+ALLOWED_MIGRATIONS: dict[str, dict[str, str]] = {
     "pilots": {
         "fName": "TEXT", "sName": "TEXT", "photo": "TEXT", "birthDate": "TEXT",
         "birthPlace": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER",
@@ -166,7 +154,7 @@ ALLOWED_MIGRATIONS: Dict[str, Dict[str, str]] = {
 
 # Canonical schema 3.4 contract. SQLite integrity checks cannot detect missing
 # application columns or constraints, so certification verifies these explicitly.
-SCHEMA_TABLES: Dict[str, Dict[str, str]] = {
+SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "meta": {"key": "TEXT", "value": "TEXT"},
     "pilots": {"id": "TEXT", "name": "TEXT", "fName": "TEXT", "sName": "TEXT", "nation": "TEXT", "rank": "TEXT", "squadron": "TEXT", "aircraft": "TEXT", "aerodrome": "TEXT", "sector": "TEXT", "startDate": "TEXT", "enlisted": "TEXT", "status": "TEXT", "notes": "TEXT", "photo": "TEXT", "birthDate": "TEXT", "birthPlace": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "claimsCount": "INTEGER", "killsCount": "INTEGER", "skill": "INTEGER", "reputation": "INTEGER", "source_file": "TEXT", "last_updated": "TEXT"},
     "pilot_slot_bindings": {"campaign_namespace": "TEXT", "slot": "INTEGER", "pilotId": "TEXT", "dossier_digest": "TEXT", "last_updated": "TEXT"},
@@ -185,7 +173,7 @@ SCHEMA_TABLES: Dict[str, Dict[str, str]] = {
 
 # Only constraints whose absence changes application-level behavior are
 # required here. Nullable optional source fields remain nullable.
-SCHEMA_REQUIRED_NOT_NULL: Dict[str, Tuple[str, ...]] = {
+SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "pilot_slot_bindings": ("campaign_namespace", "slot", "pilotId", "last_updated"),
     "victory_source_records": ("pilotId", "source_record_key", "victoryId"),
     "diary_entries": ("pilotId",),
@@ -194,14 +182,14 @@ SCHEMA_REQUIRED_NOT_NULL: Dict[str, Tuple[str, ...]] = {
 # An unknown status is represented by SQL NULL in repository write paths.
 # A NOT NULL constraint without a default can pass default certification,
 # but then rejects legitimate source generations with unknown status.
-SCHEMA_REQUIRED_NULLABLE: Dict[str, Tuple[str, ...]] = {
+SCHEMA_REQUIRED_NULLABLE: dict[str, tuple[str, ...]] = {
     "pilots": ("status",),
     "squad_members": ("status",),
 }
 
 # A None expected default means the source must leave the value unknown.
 # Explicit SQL DEFAULT NULL has identical SQLite insert behavior.
-SCHEMA_REQUIRED_DEFAULTS: Dict[str, Dict[str, Optional[int]]] = {
+SCHEMA_REQUIRED_DEFAULTS: dict[str, dict[str, int | None]] = {
     "pilots": {"status": None},
     "squad_members": {"status": None},
     "pilot_rpg_stats": {"fatigue": 0, "morale": 75, "stress": 0},
@@ -246,7 +234,7 @@ def _normalize_schema_default(value: object) -> object:
     return expression
 
 
-SCHEMA_PRIMARY_KEYS: Dict[str, Tuple[str, ...]] = {
+SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
     table: (
         ("pilotId",)
         if table == "pilot_rpg_stats"
@@ -290,7 +278,7 @@ class DatabaseManager:
         self,
         db_path: str,
         *,
-        campaign_namespaces: Optional[Sequence[str]] = None,
+        campaign_namespaces: Sequence[str] | None = None,
     ):
         self.db_path = Path(db_path)
         self.schema_version = SCHEMA_VERSION
@@ -311,7 +299,7 @@ class DatabaseManager:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
         with self._lock:
-            self._migration_backup_path: Optional[Path] = None
+            self._migration_backup_path: Path | None = None
             stored_version = self._read_schema_version()
             if stored_version is not None and _version_tuple(stored_version) > _version_tuple(SCHEMA_VERSION):
                 raise UnsupportedSchemaVersion(
@@ -340,7 +328,7 @@ class DatabaseManager:
         self._rpg = RpgRepository(self)
         self._wingmen = WingmanRepository(self)
 
-    def _read_schema_version(self) -> Optional[str]:
+    def _read_schema_version(self) -> str | None:
         """Read schema metadata without creating or changing the database."""
         if not self.db_path.exists():
             return None
@@ -394,7 +382,7 @@ class DatabaseManager:
     def transaction(
         self,
         *,
-        commit_fence: Optional[Callable[[], ContextManager[None]]] = None,
+        commit_fence: Callable[[], AbstractContextManager[None]] | None = None,
         immediate: bool = False,
     ):
         """Run a composable transaction with an optional outer-commit fence.
@@ -734,8 +722,8 @@ class DatabaseManager:
             except FileExistsError:
                 counter += 1
 
-        source: Optional[sqlite3.Connection] = None
-        dest: Optional[sqlite3.Connection] = None
+        source: sqlite3.Connection | None = None
+        dest: sqlite3.Connection | None = None
         try:
             source = sqlite3.connect(self.db_path)
             dest = sqlite3.connect(backup_path)
@@ -785,9 +773,9 @@ class DatabaseManager:
                 os.close(fd)
                 break
 
-            source: Optional[sqlite3.Connection] = None
-            destination: Optional[sqlite3.Connection] = None
-            rollback_path: Optional[Path] = None
+            source: sqlite3.Connection | None = None
+            destination: sqlite3.Connection | None = None
+            rollback_path: Path | None = None
             published = False
             try:
                 source_uri = f"{self.db_path.resolve().as_uri()}?mode=ro"
@@ -825,7 +813,7 @@ class DatabaseManager:
                     destination.close()
                 if source is not None:
                     source.close()
-                recovery_error: Optional[Exception] = None
+                recovery_error: Exception | None = None
                 try:
                     if (
                         published
@@ -941,7 +929,7 @@ class DatabaseManager:
 
     @staticmethod
     def _raise_migration_backup_unavailable(
-        backup_path: Path, cause: Optional[BaseException] = None
+        backup_path: Path, cause: BaseException | None = None
     ) -> NoReturn:
         message = (
             "Migration failed and the recorded migration backup is unavailable at: "
@@ -1131,7 +1119,7 @@ class DatabaseManager:
 
     def _validate_schema_contract(self, cursor: sqlite3.Cursor) -> None:
         """Certify the complete application schema, not only SQLite integrity."""
-        errors: List[str] = []
+        errors: list[str] = []
         for table, required_columns in SCHEMA_TABLES.items():
             info = cursor.execute(
                 f"PRAGMA table_info({self._quote_identifier(table)})"
@@ -1416,7 +1404,7 @@ class DatabaseManager:
 
     def _index_key_semantics(
         self, cursor: sqlite3.Cursor, index_name: str
-    ) -> Tuple[Tuple[str, int, str], ...]:
+    ) -> tuple[tuple[str, int, str], ...]:
         """Column, descending flag and collation, excluding auxiliary rows."""
         return tuple(
             (str(row[2]), int(row[3]), str(row[4]).upper())
@@ -1441,7 +1429,7 @@ class DatabaseManager:
             re.fullmatch(r"\s+IS\s+NOT\s+NULL\s*", remainder, flags=re.IGNORECASE)
         )
 
-    def _numeric_columns(self) -> Dict[str, set[str]]:
+    def _numeric_columns(self) -> dict[str, set[str]]:
         return {
             "pilots": {"missions", "flminutes", "claimsCount", "killsCount", "skill", "reputation"},
             "missions": {"enemyContacts", "claimsCount"},
@@ -1564,10 +1552,10 @@ class DatabaseManager:
 
     def _pilot_name_unique_indexes(
         self, cursor: sqlite3.Cursor, table: str = "pilots"
-    ) -> List[Tuple[str, Optional[str]]]:
+    ) -> list[tuple[str, str | None]]:
         """Return every unique index whose only key is the display name."""
 
-        indexes: List[Tuple[str, Optional[str]]] = []
+        indexes: list[tuple[str, str | None]] = []
         for row in cursor.execute(
             f"PRAGMA index_list({self._quote_identifier(table)})"
         ).fetchall():
@@ -1636,10 +1624,10 @@ class DatabaseManager:
 
     def _victory_occurrence_unique_indexes(
         self, cursor: sqlite3.Cursor, table: str = "victories"
-    ) -> List[Tuple[str, Optional[str]]]:
+    ) -> list[tuple[str, str | None]]:
         """Return indexes that collapse distinct same-minute victories."""
 
-        indexes: List[Tuple[str, Optional[str]]] = []
+        indexes: list[tuple[str, str | None]] = []
         for row in cursor.execute(
             f"PRAGMA index_list({self._quote_identifier(table)})"
         ).fetchall():
@@ -1826,7 +1814,7 @@ class DatabaseManager:
         definitions = self._split_top_level_csv(
             sql[open_paren + 1 : close_paren]
         )
-        rewritten: List[str] = []
+        rewritten: list[str] = []
         removed = False
         for definition in definitions:
             if self._unique_definition_columns(definition) == ("PILOTID", "DATE", "TIME", "ENEMYTYPE"):
@@ -1845,8 +1833,8 @@ class DatabaseManager:
 
     def _wingman_name_unique_indexes(
         self, cursor: sqlite3.Cursor, table: str = "squad_members"
-    ) -> List[Tuple[str, Optional[str]]]:
-        indexes: List[Tuple[str, Optional[str]]] = []
+    ) -> list[tuple[str, str | None]]:
+        indexes: list[tuple[str, str | None]] = []
         for row in cursor.execute(
             f"PRAGMA index_list({self._quote_identifier(table)})"
         ).fetchall():
@@ -2033,7 +2021,7 @@ class DatabaseManager:
         columns = self._unique_definition_columns(definition)
         return columns is not None and len(columns) == 3 and set(columns) == {"PILOTID", "FNAME", "SNAME"}
 
-    def _unique_definition_columns(self, definition: str) -> Optional[Tuple[str, ...]]:
+    def _unique_definition_columns(self, definition: str) -> tuple[str, ...] | None:
         definition = self._mask_sql_comments(definition)
         index = self._skip_space(definition, 0)
         constraint = re.match(r"CONSTRAINT\b", definition[index:], re.I)
@@ -2324,7 +2312,7 @@ class DatabaseManager:
     def _remove_inline_unique(self, definition: str) -> str:
         code = self._mask_sql_comments(definition)
         depth = 0
-        previous: List[Tuple[str, int, int]] = []
+        previous: list[tuple[str, int, int]] = []
         for kind, start, end in self._sql_tokens(definition):
             if kind in {"space", "comment"}:
                 continue
@@ -2359,7 +2347,7 @@ class DatabaseManager:
             )
         close_paren = self._matching_paren(sql, open_paren)
         definitions = self._split_top_level_csv(sql[open_paren + 1 : close_paren])
-        rewritten: List[str] = []
+        rewritten: list[str] = []
         removed = False
         for definition in definitions:
             column_name = self._definition_column_name(definition)
@@ -2387,7 +2375,7 @@ class DatabaseManager:
     def _seed_unambiguous_slot_bindings(self, cursor: sqlite3.Cursor) -> None:
         """Seed pre-binding databases only when one namespace is knowable."""
 
-        groups: Dict[int, set[str]] = {}
+        groups: dict[int, set[str]] = {}
         pilot_columns = {
             str(row[1])
             for row in cursor.execute("PRAGMA table_info(pilots)").fetchall()
@@ -2441,7 +2429,7 @@ class DatabaseManager:
         cursor: sqlite3.Cursor,
         table: str,
         new_table: str,
-        columns: List[str],
+        columns: list[str],
         column_type: str = "INTEGER",
     ) -> None:
         cursor.execute(
@@ -2462,7 +2450,7 @@ class DatabaseManager:
         sql: str,
         table: str,
         new_table: str,
-        columns: List[str],
+        columns: list[str],
         column_type: str = "INTEGER",
     ) -> str:
         prefix_end = self._create_table_name_end(sql)
@@ -2472,7 +2460,7 @@ class DatabaseManager:
         close_paren = self._matching_paren(sql, open_paren)
         definitions = self._split_top_level_csv(sql[open_paren + 1:close_paren])
         retyped = set(columns)
-        rewritten_defs: List[str] = []
+        rewritten_defs: list[str] = []
         migrated: set[str] = set()
         for definition in definitions:
             column_name = self._definition_column_name(definition)
@@ -2490,7 +2478,7 @@ class DatabaseManager:
         return self._renamed_table_prefix(sql, new_table, open_paren) + ",".join(rewritten_defs) + ")" + suffix
 
     @staticmethod
-    def _sql_tokens(text: str, start: int = 0) -> Iterator[Tuple[str, int, int]]:
+    def _sql_tokens(text: str, start: int = 0) -> Iterator[tuple[str, int, int]]:
         """Yield lossless SQLite token spans; brackets do not escape closing ]."""
         index = start
         while index < len(text):
@@ -2539,7 +2527,7 @@ class DatabaseManager:
             for kind, start, end in cls._sql_tokens(text)
         )
 
-    def _create_table_name_span(self, sql: str) -> Tuple[int, int]:
+    def _create_table_name_span(self, sql: str) -> tuple[int, int]:
         match = re.match(
             r"\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?",
             self._mask_sql_comments(sql), flags=re.IGNORECASE,
@@ -2570,8 +2558,8 @@ class DatabaseManager:
                     return start
         raise ValueError("Unsupported CREATE TABLE format: unbalanced parentheses")
 
-    def _split_top_level_csv(self, text: str) -> List[str]:
-        parts: List[str] = []
+    def _split_top_level_csv(self, text: str) -> list[str]:
+        parts: list[str] = []
         start = depth = 0
         for kind, begin, end in self._sql_tokens(text):
             if kind != "symbol":
@@ -2587,7 +2575,7 @@ class DatabaseManager:
         parts.append(text[start:])
         return parts
 
-    def _definition_column_name(self, definition: str) -> Optional[str]:
+    def _definition_column_name(self, definition: str) -> str | None:
         start = self._skip_space(definition, 0)
         if re.match(r"(?:CONSTRAINT|PRIMARY|FOREIGN|UNIQUE|CHECK|EXCLUDE)\b", definition[start:], re.I):
             return None
@@ -2616,7 +2604,7 @@ class DatabaseManager:
         )
         return definition[:type_start] + comments + new_type + definition[type_end:]
 
-    def _read_identifier(self, text: str, index: int) -> Tuple[str, int]:
+    def _read_identifier(self, text: str, index: int) -> tuple[str, int]:
         index = self._skip_space(text, index)
         token = next(self._sql_tokens(text, index), None)
         if token is None:
@@ -2671,7 +2659,7 @@ class DatabaseManager:
         cursor: sqlite3.Cursor,
         table: str,
         new_table: str,
-        columns: List[str],
+        columns: list[str],
         column_type: str = "INTEGER",
     ) -> None:
         cursor.execute(f"PRAGMA table_info({new_table})")
@@ -2736,7 +2724,7 @@ class DatabaseManager:
         )
 
     @staticmethod
-    def _parse_sqlite_integer(value: object) -> Optional[int]:
+    def _parse_sqlite_integer(value: object) -> int | None:
         if value is None:
             return None
         text = str(value).strip()
@@ -2750,9 +2738,9 @@ class DatabaseManager:
         return integer
 
     def _validate_integer_values(
-        self, cursor: sqlite3.Cursor, table: str, columns: List[str]
+        self, cursor: sqlite3.Cursor, table: str, columns: list[str]
     ) -> None:
-        invalid: List[str] = []
+        invalid: list[str] = []
         for column in columns:
             quoted = self._quote_identifier(column)
             cursor.execute(
@@ -2767,7 +2755,7 @@ class DatabaseManager:
         if invalid:
             raise ValueError("Invalid integer values found during migration: " + "; ".join(invalid))
 
-    def _dependent_sql_for_table(self, cursor: sqlite3.Cursor, table: str) -> List[str]:
+    def _dependent_sql_for_table(self, cursor: sqlite3.Cursor, table: str) -> list[str]:
         cursor.execute(
             "SELECT name, sql FROM sqlite_master "
             "WHERE sql IS NOT NULL AND type = 'view' "
@@ -2795,7 +2783,7 @@ class DatabaseManager:
             + [row[3] for row in view_triggers]
         )
 
-    def _create_table(self, cursor: sqlite3.Cursor, table: str, table_name: Optional[str] = None) -> None:
+    def _create_table(self, cursor: sqlite3.Cursor, table: str, table_name: str | None = None) -> None:
         statements = {
             "pilots": """
                 CREATE TABLE pilots (
@@ -2833,21 +2821,21 @@ class DatabaseManager:
         statement = statements[table].replace(f"CREATE TABLE {table}", f"CREATE TABLE {target_name}", 1)
         cursor.execute(statement)
 
-    def get_pilot_state(self, pilot_name: str) -> Tuple[Optional[str], Optional[str]]:
+    def get_pilot_state(self, pilot_name: str) -> tuple[str | None, str | None]:
         return self._pilots.get_pilot_state(pilot_name)
 
-    def get_pilot_nation_service(self, pilot_id: str) -> Optional[NationService]:
+    def get_pilot_nation_service(self, pilot_id: str) -> NationService | None:
         return self._pilots.get_nation_service(pilot_id)
 
     def get_slot_epoch(self, campaign_namespace: str, slot: int) -> int:
         return self._pilots.get_slot_epoch(campaign_namespace, slot)
 
-    def list_slot_bindings(self, campaign_namespace: str) -> List[PilotSlotBinding]:
+    def list_slot_bindings(self, campaign_namespace: str) -> list[PilotSlotBinding]:
         return self._pilots.list_slot_bindings(campaign_namespace)
 
     def get_slot_binding(
         self, campaign_namespace: str, slot: int
-    ) -> Optional[PilotSlotBinding]:
+    ) -> PilotSlotBinding | None:
         return self._pilots.get_slot_binding(campaign_namespace, slot)
 
     def release_slot_binding(self, expected: PilotSlotBinding) -> bool:
@@ -2855,19 +2843,19 @@ class DatabaseManager:
 
     def get_pilot_state_by_id(
         self, pilot_id: str
-    ) -> Tuple[Optional[str], Optional[str]]:
+    ) -> tuple[str | None, str | None]:
         return self._pilots.get_pilot_state_by_id(pilot_id)
 
     def resolve_bound_dossier_id(
         self, name: str, campaign_namespace: str, slot: int
-    ) -> Optional[str]:
+    ) -> str | None:
         return self._pilots.resolve_bound_dossier_id(
             name, campaign_namespace, slot
         )
 
     def _decode_dossier_roster_members(
         self, pilot_id: str, payload: object, version: int
-    ) -> Tuple[DossierWingmanState, ...]:
+    ) -> tuple[DossierWingmanState, ...]:
         if not isinstance(payload, list):
             raise ValueError("invalid roster members")
         members = []
@@ -2895,7 +2883,7 @@ class DatabaseManager:
 
     def load_dossier_state(
         self, name: str, campaign_namespace: str, slot: int
-    ) -> Optional[DossierState]:
+    ) -> DossierState | None:
         """Load pilot, binding, and roster state inside a caller-owned transaction."""
         with self._lock:
             connection = self._get_conn()
@@ -3058,7 +3046,7 @@ class DatabaseManager:
 
     def load_resolved_dossier_roster(
         self, pilot_id: str, wingmen: Sequence[WoFFWingman]
-    ) -> Tuple[DossierWingmanState, ...]:
+    ) -> tuple[DossierWingmanState, ...]:
         """Read only this generation's resolved IDs and effective merged fields."""
         with self._lock:
             if not self._get_conn().in_transaction:
@@ -3092,7 +3080,7 @@ class DatabaseManager:
 
     def _encode_dossier_roster_members(
         self, pilot_id: str, wingmen: Sequence[DossierWingmanState]
-    ) -> List[List[str]]:
+    ) -> list[list[str]]:
         payload = [
             [w.wingman_id or "", w.first_name, w.last_name, w.status] for w in wingmen
         ]
@@ -3191,9 +3179,9 @@ class DatabaseManager:
     def resolve_pilot_id(
         self,
         name: str,
-        source_file: Optional[str] = None,
-        campaign_namespace: Optional[str] = None,
-    ) -> Optional[str]:
+        source_file: str | None = None,
+        campaign_namespace: str | None = None,
+    ) -> str | None:
         return self._pilots.resolve_pilot_id(
             name, source_file, campaign_namespace
         )
@@ -3201,43 +3189,43 @@ class DatabaseManager:
     @overload
     def merge_and_write(
         self,
-        pilot: Optional[WoFFPilot],
-        missions: List[WoFFMission],
-        victories: List[WoFFVictory],
-        decorations: List[WoFFDecoration],
-        wingmen: Optional[List[WoFFWingman]] = None,
+        pilot: WoFFPilot | None,
+        missions: list[WoFFMission],
+        victories: list[WoFFVictory],
+        decorations: list[WoFFDecoration],
+        wingmen: list[WoFFWingman] | None = None,
         *,
-        identity: Optional[PilotIdentityEvidence] = None,
+        identity: PilotIdentityEvidence | None = None,
         retired_wingman_ids: frozenset[str] = frozenset(),
         return_outcome: Literal[False] = False,
-    ) -> Optional[str]: ...
+    ) -> str | None: ...
 
     @overload
     def merge_and_write(
         self,
-        pilot: Optional[WoFFPilot],
-        missions: List[WoFFMission],
-        victories: List[WoFFVictory],
-        decorations: List[WoFFDecoration],
-        wingmen: Optional[List[WoFFWingman]] = None,
+        pilot: WoFFPilot | None,
+        missions: list[WoFFMission],
+        victories: list[WoFFVictory],
+        decorations: list[WoFFDecoration],
+        wingmen: list[WoFFWingman] | None = None,
         *,
-        identity: Optional[PilotIdentityEvidence] = None,
+        identity: PilotIdentityEvidence | None = None,
         retired_wingman_ids: frozenset[str] = frozenset(),
         return_outcome: Literal[True],
-    ) -> Optional[MergeWriteOutcome]: ...
+    ) -> MergeWriteOutcome | None: ...
 
     def merge_and_write(
         self,
-        pilot: Optional[WoFFPilot],
-        missions: List[WoFFMission],
-        victories: List[WoFFVictory],
-        decorations: List[WoFFDecoration],
-        wingmen: Optional[List[WoFFWingman]] = None,
+        pilot: WoFFPilot | None,
+        missions: list[WoFFMission],
+        victories: list[WoFFVictory],
+        decorations: list[WoFFDecoration],
+        wingmen: list[WoFFWingman] | None = None,
         *,
-        identity: Optional[PilotIdentityEvidence] = None,
+        identity: PilotIdentityEvidence | None = None,
         retired_wingman_ids: frozenset[str] = frozenset(),
         return_outcome: bool = False,
-    ) -> Optional[str | MergeWriteOutcome]:
+    ) -> str | MergeWriteOutcome | None:
         """Merge source records and optionally expose changed mission IDs."""
         try:
             with self.transaction():
@@ -3321,37 +3309,37 @@ class DatabaseManager:
             log.exception("Could not write to the database")
             raise
 
-    def get_pilot_id_by_name(self, pilot_name: str) -> Optional[str]:
+    def get_pilot_id_by_name(self, pilot_name: str) -> str | None:
         return self._pilots.get_pilot_id_by_name(pilot_name)
 
-    def get_wingmen_by_pilot(self, pilot_id: str) -> List[dict]:
+    def get_wingmen_by_pilot(self, pilot_id: str) -> list[dict]:
         return self._wingmen.get_wingmen_by_pilot(pilot_id)
 
-    def get_wingmen_with_identity_by_pilot(self, pilot_id: str) -> List[dict]:
+    def get_wingmen_with_identity_by_pilot(self, pilot_id: str) -> list[dict]:
         return self._wingmen.get_wingmen_with_identity_by_pilot(pilot_id)
 
     def get_mission_and_history(
         self, pilot_identifier: str, mission_id: str
-    ) -> Tuple[Optional[dict], Optional[dict], List[dict]]:
+    ) -> tuple[dict | None, dict | None, list[dict]]:
         return self._pilots.get_mission_and_history(pilot_identifier, mission_id)
 
     def get_mission_id_by_natural_key(
         self, pilot_id: str, mission: WoFFMission
-    ) -> Optional[str]:
+    ) -> str | None:
         """Return the persisted ID selected by the mission natural key."""
         return self._missions.get_id_by_natural_key(pilot_id, mission)
 
     def get_missions_by_ids(
         self, pilot_id: str, mission_ids: Collection[str]
-    ) -> List[dict]:
+    ) -> list[dict]:
         return self._missions.get_missions_by_ids(pilot_id, mission_ids)
 
-    def get_mission_victories(self, pilot_id: str, mission_id: str) -> List[dict]:
+    def get_mission_victories(self, pilot_id: str, mission_id: str) -> list[dict]:
         return self._missions.get_mission_victories(pilot_id, mission_id)
 
     def get_missions_of_victories(
         self, pilot_id: str, victory_ids: Collection[str]
-    ) -> List[str]:
+    ) -> list[str]:
         return self._missions.get_missions_of_victories(pilot_id, victory_ids)
 
     def replace_mission_diary_text(
@@ -3364,7 +3352,7 @@ class DatabaseManager:
     def mission_has_diary(self, pilot_id: str, mission_id: str) -> bool:
         return self._rpg.mission_has_diary(pilot_id, mission_id)
 
-    def get_pilot_game_date(self, pilot_id: str) -> Optional[str]:
+    def get_pilot_game_date(self, pilot_id: str) -> str | None:
         return self._pilots.get_pilot_game_date(pilot_id)
 
     def update_pilot_rpg_stats(
@@ -3375,7 +3363,7 @@ class DatabaseManager:
     def save_diary_entry(
         self,
         pilot_id: str,
-        mission_id: Optional[str],
+        mission_id: str | None,
         entry_date: str,
         narrative: str,
         *,
@@ -3389,7 +3377,7 @@ class DatabaseManager:
             replace_existing=replace_existing,
         )
 
-    def get_wingman_personality(self, wingman_id: str) -> Optional[dict]:
+    def get_wingman_personality(self, wingman_id: str) -> dict | None:
         return self._wingmen.get_wingman_personality(wingman_id)
 
     def save_wingman_personality(

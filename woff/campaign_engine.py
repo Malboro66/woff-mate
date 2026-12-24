@@ -7,7 +7,8 @@ o NarrativeGenerator, e guarda os resultados.
 ══════════════════════════════════════════════════════════════════
 """
 import logging
-from typing import Collection, Dict, List, Literal, Optional, Sequence, Tuple
+from collections.abc import Collection, Sequence
+from typing import Literal
 
 from .database import DatabaseManager, DossierState, DossierWingmanState
 from .identity import PilotIdentityEvidence, PilotIdentityKind
@@ -169,8 +170,8 @@ class CampaignEngine:
     @staticmethod
     def _roster_map(
         wingmen: Sequence[DossierWingmanState],
-    ) -> Dict[str, DossierWingmanState]:
-        members: Dict[str, DossierWingmanState] = {}
+    ) -> dict[str, DossierWingmanState]:
+        members: dict[str, DossierWingmanState] = {}
         for wingman in wingmen:
             if not wingman.wingman_id or wingman.wingman_id in members:
                 raise _DossierWriteRejected("unresolved-roster-identity")
@@ -179,10 +180,10 @@ class CampaignEngine:
 
     @staticmethod
     def _wingman_events(
-        old_map: Dict[str, DossierWingmanState],
-        new_map: Dict[str, DossierWingmanState],
-    ) -> List[Tuple[str, DossierWingmanState]]:
-        events: List[Tuple[str, DossierWingmanState]] = []
+        old_map: dict[str, DossierWingmanState],
+        new_map: dict[str, DossierWingmanState],
+    ) -> list[tuple[str, DossierWingmanState]]:
+        events: list[tuple[str, DossierWingmanState]] = []
         for member_id in sorted(old_map):
             previous = old_map[member_id]
             current = new_map.get(member_id)
@@ -221,13 +222,13 @@ class CampaignEngine:
         *,
         roster_complete: bool = True,
         legacy_partial_upgrade: bool = False,
-    ) -> Tuple[List[Tuple[str, str]], bool, _RosterAction]:
+    ) -> tuple[list[tuple[str, str]], bool, _RosterAction]:
         """Derive effects from resolved IDs before committing the Dossier transaction."""
-        effects: List[Tuple[str, str]] = []
+        effects: list[tuple[str, str]] = []
         # Partial detailed rows cannot establish an authoritative transfer.
         transfer = roster_complete and self._is_roster_transfer(stored, pilot)
         roster_action: _RosterAction = "keep"
-        roster_events: List[Tuple[str, DossierWingmanState]] = []
+        roster_events: list[tuple[str, DossierWingmanState]] = []
 
         if not roster_complete:
             # Preserve trusted complete history and any existing candidate.
@@ -309,7 +310,7 @@ class CampaignEngine:
         return effects, transfer, roster_action
 
     @staticmethod
-    def _arrival_date(pilot: WoFFPilot) -> Optional[str]:
+    def _arrival_date(pilot: WoFFPilot) -> str | None:
         """Return the enlistment date, or the campaign date of an unflown career.
 
         ``startDate`` follows the campaign clock, so once missions have been
@@ -322,8 +323,8 @@ class CampaignEngine:
 
     @staticmethod
     def _plan_arrival_effects(
-        pilot: WoFFPilot, arrival_date: Optional[str]
-    ) -> List[Tuple[str, str]]:
+        pilot: WoFFPilot, arrival_date: str | None
+    ) -> list[tuple[str, str]]:
         """Derive the arrival entry of a career seen for the first time."""
         if not arrival_date:
             # The career itself is valid, so an unknown date only omits the entry.
@@ -337,12 +338,12 @@ class CampaignEngine:
     def process_dossier_import(
         self,
         pilot: WoFFPilot,
-        decorations: List[WoFFDecoration],
-        wingmen: List[WoFFWingman],
+        decorations: list[WoFFDecoration],
+        wingmen: list[WoFFWingman],
         identity: PilotIdentityEvidence,
         *,
         roster_complete: bool = True,
-    ) -> Optional[str]:
+    ) -> str | None:
         """Persist one Dossier generation and all derived diary effects atomically."""
         if (
             identity.kind is not PilotIdentityKind.DOSSIER
@@ -351,7 +352,7 @@ class CampaignEngine:
         ):
             raise ValueError("Dossier import requires verified Dossier identity")
 
-        effects: List[Tuple[str, str]] = []
+        effects: list[tuple[str, str]] = []
         transferred = False
         replayed = False
         roster_action: _RosterAction = (
@@ -359,7 +360,7 @@ class CampaignEngine:
             if roster_complete and pilot.squadron and wingmen
             else "pending-baseline" if pilot.squadron or wingmen else "keep"
         )
-        real_pilot_id: Optional[str] = None
+        real_pilot_id: str | None = None
         try:
             with self.db_manager.transaction():
                 stored = self.db_manager.load_dossier_state(
@@ -391,7 +392,7 @@ class CampaignEngine:
                     real_pilot_id = stored.pilot_id if stored is not None else None
                     replayed = True
                 else:
-                    event_date: Optional[str] = None
+                    event_date: str | None = None
                     if stored is not None:
                         event_date = self.db_manager.get_pilot_game_date(
                             stored.pilot_id
@@ -505,9 +506,9 @@ class CampaignEngine:
         return real_pilot_id
 
     def process_life_events(
-        self, pilot_id: str, new_status: Optional[str], new_rank: str,
-        old_status: Optional[str], old_rank: Optional[str],
-        event_date: Optional[str] = None
+        self, pilot_id: str, new_status: str | None, new_rank: str,
+        old_status: str | None, old_rank: str | None,
+        event_date: str | None = None
     ):
         """Chamado quando o Dossier é atualizado. Verifica mudanças de status/rank."""
         narrative = narrative_generator.generate_life_event(
@@ -542,8 +543,8 @@ class CampaignEngine:
     def process_wingmen_changes(
         self,
         pilot_id: str,
-        new_wingmen: List[WoFFWingman],
-        event_date: Optional[str] = None,
+        new_wingmen: list[WoFFWingman],
+        event_date: str | None = None,
     ):
         """
         Compara os wingmen recém-extraídos com os guardados na DB.

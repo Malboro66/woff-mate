@@ -6,9 +6,9 @@ loads no toolkit, so every desktop window can share one source of truth.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Mapping, Sequence
 
 COLORS: Mapping[str, str] = MappingProxyType({
     "color.shell.graphite": "#111614",

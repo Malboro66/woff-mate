@@ -5,9 +5,9 @@ from __future__ import annotations
 import ntpath
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Iterable, Optional
 
 from .campaign_namespace import is_campaign_namespace
 from .models import WoFFWingman
@@ -26,10 +26,10 @@ class PilotIdentityEvidence:
     """Verified source evidence used to resolve one persistent career ID."""
 
     kind: PilotIdentityKind
-    slot: Optional[int] = None
-    dossier_digest: Optional[str] = None
-    campaign_namespace: Optional[str] = None
-    vacancy_epoch: Optional[int] = None
+    slot: int | None = None
+    dossier_digest: str | None = None
+    campaign_namespace: str | None = None
+    vacancy_epoch: int | None = None
 
     def __post_init__(self) -> None:
         if self.kind is PilotIdentityKind.UNRESOLVED:
@@ -69,7 +69,7 @@ class PilotSlotBinding:
     campaign_namespace: str
     slot: int
     pilot_id: str
-    dossier_digest: Optional[str]
+    dossier_digest: str | None
     last_updated: str
 
     def __post_init__(self) -> None:
@@ -91,7 +91,7 @@ def is_dossier_source(source_name: str) -> bool:
 class PilotIdentityError(RuntimeError):
     """Base exception containing only sanitized identity diagnostics."""
 
-    def __init__(self, reason: str, slot: Optional[int] = None) -> None:
+    def __init__(self, reason: str, slot: int | None = None) -> None:
         self.reason = reason
         self.slot = slot
         super().__init__(reason)
@@ -114,7 +114,7 @@ _SLOT_SOURCE = re.compile(
 )
 
 
-def pilot_slot(source_name: str) -> Optional[int]:
+def pilot_slot(source_name: str) -> int | None:
     """Return a positive slot only for supported pilot source filenames."""
 
     basename = ntpath.basename(source_name.replace("/", "\\"))
@@ -144,7 +144,7 @@ class WingmanIdentityResolution:
     """Privacy-safe result of one wingman reconciliation attempt."""
 
     kind: WingmanIdentityResolutionKind
-    wingman_id: Optional[str] = None
+    wingman_id: str | None = None
     reason: str = ""
 
     def __post_init__(self) -> None:
@@ -218,7 +218,7 @@ def _wingman_evidence(wingman: WoFFWingman) -> _WingmanEvidence:
 
 def wingman_identity_key(
     wingman: WoFFWingman,
-) -> Optional[tuple[str, str, str, str, str]]:
+) -> tuple[str, str, str, str, str] | None:
     """Return complete normalized evidence for duplicate/ambiguity checks."""
 
     evidence = _wingman_evidence(wingman)

@@ -7,9 +7,10 @@ import ntpath
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Optional, Protocol, Set, Tuple
+from typing import Any, Protocol
 
 from ..campaign_namespace import canonical_windows_path
 from ..identity import PilotSlotBinding
@@ -23,7 +24,7 @@ from .outcome import (
 
 log = logging.getLogger("WoFFWatch")
 
-Event = Tuple[str, str]
+Event = tuple[str, str]
 
 
 def _safe_filename(path: str) -> str:
@@ -39,16 +40,16 @@ class _Executor(Protocol):
 
 @dataclass
 class _PathState:
-    pending: Optional[Event] = None
-    terminal_outcome: Optional[ProcessingOutcome] = None
-    deferred_event: Optional[Event] = None
-    deferred_outcome: Optional[ProcessingOutcome] = None
-    expected_dependency: Optional[DependencyKey] = None
+    pending: Event | None = None
+    terminal_outcome: ProcessingOutcome | None = None
+    deferred_event: Event | None = None
+    deferred_outcome: ProcessingOutcome | None = None
+    expected_dependency: DependencyKey | None = None
     matching_resolution_sequence: int = 0
     dependency_baseline: int = 0
     dependency_global_baseline: int = 0
     dependency_attempts: int = 0
-    deferred_since: Optional[float] = None
+    deferred_since: float | None = None
     retained_bytes: int = 0
 
 
@@ -64,22 +65,16 @@ class EventScheduler:
         max_workers: int,
         max_pending_events: int,
         *,
-        executor: Optional[_Executor] = None,
-        retry_process: Optional[Callable[[str, str, Any], Any]] = None,
-        persistence_retry_process: Optional[
-            Callable[[str, str, ProcessingOutcome], Any]
-        ] = None,
-        dependency_retry_process: Optional[
-            Callable[[str, str, ProcessingOutcome], Any]
-        ] = None,
-        dependency_key_for_event: Optional[
-            Callable[[str, str], Optional[DependencyKey]]
-        ] = None,
-        persistence_retry_policy: Optional[PersistenceRetryPolicy] = None,
-        dependency_retry_policy: Optional[DependencyRetryPolicy] = None,
-        vacancy_pending: Optional[Callable[[PilotSlotBinding], bool]] = None,
-        worker_task_cleanup: Optional[Callable[[], None]] = None,
-        sqlite_capability: Optional[str] = None,
+        executor: _Executor | None = None,
+        retry_process: Callable[[str, str, Any], Any] | None = None,
+        persistence_retry_process: Callable[[str, str, ProcessingOutcome], Any] | None = None,
+        dependency_retry_process: Callable[[str, str, ProcessingOutcome], Any] | None = None,
+        dependency_key_for_event: Callable[[str, str], DependencyKey | None] | None = None,
+        persistence_retry_policy: PersistenceRetryPolicy | None = None,
+        dependency_retry_policy: DependencyRetryPolicy | None = None,
+        vacancy_pending: Callable[[PilotSlotBinding], bool] | None = None,
+        worker_task_cleanup: Callable[[], None] | None = None,
+        sqlite_capability: str | None = None,
     ) -> None:
         if (
             not isinstance(sqlite_capability, str)
@@ -112,11 +107,11 @@ class EventScheduler:
             max_workers=max_workers, thread_name_prefix="woff-worker"
         )
         self._max_pending_events = max_pending_events
-        self._states: Dict[str, _PathState] = {}
+        self._states: dict[str, _PathState] = {}
         self._terminal_outcomes: OrderedDict[str, ProcessingOutcome] = (
             OrderedDict()
         )
-        self._deferred_by_dependency: Dict[DependencyKey, Set[str]] = {}
+        self._deferred_by_dependency: dict[DependencyKey, set[str]] = {}
         self._dependency_resolution_sequence = 0
         self._lock = threading.Lock()
         self._worker_cleanup_failures: list[tuple[int, str]] = []
@@ -148,7 +143,7 @@ class EventScheduler:
             "dependency_saturated": 0,
             "dependency_retained_bytes": 0,
         }
-        self._dependency_monitor: Optional[threading.Thread] = None
+        self._dependency_monitor: threading.Thread | None = None
 
     @property
     def admitted_paths(self) -> int:
@@ -158,7 +153,7 @@ class EventScheduler:
     @staticmethod
     def _vacancy_dependency(
         outcome: ProcessingOutcome,
-    ) -> Optional[DependencyKey]:
+    ) -> DependencyKey | None:
         proof = outcome.confirmed_vacancy
         if proof is None:
             return None
@@ -166,8 +161,8 @@ class EventScheduler:
 
     def _admission_size_locked(
         self,
-        resuming_key: Optional[str] = None,
-        resuming_dependency: Optional[DependencyKey] = None,
+        resuming_key: str | None = None,
+        resuming_dependency: DependencyKey | None = None,
     ) -> int:
         """Unpersisted vacancy proofs reserve capacity until safely applied."""
         self._prune_resolved_vacancies_locked()
@@ -179,8 +174,8 @@ class EventScheduler:
         )
 
     def _take_terminal_outcome_locked(
-        self, key: str, dependency: Optional[DependencyKey]
-    ) -> Optional[ProcessingOutcome]:
+        self, key: str, dependency: DependencyKey | None
+    ) -> ProcessingOutcome | None:
         """Resume a retained vacancy by logical slot, even through a path alias."""
         exact = self._terminal_outcomes.pop(key, None)
         matching_vacancy = None
@@ -228,7 +223,7 @@ class EventScheduler:
                 for state in self._states.values()
             )
 
-    def metrics(self) -> Dict[str, int]:
+    def metrics(self) -> dict[str, int]:
         """Return an atomic snapshot of scheduler gauges and counters."""
         with self._lock:
             return dict(self._metrics)
@@ -340,7 +335,7 @@ class EventScheduler:
 
     def _continue_pending_or_remove_locked(
         self, key: str, state: _PathState
-    ) -> Optional[Event]:
+    ) -> Event | None:
         """Release an old snapshot, preserving one accepted newer event."""
         self._release_retained_bytes_locked(state)
         if state.pending is not None:
@@ -370,7 +365,7 @@ class EventScheduler:
         self,
         key: str,
         event: Event,
-        dependency_outcome: Optional[ProcessingOutcome] = None,
+        dependency_outcome: ProcessingOutcome | None = None,
     ) -> None:
         try:
             self._run_task(key, event, dependency_outcome)
@@ -396,7 +391,7 @@ class EventScheduler:
         self,
         key: str,
         event: Event,
-        dependency_outcome: Optional[ProcessingOutcome] = None,
+        dependency_outcome: ProcessingOutcome | None = None,
     ) -> None:
         state = self._states[key]
         previous_result: Any = dependency_outcome or state.terminal_outcome
@@ -649,7 +644,7 @@ class EventScheduler:
         event: Event,
         state: _PathState,
         outcome: ProcessingOutcome,
-    ) -> Optional[Event]:
+    ) -> Event | None:
         dependency_key = outcome.dependency_key
         retry_input = outcome.retry_input
         if dependency_key is None or retry_input is None:
@@ -931,7 +926,7 @@ class EventScheduler:
         message: str,
         event: Event,
         outcome: ProcessingOutcome,
-        attempts: Optional[int] = None,
+        attempts: int | None = None,
     ) -> None:
         slot = outcome.dependency_key[1] if outcome.dependency_key else 0
         if attempts is not None:

@@ -5,8 +5,8 @@ from __future__ import annotations
 import ast
 import sqlite3
 import threading
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Callable, Iterator
 from unittest.mock import patch
 
 import pytest

@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..identity import (
     WingmanIdentityResolutionError,
@@ -129,7 +129,7 @@ class WingmanRepository(BaseRepository):
             evidenceLocation=str(row[13] or ""),
         )
 
-    def _stored_wingmen(self, pilot_id: str) -> List[WoFFWingman]:
+    def _stored_wingmen(self, pilot_id: str) -> list[WoFFWingman]:
         rows = self._conn.execute(
             """
             SELECT id, pilotId, rank, fName, sName, skill, morale,
@@ -235,7 +235,7 @@ class WingmanRepository(BaseRepository):
         return self._update_wingman(cursor, wingman.id, wingman)
 
     @staticmethod
-    def _validate_incoming_dossier_batch(wingmen: List[WoFFWingman]) -> None:
+    def _validate_incoming_dossier_batch(wingmen: list[WoFFWingman]) -> None:
         seen: set[tuple[str, str, str, str, str]] = set()
         for wingman in wingmen:
             if wingman.present_fields is None:
@@ -253,7 +253,7 @@ class WingmanRepository(BaseRepository):
     def upsert_wingmen_batch(
         self,
         pilot_id: str,
-        wingmen: Optional[List[WoFFWingman]],
+        wingmen: list[WoFFWingman] | None,
         *,
         retired_wingman_ids: frozenset[str] = frozenset(),
     ) -> int:
@@ -301,7 +301,7 @@ class WingmanRepository(BaseRepository):
 
         return changed
 
-    def get_wingmen_by_pilot(self, pilot_id: str) -> List[Dict[str, Any]]:
+    def get_wingmen_by_pilot(self, pilot_id: str) -> list[dict[str, Any]]:
         """Legacy public projection: names and status, without identity keys."""
         return [
             {key: row[key] for key in ("fName", "sName", "status")}
@@ -310,7 +310,7 @@ class WingmanRepository(BaseRepository):
 
     def get_wingmen_with_identity_by_pilot(
         self, pilot_id: str, *, include_retired: bool = False
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Roster/event projection, excluding explicitly retired historical IDs.
 
         Ownership validation can read retained rows with ``include_retired``.
@@ -337,7 +337,7 @@ class WingmanRepository(BaseRepository):
             )
             return [member for member in members if member["id"] not in retired]
 
-    def get_wingman_personality(self, wingman_id: str) -> Optional[Dict[str, Any]]:
+    def get_wingman_personality(self, wingman_id: str) -> dict[str, Any] | None:
         """Busca a personalidade 3P de um wingman."""
         with self._lock:
             conn = self._conn
@@ -355,7 +355,7 @@ class WingmanRepository(BaseRepository):
                 conn.row_factory = None
 
     def save_wingman_personality(
-        self, wingman_id: str, pilot_id: str, personality: Dict[str, Any]
+        self, wingman_id: str, pilot_id: str, personality: dict[str, Any]
     ) -> bool:
         """Guarda ou atualiza a personalidade 3P de um wingman."""
         try:
