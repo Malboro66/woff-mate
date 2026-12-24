@@ -50,11 +50,18 @@ def companion(
     return CompanionRecord(person, status, **values)
 
 
+def drawn_by_key(key: str, count: int, highest: int) -> list[int]:
+    """Draws that depend only on what they are for, whatever the import order."""
+    return [random.Random(f"{key} {index}").randint(0, highest) for index in range(count)]
+
+
 class Career:
     """One career whose ledger is updated by hand after each reading."""
 
-    def __init__(self, world_id: str = "world-1", activation: int = 0, seed: int = 1) -> None:
-        self.world = World(world_id, PILOT, day(activation))
+    def __init__(
+        self, world_id: str = "world-1", activation: int = 0, seed: int = 1, **world
+    ) -> None:
+        self.world = World(world_id, PILOT, day(activation), **world)
         self.evidence = Evidence()
         self.ledger: list[Event] = []
         self.random = random.Random(seed)

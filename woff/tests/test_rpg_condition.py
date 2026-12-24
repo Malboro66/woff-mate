@@ -23,6 +23,7 @@ from .rpg_career import (
     confirmation,
     day,
     dossier,
+    drawn_by_key,
     mission,
 )
 
@@ -43,7 +44,7 @@ class Pilot(Career):
         self.dossiers(dossier(0, status=status))
 
     def draw(self, key: str, count: int, highest: int) -> list[int]:
-        return list(self.mission_draws) if count == 2 else [25] * count
+        return list(self.mission_draws) if count == 2 else [0] * count
 
     def state(self, until: int | None = None) -> tuple[int, int, int]:
         found = project_condition(self.ledger, "" if until is None else day(until)).condition
@@ -413,9 +414,7 @@ def test_any_import_order_gives_the_same_condition(seed):
 
     def result(order: list) -> object:
         career = Career()
-        career.draw = lambda key, count, highest: [
-            int(key[-6 - index:][:6], 16) % (highest + 1) for index in range(count)
-        ]
+        career.draw = drawn_by_key
         for method, records in order:
             getattr(career, method)(*records)
         found = project_condition(career.ledger, day(28))

@@ -16,6 +16,7 @@ from typing import Any, TypeGuard
 
 from .maps import MISSION_TYPE_MAP
 from .normalization import normalize_mission_type, status_group
+from .rpg_ground_crew import GROUND_CREW, MECHANIC, crew_list, free_names
 from .rpg_ranks import is_promotion
 
 EVENT_SCHEMA_VERSION = 1
@@ -32,13 +33,15 @@ _NOT_DERIVED = frozenset({"encounter_resolved", "trait_changed"})
 # Task names that the game writes and that need no entry in MISSION_TYPE_MAP.
 _UNMAPPED_TASKS = ("Test Flight", "Free Flight")
 
-GROUND_CREW = ("ground-crew:mechanic", "ground-crew:adjutant")
 IN_SERVICE = "in service"
 UNKNOWN = "unknown"
 
 Part = str | int
 Draw = Callable[[str, int, int], Sequence[int]]
-"""Given an event key, how many numbers and the highest one, returns the draws."""
+"""Given what the numbers are for, how many and the highest one, returns the draws.
+
+What they are for is an event key, or an event key and ``:name`` for a name.
+"""
 
 
 # ── Evidence ──────────────────────────────────────────────────────────────
@@ -245,6 +248,10 @@ class World:
     world_id: str
     career_id: str
     activation: str
+    nation: str = ""
+    """The nation or service at activation, as the source writes it."""
+    taken_names: tuple[str, ...] = ()
+    """Names in the Dossier and in the squadron files at activation."""
 
 
 def _json(value: Any) -> str:
@@ -277,6 +284,8 @@ class Draft:
     origin: str
     evidence: tuple[tuple[Part, ...], ...] = ()
     time: str = ""
+    names: tuple[str, ...] = ()
+    """The names among which one is drawn once, for the ground crew."""
 
 
 @dataclass(frozen=True)
@@ -383,12 +392,21 @@ def derive(world: World, evidence: Evidence) -> list[Draft]:
         "world_started", (), start, {"activation": start, "career": world.career_id},
         career, "Player choice",
     )]
+    crew = crew_list(world.nation)
+    names = free_names(crew.names, world.taken_names)
+    if len(names) < len(GROUND_CREW):
+        # A repeated name is still another person, but the two crew must differ.
+        names = crew.names
     drafts += [
         Draft(
-            "character_created", (crew,), start, {"kind": "ground crew"},
-            ("character", crew), "Random draw",
+            "character_created", (person,), start,
+            {
+                "kind": "ground crew", "known_at_activation": True,
+                "title": crew.mechanic if person == MECHANIC else crew.adjutant,
+            },
+            ("character", person), "Random draw", names=names,
         )
-        for crew in GROUND_CREW
+        for person in GROUND_CREW
     ]
     missions = {
         key: record for key, record in evidence.single_missions().items() if key[0] > start
@@ -396,6 +414,7 @@ def derive(world: World, evidence: Evidence) -> list[Draft]:
     drafts += _missions_and_claims(world, evidence, missions)
 
     people = {world.career_id: _person((dossier, dossier) for dossier in evidence.dossiers)}
+    baseline = max((item.date for item in evidence.dossiers if item.date <= start), default="")
     seen: dict[str, list[tuple[DossierRecord, CompanionRecord]]] = {}
     for dossier in evidence.dossiers:
         for companion in dossier.companions:
@@ -404,7 +423,11 @@ def derive(world: World, evidence: Evidence) -> list[Draft]:
         people[person] = _person(records)
         first = min(dossier.date for dossier, _ in records)
         drafts.append(Draft(
-            "character_created", (person,), max(start, first), {"kind": "companion"},
+            "character_created", (person,), max(start, first),
+            {
+                "kind": "companion",
+                "known_at_activation": any(item.date == baseline for item, _ in records),
+            },
             ("character", person), "Random draw", (("Dossier", first),),
         ))
     for person, stated in people.items():
@@ -578,6 +601,13 @@ def _shared_missions(
 _DRAWS = {"mission_flown": (2, 99), "character_created": (12, 50)}
 
 
+def _drawn(draw: Draw, key: str, count: int, highest: int) -> list[int]:
+    numbers = list(draw(key, count, highest))
+    if len(numbers) != count or not all(0 <= number <= highest for number in numbers):
+        raise ValueError("the supplied draws are outside their range")
+    return numbers
+
+
 def latest_revisions(ledger: Iterable[Event]) -> dict[str, Event]:
     """The last revision of each event, withdrawn ones included."""
     latest: dict[str, Event] = {}
@@ -606,13 +636,16 @@ def reconcile(
     """The events to add so that the ledger agrees with the evidence.
 
     Nothing in the ledger changes. ``draw`` is called once for each new event that
-    needs numbers, and never for a revision.
+    needs numbers, once more for a name, and never for a revision.
     """
     latest = latest_revisions(ledger)
     if any(event.campaign_world_id != world.world_id for event in latest.values()):
         raise ValueError("the ledger belongs to another Campaign World")
     added = []
     supported = set()
+    names = {
+        event.facts["name"] for event in latest.values() if "name" in event.facts
+    }
     for draft in drafts:
         key = event_key(world.world_id, draft.event_type, draft.parts)
         if key in supported:
@@ -625,10 +658,17 @@ def reconcile(
                 payload["draws"] = previous.facts["draws"]
             else:
                 count, highest = _DRAWS[draft.event_type]
-                numbers = list(draw(key, count, highest))
-                if len(numbers) != count or not all(0 <= n <= highest for n in numbers):
-                    raise ValueError("the supplied draws are outside their range")
-                payload["draws"] = numbers
+                payload["draws"] = _drawn(draw, key, count, highest)
+        if draft.names:
+            if previous is not None:
+                # The title is kept too, so a person never changes after creation.
+                payload["name"] = previous.facts["name"]
+                payload["title"] = previous.facts["title"]
+            else:
+                free = [name for name in draft.names if name not in names]
+                [choice] = _drawn(draw, f"{key}:name", 1, len(free) - 1)
+                payload["name"] = free[choice]
+                names.add(payload["name"])
         text = _json(payload)
         if previous is not None and not previous.withdrawn and (
             previous.effective_at, previous.effective_time, previous.payload,

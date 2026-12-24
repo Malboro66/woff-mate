@@ -44,8 +44,10 @@ modules:
       - woff/nation.py
       - woff/narrative_generator.py
       - woff/normalization.py
+      - woff/rpg_companions.py
       - woff/rpg_condition.py
       - woff/rpg_events.py
+      - woff/rpg_ground_crew.py
       - woff/rpg_ranks.py
       - woff/rpg_system.py
     may_depend_on:
