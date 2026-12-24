@@ -95,8 +95,10 @@ occupancy at index 81 and the established 36/32-field record widths are checked.
 An observer slot is vacant when it holds `N/A` or the exact 32-field blank
 template observed in a real scout-squadron Dossier: no text, only its fixed zeros.
 That template is not accepted in pilot slots, and any other value in it rejects.
-A British career takes the RFC ranks when index 2 (`RFC-<number>`) and index 83
-(`<number> RFC`) carry the same number; a pair that disagrees rejects.
+A British career takes the RFC and RAF ranks when index 2 (`RFC-<number>` or
+`RAF-<number>`) and index 83 (`<number> RFC` or `<number> RAF`) carry the same
+number; a pair that disagrees rejects. The RAF names come from the game's squadron
+files, not yet from a real Dossier.
 Malformed recognized slots, invalid required status and decoding/identity
 failures reject the generation; they are never silently omitted.
 
