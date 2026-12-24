@@ -2,13 +2,14 @@
 
 ``CampaignData/PilotPhotos/<Country>/Pilot<number>.bmp`` holds the photo that the player chose in the
 game, and ``CampaignData/Medals/(<Country>) <Name>.bmp`` one picture for each medal. Only an exact
-match is used, and nothing is written, stored or copied.
+match is used, and nothing is written, stored or copied. The game has no such picture for a medal
+with bars or palms, so these show the medal itself.
 """
 from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from .career_views import DossierPictures
@@ -20,6 +21,7 @@ log = logging.getLogger("WoFFWatch")
 _COUNTRIES = {NationCode.BE: "Belgium", NationCode.GB: "Britain", NationCode.FR: "France",
               NationCode.DE: "Germany", NationCode.US: "USA"}
 _MEDAL = re.compile(r"\((.*?)\)\s*(.*?)\s*\.bmp", re.IGNORECASE)
+_ADDITION = re.compile(r"(.+?) (?:with the \w+ bar|avec (?:\d+ )?palmes? .+)", re.IGNORECASE)
 
 
 class PilotPictures:
@@ -43,7 +45,7 @@ class PilotPictures:
             match = _MEDAL.fullmatch(path.name)
             if match and match[1].strip().casefold() == country.casefold():
                 found.setdefault(match[2].casefold(), []).append(path)
-        pictures = {name: _only(found.get(name.strip().casefold(), [])) for name in medals}
+        pictures = {name: _only(_files_of(name.strip().casefold(), found)) for name in medals}
         return DossierPictures(_only(photos), {name: data for name, data in pictures.items() if data is not None})
 
     def _files(self, folder: str) -> list[Path]:
@@ -52,6 +54,12 @@ class PilotPictures:
         except OSError:
             log.warning("pilot-pictures folder skipped: missing-or-inaccessible")
             return []
+
+
+def _files_of(medal: str, found: Mapping[str, list[Path]]) -> list[Path]:
+    """The files named after the medal or, when there are none, after it without its bar or palms."""
+    addition = _ADDITION.fullmatch(medal)
+    return found.get(medal) or (found.get(addition[1], []) if addition else [])
 
 
 def _only(paths: Sequence[Path]) -> bytes | None:

@@ -50,6 +50,38 @@ def test_a_medal_needs_its_exact_name_and_the_pilots_country(game: Path) -> None
     assert pictures.read("Germany", "", names).medals == {}
 
 
+@pytest.mark.parametrize("name", [
+    "Fictional Cross with the 1st bar", "fictional cross with the 2nd Bar", "Fictional Cross avec Palme de bronze",
+    "Fictional Cross avec 2 Palmes d'argent", "Fictional Cross avec 8 Palmes de bronze "])
+def test_a_medal_with_bar_or_palms_shows_the_picture_of_the_medal(game: Path, name: str) -> None:
+    plain = picture_file(game, "Medals/(France) Fictional Cross.bmp")
+    picture_file(game, "Medals/(Britain) Fictional Cross.bmp", width=7)
+    assert PilotPictures(game).read("France", "", (name,)).medals == {name: plain}
+    assert PilotPictures(game).read("Germany", "", (name,)).medals == {}
+
+
+def test_a_picture_of_the_bar_itself_comes_first(game: Path) -> None:
+    name = "Fictional Cross with the 1st bar"
+    picture_file(game, "Medals/(Britain) Fictional Cross.bmp")
+    own = picture_file(game, f"Medals/(Britain) {name}.bmp", width=7)
+    assert PilotPictures(game).read("RFC", "", (name,)).medals == {name: own}
+    # A doubtful or unreadable picture of the bar is not replaced by the plain one.
+    second = game / "Medals" / f"(Britain) {name} .bmp"
+    second.write_bytes(own)
+    assert PilotPictures(game).read("RFC", "", (name,)).medals == {}
+    second.unlink()
+    (game / "Medals" / f"(Britain) {name}.bmp").write_bytes(own[:-10])
+    assert PilotPictures(game).read("RFC", "", (name,)).medals == {}
+
+
+@pytest.mark.parametrize("name", [
+    "Fictional Cross with bar", "Fictional Cross & Oak leaf cluster", "Fictional Cross avec etoile",
+    "Fictional Cross mit Schwertern", " with the 1st bar"])
+def test_other_additions_to_a_name_are_not_guessed(game: Path, name: str) -> None:
+    picture_file(game, "Medals/(France) Fictional Cross.bmp")
+    assert PilotPictures(game).read("France", "", (name,)).medals == {}
+
+
 def test_two_files_for_one_medal_show_neither(game: Path) -> None:
     picture_file(game, "Medals/(France) Fictional Cross.bmp")
     picture_file(game, "Medals/(France) Fictional Cross .bmp", width=7)
