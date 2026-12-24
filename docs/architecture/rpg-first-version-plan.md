@@ -5,8 +5,9 @@ Status: Draft, awaiting maintainer approval
 Owner: maintainer
 
 Scope: the order of work for the first version of the
-[RPG domain contract](rpg-domain-contract.md). It does not approve Product Gate C or create
-issues. The authorizations that exist are listed in
+[RPG domain contract](rpg-domain-contract.md). This plan by itself authorizes no code,
+schema migration or issue, and it does not approve Product Gate C. Each step below needs the
+maintainer's authorization before it starts. The ones already given are listed in
 [Decisions for the maintainer](#decisions-for-the-maintainer).
 
 ## Result for the player
@@ -148,8 +149,9 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
    in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
-2. **Approval of each step.** Every step is a draft pull request, and merging it needs the
-   maintainer's approval. The work begins with step 1 alone.
+2. **Authorization of code: step 1 only, on 2026-12-24.** The other steps still need the
+   maintainer's authorization before they start. Every step is a draft pull request, and
+   merging it needs approval too.
 3. **Building before Gate C: authorized on 2026-12-24.** The
    [governance checkpoint](../engineering/governance-checkpoint-2026-12-23.md) says that
    implementing the social RPG needs Gate C, and Gate C needs a finished version to
@@ -158,7 +160,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
    Steps 11 and 15 write real data from the window, which still needs Gates A and B or an
    explicit exception.
 4. **Text of the encounters: decided on 2026-12-24.** Claude writes it and the maintainer
-   reviews it before it enters the application. The application never generates text.
+   reviews it before it enters the application. The application does not generate it.
 5. **Historical sources** for the order of ranks in each service, needed for step 4, and for
    the titles and names of the ground crew, needed for step 6.
 
