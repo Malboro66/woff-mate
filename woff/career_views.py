@@ -53,8 +53,7 @@ class HistoricalPilot:
 
     identifier: str
     name: str
-    rank: str
-    rank_is_dated: bool  # Otherwise the rank is the one for the whole war.
+    rank: str  # The one of that day when the files date it, otherwise the one for the whole war.
     victories: Optional[int]  # None when no dated list of victories can be read.
     photo: Optional[bytes]
     biography: tuple[str, ...]  # Paragraphs, about the whole life.

@@ -582,13 +582,13 @@ class P0Window(QMainWindow):
         QAccessible.updateAccessibility(event)
 
     def _page_header(self, envelope: SnapshotEnvelope, retained: bool) -> None:
-        """Purpose, and on Operations and Missions how much was read and when."""
+        """Purpose, and in the synthetic catalog how much was read and when."""
         purpose = _PURPOSES.get(self.destination)
         if purpose is None:
             return
         parts: list[tuple[QWidget, int]] = [(text(purpose), 1)]
         # Without a record, "complete" would describe nothing.
-        if self.destination != "DOS-01" and (retained or envelope.state is ScreenState.EMPTY):
+        if self._live is None and self.destination != "DOS-01" and (retained or envelope.state is ScreenState.EMPTY):
             coverage = text(coverage_text(envelope))
             coverage.setWordWrap(False)  # One short line at every supported width.
             parts.append((coverage, 0))
@@ -831,7 +831,8 @@ class P0Window(QMainWindow):
         elif isinstance(snapshot, PilotDossierSnapshot):
             if snapshot.pilot is not None:
                 self._place(IdentityCard(snapshot, snapshot.pilot,
-                                         self.current_case_id == "pilot-ready", self._page_image))
+                                         self.current_case_id == "pilot-ready", self._page_image,
+                                         coverage=self._live is None))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:

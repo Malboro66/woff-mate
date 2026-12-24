@@ -1587,7 +1587,7 @@ def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Pa
         ('01', '04', '1917'), ('05', '04', '1917'), short='Cedar Squadron')])
     code = '''
 import sys
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from woff.career_queries import CareerQueries
 from pathlib import Path
 from woff.p0_desktop.window import P0Window
@@ -1611,7 +1611,7 @@ wanted = {
                'Squadron history, 1 Apr 1917 to 5 Apr 1917', 'Base: Cedar Field, Test Sector',
                'Historical pilot.', '2', 'Cedar Squadron in full, on 3 Apr 1917.'),
     'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
-    'RPT-01': ('No source for report library', 'This career has no source for this view.'),
+    'RPT-01': ('No reports yet.',),
     'SYS-01': ('2 careers stored.',),
 }
 for career in range(2):
@@ -1620,6 +1620,10 @@ for career in range(2):
         w.navigate(screen)
         shown = said()
         assert not any('ynthetic' in line or 'P0' in line for line in shown), (screen, shown)
+        # How the data was read matters to nobody who plays; only the data status tells it.
+        technical = ('Observed', 'Partial record', 'Complete record', 'unavailable;', 'source', 'files', 'imported')
+        assert screen == 'SYS-01' or not any(word in line for word in technical for line in shown), (screen, shown)
+        assert screen == 'SYS-01' or not [b for b in w.page.findChildren(QPushButton) if b.text() == 'View data status']
         if career == 0:
             assert all(phrase in shown for phrase in phrases), (screen, shown)
         elif screen not in ('RPT-01', 'SYS-01', 'DOS-01'):
@@ -1648,7 +1652,7 @@ name.click(); shown = said()
 assert app.focusWidget().accessibleName() == 'Profile of Fictional Alder' and pictures() == ['Photo of Fictional Alder']
 assert {'Fictional Alder', 'Victories up to 3 Apr 1917', '2', 'A quiet life.'} <= set(shown)
 assert 'Squadron members' not in shown and 'Partial record' not in shown
-assert 'Rank, date not known' in shown and 'Rank' not in shown
+assert 'Rank' in shown
 from PySide6.QtWidgets import QPushButton
 [back] = [b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the squadron']
 back.click(); assert 'Squadron members' in said() and app.focusWidget().text() == 'Fictional Alder'
@@ -1686,7 +1690,7 @@ assert name.cursor().shape() == Qt.CursorShape.PointingHandCursor
 QTest.mouseMove(w.heading, QPoint(1, 1)); said(); assert ink(name)[0] == rest
 w.career.setCurrentIndex(1)
 w._open_profile('Unknown'); assert 'Squadron members' in said()
-w.navigate('DOS-01'); assert 'No decoration in the imported record.' in said()
+w.navigate('DOS-01'); assert 'No decorations yet.' in said()
 w.navigate('MIS-01'); assert 'No missions recorded.' in said()
 w.career.setCurrentIndex(0); w.navigate('OPR-01')
 w._open_mission(w.current_snapshot.recent_missions[1].mission_id)

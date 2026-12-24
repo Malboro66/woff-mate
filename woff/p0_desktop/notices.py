@@ -71,7 +71,11 @@ _UNCHANGED = "Your records were not changed."
 
 def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False,
                synthetic: bool = True) -> Optional[Notice]:
-    """Return the page notice, or None when a ready view has nothing to report."""
+    """Return the page notice, or None when a ready view has nothing to report.
+
+    A stored career leaves out how the data was read: the player needs what is known,
+    and each unknown value already says so in its place.
+    """
     view = VIEWS[screen]
     state, reason = envelope.state, envelope.reason
     messages = [warning.message for warning in envelope.warnings]
@@ -89,6 +93,8 @@ def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False,
         if not envelope.warnings:
             return None
         codes = {warning.code for warning in envelope.warnings}
+        if not synthetic and codes == {WarningCode.PARTIAL_RECORD}:
+            return None
         for code, tone, icon, title, linked in _READY:
             if code in codes:
                 return build(tone, icon, title, actions=status if linked else ())
@@ -99,14 +105,16 @@ def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False,
         empty = EMPTY_MESSAGES[screen]
         if screen == "SQD-01" and not synthetic:
             # The list below still holds the career's own pilot and the historical ones.
-            return build(Tone.INFO, "information", "No companions recorded.",
-                         ("The career file details no companion in this squadron.",))
-        return build(Tone.INFO, "information", empty if synthetic else empty.replace(_SYNTHETIC_VIEW, ""),
-                     ("The source was read and returned no records.",))
+            return build(Tone.INFO, "information", "No companions recorded.")
+        if not synthetic:
+            return build(Tone.INFO, "information", empty.replace(_SYNTHETIC_VIEW, ""))
+        return build(Tone.INFO, "information", empty, ("The source was read and returned no records.",))
     if state is ScreenState.MISSING:
         if reason is SnapshotReason.CAREER_NOT_SELECTED:
             return build(Tone.INFO, "information", "Select a career",
                          ("Choose a career above to open this view.",), (Action.CAREER,))
+        if not synthetic and screen == "RPT-01":
+            return build(Tone.INFO, "information", "No reports yet.")
         owner = "view has no source" if screen == "SYS-01" else "career has no source for this view"
         owner = f"synthetic {owner}" if synthetic else owner
         return build(Tone.WARNING, "information", "No source for {view}", (f"This {owner}.",), status)

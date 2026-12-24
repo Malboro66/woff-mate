@@ -33,7 +33,7 @@ def game(tmp_path: Path) -> Path:
 
 
 def _alder(victories: Optional[int]) -> HistoricalPilot:
-    return HistoricalPilot("TestAce1", "Fictional Alder", "Lieutenant", False, victories, None, ())
+    return HistoricalPilot("TestAce1", "Fictional Alder", "Lieutenant", victories, None, ())
 
 
 def _found(history: SquadronHistory, squadron: str = "Cedar 9", on: date = IN_APRIL) -> SquadronPeriod:
@@ -149,7 +149,7 @@ def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not
     extra = ace_record("TestAce2", "Beech")
     names.write_text(names.read_text() + "\n" + "\n".join([*extra, "EOF"]))
     assert _found(SquadronHistory(game)).pilots == (
-        _alder(2), HistoricalPilot("TestAce2", "Fictional Beech", "Lieutenant", False, None, None, ()))
+        _alder(2), HistoricalPilot("TestAce2", "Fictional Beech", "Lieutenant", None, None, ()))
     shared = ace_record("TestAce1", "Homonym")
     names.write_text("\n".join([*names.read_text().splitlines()[:-1], *shared]))
     found = _found(SquadronHistory(game))
@@ -212,7 +212,9 @@ def test_the_list_puts_the_career_first_and_never_guesses(game: Path) -> None:
                             FieldValue.known(0), missing, ""),
                CareerMember(False, "Fictional Birch", "", "", missing, missing, missing, "Calm flyer."))
     found = _found(SquadronHistory(game))
-    rows, _ = squadron_roster(members, found)
+    rows, notes = squadron_roster(members, found)
+    assert notes == ["1 more listed pilot could not be named.",
+                     "Select the name of a historical pilot to read the profile."]
     assert [tuple(row) for row in rows] == [
         ("Fictional Aster", "Sergeant", "0", "Your pilot. Active. 1 mission.", None),
         ("Fictional Birch", "Not available", "Not available",
@@ -241,13 +243,13 @@ def test_the_profile_joins_dated_rank_photo_and_biography(game: Path) -> None:
         ("TestAce3", ("01", "04", "1917"), ("31", "12", "1917"), "Major")])
     history = SquadronHistory(game)
     [pilot] = _found(history).pilots
-    assert (pilot.rank, pilot.rank_is_dated, pilot.photo, pilot.biography) == (
-        "Sergeant", True, photo, ("Born in a caf\u00e9.", "Flew on."))
+    assert (pilot.rank, pilot.photo, pilot.biography) == (
+        "Sergeant", photo, ("Born in a caf\u00e9.", "Flew on."))
     assert _found(history, on=IN_MARCH).pilots[0].rank == "Corporal"
     (game / "Aces" / "Ranks" / "AlderRank.txt").write_text("damaged")
     (game / "Aces" / "Alder.txt").write_text("Only one line.")
     [pilot] = _found(SquadronHistory(game)).pilots
-    assert (pilot.rank, pilot.rank_is_dated, pilot.biography) == ("Lieutenant", False, ("Only one line.",))
+    assert (pilot.rank, pilot.biography) == ("Lieutenant", ("Only one line.",))
 
 
 def test_the_emblem_of_the_period_wins_over_the_one_of_the_file(game: Path) -> None:

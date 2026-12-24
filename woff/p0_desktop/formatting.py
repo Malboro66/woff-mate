@@ -162,7 +162,6 @@ def squadron_history_card(period: Union[SquadronPeriod, SquadronGap]) -> tuple[s
         f"Role: {period.role or unknown} · Quality: {period.quality or unknown}",
         f"Aircraft and equipment situation: {_situation(period.supplies)}",
         f"Personnel situation: {_situation(period.personnel)}",
-        "From the simulator's squadron files, which are the same in every campaign.",
     ]
 
 
@@ -211,7 +210,4 @@ def squadron_roster(members: Optional[Sequence[CareerMember]], period: Union[Squ
             notes.append(f"{period.unnamed_pilots} more listed {noun} could not be named.")
         if period.pilots:
             notes.append("Select the name of a historical pilot to read the profile.")
-            notes.append(f"Historical victories are counted up to {day_text(period.seen_on)}. They are not available "
-                         "when the simulator's files do not date them. The rank is the one of that day only when "
-                         "the files date it.")
     return rows, notes

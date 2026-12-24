@@ -106,7 +106,7 @@ class PilotProfile(PaperCard):
         layout.addWidget(link("Back to the squadron", close))
         photo = _picture(pilot.photo, QSize(200, 250), f"Photo of {pilot.name}", image)
         body = [text("Historical pilot", "paperMuted"), text(pilot.name, "paperDisplay"),
-                Field("Rank" if pilot.rank_is_dated else "Rank, date not known", pilot.rank or "Not available"),
+                Field("Rank", pilot.rank or "Not available"),
                 Field(f"Victories up to {day_text(period.seen_on)}", victories_text(pilot)),
                 Field("Squadron", period.name)]
         if photo is None:

@@ -218,7 +218,7 @@ class SquadronHistory:
         dated = (self._from_file("Aces/Ranks", ranks, lambda path: _rank(path, ace[0], on))
                  if ranks != ace[9] else None)
         return HistoricalPilot(
-            ace[0], " ".join(f"{ace[1]} {ace[2]}".split()), dated or _shown(ace[16]), bool(dated), victories,
+            ace[0], " ".join(f"{ace[1]} {ace[2]}".split()), dated or _shown(ace[16]), victories,
             self._from_file("Aces", ace[17], _bitmap),
             self._from_file("Aces", ace[18], _biography) or ())
 
