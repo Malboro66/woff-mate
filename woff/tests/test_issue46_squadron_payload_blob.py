@@ -163,8 +163,11 @@ def test_cataloging_after_migration_is_idempotent_and_not_amplified(
 
     fresh = tmp_path / "fresh.sqlite"
     database = DatabaseManager(str(fresh))
+    database.close()
+    empty_size = os.path.getsize(fresh)
+    database = DatabaseManager(str(fresh))
     try:
         catalog_squadrons(str(folder), database)
     finally:
         database.close()
-    assert os.path.getsize(fresh) < 1.7 * len(payload)
+    assert os.path.getsize(fresh) - empty_size < 1.2 * len(payload)

@@ -15,6 +15,7 @@ O WoFF ofusca este ficheiro com:
 
 import logging
 import ntpath
+import re
 from dataclasses import replace
 from datetime import datetime
 from enum import Enum
@@ -607,6 +608,15 @@ class WoFFDossierParser:
                 if not self.pilot.notes and ("joined" in s_clean.lower() or "enlisted" in s_clean.lower()):
                     self.pilot.notes = s_clean
                     continue
+
+            # The one real Dossier examined states the status at index 34. Its
+            # own words count, never a match found anywhere else in the file.
+            stated = safe_get(34) if observed_layout else self.pilot.status or ""
+            if (
+                re.fullmatch(r"[A-Za-z][A-Za-z \-]{0,39}", stated)
+                and stated.casefold() not in {"none", "unknown"}
+            ):
+                self.pilot.statedStatus = stated
 
             self.raw_strings = player_data
 

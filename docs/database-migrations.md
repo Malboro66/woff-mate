@@ -4,7 +4,7 @@ This guide describes the existing migration safeguards and an offline manual rec
 
 ## Schema compatibility
 
-Current schema: `3.6`, sourced from `woff.version.SCHEMA_VERSION`.
+Current schema: `3.7`, sourced from `woff.version.SCHEMA_VERSION`.
 
 Schema versions use `MAJOR.MINOR`:
 
@@ -12,10 +12,36 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, and `3.5` to `3.6` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, and `3.6` to `3.7` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
+
+## Schema 3.7 Dossier history
+
+Schema **3.7** adds two tables and changes no existing one. WoFF overwrites the
+Dossier, so each import now keeps what it stated, in the same transaction:
+
+| Table | One row for | Values |
+|---|---|---|
+| `dossier_records` | One career, campaign date and content | Mission count, status and rank of the pilot |
+| `dossier_record_members` | One companion of one record | Rank, status and mission count |
+
+- Rows are only added, never changed. The same values on the same campaign date
+  give no second row; the same values on another date do.
+- `NULL` means that the Dossier did not state the value in a readable form.
+- The pilot's status keeps the words of its own field, at index 34 of the one
+  real Dossier examined, even when `pilots.status` does not accept them. It
+  accepts only a short run of letters, spaces and hyphens.
+- The tables hold no file path, name or biography. Companions are named by their stable ID.
+- A Dossier without a campaign date is imported as before, without a record.
+- Earlier Dossiers cannot be recovered. A career that already exists gets its
+  first record when its current Dossier is read again, even if it did not change.
+- Nothing in the application shows these tables yet. They are step 1 of the
+  [RPG first version plan](architecture/rpg-first-version-plan.md).
+
+A validated backup is made before the change. A binary that supports only 3.6
+rejects a 3.7 database before any write.
 
 ## Schema 3.6 squadron payload bytes
 
