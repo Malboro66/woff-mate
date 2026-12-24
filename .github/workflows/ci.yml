@@ -136,6 +136,8 @@ jobs:
         run: python -m pytest tests/test_source_preview_service.py -q
       - name: Exercise configuration detection and saving on Windows
         run: python -m pytest woff/tests/test_config.py -q
+      - name: Exercise report publication on Windows
+        run: python -m pytest woff/tests/test_report_output.py -q
       - name: Exercise SQLite worker lifecycle on Windows
         run: >-
           python -m pytest -q

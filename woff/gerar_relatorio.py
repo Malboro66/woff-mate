@@ -6,10 +6,10 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-import tempfile
+import uuid
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import TextIO, cast
+from typing import TextIO
 
 from .command_contract import ExitCode
 from .config import InvalidConfigurationError, load_config
@@ -182,29 +182,25 @@ def main(argv: list[str] | None = None) -> int:
         return int(ExitCode.USAGE_ERROR)
 
     output_path = Path.cwd() / OUTPUT_FILE
-    temporary_path: Path | None = None
+    # The name is chosen here because, on Windows, ``tempfile`` before Python 3.13
+    # retries almost without end in a folder that refuses new files.
+    temporary_path = output_path.with_name(f".{OUTPUT_FILE}.{uuid.uuid4().hex}.tmp")
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=output_path.parent,
-            prefix=f".{OUTPUT_FILE}.",
-            suffix=".tmp",
-            delete=False,
-        ) as report:
-            temporary_path = Path(report.name)
-            _write_report(cast(TextIO, report), valid_paths)
+        with open(temporary_path, "x", encoding="utf-8") as report:
+            _write_report(report, valid_paths)
             report.flush()
             os.fsync(report.fileno())
         os.replace(temporary_path, output_path)
-    except Exception as error:  # noqa: BLE001 - remove the partial file, then exit with an error
-        if temporary_path is not None:
-            try:
-                temporary_path.unlink()
-            except FileNotFoundError:
-                pass
+    except Exception as error:  # noqa: BLE001 - command boundary: log and exit with an error
         log.error("Could not generate the report: %s", error)
         return int(ExitCode.RUNTIME_ERROR)
+    finally:
+        # Always tried: an interruption can arrive while ``open`` is returning.
+        try:
+            temporary_path.unlink(missing_ok=True)
+        except OSError as error:
+            if os.path.lexists(temporary_path):
+                log.warning("Could not remove %s: %s", temporary_path, error)
 
     log.info("Report generated: %s", output_path.resolve())
     return int(ExitCode.SUCCESS)

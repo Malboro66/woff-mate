@@ -33,6 +33,7 @@ dist/
 config.json
 config.json.*
 woff_data_report.txt
+.woff_data_report.txt.*.tmp
 
 # Migration safety backups
 .woff-migration-backups/
