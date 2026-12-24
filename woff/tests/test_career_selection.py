@@ -399,13 +399,20 @@ def test_editor_resolves_once_then_passes_one_explicit_id_through_the_session(
     exported_ids: list[str] = []
     imported_ids: list[str] = []
 
-    def export(conn: sqlite3.Connection, pilot_id: str, filepath: str) -> None:
+    entries = {"entry": ("1917-01-01", "Text")}
+
+    def export(
+        conn: sqlite3.Connection, pilot_id: str, filepath: str
+    ) -> dict[str, tuple[str, str]]:
         exported_ids.append(pilot_id)
         Path(filepath).write_text("DIARY", encoding="utf-8")
+        return entries
 
     def import_diary(
-        conn: sqlite3.Connection, filepath: str, pilot_id: str
+        conn: sqlite3.Connection, filepath: str, pilot_id: str,
+        exported: dict[str, tuple[str, str]],
     ) -> str:
+        assert exported is entries
         imported_ids.append(pilot_id)
         return "backup.sqlite"
 

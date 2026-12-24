@@ -546,3 +546,80 @@ def test_file_exported_before_the_english_labels_still_imports(diary_db, tmp_pat
     woff_editor.import_diary_from_file(diary_db, str(path), "bob")
 
     assert ("bob-1", "bob", "bob-mission", "1917-01-03", "Edited earlier") in _entries(diary_db)
+
+
+def _store_meanwhile(tmp_path, *statements):
+    """Write to the diary from another connection, as the watchdog does."""
+    with sqlite3.connect(tmp_path / "diary.sqlite") as watchdog:
+        for statement in statements:
+            watchdog.execute(statement)
+    watchdog.close()
+
+
+NEW_ENTRY = (
+    "INSERT INTO diary_entries VALUES "
+    "('bob-2', 'bob', 'bob-mission-2', '1917-01-03', 'Stored meanwhile')"
+)
+
+
+@pytest.mark.parametrize("edited", [True, False])
+def test_entry_stored_during_the_edit_is_kept(
+    diary_db, tmp_path, monkeypatch, editor_files, edited
+):
+    def edit(filepath):
+        _store_meanwhile(tmp_path, NEW_ENTRY)
+        if edited:
+            _replace("Bob original", "Edited")(filepath)
+
+    assert _run_editor(tmp_path, monkeypatch, edit) == 0
+
+    assert _entries(diary_db)[1:] == [
+        ("bob-1", "bob", "bob-mission", "1917-01-02", "Edited" if edited else "Bob original"),
+        ("bob-2", "bob", "bob-mission-2", "1917-01-03", "Stored meanwhile"),
+    ]
+
+
+def test_deleting_every_block_keeps_an_entry_stored_during_the_edit(
+    diary_db, tmp_path, monkeypatch, editor_files
+):
+    def edit(filepath):
+        _store_meanwhile(tmp_path, NEW_ENTRY)
+        Path(filepath).write_text("DIARY OF BOB\n" + "=" * 60 + "\n", encoding="utf-8")
+
+    assert _run_editor(tmp_path, monkeypatch, edit) == 0
+    assert [row[0] for row in _entries(diary_db)] == ["alice-1", "bob-2"]
+
+
+def test_untouched_entry_keeps_what_was_stored_during_the_edit(
+    diary_db, tmp_path, monkeypatch, editor_files
+):
+    diary_db.execute(NEW_ENTRY)
+    diary_db.commit()
+
+    def edit(filepath):
+        _store_meanwhile(
+            tmp_path, "UPDATE diary_entries SET narrative = 'With claims' WHERE id = 'bob-1'")
+        _replace("Stored meanwhile", "Edited")(filepath)
+
+    assert _run_editor(tmp_path, monkeypatch, edit) == 0
+    assert [row[4] for row in _entries(diary_db)[1:]] == ["With claims", "Edited"]
+
+
+def test_untouched_entry_deleted_during_the_edit_does_not_return(
+    diary_db, tmp_path, monkeypatch, editor_files
+):
+    def edit(_filepath):
+        _store_meanwhile(tmp_path, "DELETE FROM diary_entries WHERE id = 'bob-1'")
+
+    assert _run_editor(tmp_path, monkeypatch, edit) == 0
+    assert [row[0] for row in _entries(diary_db)] == ["alice-1"]
+
+
+def test_deleted_and_added_blocks_still_take_effect(
+    diary_db, tmp_path, monkeypatch, editor_files
+):
+    def edit(filepath):
+        _write_diary(tmp_path, [("bob-new", "1917-03-03", "Added")]).replace(filepath)
+
+    assert _run_editor(tmp_path, monkeypatch, edit) == 0
+    assert _entries(diary_db)[1:] == [("bob-new", "bob", None, "1917-03-03", "Added")]

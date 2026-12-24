@@ -29,7 +29,8 @@ def get_db_path():
             return cfg.get("export_path", "woff_data.db")
     return "woff_data.db"
 
-def export_diary_to_file(conn, pilot_id: str, filepath: str):
+def export_diary_to_file(conn, pilot_id: str, filepath: str) -> dict[str, tuple[str, str]]:
+    """Write the diary to a text file and return the date and text of each entry by ID."""
     pilot = conn.execute(
         "SELECT name FROM pilots WHERE id = ?",
         (pilot_id,),
@@ -61,6 +62,10 @@ def export_diary_to_file(conn, pilot_id: str, filepath: str):
             f.write(f"DATE: {entry['entry_date']}\n")
             f.write(f"{entry['narrative']}\n")
             f.write("=" * 60 + "\n")
+    return {
+        str(entry["id"]): (str(entry["entry_date"]).strip(), str(entry["narrative"]).strip())
+        for entry in entries
+    }
 
 
 def _database_path(conn) -> Path:
@@ -141,8 +146,15 @@ def _create_pre_import_backup(conn) -> Path:
         failure = close_error if close_error is not None else exc
         raise RuntimeError(f"Diary backup failed: {failure}") from exc
 
-def import_diary_from_file(conn, filepath: str, pilot_id: str):
-    """Replace one pilot's diary using a transaction owned by this function.
+def import_diary_from_file(
+    conn, filepath: str, pilot_id: str, exported: dict[str, tuple[str, str]] | None = None
+):
+    """Apply an edited diary file using a transaction owned by this function.
+
+    ``exported`` is what ``export_diary_to_file`` returned for this file. Only
+    differences from it are applied, so entries that were stored or changed in
+    the database during the edit are kept. Without it, the file replaces the
+    whole diary of the pilot.
 
     The supplied connection must not have an active transaction. This function
     starts, commits, or rolls back its complete import transaction itself.
@@ -215,6 +227,8 @@ def import_diary_from_file(conn, filepath: str, pilot_id: str):
 
         existing_ids = {row[0] for row in owners}
         for entry_id, entry_date, narrative in imported_entries:
+            if exported is not None and exported.get(entry_id) == (entry_date, narrative):
+                continue  # Not edited: the database may hold something newer.
             if entry_id in existing_ids:
                 cursor.execute(
                     """
@@ -234,7 +248,12 @@ def import_diary_from_file(conn, filepath: str, pilot_id: str):
                     (entry_id, pilot_id, entry_date, narrative),
                 )
 
-        if imported_ids:
+        if exported is not None:
+            cursor.executemany(
+                "DELETE FROM diary_entries WHERE id = ? AND pilotId = ?",
+                [(entry_id, pilot_id) for entry_id in exported if entry_id not in imported_ids],
+            )
+        elif imported_ids:
             placeholders = ",".join("?" for _ in imported_ids)
             cursor.execute(
                 f"DELETE FROM diary_entries WHERE pilotId = ? AND id NOT IN ({placeholders})",
@@ -328,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
             f"Exporting the diary of {career.name} "
             f"[{career.pilot_id}] to {tmp_path}..."
         )
-        export_diary_to_file(conn, career.pilot_id, tmp_path)
+        entries = export_diary_to_file(conn, career.pilot_id, tmp_path)
         exported = Path(tmp_path).read_bytes()
 
         print("Opening the text editor...")
@@ -336,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print("Importing the changes from the file...")
         try:
-            backup_path = import_diary_from_file(conn, tmp_path, career.pilot_id)
+            backup_path = import_diary_from_file(conn, tmp_path, career.pilot_id, entries)
         except ValueError as error:
             print(f"[ERROR] {error}", file=sys.stderr)
             return 2
