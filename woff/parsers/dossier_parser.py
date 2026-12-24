@@ -87,13 +87,12 @@ _US_PILOT_RANKS = frozenset({
 # index 2 as MFJ I and its squadron at index 83 as III MLFA. Both are needed:
 # naval labels alone and unverified aliases must never select a new profile.
 _GB_RFC_SQUADRON = frozenset({"16 rfc"})
-# Recon Wars v1.38: exactly paired source-unit/display-unit evidence.
-# Do not broaden the country-only GB rank profile on the display name alone.
-_GB_ATTESTED_RFC_PAIRS = frozenset({
-    ("rfc-2", "2 rfc"),
-    ("rfc-13", "13 rfc"),
-})
-_GB_NEW_RFC_DISPLAYS = frozenset(display for _, display in _GB_ATTESTED_RFC_PAIRS)
+# The Dossier names an RFC squadron twice: "RFC-11" (index 2) and "11 RFC"
+# (index 83). Careers of 2, 11, 13 and 16 attest the pair, and the game
+# keeps its squadrons as Squadrons/RFC-<number>.txt. Both names must carry the
+# same number; either of them alone never selects the ranks.
+_GB_RFC_SOURCE = re.compile(r"rfc-([1-9][0-9]{0,2})")
+_GB_RFC_DISPLAY = re.compile(r"([1-9][0-9]{0,2}) rfc")
 _GB_RNAS_SQUADRON = frozenset({"1 sqn rnas", "hq sqn 1 wing rnas"})
 
 
@@ -112,12 +111,11 @@ def _observed_rank_profile(
     unit = squadron.strip().casefold()
     context_unit = source_unit.strip().casefold()
     if nation is NationCode.GB:
-        # For the newly attested family, validate both anchors. A known
-        # service code cannot override a contradictory unit pair.
-        if unit in _GB_NEW_RFC_DISPLAYS or context_unit in {
-            source for source, _ in _GB_ATTESTED_RFC_PAIRS
-        }:
-            if (context_unit, unit) not in _GB_ATTESTED_RFC_PAIRS:
+        # A known service code cannot override a contradictory unit pair.
+        source_number = _GB_RFC_SOURCE.fullmatch(context_unit)
+        display_number = _GB_RFC_DISPLAY.fullmatch(unit)
+        if source_number or (display_number and unit not in _GB_RFC_SQUADRON):
+            if not (source_number and display_number and source_number[1] == display_number[1]):
                 return frozenset(), frozenset()
             if service in (ServiceCode.RAF, ServiceCode.RNAS):
                 return frozenset(), frozenset()
