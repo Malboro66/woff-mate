@@ -418,7 +418,9 @@ def derive(world: World, evidence: Evidence) -> list[Draft]:
     seen: dict[str, list[tuple[DossierRecord, CompanionRecord]]] = {}
     for dossier in evidence.dossiers:
         for companion in dossier.companions:
-            seen.setdefault(companion.person, []).append((dossier, companion))
+            # Someone without an identity takes no part in the simulation.
+            if companion.person.strip():
+                seen.setdefault(companion.person, []).append((dossier, companion))
     for person, records in seen.items():
         people[person] = _person(records)
         first = min(dossier.date for dossier, _ in records)
@@ -624,6 +626,15 @@ def current_events(ledger: Iterable[Event]) -> list[Event]:
         (event for event in latest_revisions(ledger).values() if not event.withdrawn),
         key=lambda event: event.order,
     )
+
+
+def career_events(ledger: Iterable[Event], until: str = "") -> tuple[str, list[Event]]:
+    """The career pilot, and the events that count up to a campaign date, in order."""
+    events = [
+        event for event in current_events(ledger) if not until or event.effective_at <= until
+    ]
+    started = (event.aggregate_id for event in events if event.event_type == "world_started")
+    return next(started, ""), events
 
 
 def reconcile(

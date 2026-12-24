@@ -904,6 +904,7 @@ They have no issue, so they have no entry in the graph's eval registry, which ne
 | 4 | `EVT` 2, 3, 5 to 17, 21, 24 to 30, and the order of ranks | `woff/tests/test_rpg_events.py` |
 | 5 | `PSY` 1 to 30, `EVT` 22 and 23, `CON` 9 and 15, and the properties of the four pilot states | `woff/tests/test_rpg_condition.py` |
 | 6 | `SOC` 1 to 4, 7 to 12, 30, 31, 35, 37, 40, 42, 62 and 65 | `woff/tests/test_rpg_companions.py` |
+| 7 | `SOC` 5, 6, 13 to 29, 32 to 34, 36, 38, 39, 41, 43 to 46 and 63, `CON` 7 and 8, and the properties of Values, Regard and Memory | `woff/tests/test_rpg_social.py` |
 
 ### Implemented confirmation and duration semantic evals
 

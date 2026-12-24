@@ -116,7 +116,8 @@ The game does not record ground crew, so these people contradict none of its dat
 - In the first version, these states do not change fatigue, morale or stress, and
   those do not change them. Encounters may read all of them.
 
-Companions, Personality and Familiarity are in `woff/rpg_companions.py`, in memory only.
+Companions, Personality and Familiarity are in `woff/rpg_companions.py`. Values, Regard and
+Memory are in `woff/rpg_social.py`. Both work in memory only.
 Nothing in the application uses them yet.
 
 ## Personality
@@ -295,7 +296,9 @@ and the initial strength. It stores no text. Text belongs to the narrative.
 - **Forgetting:** at 0, a memory is kept as history but is never recalled.
 - **Recall:** an encounter receives at most the three strongest memories that concern
   its participants. A tie goes to the later event, then to the higher `event_key`, which
-  comes from the evidence and never from the order of arrival.
+  comes from the evidence and never from the order of arrival. A memory concerns the person
+  whom its event is about. An encounter about a lost companion therefore names him among
+  its participants, although he is absent.
 - A memory never states more than its evidence. It does not say how someone was shot
   down, or that the owner saw it.
 
@@ -524,7 +527,8 @@ The regard table above does not include Traits, because it was made without them
 
 ## Open points
 
-- The titles and name lists of the ground crew need historical sources for each service.
+- The titles and names of the ground crew are in [RPG Ground Crew](rpg-ground-crew.md),
+  approved on 2026-12-24. Some titles there have no source.
 - No real Dossier with a killed or wounded companion was examined. The status words
   above come from the pilot's own record and from the current code, so they must be
   confirmed with real files.

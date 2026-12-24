@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 
-from .rpg_events import RULESET_VERSION, UNKNOWN, Event, current_events
+from .rpg_events import RULESET_VERSION, UNKNOWN, Event, career_events
 
 # What each cause adds to fatigue, morale and stress.
 EFFECTS = {
@@ -159,12 +159,7 @@ def project_condition(
     Without a date, the state is that of the last event. Without a character, it is
     the career pilot. A companion receives only what names him.
     """
-    events = [
-        event for event in current_events(ledger) if not until or event.effective_at <= until
-    ]
-    pilot = next(
-        (event.aggregate_id for event in events if event.event_type == "world_started"), ""
-    )
+    pilot, events = career_events(ledger, until)
     character = character or pilot
     claims: dict[str, list[Event]] = {}
     for event in events:
@@ -190,7 +185,7 @@ def project_condition(
                     wounded=(event.effective_at, "wounded") in stated,
                     killed=(event.effective_at, "killed") in stated,
                 )
-            if _died(event):
+            if died(event):
                 # Final even when an earlier Dossier had already ended the career.
                 state.status = "killed"
                 state.died_in_mission = True
@@ -221,7 +216,7 @@ def _apply_status(state: _Projection, event: Event, character: str, pilot: str) 
         state.apply("companion killed", event)
 
 
-def _landing(result: str) -> str:
+def landing_of(result: str) -> str:
     """The kind of hard landing that a stored result states, if any."""
     words = result.casefold()
     if words.startswith("shot down"):
@@ -233,7 +228,8 @@ def _landing(result: str) -> str:
     return ""
 
 
-def _died(event: Event) -> bool:
+def died(event: Event) -> bool:
+    """Whether the result of a mission states the death of the pilot."""
     words = event.facts["result"].casefold()
     return "died" in words or "kia" in words
 
@@ -254,7 +250,7 @@ def _apply_mission(
             "dangerous task" if task in DANGEROUS_TASKS else "usual task", event, "certain"
         )
 
-    landing = _landing(facts["result"])
+    landing = landing_of(facts["result"])
     if landing:
         state.apply(landing, event)
     if facts["damaged"] and landing not in {"shot down", "crash landing"}:
@@ -271,7 +267,7 @@ def _apply_mission(
             min(facts["not_returned"], MAX_NOT_RETURNED),
         )
 
-    if killed or _died(event):
+    if killed or died(event):
         # Nothing is simulated for a pilot who may not have survived.
         return
     injury, aftermath = facts["draws"]
