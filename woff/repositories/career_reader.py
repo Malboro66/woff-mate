@@ -31,10 +31,12 @@ class CareerReader:
             """, pilot_id)
         return rows[0] if rows else None
 
+    def _has_table(self, name: str) -> bool:
+        """An older database that the watchdog has not migrated yet lacks the newest tables."""
+        return bool(self._rows("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name))
+
     def _has_bindings(self) -> bool:
-        """An older database that the watchdog has not migrated yet has no slot bindings."""
-        return bool(self._rows(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pilot_slot_bindings'"))
+        return self._has_table("pilot_slot_bindings")
 
     def slot(self, pilot_id: str) -> int | None:
         if not self._has_bindings():
@@ -59,8 +61,31 @@ class CareerReader:
             "SELECT enemyType, confirmed FROM victories WHERE pilotId = ? AND missionId = ? ORDER BY time, id",
             pilot_id, mission_id)
 
+    def mission_companions(self, mission_id: str) -> list[Row]:
+        """Nothing while two stored missions, or two squadrons, could be the flight of mission.log."""
+        if not self._has_table("mission_companions"):
+            return []
+        return self._rows(
+            """
+            SELECT companion.name, companion.companionAircraft
+            FROM missions AS flown JOIN mission_companions AS companion
+              ON companion.date = flown.date AND companion.time = flown.time
+             AND companion.aircraft = flown.aircraft
+            WHERE flown.id = ? AND NOT EXISTS (
+                SELECT 1 FROM missions AS other
+                WHERE other.id <> flown.id AND other.date = flown.date AND other.time = flown.time
+                  AND other.aircraft = flown.aircraft COLLATE NOCASE)
+              AND NOT EXISTS (
+                SELECT 1 FROM mission_companions AS rival
+                WHERE rival.date = companion.date AND rival.time = companion.time
+                  AND rival.aircraft = companion.aircraft AND rival.squadron <> companion.squadron)
+            ORDER BY companion.position
+            """, mission_id)
+
     def mission_records(self, pilot_id: str) -> list[Row]:
-        return (self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
+        """Companions of every career: a short table, and the rows name none."""
+        companions = self._rows("SELECT * FROM mission_companions") if self._has_table("mission_companions") else []
+        return (companions + self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
                 + self._rows("SELECT * FROM victories WHERE pilotId = ? ORDER BY id", pilot_id))
 
     def claims(self, pilot_id: str) -> list[Row]:

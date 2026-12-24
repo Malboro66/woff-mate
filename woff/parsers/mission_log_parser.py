@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from typing import Any
 from xml.parsers import expat
 
-from ..models import WoFFMission, WoFFPilot
+from ..models import MissionCompanion, WoFFMission, WoFFPilot
 from ..nation import normalize_nation_evidence
 from ..normalization import (
     normalize_coordinates,
@@ -124,6 +124,14 @@ def split_mission_document(content: str) -> tuple[str, str]:
     return document[:root_end].decode("utf-8"), document[root_end:].decode("utf-8")
 
 
+def _decoded(line: bytes) -> str:
+    """One line at a time, because the engine, the mission data and the debrief are written apart."""
+    try:
+        return line.decode("utf-8")
+    except UnicodeDecodeError:  # The game's other text files use cp1252.
+        return line.decode("cp1252", errors="replace")
+
+
 class WoFFMissionLogParser:
     def __init__(self):
         self.mission: WoFFMission | None = None
@@ -131,6 +139,7 @@ class WoFFMissionLogParser:
         self.briefing: str = ""
         self.debriefing: str = ""
         self.squad_members: list[str] = []
+        self.companions: list[MissionCompanion] = []
         # FIX: Atualizar a tipagem para aceitar dicionários (usado na Fase 3 para mapas)
         self.flight_plan: list[dict[str, Any]] = []
 
@@ -152,8 +161,9 @@ class WoFFMissionLogParser:
         self.briefing = ""
         self.debriefing = ""
         self.squad_members = []
+        self.companions = []
         self.flight_plan = []
-        content = data.decode("utf-8", errors="replace")
+        content = "".join(_decoded(line) for line in data.splitlines(keepends=True))
 
         # 1. Extract the validated root boundary, not a textual closing-tag
         # match that may appear inside a comment or CDATA section.
@@ -229,6 +239,9 @@ class WoFFMissionLogParser:
                     fname = u.get("PilotFirstName", "")
                     lname = u.get("PilotLastName", "")
                     role = "Player" if u.get("IsPlayer") == "y" else "Wingman"
+                    companion = MissionCompanion(" ".join(f"{fname} {lname}".split()), ac_type.strip())
+                    if role == "Wingman" and (companion.name or companion.aircraft):
+                        self.companions.append(companion)
                     if fname:
                         self.squad_members.append(f"{role}: {fname} {lname} ({ac_type})")
                     else:

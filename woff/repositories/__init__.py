@@ -9,6 +9,7 @@ Cada repositório gere uma entidade de domínio.
 
 from __future__ import annotations
 
+from .companions import MissionCompanionRepository
 from .dossier import DossierRecordRepository
 from .mission import MissionRepository
 from .pilot import PilotRepository
@@ -18,6 +19,7 @@ from .wingman import WingmanRepository
 __all__ = [
     "DossierRecordRepository",
     "PilotRepository",
+    "MissionCompanionRepository",
     "MissionRepository",
     "RpgRepository",
     "WingmanRepository",

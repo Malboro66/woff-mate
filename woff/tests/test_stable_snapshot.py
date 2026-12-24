@@ -783,6 +783,7 @@ def test_merge_rejection_never_acknowledges_any_ingestion_route(
         def __init__(self):
             self.pilot = pilot
             self.mission = MagicMock()
+            self.companions = []
             self.missions = []
             self.victories = []
             self.decorations = []
@@ -795,6 +796,7 @@ def test_merge_rejection_never_acknowledges_any_ingestion_route(
     database = cast(Any, MagicMock())
     database.get_slot_epoch.return_value = 0
     database.resolve_bound_dossier_id.return_value = None
+    database.record_companions.return_value = False
     database.merge_and_write.return_value = None
     engine = cast(Any, MagicMock())
     if path == "Pilot1Dossier.txt":
@@ -811,6 +813,9 @@ def test_merge_rejection_never_acknowledges_any_ingestion_route(
     assert outcome.status is ProcessingStatus.PERMANENT_REJECTION
     if path == "Pilot1Dossier.txt":
         engine.process_dossier_import.assert_called_once()
+        database.merge_and_write.assert_not_called()
+    elif path == "mission.log":
+        database.record_companions.assert_called_once()
         database.merge_and_write.assert_not_called()
     else:
         database.merge_and_write.assert_called_once()

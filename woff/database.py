@@ -39,10 +39,18 @@ from .identity import (
     WingmanIdentityResolutionError,
     pilot_slot,
 )
-from .models import WoFFDecoration, WoFFMission, WoFFPilot, WoFFVictory, WoFFWingman
+from .models import (
+    MissionCompanion,
+    WoFFDecoration,
+    WoFFMission,
+    WoFFPilot,
+    WoFFVictory,
+    WoFFWingman,
+)
 from .nation import NationService
 from .repositories import (
     DossierRecordRepository,
+    MissionCompanionRepository,
     MissionRepository,
     PilotRepository,
     RpgRepository,
@@ -170,6 +178,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "squadrons": {"id": "TEXT", "name": "TEXT", "raw_data": "BLOB", "source_file": "TEXT"},
     "dossier_records": {"id": "TEXT", "pilotId": "TEXT", "campaign_date": "TEXT", "content_digest": "TEXT", "missions": "INTEGER", "status": "TEXT", "rank": "TEXT"},
     "dossier_record_members": {"recordId": "TEXT", "wingmanId": "TEXT", "rank": "TEXT", "status": "TEXT", "missions": "INTEGER"},
+    "mission_companions": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "squadron": "TEXT", "position": "INTEGER", "name": "TEXT", "companionAircraft": "TEXT"},
     "pilot_rpg_stats": {"pilotId": "TEXT", "fatigue": "INTEGER", "morale": "INTEGER", "stress": "INTEGER", "last_updated": "TEXT"},
     "diary_entries": {"id": "TEXT", "pilotId": "TEXT", "missionId": "TEXT", "entry_date": "TEXT", "narrative": "TEXT"},
     "wingmen_personalities": {"wingmanId": "TEXT", "pilotId": "TEXT", "aerial_skill": "INTEGER", "aggression": "INTEGER", "charisma": "INTEGER", "intelligence": "INTEGER", "physicality": "INTEGER", "professionalism": "INTEGER", "personality_trait": "TEXT"},
@@ -184,6 +193,7 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "diary_entries": ("pilotId",),
     "dossier_records": ("pilotId", "campaign_date", "content_digest"),
     "dossier_record_members": ("recordId", "wingmanId"),
+    "mission_companions": ("date", "time", "aircraft", "squadron", "position"),
 }
 
 # An unknown status is represented by SQL NULL in repository write paths.
@@ -194,6 +204,7 @@ SCHEMA_REQUIRED_NULLABLE: dict[str, tuple[str, ...]] = {
     "squad_members": ("status",),
     "dossier_records": ("missions", "status", "rank"),
     "dossier_record_members": ("missions", "status", "rank"),
+    "mission_companions": ("name", "companionAircraft"),
 }
 
 # A None expected default means the source must leave the value unknown.
@@ -257,6 +268,8 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         if table == "victory_source_records"
         else ("recordId", "wingmanId")
         if table == "dossier_record_members"
+        else ("date", "time", "aircraft", "squadron", "position")
+        if table == "mission_companions"
         else ("id",)
     )
     for table in SCHEMA_TABLES
@@ -345,6 +358,7 @@ class DatabaseManager:
         self._rpg = RpgRepository(self)
         self._wingmen = WingmanRepository(self)
         self._dossiers = DossierRecordRepository(self)
+        self._companions = MissionCompanionRepository(self)
 
     def _read_schema_version(self) -> str | None:
         """Read schema metadata without creating or changing the database."""
@@ -657,6 +671,20 @@ class DatabaseManager:
                     PRIMARY KEY(recordId, wingmanId),
                     FOREIGN KEY(recordId) REFERENCES dossier_records(id),
                     FOREIGN KEY(wingmanId) REFERENCES squad_members(id)
+                )
+            """)
+
+            # Who flew in the player's formation, by flight: mission.log names no career.
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS mission_companions (
+                    date TEXT NOT NULL,
+                    time TEXT NOT NULL,
+                    aircraft TEXT NOT NULL COLLATE NOCASE,
+                    squadron TEXT NOT NULL COLLATE NOCASE,
+                    position INTEGER NOT NULL,
+                    name TEXT,
+                    companionAircraft TEXT,
+                    PRIMARY KEY(date, time, aircraft, squadron, position)
                 )
             """)
 
@@ -3154,6 +3182,10 @@ class DatabaseManager:
             return self._dossiers.record(
                 pilot_id, pilot, wingmen, self._wingmen.active_wingmen(pilot_id)
             )
+
+    def record_companions(self, mission: WoFFMission, companions: Sequence[MissionCompanion]) -> bool:
+        """Keep who flew with the player, without creating a career or a mission."""
+        return self._companions.record(mission, companions)
 
     def _encode_dossier_roster_members(
         self, pilot_id: str, wingmen: Sequence[DossierWingmanState]

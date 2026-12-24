@@ -4,7 +4,7 @@ This guide describes the existing migration safeguards and an offline manual rec
 
 ## Schema compatibility
 
-Current schema: `3.8`, sourced from `woff.version.SCHEMA_VERSION`.
+Current schema: `3.9`, sourced from `woff.version.SCHEMA_VERSION`.
 
 Schema versions use `MAJOR.MINOR`:
 
@@ -12,10 +12,31 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, and `3.7` to `3.8` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, and `3.8` to `3.9` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
+
+## Schema 3.9 mission companions
+
+Schema **3.9** adds the table `mission_companions` and changes no existing one.
+The game overwrites `mission.log` at each flight, so the names and aircraft of
+the other airmen in the player's formation are kept from it.
+
+- The key is the date, the start time, the player's aircraft and squadron, plus
+  the place in the formation. `mission.log` names no career and may be read before the
+  pilot's log, so a row has no career or mission ID.
+- A reader matches the key with the stored missions, and gives nothing when more
+  than one mission, or the file of more than one squadron, matches. If two careers
+  flew the same aircraft at the same minute and only one of the two files and the
+  other's mission were read, the match can still be wrong.
+- `NULL` means that the file did not state the value. A flight without a start
+  time is not kept. Reading the same flight again replaces its rows.
+- The file creates no pilot, mission or diary entry.
+- Flights older than the last one cannot be recovered.
+
+A validated backup is made before the change. A binary that supports only an
+earlier schema rejects a 3.9 database before any write.
 
 ## Schema 3.8 mission report columns
 
