@@ -1,7 +1,8 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
+from functools import partial
 from typing import Protocol
 
 from PySide6.QtCore import (
@@ -42,6 +43,7 @@ from PySide6.QtWidgets import (
 
 from ..career_views import (
     CareerNotes,
+    Decoration,
     DossierPictures,
     HistoricalPilot,
     SquadronGap,
@@ -78,7 +80,9 @@ from .missions import Diary, MissionLog, MissionTable, index_diary
 from .notices import Action, mission_not_found, notice_for
 from .overview import (
     IdentityCard,
+    MedalCard,
     OperationsCard,
+    card_name,
     decoration,
     dossier_footer,
     dossier_statistics,
@@ -90,6 +94,7 @@ from .widgets import (
     Adaptive,
     Columns,
     FocusReveal,
+    NameButton,
     NoticeFrame,
     Page,
     action_row,
@@ -130,6 +135,8 @@ class LivePresentation(Presentation, Protocol):
 
     def pictures(self, career_id: PilotId) -> DossierPictures: ...
 
+    def medal_card(self, career_id: PilotId, medal: str) -> bytes | None: ...
+
 
 def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
     """Name, details and, only when another career has the same name, what tells them apart."""
@@ -155,6 +162,10 @@ def _fit_career(parts: list[str], metrics: QFontMetrics, room: int) -> str:
         name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, allowed)
     details = metrics.elidedText(details, Qt.TextElideMode.ElideRight, max(0, free - width(name)))
     return name + details + slot
+
+
+def _award_caption(award: Decoration) -> str:
+    return f"{award.name}, {date_text(award.awarded_on)}" if award.awarded_on.value is not None else award.name
 
 
 def _has_payload(snapshot: Snapshot) -> bool:
@@ -231,6 +242,8 @@ class P0Window(QMainWindow):
         self._diary_page = 0
         # The next page shows the profile of this historical pilot; every later one, the list.
         self._profile_id: str | None = None
+        # In the same way, the information card of this award of the dossier.
+        self._award: Decoration | None = None
         self._period: SquadronPeriod | SquadronGap = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
         self._requested: _Record | None = None
@@ -701,17 +714,16 @@ class P0Window(QMainWindow):
                 and all(mission.mission_id != requested for mission in snapshot.missions))
         if lost:
             notice = mission_not_found(notice)
-        profile = self._squadron_profile(snapshot)
-        if profile is not None:
-            notice = None  # It speaks of the career's record, not of this pilot.
+        detail = self._detail(snapshot)
+        if detail is not None:
+            notice = None  # It speaks of the career's record, not of this pilot or medal.
         if notice is not None:
             self._place(NoticeFrame(notice, self._page_image))
         if self.destination in ("OPR-01", "MIS-01"):
             self._undated_line(envelope)
-        if profile is not None and isinstance(self._period, SquadronPeriod):
-            self._arrival = PilotProfile(
-                profile, self._period, self._page_image, lambda: self._close_profile(profile.identifier))
-            self._place(self._arrival)
+        if detail is not None:
+            self._arrival = detail
+            self._place(detail)
         elif retained:
             self._content(snapshot, requested, lost)
         if notice is not None and notice.actions:
@@ -723,8 +735,8 @@ class P0Window(QMainWindow):
         elif self.destination == "OPR-01" and envelope.state is ScreenState.READY:
             self.page.drawing = COLORS["color.decor.line"]
         self._adapt_page()
-        # A profile never leaves its scroll position to the list.
-        self._restore_scroll((self.destination if profile is None else "profile", envelope.state))
+        # A detail never leaves its scroll position to the page that it replaces.
+        self._restore_scroll((self.destination if detail is None else "detail", envelope.state))
         self.scroll_area.setAccessibleName(f"{screen_title} content")
         if focus and self._arrival is not None:
             self._arrive(self._arrival)
@@ -805,6 +817,20 @@ class P0Window(QMainWindow):
             return None
         return self._live.notes(self.active_career_id)
 
+    def _detail(self, snapshot: Snapshot) -> QWidget | None:
+        """The record that a name on this page asked for, shown in place of the page."""
+        award, self._award = self._award, None
+        profile = self._squadron_profile(snapshot)
+        if profile is not None and isinstance(self._period, SquadronPeriod):
+            return PilotProfile(
+                profile, self._period, self._page_image, lambda: self._close_profile(profile.identifier))
+        if (award is None or self._live is None or self.active_career_id is None
+                or not isinstance(snapshot, PilotDossierSnapshot)):
+            return None
+        return MedalCard(award.name, date_text(award.awarded_on) if award.awarded_on.value is not None else "",
+                         self._live.medal_card(self.active_career_id, award.name), self._page_image,
+                         lambda: self._close_card(award))
+
     def _squadron_profile(self, snapshot: Snapshot) -> HistoricalPilot | None:
         """Read the squadron period for this page, and the pilot of it whose profile was asked for."""
         requested, self._profile_id = self._profile_id, None
@@ -828,6 +854,18 @@ class P0Window(QMainWindow):
             if name is not None:
                 self._arrive(name)
 
+    def _open_card(self, award: Decoration) -> None:
+        self._award = award
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _close_card(self, award: Decoration) -> None:
+        """Back to the dossier, on the medal that was selected."""
+        self._render(focus=True)
+        for name in self.page.findChildren(NameButton):
+            if name.accessibleName() == card_name(_award_caption(award)):
+                self._arrive(name)
+
     def _undated_line(self, envelope: SnapshotEnvelope) -> None:
         """Name the flights that no list can place, instead of leaving them out in silence."""
         notes = self._notes()
@@ -840,16 +878,16 @@ class P0Window(QMainWindow):
               and any(warning.code is WarningCode.PARTIAL_RECORD for warning in envelope.warnings)):
             self._place(text("Some recorded missions cannot be listed."))
 
-    def _decorations(self, medals: Mapping[str, bytes]) -> list[QWidget] | None:
+    def _decorations(self, pictures: DossierPictures) -> list[QWidget] | None:
         """Stored awards with their dates and pictures, or None when this source has no such record."""
         notes = self._notes()
         if notes is None:
             return None
         if notes.decorations is None:
             return [text("Could not be read. Your records were not changed.")]
-        return [decoration(award.name, f"{award.name}, {date_text(award.awarded_on)}"
-                           if award.awarded_on.value is not None else award.name,
-                           medals.get(award.name), self._page_image) for award in notes.decorations]
+        return [decoration(award.name, _award_caption(award), pictures.medals.get(award.name), self._page_image,
+                           partial(self._open_card, award) if award.name in pictures.cards else None)
+                for award in notes.decorations]
 
     def _mission_titles(self) -> dict[MissionId, str]:
         """Titles for the diary of a stored career, whose mission IDs mean nothing to a reader."""
@@ -914,7 +952,7 @@ class P0Window(QMainWindow):
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
                 self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission,
-                                           self._decorations(pictures.medals)))
+                                           self._decorations(pictures)))
         elif isinstance(snapshot, MissionsSnapshot):
             if isinstance(requested, MissionId):
                 self._mission_id = None if lost else requested

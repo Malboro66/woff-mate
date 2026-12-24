@@ -129,6 +129,14 @@ def read_bitmap(path: Path) -> bytes:
     return data
 
 
+def read_photograph(path: Path) -> bytes:
+    """A whole JPEG, from its first marker to its last one."""
+    data = _read(path)
+    if not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
+        raise ValueError("unsupported picture")
+    return data
+
+
 def _biography(path: Path) -> tuple[str, ...]:
     """The paragraphs, without the heading that repeats the name and the country."""
     lines = [line.strip() for line in _read(path, _MAX_TEXT_BYTES).decode("cp1252", errors="replace").strip().splitlines()]

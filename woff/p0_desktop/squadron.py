@@ -2,14 +2,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from textwrap import fill
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QGridLayout,
     QPushButton,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -24,6 +21,7 @@ from .widgets import (
     Field,
     GamePicture,
     ImageHook,
+    NameButton,
     game_picture,
     link,
     pad,
@@ -32,7 +30,6 @@ from .widgets import (
 
 _HEADERS = ("Name", "Rank", "Victories", "About")
 _STRETCHES = (4, 3, 2, 7)
-_NAME_WIDTH = 30  # Characters in a line; a button does not wrap by itself.
 # Line, column and columns taken by each part of a person.
 _WIDE = ((0, 0, 1), (0, 1, 1), (0, 2, 1), (0, 3, 1))
 _STACKED = ((0, 0, 2), (1, 0, 1), (0, 2, 1), (1, 1, 2))
@@ -100,26 +97,6 @@ class PilotProfile(PaperCard):
             layout.addWidget(text(paragraph, "paper"))
 
 
-class PilotName(QPushButton):
-    """A name that opens a profile; it looks like text and turns bold under the pointer."""
-
-    def __init__(self, name: str, action: Callable[[], None]) -> None:
-        super().__init__(fill(name.replace("&", "&&"), _NAME_WIDTH))
-        self.setObjectName("name")
-        self.setAccessibleName(f"Profile of {name}")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
-        self.clicked.connect(lambda: action())
-
-    def sizeHint(self) -> QSize:
-        """Leave room for the bold name, so that nothing moves under the pointer."""
-        bold = self.font()
-        bold.setBold(True)
-        regular, wide = (QFontMetrics(font).size(Qt.TextFlag.TextShowMnemonic, self.text()).width()
-                         for font in (self.font(), bold))
-        return super().sizeHint() + QSize(max(0, wide - regular), 0)
-
-
 class SquadronRoster(PaperCard):
     """Plain labels in reading order; a narrow page gives each person two lines."""
 
@@ -148,7 +125,8 @@ class SquadronRoster(PaperCard):
         name: QWidget = text(row.name, "paper")
         if row.pilot_id is not None:
             pilot_id = row.pilot_id
-            name = self.names[pilot_id] = PilotName(row.name, lambda: open_profile(pilot_id))
+            name = self.names[pilot_id] = NameButton(
+                row.name, f"Profile of {row.name}", lambda: open_profile(pilot_id))
         cells = [name, text(row.rank, "paper"), text(row.victories, "paper"), text(row.about, "paper")]
         cells[1].setAccessibleName(f"Rank: {row.rank}")
         cells[2].setAccessibleName(f"Victories: {row.victories}")

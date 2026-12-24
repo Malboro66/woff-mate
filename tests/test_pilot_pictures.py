@@ -88,9 +88,42 @@ def test_two_files_for_one_medal_show_neither(game: Path) -> None:
     assert PilotPictures(game).read("France", "", ("Fictional Cross",)).medals == {}
 
 
+def _card(game: Path, name: str, text: bytes = b"card") -> bytes:
+    data = b"\xff\xd8" + text + b"\xff\xd9"
+    (game / "Medals").mkdir(exist_ok=True)
+    (game / "Medals" / name).write_bytes(data)
+    return data
+
+
+def test_a_card_needs_the_whole_name_and_the_pilots_country(game: Path) -> None:
+    plain = _card(game, "(Britain) Fictional Cross and Info.jpg", b"plain")
+    bar = _card(game, "(Britain) Fictional Cross with the 1st bar and info.JPG", b"bar")
+    _card(game, "(France) Fictional Star and Info.jpg")
+    _card(game, "(Britain) Fictional Order and paper.jpg")
+    names = ("Fictional Cross", "Fictional Cross with the 1st bar", "Fictional Cross with the 2nd bar",
+             "Fictional Star", "Fictional Order")
+    pictures = PilotPictures(game)
+    assert pictures.read("RFC", "", names).cards == {names[0], names[1]}
+    assert [pictures.card("RFC", name) for name in names] == [plain, bar, None, None, None]
+    assert pictures.card("Testland", names[0]) is None
+
+
+def test_a_doubtful_or_damaged_card_is_not_shown(game: Path) -> None:
+    data = _card(game, "(Britain) Fictional Cross and Info.jpg")
+    _card(game, "(Britain)  Fictional Cross and Info.jpg")
+    pictures = PilotPictures(game)
+    assert pictures.read("RFC", "", ("Fictional Cross",)).cards == set()
+    assert pictures.card("RFC", "Fictional Cross") is None
+    (game / "Medals" / "(Britain)  Fictional Cross and Info.jpg").unlink()
+    assert pictures.card("RFC", "Fictional Cross") == data
+    for damaged in (data[:-2], b"BM" + data):
+        (game / "Medals" / "(Britain) Fictional Cross and Info.jpg").write_bytes(damaged)
+        assert pictures.card("RFC", "Fictional Cross") is None
+
+
 def test_damaged_and_missing_files_show_nothing(tmp_path: Path) -> None:
     empty = PilotPictures(tmp_path).read("Germany", "21", ("Fictional Cross",))
-    assert (empty.photo, empty.medals) == (None, {})
+    assert (empty.photo, empty.medals, empty.cards) == (None, {}, set())
     for name in ("PilotPhotos/Germany/Pilot21.bmp", "Medals/(Germany) Fictional Cross.bmp"):
         data = picture_file(tmp_path, name)
         (tmp_path / name).write_bytes(data[:-10])
@@ -109,4 +142,8 @@ def test_each_career_asks_for_its_own_pictures(tmp_path: Path) -> None:
     first, second = window.pictures(PilotId(OWNER)), window.pictures(PilotId(HOMONYM))
     assert (first.photo, first.medals) == (british, {"Fictional Cross": medal})
     assert (second.photo, second.medals) == (german, {})
-    assert woff_desktop.DatabasePresentation(queries).pictures(PilotId(OWNER)).photo is None
+    card = _card(tmp_path, "(Britain) Fictional Cross and Info.jpg")
+    assert window.medal_card(PilotId(OWNER), "Fictional Cross") == card
+    assert window.medal_card(PilotId(HOMONYM), "Fictional Cross") is None
+    bare = woff_desktop.DatabasePresentation(queries)
+    assert bare.pictures(PilotId(OWNER)).photo is None and bare.medal_card(PilotId(OWNER), "Fictional Cross") is None
