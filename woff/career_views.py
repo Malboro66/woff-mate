@@ -92,6 +92,16 @@ class DossierPictures:
     cards: frozenset[str] = frozenset()  # Names of the decorations that have an information card.
 
 
+class CampaignFeed(Enum):
+    """Where the careers on screen come from while the window is open."""
+
+    CLOSED = "closed"  # A database that this program does not fill.
+    READING = "reading"  # First reading of the campaign files.
+    WATCHING = "watching"  # Everything read; new flights arrive by themselves.
+    RETRYING = "retrying"  # The files cannot be read now; the next attempt comes by itself.
+    FAILED = "failed"  # The database cannot be written; only a new start helps.
+
+
 class SquadronGap(Enum):
     """Why no squadron period can be shown."""
 

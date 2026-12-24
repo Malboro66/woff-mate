@@ -87,13 +87,13 @@ _US_PILOT_RANKS = frozenset({
 # index 2 as MFJ I and its squadron at index 83 as III MLFA. Both are needed:
 # naval labels alone and unverified aliases must never select a new profile.
 _GB_RFC_SQUADRON = frozenset({"16 rfc"})
-# Recon Wars v1.38: exactly paired source-unit/display-unit evidence.
-# Do not broaden the country-only GB rank profile on the display name alone.
-_GB_ATTESTED_RFC_PAIRS = frozenset({
-    ("rfc-2", "2 rfc"),
-    ("rfc-13", "13 rfc"),
-})
-_GB_NEW_RFC_DISPLAYS = frozenset(display for _, display in _GB_ATTESTED_RFC_PAIRS)
+# The Dossier names a numbered squadron twice: "RFC-11" (index 2) and "11 RFC"
+# (index 83). Careers of 2, 11, 13 and 16 attest the pair. The game's squadron
+# files keep the first name for the whole war, while the second becomes
+# "11 RAF" on 1 April 1918; 85 is RAF in both. Both names must carry the same
+# number; either of them alone never selects the ranks.
+_GB_NUMBERED_SOURCE = re.compile(r"(?:rfc|raf)-([1-9][0-9]{0,2})")
+_GB_NUMBERED_DISPLAY = re.compile(r"([1-9][0-9]{0,2}) (rfc|raf)")
 _GB_RNAS_SQUADRON = frozenset({"1 sqn rnas", "hq sqn 1 wing rnas"})
 
 
@@ -112,14 +112,16 @@ def _observed_rank_profile(
     unit = squadron.strip().casefold()
     context_unit = source_unit.strip().casefold()
     if nation is NationCode.GB:
-        # For the newly attested family, validate both anchors. A known
-        # service code cannot override a contradictory unit pair.
-        if unit in _GB_NEW_RFC_DISPLAYS or context_unit in {
-            source for source, _ in _GB_ATTESTED_RFC_PAIRS
-        }:
-            if (context_unit, unit) not in _GB_ATTESTED_RFC_PAIRS:
+        # A known service code cannot override a contradictory unit pair.
+        source_number = _GB_NUMBERED_SOURCE.fullmatch(context_unit)
+        display = _GB_NUMBERED_DISPLAY.fullmatch(unit)
+        # "RAF" beside another source stays with the rules below: a former
+        # RNAS squadron may carry it.
+        if source_number or (display and display[2] == "rfc" and unit not in _GB_RFC_SQUADRON):
+            if not (source_number and display and source_number[1] == display[1]):
                 return frozenset(), frozenset()
-            if service in (ServiceCode.RAF, ServiceCode.RNAS):
+            named = ServiceCode.RFC if display[2] == "rfc" else ServiceCode.RAF
+            if service not in (None, named):
                 return frozenset(), frozenset()
             return _GB_GENERAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
         if service is ServiceCode.RNAS:

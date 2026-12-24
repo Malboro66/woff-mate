@@ -52,6 +52,7 @@ WoFF Mate reads the files that the simulator writes while you play, keeps the hi
 
 | Feature | What it does | How to use it |
 |---|---|---|
+| **Everything in one program** *(experimental)* | Imports the campaign, opens the career window and refreshes it when new flights arrive. | Double-click `WoFF Mate.cmd` |
 | **Record your campaign** | Watches the campaign folder and imports pilots, missions, claims, victories, decorations and squadron companions as the game writes them. | `woff-watchdog` |
 | **Browse a career** *(experimental)* | A read-only window with Operations, Pilot Dossier, Missions, Squadron and War Diary. | `python woff_desktop.py` |
 | **Read the war diary** | Writes an entry for each newly imported mission and for the pilot's arrival. | Career window or `woff-query` |
@@ -61,7 +62,7 @@ WoFF Mate reads the files that the simulator writes while you play, keeps the hi
 
 Reports counts the recorded missions by aircraft, type and result, and the claims by decision. The Pilot Dossier shows a memorial when the pilot has died, the pilot photo chosen in the game and the pictures of the medals. The Squadron view lists your companions and the simulator's historical pilots, with their profiles, victories up to that day and squadron history. Those pictures and records are read from your own installation and are not part of this repository.
 
-**Not available yet:** the window does not refresh by itself (open a view again to see newly imported data, or restart the window to see a new career), and there is no installer or launcher. Fatigue, morale and stress are recorded as a basis for the future social RPG, which does not exist yet. See the [career window guide](docs/ui/career-desktop.md) for the meaning and the limits of each value.
+**Not available yet:** the window refreshes by itself only when opened with `WoFF Mate.cmd`, and there is no installer. Fatigue, morale and stress are recorded as a basis for the future social RPG, which does not exist yet. See the [career window guide](docs/ui/career-desktop.md) for the meaning and the limits of each value.
 
 ## Quick Start
 
@@ -111,7 +112,13 @@ Write each backslash twice:
 
 These are two lines of the file; keep its other settings. If `config.json` does not exist, WoFF Mate looks for the installed game in the Windows registry and creates the file with the folders of your **live** campaign.
 
-### 3. Import your campaign
+### 3. Open WoFF Mate
+
+Double-click `WoFF Mate.cmd` in the project folder. It imports the campaign, opens the career window and shows new flights by itself while it stays open. Closing the window stops the import.
+
+Steps 4 and 5 do the same in two parts, from PowerShell. Do not run them at the same time as `WoFF Mate.cmd`.
+
+### 4. Import your campaign from PowerShell
 
 ```powershell
 woff-watchdog
@@ -119,7 +126,7 @@ woff-watchdog
 
 It imports the existing files and then waits for new ones. With the example configuration it prints little while it works; set `log_level` to `INFO` in `config.json` to follow it. Leave it running while you play, or stop it with `Ctrl+C`.
 
-### 4. Open the career window
+### 5. Open the career window from PowerShell
 
 In another PowerShell window, from the same folder and with the virtual environment active:
 
