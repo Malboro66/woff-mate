@@ -65,7 +65,11 @@ def test_a_picture_of_the_bar_itself_comes_first(game: Path) -> None:
     picture_file(game, "Medals/(Britain) Fictional Cross.bmp")
     own = picture_file(game, f"Medals/(Britain) {name}.bmp", width=7)
     assert PilotPictures(game).read("RFC", "", (name,)).medals == {name: own}
-    # An unreadable or doubtful picture of the bar is not replaced by the plain one.
+    # A doubtful or unreadable picture of the bar is not replaced by the plain one.
+    second = game / "Medals" / f"(Britain) {name} .bmp"
+    second.write_bytes(own)
+    assert PilotPictures(game).read("RFC", "", (name,)).medals == {}
+    second.unlink()
     (game / "Medals" / f"(Britain) {name}.bmp").write_bytes(own[:-10])
     assert PilotPictures(game).read("RFC", "", (name,)).medals == {}
 
