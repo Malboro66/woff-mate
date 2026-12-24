@@ -26,11 +26,7 @@ from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import (
-    Literal,
-    NoReturn,
-    overload,
-)
+from typing import Literal, NoReturn, overload
 
 from .campaign_namespace import (
     LEGACY_CAMPAIGN_NAMESPACE,

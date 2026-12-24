@@ -23,6 +23,7 @@ select = [
 "scripts/ui_adoption_inventory.py" = ["I001"]
 "scripts/ui_adoption_support.py" = ["F401", "I001"]
 "ui_adoption_launcher.py" = ["I001"]
+"woff/nation.py" = ["UP"]
 "woff/p0_desktop/fixtures.py" = ["I001", "UP"]
 "woff/ui_contracts.py" = ["I001", "UP"]
 # Another change is open in these files (#250). Remove these lines with the next batch.

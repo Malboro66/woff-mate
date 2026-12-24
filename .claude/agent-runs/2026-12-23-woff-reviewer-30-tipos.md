@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar o lote das formas antigas de tipos (#30) no commit `bc2cf83`, sem mudança de comportamento
+- Resultado: entregue; "não está pronto" até corrigir um P2
+- Causa, se não foi entregue: não se aplica
+- Evidência: árvores sintáticas, tipos resolvidos em execução, testes focados e a correção testada em clone
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: um P2 (`woff/nation.py` é comparado com evidência gravada), corrigido como o revisor testou
+- Aguardando: CI
