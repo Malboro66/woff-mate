@@ -75,7 +75,7 @@ A squadron file is used only when its own record repeats the squadron name of th
 
 ## Not included
 
-Mission detail, editing and any control of the game are outside this window. The social RPG has a [screen specification](rpg-story-screens.md) and no code.
+Mission detail, editing and any control of the game are outside this window. The social RPG has a [screen specification](rpg-story-screens.md) and no screen code.
 
 ## Checks
 
