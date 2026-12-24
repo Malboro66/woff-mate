@@ -19,7 +19,8 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
-- Squadron data is stored in half the space. The database moves to schema 3.6 on first start, after a backup, and older versions of the application no longer open it (#46).
+- Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. The database moves to schema 3.7 on first start, after a backup, and older versions of the application no longer open it.
+- Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).
 - New diary entries are written in English. Entries already stored are not changed.
 - The first import of a career now writes the pilot's arrival in the diary, dated with the enlistment. Careers already stored are not changed (#76).
