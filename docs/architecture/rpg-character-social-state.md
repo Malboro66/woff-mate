@@ -1,0 +1,338 @@
+# Personality, Values, Memory and Relationship
+
+Status: Draft, awaiting maintainer approval
+
+Owner: maintainer
+
+Scope: specification only. It defines the last four of the eight first-version states
+of the [RPG domain contract](rpg-domain-contract.md) and follows its invariants. The
+other four are in [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md).
+It authorizes no production code, schema migration or change to stored data. All
+numbers are proposed game balance, not psychological or historical claims.
+
+## Current behavior
+
+This inventory describes `main` at `962b554`.
+
+| Item | Current behavior |
+|---|---|
+| `generate_personality` in `woff/rpg_system.py` | Draws six values (aerial skill, aggression, charisma, intelligence, physicality, professionalism) and one label. Nothing in the application calls it. |
+| `wingmen_personalities` | Can store that result. Nothing in the application writes it. |
+| `wingmen_memory` | Can store an event type, date, text and two impacts. Nothing in the application writes it. |
+| Values and relationships | Do not exist |
+
+If a database holds rows in those tables, they are kept unchanged and are not
+converted. The six old values mix ability with temperament, so they are not read as
+the Personality defined here. Aerial skill and physicality belong to competence,
+which the first version does not define.
+
+## Who owns these states
+
+- A **companion** is a squadron member that the Dossier details with complete identity
+  evidence. Each companion owns Personality, Values, Memories and Relationships.
+- The **career pilot** owns none of them. The player decides what the pilot thinks and
+  feels about others. Fatigue, morale and stress still belong to the pilot.
+- Relationships go from a companion to the career pilot, and from a companion to
+  another companion. A to B and B to A are separate records.
+- Members with incomplete identity, and historical pilots shown from the game's
+  squadron files, own nothing.
+
+### Evidence that the game supplies
+
+| Evidence about a companion | Available | Use |
+|---|---|---|
+| Name, birth date and personal evidence | Yes | Identity |
+| Status | When the Dossier states it | Direct, may be unknown |
+| Rank | Yes | Direct. A promotion needs a known order between the two ranks. |
+| Number of missions flown | When the Dossier states it | Deduction of shared missions |
+| Skill, morale, opinions, friendships | No verified field | Never read as WoFF data |
+| Departure or transfer | No. A missing row is not proof. | Nothing is deduced |
+
+The Dossier details few members. In the one real career examined, it details one. A
+first version that follows this evidence alone may have a single companion; see
+[Open points](#open-points).
+
+## Common rules
+
+- Class: Persistent Simulation State, except the values marked as derived. Origin:
+  Rule, Deduction or Random draw as stated for each. None is ever shown as WoFF data.
+- Every record belongs to one stable Character identity in one Campaign World.
+- Every change records its event, rule and `ruleset_version`.
+- All stored values are integers. A change is applied, then limited to its range.
+- One event reads the state that existed before it, so its effects do not influence
+  each other.
+- The player sees words, never numbers.
+- "In service" means that the Dossier states `In Service` or `Active`.
+- Nationality, service, rank, age and squadron never set or change these values.
+- In the first version, these states do not change fatigue, morale or stress, and
+  those do not change them. Encounters may read all of them.
+
+## Personality
+
+Meaning: how a companion usually behaves. It is not ability, mood or opinion.
+
+| Dimension | Low | High | What it decides in an encounter |
+|---|---|---|---|
+| Sociability | Keeps to himself | Seeks company | Who starts a conversation |
+| Warmth | Cool in manner | Kind in manner | How support and condolence are given |
+| Discipline | Loose with rules | Strict with rules | What causes a disagreement, and how orders are discussed |
+| Boldness | Weighs the risk first | Acts first | How a mission is judged afterwards, and how directly he speaks |
+
+A dimension stays only while an encounter needs it. Emotional reactivity, curiosity
+and intelligence are left out, because no first-version encounter needs them.
+
+- **Creation:** once, when the companion first has complete identity after activation.
+  Each dimension is the sum of two stored draws from 0 to 50. Middle values are more
+  common than extremes.
+- **Scale:** 0 to 100. Low is 0-30, middle is 31-69 and high is 70-100.
+- **Changes:** none. Personality is fixed in the first version. No event, state,
+  reopening or replay draws it again.
+- **Correction:** if two records prove to be the same person, the earlier creation
+  event is kept. If identity evidence is withdrawn, the state is kept but not used.
+
+### Descriptors
+
+Descriptors are Derived State. A companion shows at most two, taken from low or high
+dimensions. The dimension furthest from 50 comes first, and a tie follows the order
+of the table.
+
+| Dimension | Low | High |
+|---|---|---|
+| Sociability | Reserved | Outgoing |
+| Warmth | Distant | Kind |
+| Discipline | Easygoing | Methodical |
+| Boldness | Cautious | Bold |
+
+With no low or high dimension, no descriptor is shown.
+
+## Values
+
+Meaning: what a companion puts first when two good things conflict. Personality
+describes manner; a value describes priority. A strict man may still put his
+comrades before an order.
+
+| Value | 0 | 100 | What it decides |
+|---|---|---|---|
+| Priority | Comrades first | Duty first | The side he takes when an order costs a comrade |
+| Credit | The squadron's success | His own name | How he takes the success, claims and promotion of others |
+
+- **Creation and scale:** the same as Personality, with their own stored draws. The
+  value at creation is the baseline.
+- **Changes:** slow, only from the events below, and never more than 15 points from the
+  baseline. Values do not drift with time.
+
+| Event | Evidence | Priority | Credit |
+|---|---|---:|---:|
+| Another companion is killed, and the regard for that companion was 60 or more | The Dossier states the death | -5 | 0 |
+| The companion himself is promoted | The Dossier rank changes to a known higher rank | +3 | 0 |
+| The companion himself is wounded | The Dossier status changes to wounded | 0 | -3 |
+
+A value is shown only through what the companion says and does, never as a label.
+
+## Relationship
+
+Meaning: how one companion sees one other person. It has two independent dimensions.
+
+| Dimension | Meaning | Scale | Start |
+|---|---|---|---:|
+| Familiarity | How well he knows the other person | 0 to 100 | 0, or 20 when both were already in the squadron at activation |
+| Regard | How much he likes and trusts the other person | 0 to 100 | 45, 50 or 55 for low, middle or high Warmth |
+
+A relationship is created with the companion, for the career pilot and for each other
+companion. The start of 20 is an initial value, not a memory of earlier events.
+Trust, respect, rivalry, fear and resentment are not separate numbers. A dimension
+is added only when an encounter cannot be explained without it.
+
+### Familiarity
+
+| Cause | Evidence | Change |
+|---|---|---:|
+| Days together | Certain: two consecutive Dossiers show both people in service. | +1 for each day between them, only while familiarity is below 60 |
+| Shared missions | Probable, for a companion and the career pilot: between those two Dossiers, the companion's mission count rose and the pilot flew | +2 for each mission, up to the smaller of the two numbers |
+| Encounter | An encounter that took place | Set by the encounter |
+
+- Days together are added first and stop at 60. The rest can pass 60.
+- If a Dossier is missing the companion, or a status is not in service or is unknown,
+  the interval adds nothing.
+- Shared missions are a deduction. They name no specific mission.
+- Familiarity does not fall. Absence does not make a person unknown.
+
+| Familiarity | Shown as |
+|---|---|
+| 0-19 | Barely known |
+| 20-59 | Acquainted |
+| 60-100 | Well known |
+
+### Regard
+
+| Event about the other person | Evidence | Change |
+|---|---|---:|
+| The career pilot's claim is confirmed | An explicit confirmation | +2, or 0 if the companion's Credit is high |
+| The career pilot's claim is rejected | An explicit rejection | -2 |
+| The career pilot survives being shot down | Result `Shot Down`, and the pilot is alive | +3 |
+| The other person is wounded | The Dossier status changes to wounded | +3 |
+| The other person is promoted | A known higher rank | +2, or -3 if the companion's Credit is high |
+| A third person, an identified companion, is killed | The Dossier states the death | +4 |
+| Encounter | A choice or outcome | Set by the encounter, from -8 to +8 |
+
+- A companion learns of these events only while the latest Dossier up to that date
+  shows him in service. That he heard of them is a probable deduction.
+- A claim without a decision changes nothing.
+- Events other than encounters never raise regard above 75 or lower it below 35. Only
+  contact between two people makes them Close or Hostile.
+- **Return to the start:** for every 10 whole campaign days since the last event that
+  changed this regard, it moves 1 point toward its start value and stops there. It is
+  calculated from the date of that event, so no daily record is needed.
+
+| Regard | Shown as |
+|---|---|
+| 0-24 | Hostile |
+| 25-44 | Cold |
+| 45-59 | Neutral |
+| 60-79 | Friendly |
+| 80-100 | Close |
+
+When either person dies or the career ends, the relationship is frozen at that date.
+It is kept and no longer changes.
+
+## Memory
+
+Meaning: what one companion remembers of one event. The event is shared; each
+companion's memory of it is his own.
+
+A memory stores its owner, the event, the people involved, the campaign date, the kind
+and the initial strength. It stores no text. Text belongs to the narrative.
+
+| Kind | Evidence | Strength | Fades by | Never below |
+|---|---|---:|---|---:|
+| Another companion killed | The Dossier states the death | 90 | 1 a day | 50 |
+| Own wound | Status changes to wounded | 70 | 1 a day | 40 |
+| Another companion wounded | Status changes to wounded | 60 | 1 a day | 20 |
+| Career pilot wounded | Status changes to wounded | 60 | 1 a day | 20 |
+| Career pilot shot down and alive | Result `Shot Down` | 60 | 1 a day | 20 |
+| Own promotion | A known higher rank | 50 | 1 a day | 20 |
+| Career pilot's claim confirmed | An explicit confirmation | 40 | 2 a day | 0 |
+| Encounter | A choice or outcome | Set by the encounter, up to 60 | 2 a day | 0 |
+
+- **Subjective part:** when the event is about another person, the initial strength is
+  10 higher if the owner's regard for that person was 60 or more, and 10 lower if it
+  was below 45. The result stays between 0 and 100. The fading and the lower limit do
+  not change.
+- **Who remembers:** the companions who learned of the event, by the same rule as
+  Regard. A companion always remembers his own wound and promotion.
+- **Current strength** is Derived State, calculated from the campaign days since the
+  event. A memory whose initial strength is below the lower limit stays at its
+  initial strength.
+- **Forgetting:** at 0, a memory is kept as history but is never recalled.
+- **Recall:** an encounter receives at most the three strongest memories that concern
+  its participants. A tie goes to the later event, then to the higher sequence number.
+- A memory never states more than its evidence. It does not say how someone was shot
+  down, or that the owner saw it.
+
+| Current strength | Meaning |
+|---|---|
+| 60-100 | Vivid |
+| 30-59 | Clear |
+| 1-29 | Faint |
+| 0 | Forgotten |
+
+When a companion dies, his memories are kept and no longer recalled.
+
+## Order, late evidence and corrections
+
+The order of the [other four states](rpg-psychological-state.md#order-late-evidence-and-corrections)
+applies, with these additions:
+
+1. On one date, a companion's creation comes before every other event.
+2. For one event, the memory and the changes of Values and Regard are calculated from
+   the state before it, then applied together.
+3. Late evidence and corrections rebuild these states from that date, with the stored
+   draws. A memory or change whose event was corrected away disappears from the
+   current state, and the correction stays in the event history.
+4. A late Dossier splits an interval in two. Each part is evaluated again.
+5. An event without a valid campaign date produces no change until its date is known.
+6. When the date moves forward without an event, the current regard and memory
+   strength are the same as after advancing one day at a time.
+
+## Evaluation cases
+
+Unless stated, the companion A has 50 in every dimension and value, is in service on
+every date, and was already in the squadron at activation on day 0. P is the career
+pilot and B is another companion. These results were calculated from the rules above.
+
+| # | Given and event | Expected state |
+|---:|---|---|
+| 1 | Draws 12 and 15 for one dimension | 27, low |
+| 2 | Sociability 75, Warmth 20, Discipline 80, Boldness 50 | Distant, Methodical |
+| 3 | Every dimension 50 | No descriptor |
+| 4 | Sociability 80, Warmth 80, Discipline 80, Boldness 80 | Outgoing, Kind |
+| 5 | A and P at activation | Familiarity 20, regard 50 |
+| 6 | A has Warmth 70 | Regard 55 |
+| 7 | A arrives after activation, no later Dossier | Familiarity 0 |
+| 8 | Case 5, Dossiers on days 0 and 10, P flew nothing | Familiarity 30 |
+| 9 | Case 5, Dossiers on days 0 and 10, A's count rose by 4, P flew 3 | Familiarity 36 |
+| 10 | Case 5, Dossiers on days 0 and 50, A's count rose by 5, P flew 5 | Familiarity 70 |
+| 11 | Case 8, but the Dossier of day 10 does not list A | Familiarity 20 |
+| 12 | Case 8, then a late Dossier of day 4 shows A wounded | Familiarity 20 |
+| 13 | P's claim is confirmed | Regard of A for P 52, memory 40 |
+| 14 | Case 13 with Credit 70 | Regard 50, memory 40 |
+| 15 | Case 13, 10 days later | Regard 51, memory 20 |
+| 16 | Case 13, 25 days later | Regard 50, memory 0, forgotten |
+| 17 | P is shot down and survives, regard of A for P 60 | Regard 63, memory 70 |
+| 18 | Case 17, 30 days later | Regard 60, memory 40 |
+| 19 | Case 17, 90 days later | Regard 54, memory 20 |
+| 20 | B is killed, regard of A for B 65 | Priority 45, memory 100, regard of A for P 54, for B frozen at 65 |
+| 21 | B is killed, regard of A for B 40 | Priority 50, memory 80, regard of A for P 54 |
+| 22 | Case 20, 365 days later | Priority 45, memory 50, regard of A for P 50, for B 65 |
+| 23 | Four companions with regard 65 are killed, one at a time | Priority 35 |
+| 24 | P is promoted, A has Credit 80 | Regard 47 |
+| 25 | A is wounded | Credit 47, own memory 70, regard of B for A 53 |
+| 26 | B is killed while A is wounded | A gets no memory, and his values and his regard for P do not change |
+| 27 | Regard of A for P is 74, and P is shot down and survives | Regard 75 |
+| 28 | Case 13, then the confirmation is corrected to a rejection of the same date | Regard 48, no memory |
+| 29 | A mission or claim from before activation | No change |
+
+These properties must also hold:
+
+- Reopening, replaying or importing the same evidence again changes nothing.
+- Rebuilding gives the same state, whatever the import order.
+- No event changes Personality.
+- Changing only A's stress, fatigue or morale changes none of these states.
+- Changing the regard of A for B does not change the regard of B for A.
+- Two companions with the same name stay separate, and so do two Campaign Worlds.
+- Changing only nationality, service or rank at creation changes no draw and no value.
+- A squadron member with incomplete identity owns none of these states.
+- No memory names a person, date or fact that its evidence does not contain.
+- An absent row, an unknown status or an unknown date changes nothing.
+
+## Balance check
+
+A simulation created 100,000 companions. About 19% of the values in each dimension are
+low and 19% are high. 49% of the companions show two descriptors, 36% one and 15%
+none.
+
+A second one followed one companion with middle values for 180 days in 2,000 careers
+of each kind, without encounters. The pilot flies on 60% of the days. These rates are
+test assumptions, not measurements of the game: per mission, a confirmed claim in 2%,
+5% or 10% and a survived shoot-down in 1%, 3% or 8%; per day, the death of another
+companion in 0.3%, 1% or 3%; and a shared mission on 30% of the days.
+
+| Sector | Regard for the pilot after 60 days, median (10th to 90th percentile) | After 180 days | Familiarity after 60 days |
+|---|---|---|---|
+| Quiet | 50 (50 to 55) | 51 (50 to 56) | 81 (74 to 88) |
+| Usual | 56 (50 to 63) | 65 (55 to 74) | 82 (74 to 89) |
+| Heavy losses | 71 (60 to 75) | 75 (73 to 75) | 82 (74 to 90) |
+
+Without encounters, a shared hard campaign makes a companion friendly but never
+close, and a quiet one leaves regard near its start.
+
+## Open points
+
+- The number of companions depends on how many the Dossier details. The maintainer
+  must decide whether the first version uses only them or adds fictional people who
+  are clearly presented as creations of WoFF Mate.
+- Rank order must be listed for each service before a promotion can be recognized.
+- The mission count of a companion needs more real Dossiers before it is trusted.
+- Encounter effects are defined with the encounters, inside the limits given here.
+- Slow changes of Personality, competence and grief need their own specification.
+- The numbers need a playtest before the ruleset becomes final.

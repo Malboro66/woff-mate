@@ -248,7 +248,7 @@ Three kinds of evidence answer different questions and are never conflated:
 
 - [ ] Domain glossary
 - [ ] Approval of [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
-- [ ] Definitions of Personality, Values, Memory and Relationship
+- [ ] Approval of [Personality, Values, Memory and Relationship](rpg-character-social-state.md)
 - [ ] Event types and identity keys for the first version
 - [ ] Inventory of current formulas and stored fields
 - [ ] Evaluation catalogue with Given, Event and Expected State cases
