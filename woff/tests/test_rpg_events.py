@@ -248,6 +248,7 @@ def test_a_reading_that_states_less_denies_nothing():
     career.claims(claim(3, None))
     assert career.decisions() == [(1, "confirmed", day(3))]
     assert career.log(mission(3, raw_type="", result="")) == []
+    assert career.log(mission(3, raw_type=" ", result="Unknown")) == []
     career.claims(claim(3, False))
     assert career.decisions() == [(1, "rejected", day(3))]
 

@@ -252,9 +252,9 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
 - Migration of the claim identity in use today is a separate decision.
 - The size of the ledger must be measured again when its tables exist. See
   [Estimated size](#estimated-size).
-- If one of several equal claims or confirmations disappears from a file, the numbers of the
-  ones after it change. A decision or its date can then pass from one to another, and one of
-  them may be counted twice in place of the missing one. No file examined shows this.
+- If one of several equal claims or confirmations disappears from a file, or a later reading
+  has them in another order, their numbers change. A decision or its date can then pass from
+  one to another, or be counted twice. No file examined shows this.
 
 ## Estimated size
 

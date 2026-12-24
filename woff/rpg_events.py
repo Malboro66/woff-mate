@@ -102,6 +102,10 @@ def _text(value: str) -> str:
     return unicodedata.normalize("NFC", value.strip()).casefold()
 
 
+def _is_stated(value: str | None) -> TypeGuard[str]:
+    return value is not None and _text(value) not in {"", UNKNOWN}
+
+
 MissionKey = tuple[str, str, str]
 ClaimGroup = tuple[str, str, str, str]
 
@@ -143,10 +147,11 @@ class Evidence:
             known = self.missions.get(key, ())
             if len(records) == len(known) == 1:
                 # What a reading does not state denies nothing.
+                new, old = records[0], known[0]
                 records = [replace(
-                    records[0],
-                    raw_type=records[0].raw_type or known[0].raw_type,
-                    result=records[0].result or known[0].result,
+                    new,
+                    raw_type=new.raw_type if _is_stated(new.raw_type) else old.raw_type,
+                    result=new.result if _is_stated(new.result) else old.result,
                 )]
             self.missions[key] = tuple(records)
 
@@ -347,10 +352,6 @@ def _dated(stated: Iterable[tuple[str, int, Any]]) -> dict[str, Any]:
         elif count == best[day][0]:
             best[day][1].add(value)
     return {day: next(iter(values)) for day, (_, values) in sorted(best.items()) if len(values) == 1}
-
-
-def _is_stated(value: str | None) -> TypeGuard[str]:
-    return value is not None and _text(value) not in {"", UNKNOWN}
 
 
 def _person(records: Iterable[tuple[DossierRecord, DossierRecord | CompanionRecord]]) -> _Person:
