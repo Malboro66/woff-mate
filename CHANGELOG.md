@@ -30,6 +30,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- `woff-report` stops at once, with the reason, when the current folder refuses new files. On Windows it could stay stuck. An interruption no longer leaves a temporary file (#259).
 - The game folders found automatically are used even when `config.json` cannot be saved, and a failed save no longer leaves an incomplete file (#252).
 - A mission read from `mission.log` is no longer shown as completed only because the simulation ended; the result stays unknown when the file does not state it.
 - A watched file above 32 MiB is refused before its content is read, so an unexpected file can no longer use up the memory (#147).
