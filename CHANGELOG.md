@@ -32,7 +32,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
-- Careers in every numbered RFC squadron are imported. Only 2, 13 and 16 RFC were recognized, and the Dossier of any other one was refused.
+- Careers in the numbered RFC squadrons are imported, also after they become RAF in April 1918. Only 2, 13 and 16 RFC were recognized, and the Dossier of any other one was refused.
 - The journal editor keeps the diary entries that were stored or completed while the text file was open. They were deleted or replaced by the older text. When the player edits the same entry, the player's text still wins (#272).
 - `woff-report` stops at once, with the reason, when the current folder refuses new files. On Windows it could stay stuck. An interruption no longer leaves a temporary file (#259).
 - The game folders found automatically are used even when `config.json` cannot be saved, and a failed save no longer leaves an incomplete file (#252).
