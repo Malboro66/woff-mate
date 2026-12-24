@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -28,6 +29,7 @@ from .rpg_career import (
     companion,
     day,
     dossier,
+    drawn_by_key,
     mission,
 )
 
@@ -36,7 +38,7 @@ class Squadron(Career):
     """A career whose draws depend only on the key of the event."""
 
     def draw(self, key: str, count: int, highest: int) -> list[int]:
-        return [random.Random(f"{key} {index}").randint(0, highest) for index in range(count)]
+        return drawn_by_key(key, count, highest)
 
     def known(self, one: str = "A", other: str = PILOT, until: str = "") -> int:
         assert familiarity(self.ledger, one, other, until) == familiarity(
@@ -111,7 +113,6 @@ def test_soc_09_shared_missions():
 
 def test_soc_10_31_days_stop_at_60_and_missions_do_not():
     long = Squadron()
-    # September has 30 days, so the interval is made of three Dossiers.
     long.dossiers(dossier(0, companion("A", missions=10)))
     long.log(*(mission(number) for number in range(1, 6)))
     end = dossier(0, companion("A", missions=15))
@@ -132,7 +133,9 @@ def test_soc_11_12_30_what_other_dossiers_change():
 
 
 def test_soc_35_a_late_dossier_moves_the_creation():
-    career = at_activation(dossier(5, companion("C")))
+    # This career draws other numbers each time that it is asked.
+    career = Career()
+    career.dossiers(dossier(0, companion("A")), dossier(5, companion("C")))
     before = companions(career.ledger)["C"]
     career.dossiers(dossier(3, companion("C")))
     after = companions(career.ledger)["C"]
@@ -193,14 +196,14 @@ def test_ground_crew_are_created_once_with_name_and_title():
     assert [companions(career.ledger)[person] for person in GROUND_CREW] == crew
 
 
-def test_the_name_stays_when_the_list_changes():
+def test_name_and_title_stay_when_the_list_or_the_nation_changes():
     career = Squadron(nation="RFC")
     career.update()
     before = companions(career.ledger)
-    career.world = type(career.world)(
-        "world-1", PILOT, day(0), "RFC", tuple(person.name for person in before.values())
-    )
-    assert career.update() == []
+    taken = tuple(person.name for person in before.values())
+    for nation in ("RFC", "RNAS", "Germany", ""):
+        career.world = replace(career.world, nation=nation, taken_names=taken)
+        assert career.update() == []
 
 
 def test_a_name_in_use_is_not_chosen():
@@ -211,9 +214,26 @@ def test_a_name_in_use_is_not_chosen():
         career = Squadron(f"world-{seed}", nation="Germany", taken_names=taken)
         career.update()
         assert {companions(career.ledger)[person].name for person in GROUND_CREW} == set(names[8:])
-    career = Squadron(nation="Germany", taken_names=names)
-    career.update()
-    assert companions(career.ledger)[MECHANIC].name in names
+    assert free_names(names, ("Gustav Mu\u0308ller", "GUSTAV MULLER")) == names[:9]
+
+
+@pytest.mark.parametrize("taken", [9, 10])
+def test_the_two_crew_differ_even_without_free_names(taken):
+    names = crew_list("Germany").names
+    for seed in range(20):
+        career = Squadron(f"world-{seed}", nation="Germany", taken_names=names[:taken])
+        career.update()
+        people = companions(career.ledger)
+        assert people[MECHANIC].name != people[ADJUTANT].name
+
+
+def test_familiarity_stops_at_100():
+    career = Squadron()
+    career.dossiers(dossier(0, companion(missions=0)), dossier(29, companion(missions=90)))
+    career.log(*(
+        mission(number, f"{hour:02d}:00") for number in range(1, 29) for hour in (6, 9, 12)
+    ))
+    assert career.known() == 100
 
 
 def test_the_nation_changes_only_name_and_title():
@@ -234,7 +254,7 @@ def test_every_nation_of_the_application_has_titles_and_names():
         assert crew.mechanic and crew.adjutant
         assert len(crew.names) == len(set(crew.names)) == 10
         assert len({name.split()[-1] for name in crew.names}) == 10
-    assert crew_list("RNAS").adjutant == "Adjutant"
+    assert crew_list("RNAS").adjutant == "Squadron Adjutant"
     assert crew_list("Germany").mechanic == "Monteur"
 
 

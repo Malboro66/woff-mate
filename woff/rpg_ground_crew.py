@@ -41,11 +41,11 @@ _AMERICAN_NAMES = (
 )
 
 FLYING_CORPS = CrewList("Air Mechanic", "Recording Officer", _BRITISH_NAMES)
-NAVAL_AIR_SERVICE = CrewList("Air Mechanic", "Adjutant", _BRITISH_NAMES)
-FRENCH = CrewList("Mécanicien", "Adjutant", _FRENCH_NAMES)
+NAVAL_AIR_SERVICE = CrewList("Air Mechanic", "Squadron Adjutant", _BRITISH_NAMES)
+FRENCH = CrewList("Mécanicien", "Squadron Adjutant", _FRENCH_NAMES)
 GERMAN = CrewList("Monteur", "Adjutant", _GERMAN_NAMES)
-AMERICAN = CrewList("Mechanic", "Adjutant", _AMERICAN_NAMES)
-UNKNOWN_SERVICE = CrewList("Mechanic", "Adjutant", _BRITISH_NAMES)
+AMERICAN = CrewList("Mechanic", "Squadron Adjutant", _AMERICAN_NAMES)
+UNKNOWN_SERVICE = CrewList("Mechanic", "Squadron Adjutant", _BRITISH_NAMES)
 
 
 def crew_list(nation: str) -> CrewList:
@@ -65,10 +65,14 @@ def crew_list(nation: str) -> CrewList:
 
 
 def _words(name: str) -> frozenset[str]:
-    return frozenset(re.findall(r"\w+", unicodedata.normalize("NFC", name).casefold()))
+    letters = (
+        letter for letter in unicodedata.normalize("NFKD", name)
+        if not unicodedata.combining(letter)
+    )
+    return frozenset(re.findall(r"\w+", "".join(letters).casefold()))
 
 
 def free_names(names: Iterable[str], taken: Iterable[str]) -> tuple[str, ...]:
-    """The names that nobody has, whatever the order of the words or a rank before them."""
+    """The names that nobody has, whatever the order, the accents or a rank before them."""
     used = [_words(name) for name in taken]
     return tuple(name for name in names if not any(_words(name) <= words for words in used))

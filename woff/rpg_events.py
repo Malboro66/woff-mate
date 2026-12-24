@@ -38,7 +38,10 @@ UNKNOWN = "unknown"
 
 Part = str | int
 Draw = Callable[[str, int, int], Sequence[int]]
-"""Given an event key, how many numbers and the highest one, returns the draws."""
+"""Given what the numbers are for, how many and the highest one, returns the draws.
+
+What they are for is an event key, or an event key and ``:name`` for a name.
+"""
 
 
 # ── Evidence ──────────────────────────────────────────────────────────────
@@ -246,7 +249,7 @@ class World:
     career_id: str
     activation: str
     nation: str = ""
-    """The nation or service as the source writes it, for the ground crew."""
+    """The nation or service at activation, as the source writes it."""
     taken_names: tuple[str, ...] = ()
     """Names in the Dossier and in the squadron files at activation."""
 
@@ -390,8 +393,10 @@ def derive(world: World, evidence: Evidence) -> list[Draft]:
         career, "Player choice",
     )]
     crew = crew_list(world.nation)
-    # With every name taken, one is repeated, and he is still another person.
-    names = free_names(crew.names, world.taken_names) or crew.names
+    names = free_names(crew.names, world.taken_names)
+    if len(names) < len(GROUND_CREW):
+        # A repeated name is still another person, but the two crew must differ.
+        names = crew.names
     drafts += [
         Draft(
             "character_created", (person,), start,
@@ -631,7 +636,7 @@ def reconcile(
     """The events to add so that the ledger agrees with the evidence.
 
     Nothing in the ledger changes. ``draw`` is called once for each new event that
-    needs numbers, and never for a revision.
+    needs numbers, once more for a name, and never for a revision.
     """
     latest = latest_revisions(ledger)
     if any(event.campaign_world_id != world.world_id for event in latest.values()):
@@ -656,10 +661,12 @@ def reconcile(
                 payload["draws"] = _drawn(draw, key, count, highest)
         if draft.names:
             if previous is not None:
+                # The title is kept too, so a person never changes after creation.
                 payload["name"] = previous.facts["name"]
+                payload["title"] = previous.facts["title"]
             else:
-                free = [name for name in draft.names if name not in names] or draft.names
-                [choice] = _drawn(draw, key, 1, len(free) - 1)
+                free = [name for name in draft.names if name not in names]
+                [choice] = _drawn(draw, f"{key}:name", 1, len(free) - 1)
                 payload["name"] = free[choice]
                 names.add(payload["name"])
         text = _json(payload)

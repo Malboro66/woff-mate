@@ -12,25 +12,28 @@ squadron adjutant. The lists are in `woff/rpg_ground_crew.py`.
 
 | Service | Mechanic | Adjutant | Confidence |
 |---|---|---|---|
-| British RFC and RAF | Air Mechanic | Recording Officer | High |
-| British RNAS | Air Mechanic | Adjutant | High for the mechanic. No source for the adjutant. |
-| French | Mécanicien | Adjutant | High for the mechanic. No source for the adjutant. |
+| British RFC | Air Mechanic | Recording Officer | High |
+| British RAF | Air Mechanic | Recording Officer | High for the mechanic. The source of the officer is about the RFC, from which the RAF was formed. |
+| British RNAS | Air Mechanic | Squadron Adjutant | High for the mechanic. No source for the adjutant. |
+| French | Mécanicien | Squadron Adjutant | High for the mechanic. No source for the adjutant. |
 | German, army and navy | Monteur | Adjutant | High for the army. No source for the navy. |
-| American | Mechanic | Adjutant | High for the mechanic. No source for the adjutant of a squadron. |
-| Belgian | Mécanicien | Adjutant | No source. The French list is used. |
-| Unknown | Mechanic | Adjutant | General words in English |
+| American | Mechanic | Squadron Adjutant | High for the mechanic. No source for the adjutant of a squadron. |
+| Belgian | Mécanicien | Squadron Adjutant | No source. The French list is used. |
+| Unknown | Mechanic | Squadron Adjutant | General words in English |
 
 - In the RFC, the recording officer of a squadron did the work of the adjutant.
-- "Adjutant" without a source is the general English word for the job, not a claim about the
-  title that the service used. In French, `Adjudant` is a rank and not this job, so it is
-  not used.
+- "Squadron Adjutant" is the general English name of the job, not a claim about the title
+  that the service used. "Adjutant" alone would be confused with the French rank, which the
+  game writes as `Adjutant`.
 - The RAF replaced Air Mechanic with Aircraftman only in January 1919.
 
 ## Names
 
 Each list has ten invented combinations of a common given name and a common surname. One is
 drawn for each person, once, at activation. A name that belongs to someone in the Dossier or in
-the squadron files is not chosen, also when it is written with a rank or in another order.
+the squadron files is not chosen, also when it is written with a rank, without accents or in
+another order. If fewer than two names are free, the whole list is used. The name and the
+title are stored at creation and never change.
 
 | List | Names |
 |---|---|

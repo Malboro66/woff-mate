@@ -25,6 +25,7 @@ from .rpg_career import (
     confirmation,
     day,
     dossier,
+    drawn_by_key,
     mission,
 )
 
@@ -394,7 +395,7 @@ def test_any_import_order_gives_the_same_events(seed):
 
     def result(order: list) -> list[tuple]:
         career = Career(activation=2)
-        career.draw = lambda key, count, highest: [int(key[-6:], 16) % (highest + 1)] * count
+        career.draw = drawn_by_key
         for group in [(day(3), "10:00", "nieuport 11", "fokker e.iii")]:
             for number in (1, 2):
                 career.evidence.first_observed[group, number, True] = day(9)
