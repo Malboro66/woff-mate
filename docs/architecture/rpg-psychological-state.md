@@ -37,14 +37,15 @@ current formulas read.
 | Pilot status | Only when the Dossier states it | Direct, may be unknown |
 | Companion death | Only for companions detailed in the Dossier | Direct, never deduced from absence |
 | Aircraft damage | Sometimes, as a sentence in the mission report | Direct when present |
-| Date of a confirmed claim | Sometimes, as a confirmation record in PilotLog | Direct when present. The application skips that record today. |
+| Date of a confirmed claim | Sometimes, as a confirmation record in PilotLog | Direct when present. The parser reads it; it is not stored yet. |
 | Enemy contact | No field, always stored as 0 | Deduced |
 | Machines of the formation that did not return | Sometimes, as counts in the report | Deduced |
 | Danger of the task | Mission type | Deduced |
 | Minor injuries | No | Simulated, never presented as a game record |
 
 `Completed` is also the result of a report that matches no known wording. It is
-never treated as proof that a mission was uneventful. The rules below need the wording of
+never treated as proof that a mission was uneventful. `Never Got Going` was observed after
+this contract was approved. The result adds no effect to that of a mission flown; damage and claims still count. The rules below need the wording of
 the report itself.
 
 These report sentences were observed in one real career. Other wording stays
@@ -277,7 +278,7 @@ limits at ordinary paces.
 
 ## Open points
 
-- The parser must read formation counts from the report before those deductions can run.
+- The parser reads formation counts only in the wording of one real report.
   More real reports are needed to list the wording of all sentences.
 - Several numeric Dossier fields have no verified meaning and are not used.
 - Mission duration may later replace the fixed fatigue value.

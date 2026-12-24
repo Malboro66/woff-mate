@@ -93,10 +93,12 @@ dates, claims, the status `wounded`, the window of ten missions, contacts, a for
 and each random part. `woff/tests/test_issue76_life_events.py` covers negative contacts and
 the limits. `woff/tests/test_pilot_death_evidence.py` covers the results crash and shot down.
 
-Before these formulas are replaced, these cases need a test:
+`woff/tests/test_rpg_legacy_formulas.py` covers the rest:
 
 - the window of five missions in stress, and the edge of four dates in fatigue;
 - the statuses `hospital`, `leave` and `invalided`, and `In Hospital`, which has no effect;
 - damage and a wound in the same mission;
-- new draws when the latest mission changes, and no new values when only a claim or a
-  status changes.
+- new draws when the latest mission changes, and no new values when only an earlier
+  mission, a claim or a status changes, through the import of files.
+
+If one of these tests fails, a current formula, or the moment when it runs, has changed.

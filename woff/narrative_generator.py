@@ -50,6 +50,7 @@ class NarrativeGenerator:
             r"\bforced?[-\s]*(?:down\b|to[-\s]+land|land)", result
         ) is not None
         crashed = "crash" in result
+        never_got_going = result == "never got going"
 
         # Um piloto morto não escreve o próprio diário: nota da esquadrilha.
         # "Shot Down — KIA" abrange qualquer morte e não prova que foi abatido.
@@ -87,7 +88,7 @@ class NarrativeGenerator:
                 narrative += "Despite the dogfights, I could not confirm a single kill. They are as slippery as eels.\n"
         elif victories:
             narrative += self._claims_text(victories, claims)
-        elif not (shot_down or forced_landing or crashed) and damage <= 0:
+        elif not (shot_down or forced_landing or crashed or never_got_going) and damage <= 0:
             narrative += NO_CONTACT_TEXT
 
         # 3. Conclusão (Danos e Resultado)
@@ -106,6 +107,10 @@ class NarrativeGenerator:
                 narrative += " My aircraft was damaged and will need repair."
         elif crashed:
             narrative += "\nMy aircraft crashed, but I survived."
+        elif never_got_going:
+            narrative += "\nMy flight was over before it had really begun."
+            if damage > 0:
+                narrative += " My aircraft was damaged and will need repair."
         elif damage > 0:
             narrative += "\nI returned to base with a damaged aircraft. The workshop will be busy, but I am alive to tell the tale."
         else:
