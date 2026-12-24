@@ -75,6 +75,20 @@ def test_interruption_leaves_only_the_previous_report(folder):
     _assert_only_the_previous_report(folder)
 
 
+def test_interruption_while_the_file_is_created_leaves_nothing(folder):
+    def interrupt(file, *args, **kwargs):
+        opened = real_open(file, *args, **kwargs)
+        if str(file).endswith(".tmp"):
+            opened.close()
+            raise KeyboardInterrupt
+        return opened
+
+    real_open = builtins.open
+    with patch("builtins.open", interrupt), pytest.raises(KeyboardInterrupt):
+        gerar_relatorio.main([])
+    _assert_only_the_previous_report(folder)
+
+
 def test_failed_cleanup_keeps_the_error_code(folder, caplog):
     with (
         patch.object(gerar_relatorio, "_write_report", side_effect=OSError("disk full")),
