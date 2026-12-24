@@ -333,6 +333,19 @@ active = True; fly('reading', '1917-06-02'); refresh(); assert place() == ('JRN-
 active = False; refresh(); assert place() == ('JRN-01', HOMONYM, None)
 fly('again', '1917-06-03'); w.career.showPopup(); app.processEvents()
 assert not w.refresh(); w.career.hidePopup(); refresh(); assert place() == ('MIS-01', OWNER, 'again')
+# One failed reading only delays it.
+w.navigate('DOS-01'); fly('delayed', '1917-06-04'); read = source.flights
+source.flights = lambda: None; assert not w.refresh(); assert place()[2] is None
+source.flights = read; whole = source.snapshot
+def broken(screen, career, state='ready'):
+    if screen != 'MIS-01': return whole(screen, career, state)
+    change(path, 'ALTER TABLE missions RENAME TO gone')
+    try: return whole(screen, career, state)
+    finally: change(path, 'ALTER TABLE gone RENAME TO missions')
+source.snapshot = broken; assert not w.refresh(); assert place()[2] is None
+source.snapshot = whole; refresh(); assert place() == ('MIS-01', OWNER, 'delayed')
+w._flights = None; fly('unnoticed', '1917-06-05'); refresh(); fly('noticed', '1917-06-06'); refresh()
+assert place() == ('MIS-01', OWNER, 'noticed')
 ''', str(path))
 
 

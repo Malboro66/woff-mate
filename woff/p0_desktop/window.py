@@ -561,28 +561,35 @@ class P0Window(QMainWindow):
         elif self.destination == "SYS-01":
             self._redraw(speak=False)  # Only this view tells when a record was updated.
         self._facts = facts
-        self._welcome_back()
-        return True
+        return self._welcome_back()
 
-    def _welcome_back(self) -> None:
-        """Open the report of the flight that has just landed, unless the reader is using the window."""
-        flights = self._live.flights() if self._live is not None and self._flights is not None else None
-        if self._live is None or self._flights is None or flights is None:
-            return
-        landed = [mission for mission in flights if mission not in self._flights]
-        self._flights = flights
+    def _welcome_back(self) -> bool:
+        """Open the report of the flight that has just landed, unless the reader is using the window.
+
+        False when the database did not answer, so that the next refresh looks again.
+        """
+        if self._live is None or (self._flights is None and self._feed is not CampaignFeed.WATCHING):
+            return True
+        known, flights = self._flights, self._live.flights()
+        if flights is None:
+            return False
+        landed = [] if known is None else [mission for mission in flights if mission not in known]
         if len(landed) != 1 or self.isActiveWindow():
-            return  # Several at once come from an import, not from one flight.
+            self._flights = flights
+            return True  # Several at once come from an import, not from one flight.
         [mission] = landed
         owner = flights[mission]
         _, log = self._live.snapshot("MIS-01", owner)
         place = self.career.findData(owner.value)
-        if (place < 0 or not isinstance(log, MissionsSnapshot) or not log.missions
-                or log.missions[0].mission_id != mission):
-            return  # Not the newest flight of a career that the window lists.
+        if place < 0 or log.envelope.state is ScreenState.ERROR:
+            return False
+        self._flights = flights
+        if not isinstance(log, MissionsSnapshot) or not log.missions or log.missions[0].mission_id != mission:
+            return True  # Not the newest flight of its career.
         self.career.setCurrentIndex(place)
         self.navigate("MIS-01")
         self._open_report(mission)
+        return True
 
     def _redraw(self, speak: bool) -> None:
         """Read the page again without moving the reader: same place, same control."""
