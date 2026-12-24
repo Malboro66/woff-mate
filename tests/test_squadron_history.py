@@ -159,10 +159,10 @@ def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not
 def test_the_folder_comes_from_the_watched_paths_of_the_config(game: Path, tmp_path: Path) -> None:
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"watch_paths": [str(game / "Pilots")]}))
-    history = woff_desktop._squadron_history(str(config), None)
-    assert history is not None and _found(history).base == "Cedar Field"
+    folder = woff_desktop._campaign_data(str(config), None)
+    assert folder is not None and _found(SquadronHistory(folder)).base == "Cedar Field"
     config.write_text(json.dumps({"watch_paths": [str(tmp_path / "elsewhere" / "Pilots"), "x" * 300]}))
-    assert woff_desktop._squadron_history(str(config), None) is None
+    assert woff_desktop._campaign_data(str(config), None) is None
 
 
 def test_an_unusable_game_folder_name_is_explained(

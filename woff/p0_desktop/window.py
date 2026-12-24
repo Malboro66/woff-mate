@@ -1,7 +1,7 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from typing import Callable, Optional, Protocol, Union
+from typing import Callable, Mapping, Optional, Protocol, Union
 
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import (
@@ -16,7 +16,7 @@ from ..ui_contracts import (
     DiaryEntryId, DiaryEntryView, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
     PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot, WarningCode,
 )
-from ..career_views import CareerNotes, HistoricalPilot, SquadronGap, SquadronPeriod
+from ..career_views import CareerNotes, DossierPictures, HistoricalPilot, SquadronGap, SquadronPeriod
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
 from .formatting import (
@@ -25,7 +25,7 @@ from .formatting import (
 )
 from .missions import Diary, MissionLog, MissionTable, index_diary
 from .notices import Action, mission_not_found, notice_for
-from .overview import IdentityCard, OperationsCard, dossier_footer, dossier_statistics, operations_statistics
+from .overview import IdentityCard, OperationsCard, decoration, dossier_footer, dossier_statistics, operations_statistics
 from .painting import ASSETS, heading_families, svg_pixmap
 from .squadron import PilotProfile, SquadronBanner, SquadronRoster
 from .widgets import (
@@ -61,6 +61,8 @@ class LivePresentation(Presentation, Protocol):
     def notes(self, career_id: PilotId) -> CareerNotes: ...
 
     def squadron_period(self, career_id: PilotId) -> Union[SquadronPeriod, SquadronGap]: ...
+
+    def pictures(self, career_id: PilotId) -> DossierPictures: ...
 
 
 def _career_parts(option: CareerOption) -> list[str]:
@@ -769,15 +771,16 @@ class P0Window(QMainWindow):
               and any(warning.code is WarningCode.PARTIAL_RECORD for warning in envelope.warnings)):
             self._place(text("Some recorded missions cannot be listed."))
 
-    def _decorations(self) -> Optional[list[str]]:
-        """Stored awards with their dates, or None when this source has no such record."""
+    def _decorations(self, medals: Mapping[str, bytes]) -> Optional[list[QWidget]]:
+        """Stored awards with their dates and pictures, or None when this source has no such record."""
         notes = self._notes()
         if notes is None:
             return None
         if notes.decorations is None:
-            return ["Could not be read. Your records were not changed."]
-        return [f"{award.name}, {date_text(award.awarded_on)}" if award.awarded_on.value is not None
-                else award.name for award in notes.decorations]
+            return [text("Could not be read. Your records were not changed.")]
+        return [decoration(award.name, f"{award.name}, {date_text(award.awarded_on)}"
+                           if award.awarded_on.value is not None else award.name,
+                           medals.get(award.name), self._page_image) for award in notes.decorations]
 
     def _mission_titles(self) -> dict[MissionId, str]:
         """Titles for the diary of a stored career, whose mission IDs mean nothing to a reader."""
@@ -832,15 +835,17 @@ class P0Window(QMainWindow):
             if snapshot.statistics is not None and not empty:
                 self._place(operations_statistics(snapshot.statistics))
         elif isinstance(snapshot, PilotDossierSnapshot):
+            pictures = (self._live.pictures(self.active_career_id)
+                        if self._live is not None and self.active_career_id is not None else DossierPictures(None, {}))
             if snapshot.pilot is not None:
                 self._place(IdentityCard(snapshot, snapshot.pilot,
                                          self.current_case_id == "pilot-ready", self._page_image,
-                                         coverage=self._live is None))
+                                         coverage=self._live is None, photo=pictures.photo))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
                 self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission,
-                                           self._decorations()))
+                                           self._decorations(pictures.medals)))
         elif isinstance(snapshot, MissionsSnapshot):
             if isinstance(requested, MissionId):
                 self._mission_id = None if lost else requested

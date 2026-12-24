@@ -4,7 +4,14 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..ui_contracts import (
     MissionId,
@@ -24,10 +31,21 @@ from .formatting import (
     service_text,
     slot_text,
 )
-from .painting import ASSETS, PaperCard, portrait_pixmap
-from .widgets import NARROW, Columns, Field, ImageHook, StatPanel, link, pad, text
+from .painting import ASSETS, MedalOutline, PaperCard, portrait_pixmap
+from .widgets import (
+    NARROW,
+    Columns,
+    Field,
+    ImageHook,
+    StatPanel,
+    game_picture,
+    link,
+    pad,
+    text,
+)
 
 OpenMission = Callable[[MissionId], None]
+MEDAL_SIZE = QSize(60, 100)
 
 
 def _column(*parts: QWidget) -> QWidget:
@@ -117,8 +135,7 @@ class Portrait(QLabel):
         self.setPixmap(portrait_pixmap(self._path, self._box, ratio))
         self.setFixedSize(self._box)
 
-    def adapt(self, width: int) -> None:
-        box = self.SMALL if width < NARROW else self.WIDE
+    def fit(self, box: QSize) -> None:
         if box != self._box:
             self._box = box
             self.draw(self._ratio)
@@ -128,20 +145,23 @@ class IdentityCard(PaperCard):
     """Portrait, name and the four identity fields of the dossier."""
 
     def __init__(self, snapshot: PilotDossierSnapshot, pilot: PilotIdentityView, exemplar: bool,
-                 image: ImageHook, coverage: bool) -> None:
+                 image: ImageHook, coverage: bool, photo: bytes | None = None) -> None:
         super().__init__()
-        self._portrait = Portrait(exemplar, field_text(pilot.display_name))
-        image(self._portrait.draw)
+        name = field_text(pilot.display_name)
+        chosen = game_picture(photo, Portrait.WIDE, f"Portrait of {name}", image)
+        self._portrait = chosen or Portrait(exemplar, name)
+        if chosen is None:
+            image(self._portrait.draw)
         frame = QVBoxLayout()
         frame.setSpacing(SIZES["space.2"])
         frame.addWidget(self._portrait)
-        if not exemplar:
+        if chosen is None and not exemplar:
             frame.addWidget(text("Portrait unavailable", "paperMuted"))
         frame.addStretch(1)
         body = QVBoxLayout()
         body.setSpacing(SIZES["space.1"])
         body.addWidget(text("Career identity", "paperMuted"))
-        body.addWidget(text(field_text(pilot.display_name), "paperDisplay"))
+        body.addWidget(text(name, "paperDisplay"))
         body.addSpacing(SIZES["space.2"])
         self._fields = [
             Field("Service", service_text(pilot.affiliation)),
@@ -168,7 +188,7 @@ class IdentityCard(PaperCard):
         self._arrange(2)
 
     def adapt(self, width: int) -> None:
-        self._portrait.adapt(width)
+        self._portrait.fit(Portrait.SMALL if width < NARROW else Portrait.WIDE)
         self._arrange(1 if width < NARROW else 2)
 
     def _arrange(self, columns: int) -> None:
@@ -183,7 +203,7 @@ class IdentityCard(PaperCard):
 
 
 def dossier_footer(latest: MissionSummary | None, open_mission: OpenMission,
-                   decorations: Sequence[str] | None = None) -> Columns:
+                   decorations: Sequence[QWidget] | None = None) -> Columns:
     """The latest mission, when one is known, and the awards; None is a source without them."""
     parts: list[tuple[QWidget, int]] = []
     if latest is not None:
@@ -196,11 +216,23 @@ def dossier_footer(latest: MissionSummary | None, open_mission: OpenMission,
     panel = QFrame()
     panel.setObjectName("panel")
     if decorations is None:
-        lines = ["Not available. The current source does not provide this record."]
+        shown: Sequence[QWidget] = [text("Not available. The current source does not provide this record.")]
     else:
-        lines = list(decorations) or ["No decorations."]
-    parts.append((_sheet(panel, (text("Decorations", "feltTitle"), *map(text, lines))), 1))
+        shown = decorations or [text("No decorations.")]
+    parts.append((_sheet(panel, (text("Decorations", "feltTitle"), *shown)), 1))
     return Columns(parts)
+
+
+def decoration(name: str, caption: str, picture: bytes | None, image: ImageHook) -> QWidget:
+    """A received medal beside its game picture; without a picture the name keeps its place."""
+    row = QWidget()
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(SIZES["space.4"])
+    medal: QWidget = game_picture(picture, MEDAL_SIZE, name, image) or MedalOutline(MEDAL_SIZE)
+    layout.addWidget(medal)
+    layout.addWidget(text(caption), 1)
+    return row
 
 
 def _sheet(frame: QFrame, parts: Sequence[QWidget]) -> QFrame:

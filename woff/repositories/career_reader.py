@@ -27,7 +27,7 @@ class CareerReader:
         rows = self._rows(
             """
             SELECT id, name, rank, nation, squadron, birthDate, startDate, status, missions, claimsCount,
-                   killsCount, skill, reputation, last_updated
+                   killsCount, skill, reputation, photo, last_updated
             FROM pilots WHERE id = ?
             """, pilot_id)
         return rows[0] if rows else None

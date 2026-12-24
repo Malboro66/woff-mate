@@ -1,6 +1,7 @@
 """Stored facts shown beside the closed ``ui_contracts`` screens, which have no field for them."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
@@ -36,6 +37,14 @@ class CareerNotes:
     decorations: Optional[tuple[Decoration, ...]]
     members: Optional[tuple[CareerMember, ...]]
     undated_missions: Optional[int]
+
+
+@dataclass(frozen=True)
+class DossierPictures:
+    """What the installed game shows for this pilot; anything without a certain match is left out."""
+
+    photo: Optional[bytes]
+    medals: Mapping[str, bytes]  # By the name of the decoration.
 
 
 class SquadronGap(Enum):

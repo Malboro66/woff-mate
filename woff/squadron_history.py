@@ -115,7 +115,7 @@ def _rank(path: Path, identifier: str, on: date) -> str:
     return _shown(max(held)[2]) if held else ""
 
 
-def _bitmap(path: Path) -> bytes:
+def read_bitmap(path: Path) -> bytes:
     """A whole bitmap; Qt would show the missing part of a shortened one as if it were a picture."""
     data = _read(path)
     if len(data) < 54 or not data.startswith(b"BM"):
@@ -219,7 +219,7 @@ class SquadronHistory:
                  if ranks != ace[9] else None)
         return HistoricalPilot(
             ace[0], " ".join(f"{ace[1]} {ace[2]}".split()), dated or _shown(ace[16]), victories,
-            self._from_file("Aces", ace[17], _bitmap),
+            self._from_file("Aces", ace[17], read_bitmap),
             self._from_file("Aces", ace[18], _biography) or ())
 
     def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
@@ -241,5 +241,5 @@ class SquadronHistory:
             supplies=_shown(record[58]), personnel=_shown(record[59]),
             pilots=pilots, unnamed_pilots=len(ids) - len(pilots),
             # Some records name an emblem that is not installed; the squadron file has its own.
-            emblem=(self._from_file("Squadrons", record[50].strip(), _bitmap)
-                    or self._from_file("Squadrons", f"{path.stem}.bmp", _bitmap)))
+            emblem=(self._from_file("Squadrons", record[50].strip(), read_bitmap)
+                    or self._from_file("Squadrons", f"{path.stem}.bmp", read_bitmap)))

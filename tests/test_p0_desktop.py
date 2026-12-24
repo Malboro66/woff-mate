@@ -1576,9 +1576,14 @@ for size in ((1440, 900), (680, 520)):
                     reason='Optional P0 toolkit unavailable')
 def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Path) -> None:
     sys.path.insert(0, str(ROOT / 'tests'))
-    from career_database_support import career_database
+    from career_database_support import OWNER, career_database, change
     from squadron_files_support import ace_file, period, picture_file, squadron_file
     path = career_database(tmp_path)
+    change(path, "UPDATE pilots SET photo = '3' WHERE id = ?", OWNER)
+    change(path, "INSERT INTO decorations (id, pilotId, name, date) VALUES ('d-2', ?, 'Fictional Star', '1917-04-03')",
+           OWNER)
+    picture_file(tmp_path, 'PilotPhotos/Britain/Pilot3.bmp', 247, 303)
+    picture_file(tmp_path, 'Medals/(Britain) Fictional Cross.bmp', 82, 137)
     ace_file(tmp_path)
     picture_file(tmp_path, 'Squadrons/Cedar Squadron.bmp')
     picture_file(tmp_path, 'Aces/Alder.bmp')
@@ -1591,12 +1596,14 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from woff.career_queries import CareerQueries
 from pathlib import Path
 from woff.p0_desktop.window import P0Window
+from woff.pilot_pictures import PilotPictures
 from woff.squadron_history import SquadronHistory
 from woff_desktop import DatabasePresentation
 from woff_query import connect_db
 app = QApplication([])
 w = P0Window(live=DatabasePresentation(CareerQueries(lambda: connect_db(sys.argv[1])),
-                                       SquadronHistory(Path(sys.argv[1]).parent)))
+                                       SquadronHistory(Path(sys.argv[1]).parent),
+                                       PilotPictures(Path(sys.argv[1]).parent)))
 w.show(); app.processEvents()
 def said():
     app.processEvents()
@@ -1604,7 +1611,7 @@ def said():
 assert 'ynthetic' not in w.windowTitle() + w.career.accessibleName() and not w.state_picker.isVisible()
 wanted = {
     'OPR-01': ('Balloon Busting', '1 h 44 min'),
-    'DOS-01': ('Fictional Aster', 'Portrait unavailable', 'Fictional Cross, 2 Apr 1917'),
+    'DOS-01': ('Fictional Aster', 'Fictional Cross, 2 Apr 1917', 'Fictional Star, 3 Apr 1917'),
     'MIS-01': ('The balloon came down.',),
     'SQD-01': ('Squadron members', 'Your pilot. Active. 3 missions.', 'Fictional Birch', 'Captain',
                'Companion in your career. In Service. Born 1 Jan 1890.',
@@ -1641,11 +1648,22 @@ for career in range(2):
                 assert about.x() > name.x() and (about.y() >= name.geometry().bottom()) == (width == 640)
                 assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
             w.resize(size); said()
-# A historical pilot opens in place of the list, and closing returns to the same name.
-from woff.p0_desktop.squadron import GamePicture, SquadronRoster
-w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
+from woff.p0_desktop.squadron import SquadronRoster
+from woff.p0_desktop.widgets import GamePicture
 def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture)
                         if not p.pixmap().isNull() and p.isVisibleTo(w)]
+# The dossier shows the photo chosen in the game and the medals it has a picture for.
+w.career.setCurrentIndex(0); w.navigate('DOS-01')
+assert 'Portrait unavailable' not in said() and pictures() == ['Portrait of Fictional Aster', 'Fictional Cross']
+photo = w.page.findChildren(GamePicture)[0]
+size = w.size()
+for width in (640, 1400):
+    w.resize(width, 900); said(); said()  # The page settles after the scroll area.
+    assert (photo.width() < 200) == (width == 640) and w.scroll_area.horizontalScrollBar().maximum() == 0, width
+w.resize(size); said()
+w.career.setCurrentIndex(1); assert 'Portrait unavailable' in said() and pictures() == []
+# A historical pilot opens in place of the list, and closing returns to the same name.
+w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
 assert pictures() == ['Emblem of Cedar Squadron']
 [name] = w.page.findChild(SquadronRoster).names.values()
 name.click(); shown = said()
