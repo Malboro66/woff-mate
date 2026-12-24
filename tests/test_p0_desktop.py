@@ -1838,7 +1838,7 @@ for width in (680, 1440):
     w.resize(width, 900); said(); said(); assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
 w.resize(size); said()
 buttons()['Later mission'].click(); shown = said()
-assert {'Escort', '1 claim, 0 confirmed', 'No decision yet', 'No diary entry is linked to this mission.'} <= set(shown)
+assert {'Escort', '1 claim', 'No decision yet', 'No diary entry is linked to this mission.'} <= set(shown)
 assert {'Later mission', 'Earlier mission'} <= set(buttons()) and 'Open diary entry' not in buttons()
 buttons()['Later mission'].click(); shown = said()
 assert 'No claims' in shown and 'Claims from this mission' not in shown and 'Later mission' not in buttons()
@@ -1848,6 +1848,9 @@ read, w._live.mission_report = w._live.mission_report, lambda career, mission: N
 buttons()['Open mission report'].click()
 assert 'The report could not be read. Your records were not changed.' in said()
 w._live.mission_report = read
+w._open_report(MissionId('gone')); shown = said()
+assert w._mission_table() is not None and any('Mission not found' in line for line in shown), shown
+w._select_mission(MissionId('m-3'))
 w.navigate('MIS-01'); assert w._mission_table() is not None  # Navigation closes it too.
 buttons()['Open mission report'].click(); buttons()['Open diary entry'].click()
 assert w.destination == 'JRN-01' and 'The balloon came down.' in said()

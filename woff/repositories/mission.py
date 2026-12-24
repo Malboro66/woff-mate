@@ -370,6 +370,10 @@ def _mission_merge_updates(
         if not stored_value:
             updates[field] = incoming_value
             continue
+        if field == "notes" and incoming_value.startswith(stored_value):
+            # The rest of a report that earlier versions cut, from whatever source.
+            updates[field] = incoming_value
+            continue
         if _is_default_text(field, stored_value) and not _is_default_text(
             field, incoming_value
         ):
@@ -413,8 +417,8 @@ def _merge_existing_mission(
 ) -> tuple[bool, bool]:
     """Whether the stored mission changed, and whether the change corrects what it said.
 
-    Facts for the mission report and the end of a report that earlier versions cut
-    only complete the mission.
+    Facts for the mission report, and a report that was missing or that earlier
+    versions cut, only complete the mission.
     """
     mutable_fields = (
         *_MISSION_TEXT_FIELDS,
@@ -441,7 +445,7 @@ def _merge_existing_mission(
     )
     corrected = updates.keys() - _MISSION_REPORT_FIELDS
     said = str(stored.get("notes") or "").strip()
-    if said and str(updates.get("notes", "")).startswith(said):
+    if str(updates.get("notes", "")).startswith(said):
         corrected -= {"notes"}
     return True, bool(corrected)
 

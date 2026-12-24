@@ -94,6 +94,19 @@ def test_a_new_result_still_counts_as_an_update(tmp_path: Path) -> None:
     db.close()
 
 
+@pytest.mark.parametrize("notes", ["", "first 500"])
+def test_the_log_completes_a_mission_that_an_export_took_over(tmp_path: Path, notes: str) -> None:
+    path = tmp_path / "careers.db"
+    db = DatabaseManager(str(path))
+    _import(db)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE missions SET source_file = 'campaign.xml', targetName = NULL, "
+                           "notes = CASE ? WHEN '' THEN '' ELSE substr(notes, 1, 500) END", (notes,))
+    assert _import(db)[1] == frozenset()
+    db.close()
+    assert "The crash was elsewhere." in str(_row(path)[3]) and _row(path)[2] == "Sample Junction"
+
+
 def test_migration_keeps_the_missions_and_a_failure_changes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

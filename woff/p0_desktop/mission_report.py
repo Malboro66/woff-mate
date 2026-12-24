@@ -36,8 +36,11 @@ def _claims_field(mission: MissionSummary, claims: Sequence[MissionClaim]) -> st
         return field_text(mission.claims)
     if not count:
         return "No claims"
+    filed = f"{count} {'claim' if count == 1 else 'claims'}"
     confirmed = sum(claim.confirmed is True for claim in claims)
-    return f"{count} {'claim' if count == 1 else 'claims'}, {confirmed} confirmed"
+    if not confirmed and mission.confirmed_victories.value is None:
+        return filed  # Without a decision, "0 confirmed" would say too much.
+    return f"{filed}, {confirmed} confirmed"
 
 
 def _sheet(title: str) -> tuple[PaperCard, QVBoxLayout]:

@@ -864,6 +864,7 @@ class P0Window(QMainWindow):
     def _open_report(self, mission_id: MissionId) -> None:
         # The log returns to the mission that was read last.
         self._mission_id = self._report_id = mission_id
+        self._requested = mission_id  # A mission that is gone gets the notice of any lost link.
         self._render(focus=True)
         self._scroll_to_top()
 
