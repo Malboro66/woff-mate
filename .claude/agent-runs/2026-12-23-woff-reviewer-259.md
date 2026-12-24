@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar a publicação do relatório em pasta que recusa arquivos (#259)
+- Resultado: entregue em duas rodadas; "pronto para PR" no commit `94f9e93`
+- Causa, se não foi entregue: não se aplica
+- Evidência: interrupções simuladas em 127 pontos, pasta sem permissão, disco cheio e sistema somente leitura no Linux
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: um P3 por rodada, os dois corrigidos; a correção do segundo (`f442efd`) veio depois da última rodada e não foi revisada pelo agente
+- Aguardando: CI, Codex Review e decisão do Sebastian
