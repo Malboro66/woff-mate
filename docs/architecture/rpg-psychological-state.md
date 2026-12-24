@@ -9,6 +9,9 @@ Scope: specification only. It defines four of the eight first-version states of 
 authorizes no production code, schema migration or change to current formulas.
 All numbers are proposed game balance, not medical or historical claims.
 
+The rules are in `woff/rpg_condition.py`, in memory only. Nothing in the application uses
+them yet, and the current formulas did not change.
+
 ## Current behavior
 
 This summary describes `main` at `89159fc`. The [legacy inventory](rpg-legacy-inventory.md)
@@ -121,7 +124,8 @@ Every deduction follows RPG-INFER-001 in the domain contract.
   type outside this list, such as "Line Patrol", is unknown until it is added.
 - Being shot down already includes enemy contact, so the +4 is not added to it.
 - The pilot's own machine is not counted among those that did not return when the
-  pilot did not land at the home field.
+  pilot did not land at the home field. When the report does not say where the pilot
+  landed, one machine less is counted too, because the missing one may be the pilot's.
 - "Did not return" is not a death. It names no companion and changes no record. The
   machine may have landed elsewhere.
 - If a count is absent or the report was cut, nothing is deduced.
@@ -140,7 +144,9 @@ mission of these kinds has one stored draw from 0 to 99.
 
 This is simulated history, such as bruises or a sprain. It never changes the pilot's
 status and is never described as a wound recorded by the game. If the Dossier later
-states a wound for the same campaign date, that evidence replaces the simulated injury.
+states a wound for the same campaign date, that evidence replaces the simulated injury. A
+pilot who was already wounded before that date is the exception: the repeated status is no
+new evidence, and the simulated injury stays.
 
 ### Mission aftermath
 
@@ -179,6 +185,14 @@ For one day, with every fraction rounded up:
 | Wounded | Fatigue and stress recover. Morale does not. |
 | Unknown | One step per day, and the trace records that the status is unknown |
 | Dead, prisoner, retired or another end of career | No further changes |
+
+- **Death in a mission:** when the result states the pilot's death, nothing changes from
+  then on, whatever a Dossier states. The effects of the mission itself still count, without
+  injury or aftermath. If the result is corrected, the state is rebuilt without the death.
+- **Death in a Dossier:** missions of that date have no injury or aftermath, because
+  nothing tells whether the pilot survived them.
+- **Other words:** `Survived War` counts as retired. Any other status, such as `Missing`,
+  recovers like an unknown one, and the trace keeps its words.
 
 The status in effect at the start of an interval applies to all its days. An unknown
 date changes nothing. A mission without a valid date produces no state event until
