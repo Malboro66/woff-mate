@@ -9,7 +9,9 @@ from typing import Optional
 import pytest
 
 from career_database_support import career_database, change
-from squadron_files_support import ace_file, ace_record, period, squadron_file, victory_file
+from squadron_files_support import (
+    ace_file, ace_record, period, picture_file, rank_file, squadron_file, victory_file,
+)
 import woff_desktop
 from woff.career_queries import CareerQueries
 from woff.career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
@@ -31,7 +33,7 @@ def game(tmp_path: Path) -> Path:
 
 
 def _alder(victories: Optional[int]) -> HistoricalPilot:
-    return HistoricalPilot("Fictional Alder", "Lieutenant", victories, 5)
+    return HistoricalPilot("TestAce1", "Fictional Alder", "Lieutenant", victories, None, ())
 
 
 def _found(history: SquadronHistory, squadron: str = "Cedar 9", on: date = IN_APRIL) -> SquadronPeriod:
@@ -147,7 +149,7 @@ def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not
     extra = ace_record("TestAce2", "Beech")
     names.write_text(names.read_text() + "\n" + "\n".join([*extra, "EOF"]))
     assert _found(SquadronHistory(game)).pilots == (
-        _alder(2), HistoricalPilot("Fictional Beech", "Lieutenant", None, 5))
+        _alder(2), HistoricalPilot("TestAce2", "Fictional Beech", "Lieutenant", None, None, ()))
     shared = ace_record("TestAce1", "Homonym")
     names.write_text("\n".join([*names.read_text().splitlines()[:-1], *shared]))
     found = _found(SquadronHistory(game))
@@ -171,7 +173,7 @@ def test_an_unusable_game_folder_name_is_explained(
 
 
 @pytest.mark.parametrize("content", ["", "3\n8\n", "04\n9\n", "x\n9\n"])
-def test_unreadable_victories_leave_the_total_of_the_war(game: Path, content: str) -> None:
+def test_unreadable_victories_stay_unknown(game: Path, content: str) -> None:
     (game / "Aces" / "AlderKill.txt").write_text(content)
     assert _found(SquadronHistory(game)).pilots == (_alder(None),)
 
@@ -186,14 +188,14 @@ def test_victories_need_every_stated_record_and_a_real_date(game: Path) -> None:
     assert _found(SquadronHistory(game)).pilots == (_alder(None),)
 
 
-@pytest.mark.parametrize("total, known", [("00", (0, 0)), ("9" * 5000, (None, None)), ("x", (None, None))])
-def test_the_total_of_the_war_is_zero_or_unknown_only_when_stated(
-        tmp_path: Path, total: str, known: tuple[Optional[int], Optional[int]]) -> None:
+@pytest.mark.parametrize("total, known", [("00", 0), ("05", None), ("9" * 5000, None), ("x", None)])
+def test_an_undated_total_is_never_shown_unless_it_is_zero(
+        tmp_path: Path, total: str, known: Optional[int]) -> None:
     squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
                                                    aces=("TestAce1", "TestAce1"))])
     ace_file(tmp_path).write_text("\n".join(["1", "20", *ace_record("TestAce1", "Alder", total=total)]))
     [pilot] = _found(SquadronHistory(tmp_path)).pilots  # Listed twice, shown once.
-    assert (pilot.victories_to_date, pilot.victories_in_war) == known
+    assert pilot.victories == known
 
 
 @pytest.mark.parametrize("name", ["../Outside.txt", "..\\Outside.txt", "C:Outside.txt", "Outside.bin"])
@@ -212,12 +214,12 @@ def test_the_list_puts_the_career_first_and_never_guesses(game: Path) -> None:
     found = _found(SquadronHistory(game))
     rows, _ = squadron_roster(members, found)
     assert [tuple(row) for row in rows] == [
-        ("Fictional Aster", "Sergeant", "0", "Your pilot. Active. 1 mission."),
+        ("Fictional Aster", "Sergeant", "0", "Your pilot. Active. 1 mission.", None),
         ("Fictional Birch", "Not available", "Not available",
-         "Companion in your career. Status not available. Calm flyer."),
-        ("Fictional Alder", "Lieutenant", "2", "Historical pilot.")]
+         "Companion in your career. Status not available. Calm flyer.", None),
+        ("Fictional Alder", "Lieutenant", "2", "Historical pilot.", "TestAce1")]
     (game / "Aces" / "AlderKill.txt").unlink()
-    assert squadron_roster(members, _found(SquadronHistory(game)))[0][2].victories == "5 in the whole war"
+    assert squadron_roster(members, _found(SquadronHistory(game)))[0][2].victories == "Not available"
     assert squadron_roster(None, SquadronGap.NO_PERIOD) == (
         [], ["The members of this career could not be read."])
 
@@ -227,3 +229,29 @@ def test_the_simulator_notes_are_written_out(game: Path) -> None:
     assert title == "Squadron history, 1 Apr 1917 to 2 Apr 1917"
     assert "Aircraft and equipment situation: Shortage of aircraft" in lines
     assert "Personnel situation: No problems reported" in lines
+
+
+def test_the_profile_joins_dated_rank_photo_and_biography(game: Path) -> None:
+    photo = picture_file(game, "Aces/Alder.bmp")
+    (game / "Aces" / "Alder.txt").write_text(
+        "Alder, Fictional\nTestland\n\n   Born in a  caf\u00e9.\n\n  Flew on.\n", encoding="cp1252")
+    rank_file(game, "AlderRank.txt", [
+        ("TestAce1", ("01", "01", "1917"), ("31", "12", "1917"), "Corporal"),
+        ("TestAce1", ("01", "04", "1917"), ("31", "12", "1917"), "Sergeant"),
+        ("TestAce3", ("01", "04", "1917"), ("31", "12", "1917"), "Major")])
+    history = SquadronHistory(game)
+    [pilot] = _found(history).pilots
+    assert (pilot.rank, pilot.photo, pilot.biography) == ("Sergeant", photo, ("Born in a caf\u00e9.", "Flew on."))
+    assert _found(history, on=IN_MARCH).pilots[0].rank == "Corporal"
+    (game / "Aces" / "Ranks" / "AlderRank.txt").write_text("damaged")
+    (game / "Aces" / "Alder.txt").write_text("Only one line.")
+    [pilot] = _found(SquadronHistory(game)).pilots
+    assert (pilot.rank, pilot.biography) == ("Lieutenant", ("Only one line.",))
+
+
+def test_the_emblem_of_the_period_wins_over_the_one_of_the_file(game: Path) -> None:
+    assert _found(SquadronHistory(game)).emblem is None
+    own = picture_file(game, "Squadrons/Cedar 9.bmp")
+    assert _found(SquadronHistory(game)).emblem == own
+    dated = picture_file(game, "Squadrons/Cedar 9 (late).bmp", width=9)
+    assert _found(SquadronHistory(game)).emblem == dated

@@ -1577,9 +1577,12 @@ for size in ((1440, 900), (680, 520)):
 def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Path) -> None:
     sys.path.insert(0, str(ROOT / 'tests'))
     from career_database_support import career_database
-    from squadron_files_support import ace_file, period, squadron_file
+    from squadron_files_support import ace_file, period, picture_file, squadron_file
     path = career_database(tmp_path)
     ace_file(tmp_path)
+    picture_file(tmp_path, 'Squadrons/Cedar Squadron.bmp')
+    picture_file(tmp_path, 'Aces/Alder.bmp')
+    (tmp_path / 'Aces' / 'Alder.txt').write_text('Alder\nTestland\n\nA quiet life.')
     squadron_file(tmp_path, 'Cedar Squadron.txt', [period(
         ('01', '04', '1917'), ('05', '04', '1917'), short='Cedar Squadron')])
     code = '''
@@ -1606,7 +1609,7 @@ wanted = {
     'SQD-01': ('Squadron members', 'Your pilot. Active. 3 missions.', 'Fictional Birch', 'Captain',
                'Companion in your career. In Service. Born 1 Jan 1890.',
                'Squadron history, 1 Apr 1917 to 5 Apr 1917', 'Base: Cedar Field, Test Sector',
-               'Fictional Alder', 'Historical pilot.', '2'),
+               'Historical pilot.', '2', 'Cedar Squadron in full, on 3 Apr 1917.'),
     'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
     'RPT-01': ('No source for report library', 'This career has no source for this view.'),
     'SYS-01': ('2 careers stored.',),
@@ -1631,10 +1634,26 @@ for career in range(2):
                 w.resize(width, 900); said()
                 cells = {l.text(): l for l in w.findChildren(QLabel) if l.isVisibleTo(w)}
                 name, about = cells['Fictional Birch'], cells['Companion in your career. In Service. Born 1 Jan 1890.']
-                assert (about.y() > name.y() and about.x() == name.x()) if width == 640 else about.x() > name.x()
-                assert ('About' in cells) == (width == 1400)
+                assert about.x() > name.x() and (about.y() >= name.geometry().bottom()) == (width == 640)
                 assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
             w.resize(size); said()
+# A historical pilot opens in place of the list, and closing returns to the same name.
+from woff.p0_desktop.squadron import GamePicture, SquadronRoster
+w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
+def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture)
+                        if not p.pixmap().isNull() and p.isVisibleTo(w)]
+assert pictures() == ['Emblem of Cedar Squadron']
+[name] = w.page.findChild(SquadronRoster).names.values()
+name.click(); shown = said()
+assert app.focusWidget().accessibleName() == 'Profile of Fictional Alder' and pictures() == ['Photo of Fictional Alder']
+assert {'Fictional Alder', 'Victories up to 3 Apr 1917', '2', 'A quiet life.'} <= set(shown)
+assert 'Squadron members' not in shown and 'Partial record' not in shown
+from PySide6.QtWidgets import QPushButton
+[back] = [b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the squadron']
+back.click(); assert 'Squadron members' in said() and app.focusWidget().text() == 'Fictional Alder'
+app.focusWidget().click(); w.navigate('SQD-01'); assert 'Squadron members' in said()
+w._open_profile('TestAce1'); w.career.setCurrentIndex(1); assert 'Squadron members' in said()
+w._open_profile('Unknown'); assert 'Squadron members' in said()
 w.navigate('DOS-01'); assert 'No decoration in the imported record.' in said()
 w.navigate('MIS-01'); assert 'No missions recorded.' in said()
 w.career.setCurrentIndex(0); w.navigate('OPR-01')

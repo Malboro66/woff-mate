@@ -46,12 +46,12 @@ def short_text(value: FieldValue) -> str:
     return _SHORT.get(value.reason, "N/A")
 
 
-def _date(moment: date) -> str:
+def day_text(moment: date) -> str:
     return f"{moment.day} {_MONTHS[moment.month - 1]} {moment.year}"
 
 
 def date_text(value: FieldValue[datetime]) -> str:
-    return _date(value.value) if value.value is not None else field_text(value)
+    return day_text(value.value) if value.value is not None else field_text(value)
 
 
 def time_text(value: FieldValue[datetime]) -> str:
@@ -107,7 +107,7 @@ def observed_text(envelope: SnapshotEnvelope) -> str:
     if moment is None:
         return "Observation time unknown."
     moment = moment.astimezone(timezone.utc)
-    return f"Observed {_date(moment)}, {moment:%H:%M} UTC."
+    return f"Observed {day_text(moment)}, {moment:%H:%M} UTC."
 
 
 def coverage_text(envelope: SnapshotEnvelope) -> str:
@@ -150,9 +150,9 @@ def squadron_history_card(period: Union[SquadronPeriod, SquadronGap]) -> tuple[s
     """Title and lines of the card for the simulator's own squadron record."""
     if isinstance(period, SquadronGap):
         return "Squadron history", [_SQUADRON_GAPS[period]]
-    days = _date(period.starts_on)
+    days = day_text(period.starts_on)
     if period.ends_on != period.starts_on:
-        days += f" to {_date(period.ends_on)}"
+        days += f" to {day_text(period.ends_on)}"
     unknown = "Not available"
     base = period.base or unknown
     return f"Squadron history, {days}", [
@@ -171,6 +171,7 @@ class RosterRow(NamedTuple):
     rank: str
     victories: str
     about: str
+    pilot_id: Optional[str] = None  # Only a historical pilot has a profile to open.
 
 
 def _career_row(member: CareerMember) -> RosterRow:
@@ -187,14 +188,13 @@ def _career_row(member: CareerMember) -> RosterRow:
                      field_text(member.confirmed_victories), ". ".join(about) + ".")
 
 
+def victories_text(pilot: HistoricalPilot) -> str:
+    return str(pilot.victories) if pilot.victories is not None else "Not available"
+
+
 def _historical_row(pilot: HistoricalPilot) -> RosterRow:
-    if pilot.victories_to_date is not None:
-        victories = str(pilot.victories_to_date)
-    elif pilot.victories_in_war is not None:
-        victories = f"{pilot.victories_in_war} in the whole war"
-    else:
-        victories = "Not available"
-    return RosterRow(pilot.name, pilot.rank or "Not available", victories, "Historical pilot.")
+    return RosterRow(pilot.name, pilot.rank or "Not available", victories_text(pilot),
+                     "Historical pilot.", pilot.identifier)
 
 
 def squadron_roster(members: Optional[Sequence[CareerMember]], period: Union[SquadronPeriod, SquadronGap]
@@ -210,7 +210,8 @@ def squadron_roster(members: Optional[Sequence[CareerMember]], period: Union[Squ
             noun = "pilot" if period.unnamed_pilots == 1 else "pilots"
             notes.append(f"{period.unnamed_pilots} more listed {noun} could not be named.")
         if period.pilots:
-            notes.append("Historical pilots come from the simulator's files. Their victories are counted up to "
-                         "this career's date when the files date them, and their rank is the one the files "
-                         "give for the whole war.")
+            notes.append("Select the name of a historical pilot to read the profile.")
+            notes.append(f"Historical victories are counted up to {day_text(period.seen_on)}. They are not available "
+                         "when the simulator's files do not date them. The rank is the one of that day only when "
+                         "the files date it.")
     return rows, notes

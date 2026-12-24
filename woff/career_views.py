@@ -49,12 +49,14 @@ class SquadronGap(Enum):
 
 @dataclass(frozen=True)
 class HistoricalPilot:
-    """A pilot of the simulator's own files, which state one rank for the whole war."""
+    """A pilot of the simulator's own files, as known on the day the squadron is seen."""
 
+    identifier: str
     name: str
-    rank: str
-    victories_to_date: Optional[int]  # None when no dated list of victories can be read.
-    victories_in_war: Optional[int]
+    rank: str  # The one for the whole war, unless the files date it.
+    victories: Optional[int]  # None when no dated list of victories can be read.
+    photo: Optional[bytes]
+    biography: tuple[str, ...]  # Paragraphs, about the whole life.
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,7 @@ class SquadronPeriod:
     """What the simulator itself records about a squadron between two dates, in any campaign."""
 
     name: str
+    seen_on: date
     starts_on: date
     ends_on: date
     base: str
@@ -73,3 +76,4 @@ class SquadronPeriod:
     personnel: str
     pilots: tuple[HistoricalPilot, ...]
     unnamed_pilots: int
+    emblem: Optional[bytes]

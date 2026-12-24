@@ -1,23 +1,118 @@
-"""The squadron list: one line per person, with no one set apart."""
+"""The Squadron view: its emblem, one list of people, and the profile of a historical pilot."""
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Callable, Optional, Sequence
 
-from PySide6.QtWidgets import QGridLayout, QLabel, QVBoxLayout
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ..career_views import HistoricalPilot, SquadronPeriod
 from ..ui_theme import SIZES
-from .formatting import RosterRow
+from .formatting import RosterRow, day_text, victories_text
 from .painting import PaperCard
-from .widgets import NARROW, pad, text
+from .widgets import NARROW, Columns, Field, ImageHook, link, pad, text
 
 _HEADERS = ("Name", "Rank", "Victories", "About")
 _STRETCHES = (4, 3, 2, 7)
+# Line, column and columns taken by each part of a person.
+_WIDE = ((0, 0, 1), (0, 1, 1), (0, 2, 1), (0, 3, 1))
+_STACKED = ((0, 0, 2), (1, 0, 1), (0, 2, 1), (1, 1, 2))
+
+
+class GamePicture(QLabel):
+    """A picture read from the installed game, never enlarged beyond its own size."""
+
+    def __init__(self, pixmap: QPixmap, box: QSize, name: str) -> None:
+        super().__init__()
+        self._pixmap = pixmap
+        self._size = pixmap.size().scaled(box.boundedTo(pixmap.size()), Qt.AspectRatioMode.KeepAspectRatio)
+        self.setAccessibleName(name)
+        self.setFixedSize(self._size)
+
+    def draw(self, ratio: float) -> None:
+        shown = self._pixmap.scaled(self._size * ratio, Qt.AspectRatioMode.KeepAspectRatio,
+                                    Qt.TransformationMode.SmoothTransformation)
+        shown.setDevicePixelRatio(ratio)
+        self.setPixmap(shown)
+
+
+def _picture(data: Optional[bytes], box: QSize, name: str, image: ImageHook) -> Optional[GamePicture]:
+    pixmap = QPixmap()
+    if data is None or not data.startswith(b"BM") or not pixmap.loadFromData(data):
+        return None
+    picture = GamePicture(pixmap, box, name)
+    image(picture.draw)
+    return picture
+
+
+def _beside(picture: Optional[GamePicture], body: QWidget) -> QWidget:
+    if picture is None:
+        return body
+    frame = QWidget()
+    inside = QVBoxLayout(frame)
+    inside.setContentsMargins(0, 0, 0, 0)
+    inside.addWidget(picture)
+    inside.addStretch(1)
+    return Columns([(frame, 0), (body, 1)], below=0)
+
+
+def _column(*parts: QWidget) -> QWidget:
+    column = QWidget()
+    layout = QVBoxLayout(column)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(SIZES["space.2"])
+    for part in parts:
+        layout.addWidget(part)
+    layout.addStretch(1)
+    return column
+
+
+class SquadronBanner(PaperCard):
+    """The squadron of the career below the emblem that the simulator uses on that day."""
+
+    def __init__(self, name: str, period: Optional[SquadronPeriod], image: ImageHook) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        pad(layout)
+        body = [text("Squadron", "paperMuted"), text(name, "paperDisplay")]
+        if period is not None:
+            body.append(text(f"{period.name}, on {day_text(period.seen_on)}.", "paper"))
+        layout.addWidget(_beside(_picture(period.emblem if period else None, QSize(200, 230),
+                                          f"Emblem of {name}", image), _column(*body)))
+
+
+class PilotProfile(PaperCard):
+    """What the simulator's files tell about one historical pilot."""
+
+    def __init__(self, pilot: HistoricalPilot, period: SquadronPeriod, image: ImageHook,
+                 close: Callable[[], None]) -> None:
+        super().__init__()
+        self.setAccessibleName(f"Profile of {pilot.name}")
+        # A one-time target when the profile opens; Tab goes on to the link below.
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        layout = QVBoxLayout(self)
+        pad(layout)
+        layout.setSpacing(SIZES["space.3"])
+        layout.addWidget(link("Back to the squadron", close))
+        photo = _picture(pilot.photo, QSize(200, 250), f"Photo of {pilot.name}", image)
+        body = [text("Historical pilot", "paperMuted"), text(pilot.name, "paperDisplay"),
+                Field("Rank", pilot.rank or "Not available"),
+                Field(f"Victories up to {day_text(period.seen_on)}", victories_text(pilot)),
+                Field("Squadron", period.name)]
+        if photo is None:
+            body.append(text("The simulator has no photo of this pilot.", "paperMuted"))
+        layout.addWidget(_beside(photo, _column(*body)))
+        layout.addWidget(text("Biography", "paperTitle"))
+        for paragraph in pilot.biography or ("The simulator has no biography of this pilot.",):
+            layout.addWidget(text(paragraph, "paper"))
 
 
 class SquadronRoster(PaperCard):
-    """Plain labels in reading order; a narrow page puts the last part below the others."""
+    """Plain labels in reading order; a narrow page gives each person two lines."""
 
-    def __init__(self, rows: Sequence[RosterRow], notes: Sequence[str]) -> None:
+    def __init__(self, rows: Sequence[RosterRow], notes: Sequence[str],
+                 open_profile: Callable[[str], None]) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
         pad(layout)
@@ -29,18 +124,23 @@ class SquadronRoster(PaperCard):
         for column, stretch in enumerate(_STRETCHES):
             self._grid.setColumnStretch(column, stretch)
         layout.addLayout(self._grid)
-        self._headers = [text(header, "paperMuted") for header in _HEADERS]
-        self._rows = [self._cells(row) for row in rows]
+        self.names: dict[str, QPushButton] = {}
+        self._headers: list[QWidget] = [text(header, "paperMuted") for header in _HEADERS]
+        self._rows = [self._cells(row, open_profile) for row in rows]
         self._stacked = False
         self._arrange()  # Before the notes, so that the reading order is the one on screen.
         for note in notes:
             layout.addWidget(text(note, "paperMuted"))
 
-    @staticmethod
-    def _cells(row: RosterRow) -> list[QLabel]:
-        cells = [text(value, "paper") for value in row]
-        for header, cell, value in zip(_HEADERS[1:3], cells[1:3], row[1:3]):
-            cell.setAccessibleName(f"{header}: {value}")
+    def _cells(self, row: RosterRow, open_profile: Callable[[str], None]) -> list[QWidget]:
+        name: QWidget = text(row.name, "paper")
+        if row.pilot_id is not None:
+            pilot_id = row.pilot_id
+            name = self.names[pilot_id] = link(row.name.replace("&", "&&"), lambda: open_profile(pilot_id))
+            name.setAccessibleName(f"Profile of {row.name}")
+        cells = [name, text(row.rank, "paper"), text(row.victories, "paper"), text(row.about, "paper")]
+        cells[1].setAccessibleName(f"Rank: {row.rank}")
+        cells[2].setAccessibleName(f"Victories: {row.victories}")
         return cells
 
     def adapt(self, width: int) -> None:
@@ -51,12 +151,6 @@ class SquadronRoster(PaperCard):
     def _arrange(self) -> None:
         last = len(_HEADERS) - 1
         self._grid.setColumnStretch(last, 0 if self._stacked else _STRETCHES[last])
-        for line, cells in enumerate([self._headers, *self._rows]):
-            for column, cell in enumerate(cells[:last]):
-                self._grid.addWidget(cell, 2 * line, column)
-            if self._stacked:
-                self._grid.addWidget(cells[last], 2 * line + 1, 0, 1, last)
-            else:
-                self._grid.addWidget(cells[last], 2 * line, last)
-        # Only now does the header have a parent; shown before, it would open a window of its own.
-        self._headers[last].setVisible(not self._stacked)
+        for index, cells in enumerate([self._headers, *self._rows]):
+            for cell, (line, column, columns) in zip(cells, _STACKED if self._stacked else _WIDE):
+                self._grid.addWidget(cell, 2 * index + line, column, 1, columns)
