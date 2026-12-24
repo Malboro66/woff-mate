@@ -1,6 +1,6 @@
 # RPG and Social Simulation Domain Contract 2.0
 
-Status: Draft, awaiting final maintainer approval
+Status: Approved by the maintainer on 2026-12-24. Specification only
 
 Owner: maintainer
 
@@ -251,12 +251,18 @@ Three kinds of evidence answer different questions and are never conflated:
 - Archives, research and museums: what was historically plausible.
 - WoFF Mate architecture: what is a good technical and product decision now.
 
-## Remaining work before approval
+## Approval
 
-- [ ] Approval of the [Domain glossary](rpg-glossary.md)
-- [ ] Approval of [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
-- [ ] Approval of [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md)
-- [ ] Approval of [Event types and identity keys](rpg-events.md)
-- [ ] Approval of the [Inventory of current formulas and stored fields](rpg-legacy-inventory.md)
-- [ ] Approval of the [Evaluation catalogue](rpg-evaluation-catalog.md) with Given, Event and Expected State cases
-- [ ] Explicit maintainer approval of the final revision
+The maintainer approved this contract and these six parts on 2026-12-24, at the revision
+merged in [PR 275](https://github.com/Malboro66/woff-mate/pull/275):
+
+- [Domain glossary](rpg-glossary.md)
+- [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
+- [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md)
+- [Event types and identity keys](rpg-events.md)
+- [Inventory of current formulas and stored fields](rpg-legacy-inventory.md)
+- [Evaluation catalogue](rpg-evaluation-catalog.md)
+
+The approval covers the rules. It does not authorize code, a schema migration, an issue or
+Product Gate C. The numbers were tested only in simulation, so play may still change them.
+A change to a rule or a number needs a new maintainer approval.

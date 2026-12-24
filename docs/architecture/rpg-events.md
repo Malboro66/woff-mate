@@ -1,6 +1,6 @@
 # RPG Event Types and Identity Keys
 
-Status: Draft, awaiting maintainer approval
+Status: Approved by the maintainer on 2026-12-24. Specification only
 
 Owner: maintainer
 
