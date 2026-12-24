@@ -633,6 +633,30 @@ assert [w.career.itemText(index) for index in range(2)] == [
 
 
 @needs_qt
+def test_offscreen_selector_names_the_simulator_slot_only_for_namesakes() -> None:
+    _run_offscreen('''
+fixtures = FixturePresentation()
+unknown = FieldValue.unavailable(UnavailableReason.UNKNOWN)
+first, second = fixtures.careers
+def shown(*careers):
+    fixtures.careers = careers
+    w = P0Window(fixtures); w.show(); settle()
+    texts = [w.career.itemText(index) for index in range(w.career.count())]
+    assert w.career.toolTip() == texts[0]
+    w.close()
+    return texts
+other = replace(second, display_name=FieldValue.known('Synthetic Pilot Birch'))
+assert shown(first, replace(other, source_slot=unknown)) == [
+    'Synthetic Pilot Aster, RFC, Synthetic Squadron Cedar',
+    'Synthetic Pilot Birch, RAF, Synthetic Squadron Cedar']
+third = replace(other, display_name=FieldValue.known('synthetic pilot aster'))
+assert shown(first, third) == [
+    'Synthetic Pilot Aster, RFC, Synthetic Squadron Cedar (WoFF Pilot 2)',
+    'synthetic pilot aster, RAF, Synthetic Squadron Cedar (WoFF Pilot 3)']
+''')
+
+
+@needs_qt
 @pytest.mark.parametrize('width', (680, 760, 1000))
 @pytest.mark.parametrize('length', (21, 32, 48))
 @pytest.mark.parametrize('style', ('Fusion', 'Windows'))
@@ -1118,8 +1142,9 @@ def test_offscreen_dossier_identity_and_namesake_isolation() -> None:
 w = P0Window(); w.show(); w.resize(1440, 900); w.navigate('DOS-01'); settle()
 def spoken(): return [l.accessibleName() for l in w.page.findChildren(QLabel)]
 for phrase in ('Service: Royal Flying Corps (RFC)', 'Squadron: Synthetic Squadron Cedar', 'Status: Active',
-               'Simulator slot: WoFF Pilot 2', 'Portrait of Synthetic Pilot Aster'):
+               'Portrait of Synthetic Pilot Aster'):
     assert spoken().count(phrase) == 1, phrase
+assert not any('Simulator slot' in t or 'WoFF Pilot' in t for t in spoken() + labels(w))
 assert any(t.endswith('record. Observed 1 Jan 2026, 11:59 UTC.') for t in labels(w))
 portrait = next(l for l in w.page.findChildren(QLabel) if l.accessibleName().startswith('Portrait'))
 assert portrait.size().toTuple() == (200, 250) and portrait.focusPolicy() == Qt.FocusPolicy.NoFocus

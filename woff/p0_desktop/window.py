@@ -65,11 +65,12 @@ class LivePresentation(Presentation, Protocol):
     def pictures(self, career_id: PilotId) -> DossierPictures: ...
 
 
-def _career_parts(option: CareerOption) -> list[str]:
-    """Name, details and slot; joined, they are the full identity of a career."""
+def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
+    """Name, details and, only when another career has the same name, what tells them apart."""
     details = "".join(f", {field.value}" for field in (option.service, option.squadron)
                       if field.value is not None)
-    slot = (f" ({slot_text(option.source_slot)})" if option.source_slot.value is not None
+    slot = ("" if not namesake
+            else f" ({slot_text(option.source_slot)})" if option.source_slot.value is not None
             else f" (career {option.pilot_id.value})")
     return [_field_text(option.display_name), details, slot]
 
@@ -422,8 +423,9 @@ class P0Window(QMainWindow):
     def _describe_careers(self) -> None:
         """Show full identities; the persistent career ID stays the item value."""
         selector = self.career
+        names = [_field_text(option.display_name).casefold() for option in self.fixtures.careers]
         for index, option in enumerate(self.fixtures.careers):
-            parts = _career_parts(option)
+            parts = _career_parts(option, names.count(names[index]) > 1)
             selector.setItemText(index, "".join(parts))
             selector.setItemData(index, parts, _CAREER_PARTS)
         # Long names shorten inside the field instead of widening the window.

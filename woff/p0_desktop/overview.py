@@ -29,7 +29,6 @@ from .formatting import (
     field_text,
     mission_text,
     service_text,
-    slot_text,
 )
 from .painting import ASSETS, MedalOutline, PaperCard, portrait_pixmap
 from .widgets import (
@@ -167,7 +166,6 @@ class IdentityCard(PaperCard):
             Field("Service", service_text(pilot.affiliation)),
             Field("Squadron", field_text(pilot.squadron_label)),
             Field("Status", field_text(pilot.status)),
-            Field("Simulator slot", slot_text(pilot.source_slot)),
         ]
         self._grid = QGridLayout()
         self._grid.setHorizontalSpacing(SIZES["space.8"])
