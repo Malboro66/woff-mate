@@ -239,7 +239,7 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
 ## Open points
 
 - The confirmation record in PilotLog was observed in one real career. The parser
-  recognizes it but does not read its date.
+  reads its dates and the claim it repeats, but nothing stores them yet.
 - No dated record of a rejection is known.
 - Migration of the claim identity in use today is a separate decision.
 - The size of the ledger must be measured with a long career before implementation.
