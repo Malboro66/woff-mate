@@ -214,7 +214,8 @@ def test_a_name_in_use_is_not_chosen():
         career = Squadron(f"world-{seed}", nation="Germany", taken_names=taken)
         career.update()
         assert {companions(career.ledger)[person].name for person in GROUND_CREW} == set(names[8:])
-    assert free_names(names, ("Gustav Mu\u0308ller", "GUSTAV MULLER")) == names[:9]
+    for spelling in ("Gustav Mu\u0308ller", "GUSTAV MULLER"):
+        assert free_names(names, (spelling,)) == names[:9]
 
 
 @pytest.mark.parametrize("taken", [9, 10])
