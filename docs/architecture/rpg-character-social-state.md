@@ -106,7 +106,7 @@ The game does not record ground crew, so these people contradict none of its dat
 - **Learning of an event:** a companion is affected by an event about someone else only
   when his latest known status is in service, including the status stated on that date.
   That he heard of it is a probable deduction. This applies to Values, Regard and
-  Memory. His own wound and promotion always affect him.
+  Memory. His own wound and promotion always affect him, unless he is dead on that date.
 - A claim or mission from before activation never counts, even when the claim is decided
   later.
 - The player sees words, never numbers.
@@ -116,7 +116,8 @@ The game does not record ground crew, so these people contradict none of its dat
 - In the first version, these states do not change fatigue, morale or stress, and
   those do not change them. Encounters may read all of them.
 
-Companions, Personality and Familiarity are in `woff/rpg_companions.py`, in memory only.
+Companions, Personality and Familiarity are in `woff/rpg_companions.py`. Values, Regard and
+Memory are in `woff/rpg_social.py`. Both work in memory only.
 Nothing in the application uses them yet.
 
 ## Personality
@@ -262,7 +263,9 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 | 80-100 | Close |
 
 When either person dies or the career ends, the relationship is frozen at that date.
-It is kept and no longer changes.
+It is kept and no longer changes. If a later Dossier states another status, such as the
+return of a prisoner, the relationship continues from that date, including its events. A
+death of the pilot that a mission result states is final.
 
 ## Memory
 
@@ -295,7 +298,9 @@ and the initial strength. It stores no text. Text belongs to the narrative.
 - **Forgetting:** at 0, a memory is kept as history but is never recalled.
 - **Recall:** an encounter receives at most the three strongest memories that concern
   its participants. A tie goes to the later event, then to the higher `event_key`, which
-  comes from the evidence and never from the order of arrival.
+  comes from the evidence and never from the order of arrival. A memory concerns the person
+  whom its event is about. An encounter about a lost companion therefore names him among
+  its participants, although he is absent.
 - A memory never states more than its evidence. It does not say how someone was shot
   down, or that the owner saw it.
 
@@ -524,7 +529,8 @@ The regard table above does not include Traits, because it was made without them
 
 ## Open points
 
-- The titles and name lists of the ground crew need historical sources for each service.
+- The titles and names of the ground crew are in [RPG Ground Crew](rpg-ground-crew.md),
+  approved on 2026-12-24. Some titles there have no source.
 - No real Dossier with a killed or wounded companion was examined. The status words
   above come from the pilot's own record and from the current code, so they must be
   confirmed with real files.

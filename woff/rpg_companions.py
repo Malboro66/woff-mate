@@ -1,14 +1,14 @@
 """Companions of the social RPG: who they are, Personality and Familiarity.
 
-Implements the first part of docs/architecture/rpg-character-social-state.md. Values
-are drawn with the Personality, but nothing changes them here yet.
+Implements the first part of docs/architecture/rpg-character-social-state.md. What
+events change, such as Values and Regard, is in rpg_social.py.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from .rpg_events import GROUND_CREW, Event, current_events
+from .rpg_events import GROUND_CREW, Event, career_events
 
 # The descriptors of each dimension when it is low and when it is high.
 DESCRIPTORS = {
@@ -82,9 +82,8 @@ def companions(ledger: Iterable[Event], until: str = "") -> dict[str, Companion]
     """The companions that exist on a campaign date, by identity."""
     return {
         event.aggregate_id: _companion(event)
-        for event in current_events(ledger)
+        for event in career_events(ledger, until)[1]
         if event.event_type == "character_created"
-        and (not until or event.effective_at <= until)
     }
 
 
@@ -93,12 +92,7 @@ def familiarity(ledger: Iterable[Event], one: str, other: str, until: str = "") 
 
     One of them may be the career pilot. The other, or both, are companions.
     """
-    events = [
-        event for event in current_events(ledger) if not until or event.effective_at <= until
-    ]
-    pilot = next(
-        (event.aggregate_id for event in events if event.event_type == "world_started"), ""
-    )
+    pilot, events = career_events(ledger, until)
     people = {
         event.aggregate_id: event.facts["known_at_activation"]
         for event in events if event.event_type == "character_created"

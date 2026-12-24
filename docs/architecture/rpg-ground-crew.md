@@ -1,6 +1,6 @@
 # RPG Ground Crew Titles and Names
 
-Status: Draft, awaiting the maintainer's check of the lists
+Status: Lists approved by the maintainer on 2026-12-24
 
 Owner: maintainer
 

@@ -391,7 +391,7 @@ Captures use an invented career. No capture with real data enters the repository
 
 | Point | Who decides |
 |---|---|
-| Titles and names of the ground crew for each service. "Mechanic" and "adjutant" are used here in English. The titles and names proposed in step 6 are in [RPG Ground Crew](../architecture/rpg-ground-crew.md). | Maintainer, who still has to check that list |
+| Titles and names of the ground crew for each service. "Mechanic" and "adjutant" are used here in English. The titles and names are in [RPG Ground Crew](../architecture/rpg-ground-crew.md). | Approved by the maintainer on 2026-12-24 |
 | The window is read-only today. The two actions that write need Gates A and B or an explicit exception. | Maintainer |
 | Pronouns in the sentences follow the contract, which calls companions "he". | Maintainer |
 | Reading these screens with a screen reader and in high contrast on Windows was not tested. | Check during implementation |

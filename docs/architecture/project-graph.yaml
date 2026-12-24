@@ -49,6 +49,7 @@ modules:
       - woff/rpg_events.py
       - woff/rpg_ground_crew.py
       - woff/rpg_ranks.py
+      - woff/rpg_social.py
       - woff/rpg_system.py
     may_depend_on:
       - foundation
