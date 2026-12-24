@@ -199,7 +199,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             temporary_path.unlink(missing_ok=True)
         except OSError as error:
-            log.warning("Could not remove %s: %s", temporary_path, error)
+            if os.path.lexists(temporary_path):
+                log.warning("Could not remove %s: %s", temporary_path, error)
 
     log.info("Report generated: %s", output_path.resolve())
     return int(ExitCode.SUCCESS)

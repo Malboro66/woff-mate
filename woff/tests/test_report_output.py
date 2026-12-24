@@ -99,6 +99,23 @@ def test_failed_cleanup_keeps_the_error_code(folder, caplog):
     assert "in use" in caplog.text
 
 
+def test_read_only_folder_gives_no_cleanup_warning(folder, caplog):
+    """A read-only file system also refuses the removal of a file never created."""
+    def refuse(file, *args, **kwargs):
+        if str(file).endswith(".tmp"):
+            raise OSError("read-only")
+        return real_open(file, *args, **kwargs)
+
+    real_open = builtins.open
+    with (
+        patch("builtins.open", refuse),
+        patch.object(Path, "unlink", side_effect=OSError("read-only")),
+    ):
+        assert gerar_relatorio.main([]) == ExitCode.RUNTIME_ERROR
+    assert "Could not generate" in caplog.text
+    assert "Could not remove" not in caplog.text
+
+
 def test_complete_report_replaces_the_previous_one(folder):
     assert gerar_relatorio.main([]) == ExitCode.SUCCESS
     report = (folder / gerar_relatorio.OUTPUT_FILE).read_text(encoding="utf-8")
