@@ -330,8 +330,8 @@ class TestDeferredIngestion(unittest.TestCase):
         self.assertTrue(scheduler.submit(source, "created"))
         self.assertTrue(source_started.wait(1.0))
         self.assertTrue(scheduler.submit(source, "modified"))
-        allow_source.set()
         with self.assertLogs("WoFFWatch", level="ERROR"):
+            allow_source.set()
             self.assertTrue(scheduler.wait_for_paths([source], 1.0))
 
         self.assertEqual(processed, [source])

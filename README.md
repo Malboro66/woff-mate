@@ -250,6 +250,7 @@ revision-bound historical evidence.
 - [Progressive autonomy](docs/engineering/autonomy.md)
 - [Dependency and CI action policy](docs/engineering/dependency-policy.md)
 - [RPG and social simulation domain contract (draft)](docs/architecture/rpg-domain-contract.md)
+- [Fatigue, morale, stress and recovery (draft)](docs/architecture/rpg-psychological-state.md)
 - [Threat model](docs/security/threat-model.md)
 
 ## Development
