@@ -559,16 +559,18 @@ w.close()
 @needs_qt
 def test_offscreen_missing_service_shows_nation_without_inventing_one() -> None:
     _run_offscreen('''
-for raw, expected in (('Germany', 'Germany, service unknown'), ('France', 'France, service unknown'),
-                      ('RFC', 'Royal Flying Corps (RFC)'), ('RNAS', 'Royal Naval Air Service (RNAS)'),
-                      ('RAF', 'Royal Air Force (RAF)'), ('', 'Unknown'),
-                      ('Atlantis', 'Not available — unsupported')):
+for raw, expected in (('Germany', 'Country: Germany'), ('France', 'Country: France'),
+                      ('RFC', 'Service: Royal Flying Corps (RFC)'),
+                      ('RNAS', 'Service: Royal Naval Air Service (RNAS)'),
+                      ('RAF', 'Service: Royal Air Force (RAF)'), ('', 'Service: Unknown'),
+                      ('Atlantis', 'Service: Not available — unsupported')):
     def change(value, raw=raw):
         return replace(value, pilot=replace(value.pilot,
             affiliation=FieldValue.known(NationService(raw).presentation())))
     w = P0Window(Altered(change)); w.show(); w.navigate('DOS-01'); settle()
-    assert any(text.endswith(expected) for text in labels(w)), (raw, labels(w))
-    assert not any('None' in text for text in labels(w))
+    spoken = [label.accessibleName() for label in w.page.findChildren(QLabel)]
+    assert expected in spoken, (raw, spoken)
+    assert not any('None' in text or 'service unknown' in text for text in labels(w) + spoken)
     w.close()
 ''')
 
@@ -653,6 +655,31 @@ third = replace(other, display_name=FieldValue.known('synthetic pilot aster'))
 assert shown(first, third) == [
     'Synthetic Pilot Aster, RFC, Synthetic Squadron Cedar (WoFF Pilot 2)',
     'synthetic pilot aster, RAF, Synthetic Squadron Cedar (WoFF Pilot 3)']
+''')
+
+
+@needs_qt
+def test_offscreen_selector_keeps_names_with_the_same_start_apart() -> None:
+    _run_offscreen('''
+from PySide6.QtWidgets import QStylePainter
+painted = []
+class Recorder(QStylePainter):
+    def drawControl(self, element, option):
+        painted.append(option.currentText); super().drawControl(element, option)
+module.QStylePainter = Recorder
+fixtures = FixturePresentation()
+names = ('Fictional Friedrich von Altmann', 'Fictional Friedrich von Altdorf')
+fixtures.careers = tuple(replace(career, display_name=FieldValue.known(name), service=FieldValue.known('RFC'),
+                                 squadron=FieldValue.known('Synthetic Royal Prussian Squadron Cedar 11'))
+                         for career, name in zip(fixtures.careers, names))
+w = P0Window(fixtures); w.show()
+for width in range(1000, 1200, 40):
+    w.resize(width, 520); settle()
+    for index, name in enumerate(names):
+        w.career.setCurrentIndex(index); settle()
+        painted.clear(); w.career.grab()
+        assert painted[-1].startswith(name + ', RFC'), (width, painted[-1])
+w.close()
 ''')
 
 
@@ -1610,6 +1637,7 @@ def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Pa
     picture_file(tmp_path, 'PilotPhotos/Britain/Pilot3.bmp', 247, 303)
     picture_file(tmp_path, 'Medals/(Britain) Fictional Cross.bmp', 82, 137)
     picture_file(tmp_path, 'line.bmp', 2000, 1)
+    picture_file(tmp_path, 'strip.bmp', 2000, 15)
     ace_file(tmp_path)
     picture_file(tmp_path, 'Squadrons/Cedar Squadron.bmp')
     picture_file(tmp_path, 'Aces/Alder.bmp')
@@ -1690,8 +1718,9 @@ w.resize(size); said()
 w.career.setCurrentIndex(1); assert 'Portrait unavailable' in said() and pictures() == []
 from PySide6.QtCore import QSize
 from woff.p0_desktop.widgets import game_picture
-line = Path(sys.argv[1]).with_name('line.bmp').read_bytes()  # Too thin to be seen in the box.
-assert game_picture(line, QSize(200, 250), 'Line', lambda draw: None) is None
+for name in ('line.bmp', 'strip.bmp'):  # Too thin to be seen, the second only in the small box.
+    line = Path(sys.argv[1]).with_name(name).read_bytes()
+    assert game_picture(line, QSize(200, 250), 'Line', lambda draw: None) is None, name
 # A historical pilot opens in place of the list, and closing returns to the same name.
 w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
 assert pictures() == ['Emblem of Cedar Squadron']

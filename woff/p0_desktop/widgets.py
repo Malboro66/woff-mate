@@ -127,6 +127,9 @@ def link(caption: str, action: Callable[[], None]) -> QPushButton:
     return button
 
 
+_THINNEST = 20  # A longer side beyond this many times the other leaves nothing to see in a box.
+
+
 class GamePicture(QLabel):
     """A picture read from the installed game, never enlarged beyond its own size."""
 
@@ -154,9 +157,9 @@ def game_picture(data: bytes | None, box: QSize, name: str, image: ImageHook) ->
     pixmap = QPixmap()
     if data is None or not pixmap.loadFromData(data):
         return None
+    if max(pixmap.width(), pixmap.height()) > _THINNEST * min(pixmap.width(), pixmap.height()):
+        return None
     picture = GamePicture(pixmap, box, name)
-    if picture.size().isEmpty():
-        return None  # So thin that nothing is left of it in the box.
     image(picture.draw)
     return picture
 

@@ -76,16 +76,17 @@ def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
 
 
 def _fit_career(parts: list[str], metrics: QFontMetrics, room: int) -> str:
-    """Shorten the name first, then the details; the slot tells homonyms apart and stays whole."""
+    """Shorten until it fits. What tells careers apart stays whole: the slot, or else the name."""
     name, details, slot = parts
     width = metrics.horizontalAdvance
     if width(name + details + slot) <= room:
         return name + details + slot
-    # Details give way only once the name is down to a recognizable start.
-    short = name if len(name) <= _SHORT_NAME else f"{name[:_SHORT_NAME]}…"
+    # Beside a slot, details give way only once the name is down to a recognizable start.
+    short = name if not slot or len(name) <= _SHORT_NAME else f"{name[:_SHORT_NAME]}…"
     free = room - width(slot)
-    name = metrics.elidedText(name, Qt.TextElideMode.ElideRight,
-                              max(0, min(free, max(free - width(details), width(short)))))
+    allowed = max(0, min(free, max(free - width(details), width(short))))
+    if allowed < width(name):  # Qt can elide even at the exact width, because it rounds.
+        name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, allowed)
     details = metrics.elidedText(details, Qt.TextElideMode.ElideRight, max(0, free - width(name)))
     return name + details + slot
 

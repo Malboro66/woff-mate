@@ -138,6 +138,8 @@ def _biography(path: Path) -> tuple[str, ...]:
 
 def _day(parts: Sequence[str]) -> date:
     """Real files hold dates such as 31 September, read here as the last day of that month."""
+    if max(map(len, parts)) > 4:
+        raise ValueError("not a date")
     day, month, year = (int(part) for part in parts)
     if day == 31 and 1 <= month <= 12 and 1 <= year <= 9999:
         day = monthrange(year, month)[1]

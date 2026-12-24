@@ -129,7 +129,7 @@ A shortened cell carries the full text as accessible text and tooltip. The panel
 - **Dates:** `17 Apr 1917` and `06:10`, English month names regardless of system language. Mission times are shown as supplied, never converted to local time.
 - **Flight time:** 0 is `0 min`, 45 is `45 min`, 65 is `1 h 5 min`, 90 is `1 h 30 min`.
 - **Claims phrase:** `1 claim, 0 confirmed`; plural `2 claims`. If either count is unavailable: `Claims: {text}. Confirmed: {text}.`
-- **Service** (`affiliation`): `RFC` is `Royal Flying Corps (RFC)`, `RNAS` is `Royal Naval Air Service (RNAS)`, `RAF` is `Royal Air Force (RAF)`. With a nation but no service: `Germany, service unknown`. With neither: `Unknown`. An unsupported nation: `Not available — unsupported`. Never print `None`.
+- **Service** (`affiliation`): `RFC` is `Royal Flying Corps (RFC)`, `RNAS` is `Royal Naval Air Service (RNAS)`, `RAF` is `Royal Air Force (RAF)`. With a nation but no service, the caption is **Country** and the value `Germany`. With neither: `Unknown`. An unsupported nation: `Not available — unsupported`. Never print `None`.
 
 ## 5. State notices
 

@@ -28,7 +28,7 @@ from .formatting import (
     duration_text,
     field_text,
     mission_text,
-    service_text,
+    service_field,
 )
 from .painting import ASSETS, MedalOutline, PaperCard, portrait_pixmap
 from .widgets import (
@@ -141,7 +141,7 @@ class Portrait(QLabel):
 
 
 class IdentityCard(PaperCard):
-    """Portrait, name and the four identity fields of the dossier."""
+    """Portrait, name and the identity fields of the dossier."""
 
     def __init__(self, snapshot: PilotDossierSnapshot, pilot: PilotIdentityView, exemplar: bool,
                  image: ImageHook, coverage: bool, photo: bytes | None = None) -> None:
@@ -163,7 +163,7 @@ class IdentityCard(PaperCard):
         body.addWidget(text(name, "paperDisplay"))
         body.addSpacing(SIZES["space.2"])
         self._fields = [
-            Field("Service", service_text(pilot.affiliation)),
+            Field(*service_field(pilot.affiliation)),
             Field("Squadron", field_text(pilot.squadron_label)),
             Field("Status", field_text(pilot.status)),
         ]
