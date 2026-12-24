@@ -28,8 +28,10 @@ EVENT_TYPES = (
     "claim_decided", "encounter_resolved", "days_together", "shared_missions",
     "rank_changed", "status_changed", "trait_changed",
 )
-# These do not come from the evidence, so new evidence never withdraws them here.
-_NOT_DERIVED = frozenset({"encounter_resolved", "trait_changed"})
+# Traits come from the other events. Encounters are lived by the player, so nothing
+# withdraws them.
+TRAIT_EVENTS = frozenset({"trait_changed"})
+EVIDENCE_EVENTS = frozenset(EVENT_TYPES) - TRAIT_EVENTS - {"encounter_resolved"}
 # Task names that the game writes and that need no entry in MISSION_TYPE_MAP.
 _UNMAPPED_TASKS = ("Test Flight", "Free Flight")
 
@@ -643,8 +645,12 @@ def reconcile(
     drafts: Iterable[Draft],
     draw: Draw,
     recorded_at: str = "",
+    event_types: frozenset[str] = EVIDENCE_EVENTS,
 ) -> list[Event]:
-    """The events to add so that the ledger agrees with the evidence.
+    """The events to add so that the ledger agrees with the drafts.
+
+    ``event_types`` are those that the drafts state completely. An event of one of these
+    types that no draft supports is withdrawn.
 
     Nothing in the ledger changes. ``draw`` is called once for each new event that
     needs numbers, once more for a name, and never for a revision.
@@ -708,7 +714,7 @@ def reconcile(
             ),
         ))
     for key, previous in latest.items():
-        if key in supported or previous.withdrawn or previous.event_type in _NOT_DERIVED:
+        if key in supported or previous.withdrawn or previous.event_type not in event_types:
             continue
         added.append(replace(
             previous,

@@ -51,6 +51,7 @@ modules:
       - woff/rpg_ranks.py
       - woff/rpg_social.py
       - woff/rpg_system.py
+      - woff/rpg_traits.py
     may_depend_on:
       - foundation
     forbidden_dependencies:
