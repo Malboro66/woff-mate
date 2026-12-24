@@ -16,6 +16,15 @@ from .normalization import status_group
 
 log = logging.getLogger("WoFFWatch")
 
+# The game records no contacts, so their absence proves nothing.
+NO_CONTACT_TEXT = "The guns below never stop thundering.\n"
+# Entries stored before issue #276 may still hold this sentence.
+OLD_NO_CONTACT_TEXT = (
+    "The patrol was uneventful. The sky was peaceful, "
+    "though the guns below never stop thundering.\n"
+)
+
+
 class NarrativeGenerator:
     def __init__(self):
         pass
@@ -79,8 +88,7 @@ class NarrativeGenerator:
         elif victories:
             narrative += self._claims_text(victories, claims)
         elif not (shot_down or forced_landing or crashed) and damage <= 0:
-            # The game records no contacts, so their absence proves nothing.
-            narrative += "The guns below never stop thundering.\n"
+            narrative += NO_CONTACT_TEXT
 
         # 3. Conclusão (Danos e Resultado)
         if wounds > 0:

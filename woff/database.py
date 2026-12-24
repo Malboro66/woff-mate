@@ -3349,6 +3349,9 @@ class DatabaseManager:
             pilot_id, mission_id, expected, narrative
         )
 
+    def count_diary_entries(self, pilot_id: str, narrative: str) -> int:
+        return self._rpg.count_diary_entries(pilot_id, narrative)
+
     def mission_has_diary(self, pilot_id: str, mission_id: str) -> bool:
         return self._rpg.mission_has_diary(pilot_id, mission_id)
 

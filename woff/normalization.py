@@ -140,10 +140,10 @@ def resolve_legacy_mission_substring_alias(raw: str) -> str | None:
 
 def status_group(status: str | None) -> str | None:
     """Return ``killed`` or ``wounded`` for the statuses that mean one of them."""
-    words = set(re.findall(r"[a-z]+", (status or "").lower()))
-    if words & {"deceased", "dead", "kia", "killed"}:
+    words = re.findall(r"[a-z]+", (status or "").lower())
+    if not {"deceased", "dead", "kia", "killed"}.isdisjoint(words):
         return "killed"
-    if words & {"wound", "wounded", "hospital"}:
+    if any(word.startswith(("wound", "hospital")) for word in words):
         return "wounded"
     return None
 

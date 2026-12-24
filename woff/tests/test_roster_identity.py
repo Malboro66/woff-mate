@@ -60,7 +60,7 @@ def _roster(runtime):
     return state
 
 
-@pytest.mark.parametrize("status,event", [("Wounded", "was wounded"), ("KIA", "was shot down")])
+@pytest.mark.parametrize("status,event", [("Wounded", "has been wounded"), ("KIA", "has died")])
 def test_homonym_status_changes_only_one_member(complete_roster_domain, status, event):
     db, _, _ = complete_roster_domain
     assert _import(complete_roster_domain, [_member("a"), _member("b")]) is not None

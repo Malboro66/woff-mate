@@ -5,8 +5,14 @@ from __future__ import annotations
 import pytest
 
 from ..campaign_engine import CampaignEngine, DossierWingmanState
-from ..narrative_generator import NarrativeGenerator
-from .test_issue96_observed_partial_roster import _bytes
+from ..narrative_generator import (
+    NO_CONTACT_TEXT,
+    OLD_NO_CONTACT_TEXT,
+    NarrativeGenerator,
+)
+from .test_dossier_parser import _encode_dossier
+from .test_issue43_mission_victories import ALBATROS, ClaimCampaign, _claim
+from .test_issue96_observed_partial_roster import _bytes, _physical_lines
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 
@@ -29,6 +35,7 @@ def test_every_known_death_status_is_a_death(status: str) -> None:
     [
         ("Wounded", "In Hospital"), ("In Hospital", "Wounded"),
         ("Lightly Wounded", "Seriously Wounded"), ("Dead", "Deceased"),
+        ("Wounded", "Hospitalized"), ("Dead", "Wounded"), ("Dead", "In Service"),
         ("", "Wounded"), ("", "Deceased"), ("In Service", ""), ("In Service", "Leave"),
     ],
 )
@@ -103,3 +110,56 @@ def test_mission_without_recorded_contact_is_not_called_uneventful() -> None:
     })
     assert "uneventful" not in text and "peaceful" not in text
     assert "I landed safely at base" in text
+
+
+def test_unavailable_status_keeps_the_last_known_one(dossier_runtime) -> None:
+    db, processor, path = dossier_runtime
+    for day, status in enumerate(("In Service", "Wounded", "N/A", "Wounded"), start=10):
+        _import(processor, path, day=day, second_status=status)
+    assert len(_diary(db)) == 1
+
+
+def test_restored_files_do_not_repeat_a_death(dossier_runtime) -> None:
+    db, processor, path = dossier_runtime
+    for day, status in ((10, "In Service"), (11, "Deceased")) * 2:
+        _import(processor, path, day=day, second_status=status)
+    assert len(_diary(db)) == 1
+
+
+def test_missing_date_omits_the_entry_and_keeps_the_dossier(dossier_runtime) -> None:
+    db, processor, path = dossier_runtime
+    for status in ("In Service", "Wounded"):
+        lines = _physical_lines(second_status=status)
+        lines[6] = "Null"
+        path.write_bytes(_encode_dossier(lines, path.name))
+        assert processor.process(str(path), "modified").acknowledged_generation is not None
+    assert _diary(db) == []
+    assert db._get_conn().execute(
+        "SELECT status FROM squad_members WHERE fName = 'Blair'"
+    ).fetchone() == ("Wounded",)
+
+
+def test_nothing_follows_the_death_of_the_pilot(dossier_runtime) -> None:
+    db, processor, path = dossier_runtime
+    _import(processor, path, day=10)
+    lines = _physical_lines(second_status="Deceased", day=11)
+    lines[60] = "Deceased"
+    path.write_bytes(_encode_dossier(lines, path.name))
+    assert processor.process(str(path), "modified").acknowledged_generation is not None
+    assert _diary(db) == []
+
+
+def test_late_claim_still_updates_an_entry_with_the_old_sentence(tmp_path) -> None:
+    campaign = ClaimCampaign(tmp_path)
+    try:
+        campaign.import_missions(6)
+        with campaign.database.transaction():
+            campaign.database._get_conn().execute(
+                "UPDATE diary_entries SET narrative = replace(narrative, ?, ?)",
+                (NO_CONTACT_TEXT, OLD_NO_CONTACT_TEXT),
+            )
+        assert "uneventful" in campaign.texts()[6]
+        campaign.import_claims(_claim(6))
+        assert ALBATROS in campaign.texts()[6] and "uneventful" not in campaign.texts()[6]
+    finally:
+        campaign.database.close()
