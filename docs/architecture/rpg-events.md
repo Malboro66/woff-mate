@@ -11,6 +11,11 @@ one is identified, and how late evidence and corrections work. It follows the
 [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md).
 It authorizes no production code or schema migration.
 
+The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
+only. Nothing in the application uses them yet. The deductions in `mission_flown`, the names
+of the ground crew, `trait_changed` and `encounter_resolved` belong to later steps of the
+[first version plan](rpg-first-version-plan.md).
+
 ## Current identities
 
 This inventory describes `main` at `dea23a6`.
@@ -73,7 +78,7 @@ This inventory describes `main` at `dea23a6`.
 | `claim_submitted` | Claim key | Claim record | Event key of the mission |
 | `claim_decided` | Claim key | Claim and confirmation records | Confirmed or rejected |
 | `status_changed` | Person, date | Dossier records | Normalized status before and after: in service, leave, wounded, killed, prisoner, retired or another stated value |
-| `rank_changed` | Person, date | Dossier records | Rank before and after, and whether it is a promotion |
+| `rank_changed` | Person, date | Dossier records | Rank before and after, and whether it is a promotion, by the [rank order](rpg-rank-order.md) |
 | `days_together` | The two people, start date, end date | Two consecutive Dossier records that state both statuses, both in service | Number of days |
 | `shared_missions` | Companion, start date, end date | Two consecutive Dossier records that also state his mission count, with every known status between them in service, and the missions of the pilot | Number of missions |
 | `trait_changed` | Trait, date | The Trait rules | Gained or lost, and the event keys that caused it |
@@ -242,4 +247,30 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
   reads its dates and the claim it repeats, but nothing stores them yet.
 - No dated record of a rejection is known.
 - Migration of the claim identity in use today is a separate decision.
-- The size of the ledger must be measured with a long career before implementation.
+- The size of the ledger must be measured again when its tables exist. See
+  [Estimated size](#estimated-size).
+- If one of several equal claims disappears from PilotClaims, the numbers of the ones after
+  it change, and a decision can move from one to another. The totals stay right only if the
+  claims are equal in everything. No file examined shows a claim disappearing.
+
+## Estimated size
+
+Measured on 2026-12-24 with an invented career of 500 missions in about two years, a Dossier
+after each mission, 193 claims, and everyone in service. This is the largest number of
+events, because each Dossier closes an interval for every pair of people. The events were
+saved in a temporary SQLite database in memory, with an index on the event key.
+
+| Companions in the Dossier | Events | Size | Time to calculate and compare all events |
+|---:|---:|---:|---:|
+| 0 | 2,389 | 1.5 MB | 0.04 s |
+| 1, as in the one real career | 4,388 | 3.0 MB | 0.10 s |
+| 5 | 17,374 | 13.3 MB | 0.47 s |
+| 10 | 44,834 | 36.6 MB | 1.16 s |
+
+- Most of it is `days_together`: 68% of the events with one companion and 87% with ten,
+  because the pairs grow with the square of the people.
+- Corrections, deductions and Traits are not in these numbers. Neither are the evidence
+  records and the projections.
+- With one companion the size is not a problem. If a career with many companions appears,
+  joining consecutive intervals of the same pair is the first thing to consider. It would
+  change the identity of `days_together`, so it must be decided before the tables of step 9.

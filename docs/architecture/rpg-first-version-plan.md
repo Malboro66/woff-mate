@@ -138,7 +138,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 | Risk | What reduces it |
 |---|---|
 | After a schema change, an older version of the application no longer opens the database | Two known schema changes, and perhaps a third in step 14, each with a backup |
-| The ledger grows too much in a long career | Step 4 estimates it with an invented career of 500 missions before the tables are designed, and step 9 measures it |
+| The ledger grows too much in a long career | Step 4 [estimated it](rpg-events.md#estimated-size) with an invented career of 500 missions: 3 MB with one companion, 37 MB with ten. Step 9 measures it. |
 | Rebuilding makes each import slow | Step 10 measures the import with the same career |
 | The real Dossier details one companion | The ground crew, and a complete experience that never depends on a second companion |
 | The wording of a report was never observed | It stays unknown and produces nothing. New wording needs a real example. |
@@ -149,7 +149,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
    in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
-2. **Authorization of code: steps 1 to 3, on 2026-12-24.** The other steps still need the
+2. **Authorization of code: steps 1 to 4, on 2026-12-24.** The other steps still need the
    maintainer's authorization before they start. Every step is a draft pull request, and
    merging it needs approval too.
 3. **Building before Gate C: authorized on 2026-12-24.** The
@@ -161,8 +161,9 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
    explicit exception.
 4. **Text of the encounters: decided on 2026-12-24.** Claude writes it and the maintainer
    reviews it before it enters the application. The application does not generate it.
-5. **Historical sources** for the order of ranks in each service, needed for step 4, and for
-   the titles and names of the ground crew, needed for step 6.
+5. **Historical sources.** Those for the order of ranks are in [RPG Rank Order](rpg-rank-order.md),
+   which the maintainer still has to check. Those for the titles and names of the ground crew
+   are needed for step 6.
 
 ## Not in the first version
 
