@@ -55,7 +55,7 @@ WoFF Mate reads the files that the simulator writes while you play, keeps the hi
 | **Record your campaign** | Watches the campaign folder and imports pilots, missions, claims, victories, decorations and squadron companions as the game writes them. | `woff-watchdog` |
 | **Browse a career** *(experimental)* | A read-only window with Operations, Pilot Dossier, Missions, Squadron and War Diary. | `python woff_desktop.py` |
 | **Read the war diary** | Writes an entry for each newly imported mission and for the pilot's arrival. | Career window or `woff-query` |
-| **Edit the war diary** | Opens the entries in your text editor and imports your changes. Stop `woff-watchdog` first; see [the warning below](#edit-the-war-diary). | `python woff_editor.py` |
+| **Edit the war diary** | Opens the entries in your text editor and [imports your changes](#edit-the-war-diary). | `python woff_editor.py` |
 | **Query and export** | Lists careers, missions, diary and companions as a table, JSON, CSV or Markdown. | `woff-query` |
 | **Report on the game files** | Writes a text report of what was read from the campaign folders. | `woff-report` |
 
@@ -146,9 +146,7 @@ woff-watchdog --version
 
 ### Edit the war diary
 
-> **Stop `woff-watchdog` before editing.** Saving the edited diary removes the entries that are not in the text file, including any that were imported while you were editing.
-
-Save the text file, close the editor, then return to the terminal and press `ENTER`. Nothing is imported before that.
+Save the text file, close the editor, then return to the terminal and press `ENTER`. Nothing is imported before that. Entries that `woff-watchdog` stores while you are editing are kept.
 
 ### Exit codes and output
 

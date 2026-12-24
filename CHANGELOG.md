@@ -31,6 +31,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The journal editor keeps the diary entries that were stored or completed while the text file was open. They were deleted or replaced by the older text (#272).
 - `woff-report` stops at once, with the reason, when the current folder refuses new files. On Windows it could stay stuck. An interruption no longer leaves a temporary file (#259).
 - The game folders found automatically are used even when `config.json` cannot be saved, and a failed save no longer leaves an incomplete file (#252).
 - A mission read from `mission.log` is no longer shown as completed only because the simulation ended; the result stays unknown when the file does not state it.
