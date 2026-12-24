@@ -90,15 +90,22 @@ class WoFFPilotDataParser:
             return "Shot Down"
         if opening.startswith("final status: you landed at your home field"):
             return "Completed"
+        # The commander's report may describe another airman's crash.
+        crashed = "crash" in re.split(
+            r"kommandant report|c\.o\. report", opening, maxsplit=1
+        )[0]
+        if opening.startswith(
+            "final status: you landed on the ground - but you never really got going"
+        ):
+            return "Crash Landing — Survived" if crashed else "Never Got Going"
         own_fate = (
-            opening.split(".", 1)[0]
+            re.split(r"[.!]", opening, maxsplit=1)[0]
             if opening.startswith("final status:") else opening
         )
         if "killed" in own_fate:
             return "Shot Down — KIA"
         if own_fate.startswith("final status: you were forced to land"):
-            # The commander's report may describe another airman's crash.
-            if "crash" in opening.split("kommandant report", 1)[0]:
+            if crashed:
                 return "Crash Landing — Survived"
             if "within friendly lines" in own_fate:
                 return "Force-Landed (Friendly Lines)"
@@ -111,7 +118,7 @@ class WoFFPilotDataParser:
     def _reports_damage(notes: str) -> bool:
         """Accept damage only right after the simulator's own status sentence."""
         return re.match(
-            r"final status: you [^.]*\.\s+aircraft (?!not\b)(?:\w+ )?damaged\b",
+            r"final status: you [^.!]*[.!]\s+aircraft (?!not\b)(?:\w+ )?damaged\b",
             notes.lstrip(),
             re.I,
         ) is not None
