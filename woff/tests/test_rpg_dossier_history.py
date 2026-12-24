@@ -13,7 +13,6 @@ from ..models import WoFFPilot
 from ..repositories.dossier import DossierRecordRepository
 from ..version import SCHEMA_VERSION
 from .test_issue96_observed_partial_roster import (
-    _bytes,
     _encode_dossier,
     _physical_lines,
 )
@@ -28,6 +27,8 @@ def _import(processor, path, data: bytes) -> None:
 
 def _lines(changes: dict[int, str], **values) -> bytes:
     lines = _physical_lines(**values)
+    # The real file states the status here, and "0" where the fixture has it.
+    lines[34], lines[60] = "In Service", "0"
     for index, value in changes.items():
         lines[index] = value
     return _encode_dossier(lines, "Pilot1Dossier.txt")
@@ -64,7 +65,7 @@ def _members(source) -> list[tuple]:
 def test_each_campaign_date_keeps_its_own_values(dossier_runtime) -> None:
     db, processor, path = dossier_runtime
     _import(processor, path, _lines({}, day=10))
-    _import(processor, path, _lines({46: "4", 60: "Leave"}, day=12, second_status="Wounded"))
+    _import(processor, path, _lines({46: "4", 34: "Leave"}, day=12, second_status="Wounded"))
     assert _records(db) == [
         ("1915-11-10", 1, "In Service", "Flight Sub-Lieutenant"),
         ("1915-11-12", 4, "Leave", "Flight Sub-Lieutenant"),
@@ -79,20 +80,20 @@ def test_each_campaign_date_keeps_its_own_values(dossier_runtime) -> None:
 def test_the_same_dossier_adds_nothing(dossier_runtime) -> None:
     db, processor, path = dossier_runtime
     for _ in range(3):
-        _import(processor, path, _bytes(day=10))
+        _import(processor, path, _lines({}, day=10))
     before = _records(db), _members(db)
     assert len(before[0]) == 1
     # Other bytes with the same kept values are the same record.
     _import(processor, path, _lines({52: "1521"}, day=10))
     assert (_records(db), _members(db)) == before
-    _import(processor, path, _bytes(day=11))
+    _import(processor, path, _lines({}, day=11))
     assert len(_records(db)) == 2
 
 
 def test_an_older_dossier_is_added_and_changes_no_record(dossier_runtime) -> None:
     db, processor, path = dossier_runtime
-    _import(processor, path, _bytes(day=12))
-    _import(processor, path, _bytes(day=10))
+    _import(processor, path, _lines({}, day=12))
+    _import(processor, path, _lines({}, day=10))
     assert [row[0] for row in _records(db)] == ["1915-11-10", "1915-11-12"]
 
 
@@ -105,8 +106,8 @@ def test_two_states_of_one_date_are_both_kept(dossier_runtime) -> None:
 
 def test_values_that_are_not_stated_stay_unknown(dossier_runtime) -> None:
     db, processor, path = dossier_runtime
-    _import(processor, path, _bytes(day=10))
-    unknown = {3: "Null", 46: "Null", 60: "Null"}
+    _import(processor, path, _lines({}, day=10))
+    unknown = {3: "Null", 46: "Null", 34: "Null"}
     _import(processor, path, _lines(unknown, day=11, second_status="N/A"))
     assert _records(db)[1][1:] == (None, None, None)
     statuses = {row[1]: row[3] for row in _members(db) if row[0] == "1915-11-11"}
@@ -121,8 +122,8 @@ def test_a_companion_that_is_not_listed_is_only_absent_from_the_record(
     dossier_runtime,
 ) -> None:
     db, processor, path = dossier_runtime
-    _import(processor, path, _bytes(day=10))
-    _import(processor, path, _bytes(day=11, second_pilot=False))
+    _import(processor, path, _lines({}, day=10))
+    _import(processor, path, _lines({}, day=11, second_pilot=False))
     names = [(row[0], row[1]) for row in _members(db)]
     assert ("1915-11-10", "Baker") in names
     assert ("1915-11-11", "Baker") not in names
@@ -141,13 +142,13 @@ def test_a_failure_while_recording_saves_nothing_of_the_dossier(
     dossier_runtime, monkeypatch
 ) -> None:
     db, processor, path = dossier_runtime
-    _import(processor, path, _bytes(day=10))
+    _import(processor, path, _lines({}, day=10))
     before = list(db._get_conn().iterdump())
 
     def fail(*_args: object) -> bool:
         raise sqlite3.OperationalError("injected failure")
 
-    path.write_bytes(_bytes(day=11, second_status="Wounded"))
+    path.write_bytes(_lines({}, day=11, second_status="Wounded"))
     with monkeypatch.context() as patch:
         patch.setattr(DossierRecordRepository, "record", fail)
         assert processor.process(str(path), "modified").acknowledged_generation is None
@@ -160,24 +161,22 @@ def test_a_failure_while_recording_saves_nothing_of_the_dossier(
 def test_the_status_field_keeps_its_own_words(dossier_runtime, words) -> None:
     db, processor, path = dossier_runtime
     # Another line that happens to hold a status word does not replace it.
-    _import(processor, path, _lines({34: words, 60: "0", 95: "Retired"}, day=10))
+    _import(processor, path, _lines({34: words, 95: "Retired"}, day=10))
     assert [row[2] for row in _records(db)] == [words]
 
 
-@pytest.mark.parametrize("empty", ["Null", "N/A", "0"])
-def test_an_empty_status_field_falls_back_to_the_recognized_word(
-    dossier_runtime, empty
-) -> None:
+@pytest.mark.parametrize("empty", ["Null", "N/A", "None", "0", "", "1/3/1916 a long text"])
+def test_a_status_field_without_a_status_is_unknown(dossier_runtime, empty) -> None:
     db, processor, path = dossier_runtime
-    _import(processor, path, _lines({34: empty, 3: "N/A"}, day=10))
-    assert [row[2:] for row in _records(db)] == [("In Service", None)]
+    _import(processor, path, _lines({34: empty, 3: "N/A", 95: "Retired"}, day=10))
+    assert [row[2:] for row in _records(db)] == [(None, None)]
 
 
 def test_a_known_dossier_is_read_again_while_another_program_writes(
     dossier_runtime, tmp_path
 ) -> None:
     db, processor, path = dossier_runtime
-    _import(processor, path, _bytes(day=10))
+    _import(processor, path, _lines({}, day=10))
     other = sqlite3.connect(tmp_path / "dossier.sqlite")
     try:
         other.execute("BEGIN IMMEDIATE")
@@ -209,7 +208,7 @@ def test_a_36_database_gains_the_record_of_its_unchanged_dossier(
     from ..handler import FileProcessor
 
     db, processor, path = dossier_runtime
-    _import(processor, path, _bytes(day=10))
+    _import(processor, path, _lines({}, day=10))
     expected = _records(db), _members(db)
     db.close()
     db_path = tmp_path / "dossier.sqlite"
@@ -275,7 +274,7 @@ def test_a_companion_without_a_stable_id_leaves_no_partial_record(dossier_runtim
     from ..models import WoFFWingman
 
     db, processor, path = dossier_runtime
-    _import(processor, path, _bytes(day=10))
+    _import(processor, path, _lines({}, day=10))
     (pilot_id,) = _query(db, "SELECT id FROM pilots")[0]
     unknown = WoFFWingman(
         rank="Captain", fName="Dana", sName="Drake", birthDate="1890-01-01",
