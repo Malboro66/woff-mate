@@ -5,8 +5,15 @@ from textwrap import fill
 from typing import Callable, Optional, Sequence
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtGui import QFontMetrics, QPixmap
+from PySide6.QtWidgets import (
+    QGridLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..career_views import HistoricalPilot, SquadronPeriod
 from ..ui_theme import SIZES
@@ -110,6 +117,26 @@ class PilotProfile(PaperCard):
             layout.addWidget(text(paragraph, "paper"))
 
 
+class PilotName(QPushButton):
+    """A name that opens a profile; it looks like text and turns bold under the pointer."""
+
+    def __init__(self, name: str, action: Callable[[], None]) -> None:
+        super().__init__(fill(name.replace("&", "&&"), _NAME_WIDTH))
+        self.setObjectName("name")
+        self.setAccessibleName(f"Profile of {name}")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.clicked.connect(lambda: action())
+
+    def sizeHint(self) -> QSize:
+        """Leave room for the bold name, so that nothing moves under the pointer."""
+        bold = self.font()
+        bold.setBold(True)
+        regular, wide = (QFontMetrics(font).size(Qt.TextFlag.TextShowMnemonic, self.text()).width()
+                         for font in (self.font(), bold))
+        return super().sizeHint() + QSize(max(0, wide - regular), 0)
+
+
 class SquadronRoster(PaperCard):
     """Plain labels in reading order; a narrow page gives each person two lines."""
 
@@ -138,9 +165,7 @@ class SquadronRoster(PaperCard):
         name: QWidget = text(row.name, "paper")
         if row.pilot_id is not None:
             pilot_id = row.pilot_id
-            name = self.names[pilot_id] = link(
-                fill(row.name.replace("&", "&&"), _NAME_WIDTH), lambda: open_profile(pilot_id))
-            name.setAccessibleName(f"Profile of {row.name}")
+            name = self.names[pilot_id] = PilotName(row.name, lambda: open_profile(pilot_id))
         cells = [name, text(row.rank, "paper"), text(row.victories, "paper"), text(row.about, "paper")]
         cells[1].setAccessibleName(f"Rank: {row.rank}")
         cells[2].setAccessibleName(f"Victories: {row.victories}")

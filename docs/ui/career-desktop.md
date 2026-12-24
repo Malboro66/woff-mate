@@ -41,7 +41,7 @@ SQLite may create its own `-shm` and `-wal` files beside the database while it i
 | Companion | Rank, status, missions, birth date and biography from the Dossier. Victories are not available, because that count is not stored, and `squad_members.flminutes` is not shown, because its meaning is not confirmed. |
 | Historical victories | Victories dated up to the day used for the squadron history. Not available when `CampaignData\Aces` has no readable dated list, unless the total of the war is zero. |
 | Historical rank | The rank dated for that day in `CampaignData\Aces\Ranks`, which covers few pilots. Otherwise the single rank of the `<Nation>Aces.txt` file, which may be later; the profile then says that its date is not known. |
-| Historical profile | Opens from the pilot's name. Photo and biography come from `CampaignData\Aces`; the biography tells the whole life, beyond the date of the career. The view says when none can be shown. |
+| Historical profile | Opens from the pilot's name, which turns bold under the pointer. Photo and biography come from `CampaignData\Aces`; the biography tells the whole life, beyond the date of the career. The view says when none can be shown. |
 | Emblem | The picture that the squadron period names in `CampaignData\Squadrons`, or the one named after the squadron file. |
 | Squadron history | The period of the simulator's squadron file that holds the current campaign date, or the last flight of a pilot who died. It ships with the game and is the same in every campaign, so it says nothing about what happened to these pilots in this one. |
 

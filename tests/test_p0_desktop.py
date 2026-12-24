@@ -1662,6 +1662,28 @@ long_name = 'Fictional Bartholomew Freiherr von Aldersleben'
 roster = SquadronRoster([RosterRow(long_name, 'Captain', '1', 'Historical pilot.', 'id')], [], print)
 assert roster.names['id'].text().split('\\n') == ['Fictional Bartholomew Freiherr', 'von Aldersleben']
 assert long_name in roster.names['id'].accessibleName()
+# The name looks like plain text until the pointer is on it, then turns bold in the same place.
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtTest import QTest
+def ink(widget):
+    image = w.grab(QRect(widget.mapTo(w, QPoint(0, 0)), widget.size())).toImage()
+    paper = image.pixelColor(image.width() - 1, 0).lightness()
+    rows = [sum(image.pixelColor(x, y).lightness() < paper - 60 for x in range(image.width()))
+            for y in range(image.height())]
+    return sum(rows), max(rows) / image.width()
+w.career.setCurrentIndex(0); w.navigate('SQD-01'); w.heading.setFocus(); said()
+[name] = w.page.findChild(SquadronRoster).names.values()
+QTest.mouseMove(w.heading, QPoint(1, 1)); said()
+(rest, line), place = ink(name), name.geometry()
+assert line < 0.8, 'the name is underlined'
+QTest.mouseMove(name, name.rect().center()); said()
+assert name.underMouse() and ink(name)[0] > rest * 1.15 and name.geometry() == place
+bold = name.font(); bold.setBold(True)
+from PySide6.QtGui import QFontMetrics
+assert name.width() >= QFontMetrics(bold).horizontalAdvance(name.text()) + 6  # Not cut by its own ring.
+assert name.cursor().shape() == Qt.CursorShape.PointingHandCursor
+QTest.mouseMove(w.heading, QPoint(1, 1)); said(); assert ink(name)[0] == rest
+w.career.setCurrentIndex(1)
 w._open_profile('Unknown'); assert 'Squadron members' in said()
 w.navigate('DOS-01'); assert 'No decoration in the imported record.' in said()
 w.navigate('MIS-01'); assert 'No missions recorded.' in said()
