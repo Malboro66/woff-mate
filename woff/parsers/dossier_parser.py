@@ -15,6 +15,7 @@ O WoFF ofusca este ficheiro com:
 
 import logging
 import ntpath
+import re
 from dataclasses import replace
 from datetime import datetime
 from enum import Enum
@@ -608,6 +609,15 @@ class WoFFDossierParser:
                     self.pilot.notes = s_clean
                     continue
 
+            # The one real Dossier examined states the status at index 34. Its
+            # own words count, never a match found anywhere else in the file.
+            stated = safe_get(34) if observed_layout else self.pilot.status or ""
+            if (
+                re.fullmatch(r"[A-Za-z][A-Za-z \-]{0,39}", stated)
+                and stated.casefold() not in {"none", "unknown"}
+            ):
+                self.pilot.statedStatus = stated
+
             self.raw_strings = player_data
 
             # 3. Extrair Membros do Esquadrão (AI Wingmen)
@@ -746,7 +756,7 @@ class WoFFDossierParser:
                         if not observed_layout:
                             w.skill = wingman_numeric["skill"]
                             w.morale = wingman_numeric["morale"]
-                        if parts[5].casefold() not in _DOSSIER_MISSING_TOKENS:
+                        if parts[5].casefold() not in _DOSSIER_MISSING_TOKENS | {"n/a"}:
                             w.status = parts[5]
                             present_fields.add("status")
 

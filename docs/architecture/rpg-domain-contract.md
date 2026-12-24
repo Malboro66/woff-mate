@@ -1,6 +1,6 @@
 # RPG and Social Simulation Domain Contract 2.0
 
-Status: Draft, awaiting final maintainer approval
+Status: Approved by the maintainer on 2026-12-24. Specification only
 
 Owner: maintainer
 
@@ -108,7 +108,9 @@ Each event contains at minimum:
 
 | Field | Purpose |
 |---|---|
-| `event_id` | Stable identity used to reject duplicates |
+| `event_id` | Stable identity used to reject duplicates, defined in [Event identity](rpg-events.md#event-identity) |
+| `event_key` | Identity shared by all revisions of one event, used by references and by ties between memories |
+| `revision`, `withdrawn` | Position among the corrections of one event, and whether it still counts |
 | `campaign_world_id` | World that owns the consequence |
 | `aggregate_type`, `aggregate_id` | Entity that the event belongs to |
 | `event_type`, `payload` | What happened, including any stored draw |
@@ -184,7 +186,8 @@ must be able to read it.
 
 ## Legacy compatibility
 
-All current formulas and stored fields are inventoried before replacement.
+All current formulas and stored fields are listed in the
+[RPG Legacy Inventory](rpg-legacy-inventory.md) before replacement.
 Characterization tests preserve existing behavior while this contract remains a
 specification. No legacy value is silently reinterpreted or regenerated.
 
@@ -248,12 +251,18 @@ Three kinds of evidence answer different questions and are never conflated:
 - Archives, research and museums: what was historically plausible.
 - WoFF Mate architecture: what is a good technical and product decision now.
 
-## Remaining work before approval
+## Approval
 
-- [ ] Domain glossary
-- [ ] Approval of [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
-- [ ] Approval of [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md)
-- [ ] Event types and identity keys for the first version
-- [ ] Inventory of current formulas and stored fields
-- [ ] Evaluation catalogue with Given, Event and Expected State cases
-- [ ] Explicit maintainer approval of the final revision
+The maintainer approved this contract and these six parts on 2026-12-24, at the revision
+merged in [PR 275](https://github.com/Malboro66/woff-mate/pull/275):
+
+- [Domain glossary](rpg-glossary.md)
+- [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
+- [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md)
+- [Event types and identity keys](rpg-events.md)
+- [Inventory of current formulas and stored fields](rpg-legacy-inventory.md)
+- [Evaluation catalogue](rpg-evaluation-catalog.md)
+
+The approval covers the rules. It does not authorize code, a schema migration, an issue or
+Product Gate C. The numbers were tested only in simulation and stay adjustable. A later
+change to the rules needs a new review.

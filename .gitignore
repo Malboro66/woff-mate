@@ -4,6 +4,8 @@ __pycache__/
 .pytest_cache/
 .pyright/
 .mypy_cache/
+.ruff_cache/
+.coverage
 
 # Virtual environments
 .venv/
@@ -16,6 +18,7 @@ dist/
 
 # Local editor settings
 .vscode/
+.idea/
 
 # Runtime data and local configuration
 *.db
@@ -32,12 +35,17 @@ dist/
 *.log.*
 config.json
 config.json.*
+.env
 woff_data_report.txt
 .woff_data_report.txt.*.tmp
 
 # Migration safety backups
 .woff-migration-backups/
 *.backup.sqlite
+
+# Backup copies left behind by an interrupted database export
+.*.export-backup*
+.*.previous-export-backup*
 
 # Issue 140 experimental P0 local environment and build outputs
 .venv-p0/

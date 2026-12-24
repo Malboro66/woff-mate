@@ -1027,7 +1027,7 @@ def test_confirmed_same_squadron_roster_diff_commits_each_event_once(
     ]
     assert len(narratives) == 4
     assert any(
-        "Arthur Able" in narrative and "shot down" in narrative
+        "Arthur Able" in narrative and "has died" in narrative
         for narrative in narratives
     )
     assert any(
