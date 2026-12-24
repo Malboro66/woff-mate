@@ -8,15 +8,16 @@ from .wingman import WingmanRepository
 Row = dict[str, object]
 
 
-def _same_flight(told: str) -> str:
-    """SQL: whether a row of mission.log is of the mission `flown`, both at the same moment.
+def _same_flight(told: str, flown: str) -> str:
+    """SQL: whether a row of mission.log is of a stored mission, both at the same moment.
 
     PilotLog writes `Airco DH.2` and `RFC-11` where mission.log writes `DH2_Sqd`
     and `RFC-11-B`, the squadron with the letter of the flight. One of them agreeing is enough.
     """
-    return f"""({told}.aircraft = flown.aircraft OR (flown.squadron <> '' AND (
-        {told}.squadron = flown.squadron
-        OR ({told}.squadron GLOB '*-[A-Z]' AND substr({told}.squadron, 1, length({told}.squadron) - 2) = flown.squadron))))"""
+    return f"""({told}.aircraft = {flown}.aircraft OR ({flown}.squadron <> '' AND (
+        {told}.squadron = {flown}.squadron
+        OR ({told}.squadron GLOB '*-[A-Z]'
+            AND substr({told}.squadron, 1, length({told}.squadron) - 2) = {flown}.squadron))))"""
 
 
 class CareerReader:
@@ -94,17 +95,16 @@ class CareerReader:
                 SELECT 1 FROM {name} AS rival
                 WHERE rival.date = kept.date AND rival.time = kept.time
                   AND (rival.aircraft <> kept.aircraft OR rival.squadron <> kept.squadron)
-                  AND {_same_flight("rival")})""" for name in rivals)
+                  AND {_same_flight("rival", "flown")})""" for name in rivals)
         return self._rows(
             f"""
             SELECT kept.*
             FROM missions AS flown JOIN {table} AS kept
-              ON kept.date = flown.date AND kept.time = flown.time AND {_same_flight("kept")}
+              ON kept.date = flown.date AND kept.time = flown.time AND {_same_flight("kept", "flown")}
             WHERE flown.id = ? AND NOT EXISTS (
                 SELECT 1 FROM missions AS other
                 WHERE other.id <> flown.id AND other.date = flown.date AND other.time = flown.time
-                  AND (other.aircraft = flown.aircraft COLLATE NOCASE
-                       OR (other.squadron = flown.squadron AND flown.squadron <> '')))
+                  AND {_same_flight("kept", "other")})
               {unrivalled}
             ORDER BY kept.{order}
             """, mission_id)

@@ -97,7 +97,7 @@ def _text(value: object) -> FieldValue[str]:
 def _companion_aircraft(airman: Row, flown: object) -> FieldValue[str]:
     """The model as the player reads it; mission.log adds its paint, as in `DH2_Sqd` and `DH2_SQ1`."""
     def model(value: object) -> str:
-        return re.sub(r"_(?:Sqd|[A-Z]{2}\d+)$", "", str(value or "").strip(), flags=re.IGNORECASE)
+        return re.sub(r"_(?:Sqd|(?:SQ|AC|QC)\d+)$", "", str(value or "").strip(), flags=re.IGNORECASE)
 
     own = _text(flown)
     mine, his = model(airman["aircraft"]), model(airman["companionAircraft"])

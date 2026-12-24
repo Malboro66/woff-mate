@@ -133,9 +133,17 @@ def test_mission_report_knows_the_flight_by_the_names_of_each_game_file(database
     flight = "'1917-04-01', '06:30', 'DH2_Sqd', 'RFC-11-B'"
     change(database, f"INSERT INTO mission_plans VALUES ({flight}, 'Fictional orders.', 'Sleet')")
     change(database, f"INSERT INTO mission_route_points VALUES ({flight}, 0, 'Landing', 300, NULL, 50.5, 2.5)")
-    for place, aircraft in enumerate(("DH2_SQ1", "DH2_m16_AC2", "Bris_Scout_A")):
+    for place, aircraft in enumerate(("DH2_SQ1", "DH2_m16_AC2", "Bris_Scout_A", "RAF_RE8")):
         change(database, f"INSERT INTO mission_companions VALUES ({flight}, {place}, 'Fictional', '{aircraft}')")
-    assert told() == ("Fictional orders.", 1, ["Airco DH.2", "DH2 m16", "Bris Scout A"])
+    assert told() == ("Fictional orders.", 1, ["Airco DH.2", "DH2 m16", "Bris Scout A", "RAF RE8"])
+    # Another career at that moment, of the same aircraft but of another squadron, does not hide it.
+    rival = "INSERT INTO missions (id, pilotId, date, time, aircraft, squadron) VALUES ('m-9', ?, '1917-04-01', '06:30', ?, ?)"
+    change(database, rival, SECOND.value, "Airco DH.2", "RFC-24")
+    assert told()[0] == "Fictional orders."
+    # Two careers that the same row fits, one by its squadron and the other by its aircraft.
+    change(database, "UPDATE missions SET aircraft = 'DH2_Sqd' WHERE id = 'm-9'")
+    assert told() == ("", 0, [])
+    change(database, "DELETE FROM missions WHERE id = 'm-9'")
     # A flight of another squadron at that moment is not this one, and does not hide it.
     change(database, "INSERT INTO mission_plans VALUES "
            "('1917-04-01', '06:30', 'AlbDI_Sqd', 'Jasta 2-A', 'Other orders.', NULL)")

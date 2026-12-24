@@ -50,7 +50,7 @@ the other airmen in the player's formation are kept from it.
   has `Airco DH.2` and `RFC-11` where `mission.log` has `DH2_Sqd` and `RFC-11-B`, the
   squadron with the letter of the flight. It gives nothing when more than one mission,
   or more than one flight of `mission.log`, matches. If two careers
-  flew the same aircraft at the same minute and only one of the two files and the
+  flew the same aircraft, or for the same squadron, at the same minute and only one of the two files and the
   other's mission were read, the match can still be wrong.
 - `NULL` means that the file did not state the value. A flight without a start
   time is not kept. Reading the same flight again replaces its rows.
