@@ -46,8 +46,10 @@ This inventory describes `main` at `dea23a6`.
   claims of one mission, in the order of the file. It uses no path or line number.
 - A mission without a start time gets a key only if no other mission has the same date and
   aircraft. A mission with a start time is not affected by it. Two different records with
-  the same complete key are ambiguous. Ambiguous evidence is kept, and it produces no event
-  until the doubt ends.
+  the same complete key in one reading of a file are ambiguous. Ambiguous evidence is
+  kept, and it produces no event until the doubt ends.
+- **Changed records:** when a later reading of the file states other values for a key, the
+  later reading replaces the values, and a revision follows.
 - **Matching confirmations:** PilotLog does not say which of several equal claims it
   confirms. In each group of equal claims, the confirmations go first to those that
   PilotClaims states as confirmed, then to those without a decision, in the order of the
@@ -72,8 +74,8 @@ This inventory describes `main` at `dea23a6`.
 | `claim_decided` | Claim key | Claim and confirmation records | Confirmed or rejected |
 | `status_changed` | Person, date | Dossier records | Normalized status before and after: in service, leave, wounded, killed, prisoner, retired or another stated value |
 | `rank_changed` | Person, date | Dossier records | Rank before and after, and whether it is a promotion |
-| `days_together` | The two people, start date, end date | Two Dossier records that state both statuses | Number of days |
-| `shared_missions` | Companion, start date, end date | Two Dossier records that also state his mission count, and the missions of the pilot | Number of missions |
+| `days_together` | The two people, start date, end date | Two consecutive Dossier records that state both statuses, both in service | Number of days |
+| `shared_missions` | Companion, start date, end date | Two consecutive Dossier records that also state his mission count, with every known status between them in service, and the missions of the pilot | Number of missions |
 | `trait_changed` | Trait, date | The Trait rules | Gained or lost, and the event keys that caused it |
 | `encounter_resolved` | Encounter instance | An encounter | Defined with the encounters |
 
@@ -211,7 +213,7 @@ gives to claims.
 | 16 | A mission has no start time, and another has the same date and aircraft | Both are kept as evidence. Only the one with a start time has an event. |
 | 17 | Two careers with the same name, squadron, dates and missions | No `event_id` in common |
 | 18 | The projections are deleted and rebuilt | Equal states, and no new event |
-| 19 | The same evidence in any order, with the same draws and first observed dates for each key | The same latest revisions and equal states |
+| 19 | The same evidence in any order, with the same draws and first observed dates for each key, and changed records read in the same order | The same latest revisions and equal states |
 | 20 | The import fails while saving a projection | No evidence, event or projection of that import is saved |
 | 21 | Case 5, and one confirmation in PilotLog on day 5 | The confirmed claim is decided on day 5, and the other stays rejected |
 | 22 | The pilot is on leave at activation | A first known value of leave, and two recovery steps a day from activation |
@@ -219,9 +221,12 @@ gives to claims.
 | 24 | Dossiers of days 0, 5 and 10, all in service, with no mission count on day 5 | Two `days_together` of 5 days, one `shared_missions` from 0 to 10 |
 | 25 | A mission gets revision 2 | The payload of its `claim_submitted` does not change, and it gets no revision |
 | 26 | B is in service in the latest Dossier up to activation, and killed on day 3 | A first known value, then `status_changed` on day 3 |
+| 27 | Dossiers of days 0 and 10 state that A is in service, then wounded | No `days_together` |
+| 28 | One reading of PilotLog holds two different records with the same complete key | Both are kept as evidence, with no event |
 
-The first observed date is the only evidence that depends on when a file was read. It is
-the exception to every rule that says "whatever the import order".
+Two things depend on when a file was read: the first observed date, and which reading of
+a changed record is the latest. They are the only exceptions to the rules that say
+"whatever the import order".
 
 In case 19 the number of revisions may differ, because it records how the evidence
 arrived. Only the latest revision of each key must be equal, apart from its number.

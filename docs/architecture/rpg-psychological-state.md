@@ -55,8 +55,8 @@ unknown until it is observed.
 - The three values are integers from 0 to 100. Each change is applied, then limited
   to that range.
 - Class: Persistent Simulation State. Origin: Rule, Deduction for the
-  deductions below, or Random draw for the minor injury and the aftermath. They are never shown as WoFF data. The displayed band is Derived
-  State.
+  deductions below, or Random draw for the minor injury and the aftermath. They are never
+  shown as WoFF data. The displayed band is Derived State.
 - The values are a projection of the event ledger and can be rebuilt from it.
 - They belong to one Character in one Campaign World. The career pilot has all the
   causes below. A companion with complete identity receives only events whose
@@ -243,7 +243,8 @@ These properties must also hold:
 
 - Advancing 3 days and then 4 equals advancing 7, for every state and status.
 - Importing the same mission twice changes nothing after the first time.
-- Rebuilding the projection gives the same values, whatever the import order.
+- Rebuilding the projection gives the same values, whatever the import order, with the
+  exceptions in [RPG Event Types and Identity Keys](rpg-events.md#evidence-records).
 - An unknown date or an absent companion changes nothing.
 - A missing claim decision adds nothing beyond the effects of the submission.
 - A deduction never changes status, identity, claims, victories or any source record.

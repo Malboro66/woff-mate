@@ -94,8 +94,9 @@ The game does not record ground crew, so these people contradict none of its dat
 - If several Dossiers have the same campaign date, each value comes from the Dossier
   that states it with the highest mission count of the pilot. One that does not state
   the value is ignored. If they tie and disagree, the value is unknown for the date.
-- **Status and rank events** need a change between two known values, both observed at
-  or after activation. The first known value is a baseline and causes no event.
+- **Status and rank events** need a change between two known values. The baseline is the
+  latest known value up to activation or, without one, the first known value after it. A
+  baseline has no effect.
   Unknown values between them are ignored. The same rule applies to these events in
   the [other four states](rpg-psychological-state.md).
 - "Killed" means that the known status changes from outside the group `Deceased`,
@@ -129,9 +130,10 @@ A dimension stays only while an encounter needs it. Emotional reactivity, curios
 and intelligence are left out, because no first-version encounter needs them.
 
 - **Creation:** once. For ground crew, see above. For the others, dated by the earliest
-  Dossier at or after activation that gives the companion complete identity. If an
-  earlier Dossier arrives late, the creation moves to its date and keeps its draws. Each dimension is the sum of two stored draws
-  from 0 to 50. Middle values are more common than extremes.
+  Dossier that gives the companion complete identity, or by the activation date if that
+  Dossier is older. If an earlier Dossier arrives late, the creation moves to its date and
+  keeps its draws. Each dimension is the sum of two stored draws from 0 to 50. Middle values
+  are more common than extremes.
 - **Scale:** 0 to 100. Low is 0-30, middle is 31-69 and high is 70-100.
 - **Changes:** none. Personality is fixed in the first version. No event, state,
   reopening or replay draws it again.
@@ -207,7 +209,7 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 - "Consecutive" counts only Dossiers in which both people have a known status. One
   that does not list the companion, or gives no status, is skipped.
 - Ground crew need no Dossier status: only the known status of the other person counts.
-  Between two ground crew, every day from activation counts.
+  Between two ground crew, every day from activation to the latest Dossier counts.
 - If either known status is not in service, the interval adds nothing.
 - For shared missions, Dossiers that do not state the companion's mission count are
   also skipped. Every known status between the two that are compared must be in service.
@@ -288,8 +290,8 @@ and the initial strength. It stores no text. Text belongs to the narrative.
   initial strength.
 - **Forgetting:** at 0, a memory is kept as history but is never recalled.
 - **Recall:** an encounter receives at most the three strongest memories that concern
-  its participants. A tie goes to the later event, then to the higher event identity,
-  which comes from the evidence and never from the order of arrival.
+  its participants. A tie goes to the later event, then to the higher `event_key`, which
+  comes from the evidence and never from the order of arrival.
 - A memory never states more than its evidence. It does not say how someone was shot
   down, or that the owner saw it.
 
@@ -427,7 +429,7 @@ from the rules above.
 | 30 | Case 8, then a late Dossier of day 4 does not list A | Familiarity 30 |
 | 31 | Case 10, then a late Dossier of day 25, with all 5 missions before it | Familiarity 65 |
 | 32 | A has Credit 80 and regard 74 for P. One Dossier states the promotion of P and the death of B. | Regard 75 |
-| 33 | The first known status of B after activation is `Deceased` | No event, no memory, no change |
+| 33 | The first known status of B is `Deceased`, after activation | No event, no memory, no change |
 | 34 | The status of A is wounded, then unknown, then wounded | One wound event |
 | 35 | Case 7, then a late Dossier of day 3 lists A | Same draws, creation on day 3 |
 | 36 | The status of A is `Wounded`, then `In Hospital` | One wound event |
@@ -464,7 +466,8 @@ from the rules above.
 These properties must also hold:
 
 - Reopening, replaying or importing the same evidence again changes nothing.
-- Rebuilding gives the same state, whatever the import order.
+- Rebuilding gives the same state, whatever the import order, with the exceptions in
+  [RPG Event Types and Identity Keys](rpg-events.md#evidence-records).
 - No event changes Personality.
 - A fictional person never appears as game data or changes it.
 - Traits never change a source record, the pilot's status or a choice that the player
