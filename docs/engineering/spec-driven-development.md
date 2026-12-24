@@ -12,9 +12,9 @@ Historical issues do not need to be retrofitted.
 
 ## When it applies
 
-SDD is not the default. An issue uses it only when the maintainer asks for it by
-name. An agent may suggest it for work that is large or hard to undo, such as the
-social RPG, but does not start it alone. Every other issue follows `AGENTS.md`:
+SDD is not the default. It is for work that is large or hard to undo, such as the
+social RPG, and an issue uses it only when the maintainer asks for it by name. An
+agent may suggest it for such work, but does not start it alone. Every other issue follows `AGENTS.md`:
 issue, tests, review and draft pull request.
 
 Once an issue uses SDD, all the rules below apply to it, including the approval

@@ -44,7 +44,8 @@ Decided by the maintainer later on 2026-12-23:
 - Parser, watchdog and database work may reach a draft pull request:
   [autonomy record](autonomy.md#current-record).
 - The Spec-Driven Development pilot ended. The process stays as
-  [an option](spec-driven-development.md#when-it-applies) that the maintainer asks for.
+  [an option](spec-driven-development.md#when-it-applies) for large or hard-to-undo
+  work, only when the maintainer asks for it.
 
 ## Limits of this checkpoint
 
