@@ -45,8 +45,11 @@ the other airmen in the player's formation are kept from it.
 - The key is the date, the start time, the player's aircraft and squadron, plus
   the place in the formation. `mission.log` names no career and may be read before the
   pilot's log, so a row has no career or mission ID.
-- A reader matches the key with the stored missions, and gives nothing when more
-  than one mission, or the file of more than one squadron, matches. If two careers
+- A reader matches the date and the start time with the stored missions, and then the
+  aircraft or the squadron. The two files of the game name them differently: PilotLog
+  has `Airco DH.2` and `RFC-11` where `mission.log` has `DH2_Sqd` and `RFC-11-B`, the
+  squadron with the letter of the flight. It gives nothing when more than one mission,
+  or more than one flight of `mission.log`, matches. If two careers
   flew the same aircraft at the same minute and only one of the two files and the
   other's mission were read, the match can still be wrong.
 - `NULL` means that the file did not state the value. A flight without a start

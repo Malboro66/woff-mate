@@ -121,6 +121,35 @@ def test_mission_report_names_the_companions_of_that_flight_only(database: Path)
     assert companions("m-1") == []
 
 
+def test_mission_report_knows_the_flight_by_the_names_of_each_game_file(database: Path) -> None:
+    """PilotLog writes `Airco DH.2` and `RFC-11`; mission.log writes `DH2_Sqd` and `RFC-11-B`."""
+    change(database, "UPDATE missions SET aircraft = 'Airco DH.2', squadron = 'RFC-11' WHERE id = 'm-1'")
+
+    def told() -> tuple[str, int, list[str | None]]:
+        report = _queries(database).mission_report(FIRST, MissionId("m-1"))
+        assert report is not None
+        return report.orders, len(report.route), [airman.aircraft.value for airman in report.companions]
+
+    flight = "'1917-04-01', '06:30', 'DH2_Sqd', 'RFC-11-B'"
+    change(database, f"INSERT INTO mission_plans VALUES ({flight}, 'Fictional orders.', 'Sleet')")
+    change(database, f"INSERT INTO mission_route_points VALUES ({flight}, 0, 'Landing', 300, NULL, 50.5, 2.5)")
+    for place, aircraft in enumerate(("DH2_SQ1", "DH2_m16_AC2", "Bris_Scout_A")):
+        change(database, f"INSERT INTO mission_companions VALUES ({flight}, {place}, 'Fictional', '{aircraft}')")
+    assert told() == ("Fictional orders.", 1, ["Airco DH.2", "DH2 m16", "Bris Scout A"])
+    # A flight of another squadron at that moment is not this one, and does not hide it.
+    change(database, "INSERT INTO mission_plans VALUES "
+           "('1917-04-01', '06:30', 'AlbDI_Sqd', 'Jasta 2-A', 'Other orders.', NULL)")
+    assert told()[0] == "Fictional orders."
+    # The other flight of the same squadron could be.
+    change(database, "INSERT INTO mission_plans VALUES "
+           "('1917-04-01', '06:30', 'DH2_Sqd', 'RFC-11-A', 'Other orders.', NULL)")
+    assert told() == ("", 0, [])
+    change(database, "DELETE FROM mission_plans WHERE squadron = 'RFC-11-A'")
+    for squadron in ("RFC-1", "", "RFC-11-B-C"):
+        change(database, "UPDATE missions SET squadron = ? WHERE id = 'm-1'", squadron)
+        assert told() == ("", 0, [])
+
+
 def test_mission_report_tells_the_plan_of_that_flight_only(database: Path) -> None:
     def plan(mission: str) -> tuple[str, str, tuple[PlannedPoint, ...]]:
         report = _queries(database).mission_report(FIRST, MissionId(mission))

@@ -5,6 +5,7 @@ so a new request shows what the watchdog has imported since. Nothing is written.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -91,6 +92,18 @@ class StoredCareer:
 def _text(value: object) -> FieldValue[str]:
     text = value.strip() if isinstance(value, str) else ""
     return FieldValue.known(text) if text else FieldValue.unavailable(_NOT_SUPPLIED)
+
+
+def _companion_aircraft(airman: Row, flown: object) -> FieldValue[str]:
+    """The model as the player reads it; mission.log adds its paint, as in `DH2_Sqd` and `DH2_SQ1`."""
+    def model(value: object) -> str:
+        return re.sub(r"_(?:Sqd|[A-Z]{2}\d+)$", "", str(value or "").strip(), flags=re.IGNORECASE)
+
+    own = _text(flown)
+    mine, his = model(airman["aircraft"]), model(airman["companionAircraft"])
+    if his and his.casefold() == mine.casefold() and own.value:
+        return own
+    return _text(his.replace("_", " "))
 
 
 def _number(value: object) -> FieldValue[int]:
@@ -457,7 +470,7 @@ class CareerQueries:
                       for part in line.split(";") if part.strip()),
                 tuple(MissionClaim(_text(claim["enemyType"]), decisions.get(claim["confirmed"]))
                       for claim in reader.mission_claims(owner.value, mission.value)),
-                tuple(Companion(_text(airman["name"]), _text(airman["companionAircraft"]))
+                tuple(Companion(_text(airman["name"]), _companion_aircraft(airman, row["aircraft"]))
                       for airman in reader.mission_companions(mission.value)),
                 _text(plan["orders"]).value or "", _text(plan["weather"]).value or "",
                 tuple(PlannedPoint(str(point["kind"]), _number(point["altitude"]).value,
