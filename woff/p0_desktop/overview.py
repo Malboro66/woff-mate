@@ -1,7 +1,7 @@
 """Operations and Pilot Dossier blocks, built only from the supplied contracts."""
 from __future__ import annotations
 
-from typing import Callable, Optional, Sequence
+from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
@@ -181,8 +181,8 @@ class IdentityCard(PaperCard):
             self._grid.addWidget(item, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
 
 
-def dossier_footer(latest: Optional[MissionSummary], open_mission: OpenMission,
-                   decorations: Optional[Sequence[str]] = None) -> Columns:
+def dossier_footer(latest: MissionSummary | None, open_mission: OpenMission,
+                   decorations: Sequence[str] | None = None) -> Columns:
     """The latest mission, when one is known, and the awards; None is a source without them."""
     parts: list[tuple[QWidget, int]] = []
     if latest is not None:

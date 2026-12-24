@@ -12,7 +12,7 @@ import logging
 import ntpath
 import os
 from pathlib import Path
-from typing import Any, Optional, Protocol, Tuple, cast
+from typing import Any, Protocol, cast
 
 log = logging.getLogger("WoFFWatch")
 
@@ -37,11 +37,11 @@ class _WinReg(Protocol):
     HKEY_CURRENT_USER: int
 
     def OpenKey(self, key: int, sub_key: str) -> Any: ...
-    def QueryValueEx(self, key: Any, value_name: str) -> Tuple[Any, int]: ...
+    def QueryValueEx(self, key: Any, value_name: str) -> tuple[Any, int]: ...
     def CloseKey(self, key: Any) -> None: ...
 
 
-def _valid_install_dir(candidate: Any) -> Optional[Tuple[str, bool]]:
+def _valid_install_dir(candidate: Any) -> tuple[str, bool] | None:
     """Return an existing root and whether optional generated watch folders exist."""
     if not isinstance(candidate, str):
         return None
@@ -65,7 +65,7 @@ def _valid_install_dir(candidate: Any) -> Optional[Tuple[str, bool]]:
         return None
 
 
-def get_woff_install_path(registry: Optional[_WinReg] = None) -> Optional[str]:
+def get_woff_install_path(registry: _WinReg | None = None) -> str | None:
     """Prefer an existing complete WoFF root; allow one awaiting generated folders.
 
     Missing/stale/malformed keys are not evidence the game is uninstalled.
@@ -82,7 +82,7 @@ def get_woff_install_path(registry: Optional[_WinReg] = None) -> Optional[str]:
             return None
         registry = cast(_WinReg, winreg)
 
-    first_existing_root: Optional[str] = None
+    first_existing_root: str | None = None
     for sub_key in WOFF_REG_KEYS:
         try:
             key = registry.OpenKey(registry.HKEY_CURRENT_USER, sub_key)

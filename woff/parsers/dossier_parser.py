@@ -18,7 +18,6 @@ import ntpath
 from dataclasses import replace
 from datetime import datetime
 from enum import Enum
-from typing import List, Optional
 
 from ..models import WoFFDecoration, WoFFPilot, WoFFWingman
 from ..nation import NationCode, ServiceCode, normalize_nation_evidence
@@ -191,10 +190,10 @@ class DossierValidationStatus(str, Enum):
 
 class WoFFDossierParser:
     def __init__(self):
-        self.pilot: Optional[WoFFPilot] = None
-        self.raw_strings: List[str] = []
-        self.wingmen: List[WoFFWingman] = []
-        self.decorations: List[WoFFDecoration] = []
+        self.pilot: WoFFPilot | None = None
+        self.raw_strings: list[str] = []
+        self.wingmen: list[WoFFWingman] = []
+        self.decorations: list[WoFFDecoration] = []
         self.validation_status = DossierValidationStatus.UNPARSED
         self.roster_complete = False
         self.has_verified_structure = False
@@ -257,9 +256,9 @@ class WoFFDossierParser:
         """Gera a chave de cifra exatamente como o jogo faz (createkey)."""
         return self._create_key_from_sum(sum(ord(c) for c in pName) % 128)
 
-    def _decode_lines(self, raw_lines: List[bytes], key: str) -> List[str]:
+    def _decode_lines(self, raw_lines: list[bytes], key: str) -> list[str]:
         current_key = key
-        player_data: List[str] = []
+        player_data: list[str] = []
 
         for raw_line in raw_lines:
             # Keep encoded counter bytes (notably CP1252 0xA0) until consumed.
@@ -307,7 +306,7 @@ class WoFFDossierParser:
         return player_data
 
     @staticmethod
-    def _has_valid_decoded_text(player_data: List[str]) -> bool:
+    def _has_valid_decoded_text(player_data: list[str]) -> bool:
         if not any(value.strip() for value in player_data):
             return False
 
@@ -352,7 +351,7 @@ class WoFFDossierParser:
         return True
 
     @staticmethod
-    def _has_supported_identity(player_data: List[str]) -> bool:
+    def _has_supported_identity(player_data: list[str]) -> bool:
         if len(player_data) <= _DOSSIER_REQUIRED_LAST_INDEX:
             return False
         return all(
@@ -368,7 +367,7 @@ class WoFFDossierParser:
         )
 
     @staticmethod
-    def _has_roster_shape(parts: List[str]) -> bool:
+    def _has_roster_shape(parts: list[str]) -> bool:
         """Recognize supported positional records independently of rank validity.
 
         The caller scopes this to the variable region after the fixed pilot
@@ -400,7 +399,7 @@ class WoFFDossierParser:
 
     def _partial_key_is_ambiguous(
         self,
-        raw_lines: List[bytes],
+        raw_lines: list[bytes],
         selected_key: str,
     ) -> bool:
         for sum_val in range(128):
@@ -531,7 +530,7 @@ class WoFFDossierParser:
 
             def parse_pilot_integer(
                 idx: int, field: str, policy: IntegerPolicy
-            ) -> Optional[int]:
+            ) -> int | None:
                 try:
                     return parse_integer(safe_get(idx), policy=policy)
                 except InvalidIntegerError as exc:

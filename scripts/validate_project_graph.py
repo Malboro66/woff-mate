@@ -8,7 +8,7 @@ import ast
 import sys
 from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
-from functools import lru_cache
+from functools import cache
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, cast
 
@@ -258,7 +258,7 @@ def _validate_source_coverage(
     return assignments
 
 
-@lru_cache(maxsize=None)
+@cache
 def _imported_names(source: str, content: bytes) -> tuple[tuple[int, str], ...]:
     """Return the line and absolute dotted name of every import in a file."""
 

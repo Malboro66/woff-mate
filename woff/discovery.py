@@ -34,9 +34,10 @@ import re
 import stat
 import sys
 import threading
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Pattern
+from re import Pattern
 
 log = logging.getLogger("WoFFWatch")
 
@@ -210,7 +211,7 @@ class DiscoveryLogger:
             note = ""
             if size > 0 and size < 1_000_000 and is_preview_allowed(p):
                 try:
-                    with open(p, "r", encoding="utf-8", errors="replace") as src:
+                    with open(p, encoding="utf-8", errors="replace") as src:
                         content = src.read(self.PREVIEW_LIMIT)
                 except Exception as e:  # noqa: BLE001 - the record says the content could not be read
                     note = f"Could not read content: {e}\n"

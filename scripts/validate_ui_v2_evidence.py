@@ -11,8 +11,9 @@ import json
 import math
 import re
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
-from typing import Any, Sequence
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/ui/evidence/ui-v2-site-2026-09-01-audit-4"

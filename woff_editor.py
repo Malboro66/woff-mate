@@ -17,7 +17,6 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 from woff.career_selection import CareerResolutionError, resolve_career
 
@@ -25,7 +24,7 @@ from woff.career_selection import CareerResolutionError, resolve_career
 def get_db_path():
     config_path = "config.json"
     if os.path.exists(config_path):
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             cfg = json.load(f)
             return cfg.get("export_path", "woff_data.db")
     return "woff_data.db"
@@ -151,7 +150,7 @@ def import_diary_from_file(conn, filepath: str, pilot_id: str):
     if conn.in_transaction:
         raise ValueError("Diary import requires a connection without an active transaction")
 
-    with open(filepath, "r", encoding="utf-8") as f:
+    with open(filepath, encoding="utf-8") as f:
         content = f.read()
 
     imported_entries = []
@@ -281,7 +280,7 @@ def open_editor(filepath: str):
 
     input("\nPress ENTER when you have finished editing and saved the file...")
 
-def _has_unsaved_edits(filepath: str, exported: Optional[bytes]) -> bool:
+def _has_unsaved_edits(filepath: str, exported: bytes | None) -> bool:
     """Tell whether the file holds text that exists nowhere else."""
     if exported is None:
         return False
@@ -291,7 +290,7 @@ def _has_unsaved_edits(filepath: str, exported: Optional[bytes]) -> bool:
         return True
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="WoFF Journal Editor - Edit the pilot diary")
     selector = ap.add_mutually_exclusive_group(required=True)
     selector.add_argument("--pilot", help="Pilot name (must be unique)")

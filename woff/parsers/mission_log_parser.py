@@ -12,7 +12,7 @@ import logging
 import os
 import re
 import xml.etree.ElementTree as ET
-from typing import Any, Dict, List, Optional
+from typing import Any
 from xml.parsers import expat
 
 from ..models import WoFFMission, WoFFPilot
@@ -72,9 +72,9 @@ def split_mission_document(content: str) -> tuple[str, str]:
     # declaration naming another source encoding.
     parser = expat.ParserCreate(encoding="utf-8")
     depth = 0
-    root_end: Optional[int] = None
+    root_end: int | None = None
 
-    def start_element(name: str, _attributes: Dict[str, str]) -> None:
+    def start_element(name: str, _attributes: dict[str, str]) -> None:
         nonlocal depth
         if depth == 0 and name != "Mission":
             raise ValueError("expected Mission root element")
@@ -102,9 +102,9 @@ def split_mission_document(content: str) -> tuple[str, str]:
 
     def reject_external_entity(
         _context: str,
-        _base: Optional[str],
-        _system_id: Optional[str],
-        _public_id: Optional[str],
+        _base: str | None,
+        _system_id: str | None,
+        _public_id: str | None,
     ) -> int:
         raise ValueError("external XML entities are not supported")
 
@@ -126,13 +126,13 @@ def split_mission_document(content: str) -> tuple[str, str]:
 
 class WoFFMissionLogParser:
     def __init__(self):
-        self.mission: Optional[WoFFMission] = None
-        self.pilot: Optional[WoFFPilot] = None
+        self.mission: WoFFMission | None = None
+        self.pilot: WoFFPilot | None = None
         self.briefing: str = ""
         self.debriefing: str = ""
-        self.squad_members: List[str] = []
+        self.squad_members: list[str] = []
         # FIX: Atualizar a tipagem para aceitar dicionários (usado na Fase 3 para mapas)
-        self.flight_plan: List[Dict[str, Any]] = []
+        self.flight_plan: list[dict[str, Any]] = []
 
     def parse(self, path: str) -> bool:
         log.info(f"[LOG] Parsing mission log: {os.path.basename(path)}")
@@ -204,7 +204,7 @@ class WoFFMissionLogParser:
 
         # 3. Encontrar a formação do jogador e membros do esquadrão
         # FIX: Inicializar player_unit como None para evitar 'possibly unbound'
-        player_unit: Optional[ET.Element] = None
+        player_unit: ET.Element | None = None
         for formation in root.findall("AirFormation"):
             for unit in formation.findall("Unit"):
                 if unit.get("IsPlayer") == "y":

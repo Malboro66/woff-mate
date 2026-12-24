@@ -1,9 +1,10 @@
 import threading
 import time
 import unittest
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from queue import Queue
-from typing import Any, Callable
+from typing import Any
 from unittest import mock
 
 from ..database import DatabaseManager

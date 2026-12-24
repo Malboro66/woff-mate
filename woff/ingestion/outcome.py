@@ -6,7 +6,6 @@ import math
 import sqlite3
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
 
 from ..identity import PilotIdentityEvidence, PilotSlotBinding
 from .deferred import DependencyKey
@@ -69,8 +68,8 @@ class VerifiedProcessingInput:
     """Immutable bytes plus any verified identity needed to replay them safely."""
 
     snapshot: StableFileSnapshot
-    dependent_identity: Optional[PilotIdentityEvidence] = None
-    slot_epoch: Optional[int] = None
+    dependent_identity: PilotIdentityEvidence | None = None
+    slot_epoch: int | None = None
 
 
 @dataclass(frozen=True)
@@ -79,11 +78,11 @@ class ProcessingOutcome:
 
     status: ProcessingStatus
     reason: ProcessingReason
-    generation: Optional[FileGeneration] = None
-    retry_input: Optional[VerifiedProcessingInput] = None
-    dependency_key: Optional[DependencyKey] = None
-    resolved_dependency: Optional[DependencyKey] = None
-    confirmed_vacancy: Optional[PilotSlotBinding] = None
+    generation: FileGeneration | None = None
+    retry_input: VerifiedProcessingInput | None = None
+    dependency_key: DependencyKey | None = None
+    resolved_dependency: DependencyKey | None = None
+    confirmed_vacancy: PilotSlotBinding | None = None
 
     def __post_init__(self) -> None:
         if self.status is ProcessingStatus.RECONCILED:
@@ -173,7 +172,7 @@ class ProcessingOutcome:
 
     @staticmethod
     def _validate_dependency_key(
-        dependency_key: Optional[DependencyKey],
+        dependency_key: DependencyKey | None,
     ) -> None:
         if dependency_key is None:
             return
@@ -191,8 +190,8 @@ class ProcessingOutcome:
     @classmethod
     def reconciled(
         cls, reason: ProcessingReason,
-        confirmed_vacancy: Optional[PilotSlotBinding] = None,
-    ) -> "ProcessingOutcome":
+        confirmed_vacancy: PilotSlotBinding | None = None,
+    ) -> ProcessingOutcome:
         return cls(
             ProcessingStatus.RECONCILED, reason, confirmed_vacancy=confirmed_vacancy
         )
@@ -201,8 +200,8 @@ class ProcessingOutcome:
     def success(
         cls,
         generation: FileGeneration,
-        resolved_dependency: Optional[DependencyKey] = None,
-    ) -> "ProcessingOutcome":
+        resolved_dependency: DependencyKey | None = None,
+    ) -> ProcessingOutcome:
         return cls(
             ProcessingStatus.SUCCESS,
             ProcessingReason.SUCCESS,
@@ -214,8 +213,8 @@ class ProcessingOutcome:
     def unchanged(
         cls,
         generation: FileGeneration,
-        resolved_dependency: Optional[DependencyKey] = None,
-    ) -> "ProcessingOutcome":
+        resolved_dependency: DependencyKey | None = None,
+    ) -> ProcessingOutcome:
         return cls(
             ProcessingStatus.UNCHANGED,
             ProcessingReason.UNCHANGED,
@@ -226,13 +225,13 @@ class ProcessingOutcome:
     @classmethod
     def permanent(
         cls, reason: ProcessingReason
-    ) -> "ProcessingOutcome":
+    ) -> ProcessingOutcome:
         return cls(ProcessingStatus.PERMANENT_REJECTION, reason)
 
     @classmethod
     def retry_terminated(
         cls, generation: FileGeneration
-    ) -> "ProcessingOutcome":
+    ) -> ProcessingOutcome:
         """Remember an exhausted generation without retaining source bytes."""
         return cls(
             ProcessingStatus.PERMANENT_REJECTION,
@@ -245,7 +244,7 @@ class ProcessingOutcome:
         cls,
         retry_input: VerifiedProcessingInput,
         reason: ProcessingReason,
-    ) -> "ProcessingOutcome":
+    ) -> ProcessingOutcome:
         return cls(
             ProcessingStatus.TRANSIENT_FAILURE,
             reason,
@@ -258,7 +257,7 @@ class ProcessingOutcome:
         cls,
         retry_input: VerifiedProcessingInput,
         dependency_key: DependencyKey,
-    ) -> "ProcessingOutcome":
+    ) -> ProcessingOutcome:
         return cls(
             ProcessingStatus.DEPENDENCY_PENDING,
             ProcessingReason.IDENTITY_PENDING,
@@ -268,7 +267,7 @@ class ProcessingOutcome:
         )
 
     @property
-    def acknowledged_generation(self) -> Optional[FileGeneration]:
+    def acknowledged_generation(self) -> FileGeneration | None:
         if self.status in {
             ProcessingStatus.SUCCESS,
             ProcessingStatus.UNCHANGED,
@@ -317,7 +316,7 @@ def is_storage_failure(error: BaseException) -> bool:
     Locked, full, read-only and corrupt databases qualify. Constraint and
     binding errors depend on the data, so repeating them could never succeed.
     """
-    current: Optional[BaseException] = error
+    current: BaseException | None = error
     visited: set[int] = set()
     while current is not None and id(current) not in visited:
         visited.add(id(current))
@@ -333,14 +332,14 @@ def is_storage_failure(error: BaseException) -> bool:
 
 def classify_transient_sqlite_error(
     error: BaseException,
-) -> Optional[ProcessingReason]:
+) -> ProcessingReason | None:
     """Classify only SQLite errors with a verified retryable code or message.
 
     Python 3.11+ exposes ``sqlite_errorcode``. Python 3.10 falls back to the
     exact SQLite messages below rather than broad substring matching.
     """
 
-    current: Optional[BaseException] = error
+    current: BaseException | None = error
     visited: set[int] = set()
     while current is not None and id(current) not in visited:
         visited.add(id(current))

@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 import stat
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable, Optional
 
 from ..identity import is_dossier_source, pilot_slot
 from .snapshot import StableSnapshotReader
@@ -73,7 +73,7 @@ class VacancyState(str, Enum):
 @dataclass(frozen=True)
 class VacancyObservation:
     state: VacancyState
-    root_identity: Optional[tuple[int, int]] = None
+    root_identity: tuple[int, int] | None = None
 
 
 class DossierVacancyGuard:
@@ -84,7 +84,7 @@ class DossierVacancyGuard:
         timeout: float,
         interval: float,
         *,
-        scan: Optional[Callable[[str], DossierInventory]] = None,
+        scan: Callable[[str], DossierInventory] | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._scan = scan or scan_dossiers
@@ -92,7 +92,7 @@ class DossierVacancyGuard:
         self.retry_delays = StableSnapshotReader(timeout, interval).retry_delays
 
     def confirm(self, root: str, slot: int) -> VacancyObservation:
-        identity: Optional[tuple[int, int]] = None
+        identity: tuple[int, int] | None = None
         for delay in (0.0, *self.retry_delays):
             if delay:
                 self._sleep(delay)

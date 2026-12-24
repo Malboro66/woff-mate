@@ -8,7 +8,8 @@ nos dados exatos extraídos da missão, eventos de vida e wingmen.
 """
 import logging
 from collections import Counter
-from typing import Any, Dict, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 log = logging.getLogger("WoFFWatch")
 
@@ -16,7 +17,7 @@ class NarrativeGenerator:
     def __init__(self):
         pass
 
-    def generate(self, pilot_name: str, mission_data: Dict[str, Any]) -> str:
+    def generate(self, pilot_name: str, mission_data: dict[str, Any]) -> str:
         """
         Gera uma narrativa baseada nos dados da missão.
         mission_data: dicionário com chaves como date, missionType, aircraft, etc.
@@ -88,7 +89,7 @@ class NarrativeGenerator:
         return narrative
 
     @staticmethod
-    def _claims_text(victories: Sequence[Dict[str, Any]], claims: Any) -> str:
+    def _claims_text(victories: Sequence[dict[str, Any]], claims: Any) -> str:
         """Describe the submitted claims without anticipating their outcome.
 
         The game confirms or rejects a claim days later, so the entry written
@@ -116,12 +117,12 @@ class NarrativeGenerator:
         )
         return f"I submitted claims for {total} enemy aircraft: {listed}.\n"
 
-    def generate_arrival_event(self, rank: Optional[str]) -> str:
+    def generate_arrival_event(self, rank: str | None) -> str:
         """Gera a chegada de um piloto novo. ``rank`` só quando é o da chegada."""
         role = f" as {rank}" if rank else ""
         return f"I joined the squadron{role}. I feel a mixture of nerves and patriotism. My journey in these skies begins here."
 
-    def generate_life_event(self, new_status: Optional[str], old_status: Optional[str], new_rank: str, old_rank: Optional[str]) -> Optional[str]:
+    def generate_life_event(self, new_status: str | None, old_status: str | None, new_rank: str, old_rank: str | None) -> str | None:
         """Gera texto para eventos de vida (ferimentos, promoções, etc.)"""
         event_text = ""
 
@@ -156,7 +157,7 @@ class NarrativeGenerator:
 
         return event_text if event_text else None
 
-    def generate_wingman_event(self, wingman_name: str, event_type: str) -> Optional[str]:
+    def generate_wingman_event(self, wingman_name: str, event_type: str) -> str | None:
         """Gera texto para eventos de vida de wingmen (mortes, ferimentos, chegadas)."""
         if event_type == "wounded":
             return f"My comrade {wingman_name} was wounded in combat and taken to hospital. The squadron feels the absence."

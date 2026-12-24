@@ -10,7 +10,7 @@ def _mission_log(date: str, time: str | None = None) -> bytes:
         f'<Params Date="{date}"{time_attribute} Weather="Clear" />'
         "<Overview>Test briefing</Overview>"
         "</Mission>"
-    ).encode("utf-8")
+    ).encode()
 
 
 def _mission_log_with_country(country: str) -> bytes:
@@ -21,7 +21,7 @@ def _mission_log_with_country(country: str) -> bytes:
         '<Unit IsPlayer="y" Type="SE.5a" />'
         "</AirFormation>"
         "</Mission>"
-    ).encode("utf-8")
+    ).encode()
 
 
 class TestMissionLogTemporalContract(unittest.TestCase):

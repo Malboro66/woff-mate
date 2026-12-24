@@ -12,9 +12,9 @@ import os
 import re
 import stat
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
-from typing import Iterator
 from uuid import NAMESPACE_OID, uuid5
 
 MAX_FILE_BYTES = 2 * 1024 * 1024

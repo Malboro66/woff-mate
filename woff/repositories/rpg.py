@@ -13,7 +13,6 @@ from __future__ import annotations
 import logging
 import sqlite3
 from datetime import datetime
-from typing import Optional
 
 from ..models import _uid
 from .base import BaseRepository
@@ -72,7 +71,7 @@ class RpgRepository(BaseRepository):
     def save_diary_entry(
         self,
         pilot_id: str,
-        mission_id: Optional[str],
+        mission_id: str | None,
         entry_date: str,
         narrative: str,
         *,

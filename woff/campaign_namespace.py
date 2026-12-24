@@ -6,7 +6,7 @@ import hashlib
 import ntpath
 import os
 import re
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 CAMPAIGN_NAMESPACE_PREFIX = "root-v1:"
 LEGACY_CAMPAIGN_NAMESPACE = "legacy-v3.2"
@@ -102,7 +102,7 @@ def campaign_namespaces_for_roots(roots: Sequence[str]) -> tuple[str, ...]:
 class CampaignNamespaceResolver:
     """Resolve each source path to exactly one configured campaign namespace."""
 
-    def __init__(self, roots: Optional[Sequence[str]] = None) -> None:
+    def __init__(self, roots: Sequence[str] | None = None) -> None:
         self._strict = roots is not None
         self._source_roots = tuple(roots or ())
         self._roots = canonical_watch_roots(roots or ())

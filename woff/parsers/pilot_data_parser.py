@@ -6,7 +6,6 @@ Parser de Dados do Piloto (parsers/pilot_data_parser.py)
 import logging
 import os
 import re
-from typing import List, Optional
 
 from ..models import (
     WoFFMission,
@@ -27,12 +26,12 @@ log = logging.getLogger("WoFFWatch")
 
 class WoFFPilotDataParser:
     def __init__(self):
-        self.pilot: Optional[WoFFPilot] = None
-        self.missions: List[WoFFMission] = []
-        self.victories: List[WoFFVictory] = []
+        self.pilot: WoFFPilot | None = None
+        self.missions: list[WoFFMission] = []
+        self.victories: list[WoFFVictory] = []
         self.valid_empty = False
         self.rejected_records = 0
-        self.declared_records: Optional[int] = None
+        self.declared_records: int | None = None
         self.observed_records = 0
 
     @property
@@ -58,7 +57,7 @@ class WoFFPilotDataParser:
         self.observed_records = 0
 
     @staticmethod
-    def _normalized_fields(line: str) -> List[str]:
+    def _normalized_fields(line: str) -> list[str]:
         """Split a record while preserving internal empty fields.
 
         A terminal semicolon creates exactly one synthetic empty field.  Remove
@@ -100,7 +99,7 @@ class WoFFPilotDataParser:
         return "Completed"
 
     @staticmethod
-    def _is_zero_mission_header(parts: List[str]) -> bool:
+    def _is_zero_mission_header(parts: list[str]) -> bool:
         expected = ("day", "month", "year", "hour", "minute")
         return len(parts) == 10 and tuple(value.lower() for value in parts[:5]) == expected
 
@@ -112,17 +111,17 @@ class WoFFPilotDataParser:
     )
 
     @classmethod
-    def _is_zero_claims_header(cls, parts: List[str]) -> bool:
+    def _is_zero_claims_header(cls, parts: list[str]) -> bool:
         return tuple(field.casefold() for field in parts) == cls._ZERO_CLAIMS_HEADER
 
     @staticmethod
-    def _has_claim_confirmation_signature(parts: List[str]) -> bool:
+    def _has_claim_confirmation_signature(parts: list[str]) -> bool:
         return len(parts) > 5 and parts[5].lower().startswith(
             "confirmation received of claim submitted on:"
         )
 
     @staticmethod
-    def _declared_record_count(lines: List[str]) -> Optional[int]:
+    def _declared_record_count(lines: list[str]) -> int | None:
         for raw_line in lines:
             marker = raw_line.strip()
             if marker:
@@ -130,7 +129,7 @@ class WoFFPilotDataParser:
         return None
 
     @staticmethod
-    def _validated_date_time(parts: List[str]) -> tuple[str, str]:
+    def _validated_date_time(parts: list[str]) -> tuple[str, str]:
         day = parts[0].replace("/", "").strip()
         month = parts[1].replace("/", "").strip()
         year = parts[2].strip()
@@ -220,10 +219,10 @@ class WoFFPilotDataParser:
             return self._parse_claims(lines, source_name, pilot_name)
         return False
 
-    def _parse_squads(self, lines: List[str], path: str, pilot_name: str) -> bool:
+    def _parse_squads(self, lines: list[str], path: str, pilot_name: str) -> bool:
         log.info(f"[TXT] Parsing squadrons: {os.path.basename(path)}")
         try:
-            latest_pilot: Optional[WoFFPilot] = None
+            latest_pilot: WoFFPilot | None = None
             for line_number, raw_line in enumerate(lines, start=1):
                 line = raw_line.rstrip("\r\n")
                 if not line.strip() or line.strip().isdigit():
@@ -273,7 +272,7 @@ class WoFFPilotDataParser:
             log.error(f"  Could not read {path}: {e}")
             return False
 
-    def _parse_log(self, lines: List[str], path: str, pilot_name: str) -> bool:
+    def _parse_log(self, lines: list[str], path: str, pilot_name: str) -> bool:
         log.info(f"[TXT] Parsing mission log: {os.path.basename(path)}")
         try:
             self.declared_records = self._declared_record_count(lines)
@@ -346,7 +345,7 @@ class WoFFPilotDataParser:
             log.error(f"  Could not read {path}: {e}")
             return False
 
-    def _parse_claims(self, lines: List[str], path: str, pilot_name: str) -> bool:
+    def _parse_claims(self, lines: list[str], path: str, pilot_name: str) -> bool:
         log.info(f"[TXT] Parsing victories (claims): {os.path.basename(path)}")
         try:
             self.declared_records = self._declared_record_count(lines)

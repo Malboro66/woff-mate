@@ -9,7 +9,7 @@ import os
 import tempfile
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Optional, TextIO, cast
+from typing import TextIO, cast
 
 from .command_contract import ExitCode
 from .config import InvalidConfigurationError, load_config
@@ -42,7 +42,7 @@ def _display_value(value: object) -> object:
 
 def _write_report(report: TextIO, valid_paths: list[str]) -> None:
     pilot_files: list[str] = []
-    mission_log_path: Optional[str] = None
+    mission_log_path: str | None = None
 
     for path in valid_paths:
         pilot_files.extend(
@@ -158,7 +158,7 @@ def _write_report(report: TextIO, valid_paths: list[str]) -> None:
     report.write("END OF REPORT\n")
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Generate an auditable report from the configured WoFF files."
     )
@@ -182,7 +182,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return int(ExitCode.USAGE_ERROR)
 
     output_path = Path.cwd() / OUTPUT_FILE
-    temporary_path: Optional[Path] = None
+    temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
             mode="w",

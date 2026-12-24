@@ -14,8 +14,9 @@ import logging
 import ntpath
 import re
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Any, Collection, Dict, List, Optional, Tuple
+from typing import Any
 
 from ..models import WoFFDecoration, WoFFMission, WoFFVictory
 from ..normalization import (
@@ -30,7 +31,7 @@ from .base import BaseRepository
 
 log = logging.getLogger("WoFFWatch")
 
-MissionIdentityKey = Tuple[str, str, str, str]
+MissionIdentityKey = tuple[str, str, str, str]
 
 
 @dataclass(frozen=True)
@@ -124,7 +125,7 @@ def _victory_identity_key(
     raw_date: object,
     raw_time: object,
     enemy_type: object,
-) -> Optional[Tuple[str, str, str]]:
+) -> tuple[str, str, str] | None:
     raw_date_value = str(raw_date or "").strip()
     raw_time_value = str(raw_time or "").strip()
     canonical_date = normalize_date(raw_date_value)
@@ -136,7 +137,7 @@ def _victory_identity_key(
     return canonical_date, canonical_time, str(enemy_type or "").strip()
 
 
-def _victory_row(cursor: sqlite3.Cursor, victory_id: str) -> Optional[Dict[str, Any]]:
+def _victory_row(cursor: sqlite3.Cursor, victory_id: str) -> dict[str, Any] | None:
     row = cursor.execute(
         f"SELECT {', '.join(_VICTORY_COLUMNS)} FROM victories WHERE id=?",
         (victory_id,),
@@ -147,11 +148,11 @@ def _victory_row(cursor: sqlite3.Cursor, victory_id: str) -> Optional[Dict[str, 
 
 
 def _victory_match_score(
-    stored: Dict[str, Any],
+    stored: dict[str, Any],
     incoming: WoFFVictory,
     *,
     allow_legacy_victory_type: bool = False,
-) -> Optional[int]:
+) -> int | None:
     """Return enrichment confidence, or ``None`` for distinct evidence."""
     stored_identity = _victory_identity_key(
         stored.get("date"), stored.get("time"), stored.get("enemyType")
@@ -192,7 +193,7 @@ def _victory_match_score(
 
 
 def _is_legacy_unknown_victory_replay(
-    stored: Dict[str, Any],
+    stored: dict[str, Any],
     incoming: WoFFVictory,
     *,
     has_source_records: bool,
@@ -213,13 +214,13 @@ def _is_legacy_unknown_victory_replay(
 
 
 def _victory_merge_updates(
-    stored: Dict[str, Any],
+    stored: dict[str, Any],
     incoming: WoFFVictory,
     *,
     exact_source_replay: bool = False,
-) -> Tuple[Dict[str, Any], bool]:
+) -> tuple[dict[str, Any], bool]:
     """Return safe field updates and whether equal-authority data conflicted."""
-    updates: Dict[str, Any] = {}
+    updates: dict[str, Any] = {}
     conflict = False
     stored_source = str(stored.get("source_file") or "").strip()
     incoming_source = str(incoming.source_file or "").strip()
@@ -278,9 +279,9 @@ def _victory_merge_updates(
 
 
 def _decoration_merge_updates(
-    stored: Dict[str, Any], incoming: WoFFDecoration
-) -> Tuple[Dict[str, Any], bool]:
-    updates: Dict[str, Any] = {}
+    stored: dict[str, Any], incoming: WoFFDecoration
+) -> tuple[dict[str, Any], bool]:
+    updates: dict[str, Any] = {}
     conflict = False
     stored_source = str(stored.get("source_file") or "").strip()
     incoming_source = str(incoming.source_file or "").strip()
@@ -348,10 +349,10 @@ def _is_default_text(field: str, value: object) -> bool:
 
 
 def _mission_merge_updates(
-    stored: Dict[str, Any], incoming: WoFFMission
-) -> Dict[str, Any]:
+    stored: dict[str, Any], incoming: WoFFMission
+) -> dict[str, Any]:
     """Select non-destructive mutable-field updates for a stable mission row."""
-    updates: Dict[str, Any] = {}
+    updates: dict[str, Any] = {}
     stored_priority = mission_source_priority(stored.get("source_file"))
     incoming_priority = mission_source_priority(incoming.source_file)
     incoming_is_authoritative = incoming_priority >= stored_priority
@@ -417,7 +418,7 @@ def _merge_existing_mission(
     ).fetchone()
     if row is None:
         raise sqlite3.IntegrityError("stable mission identity disappeared")
-    stored: Dict[str, Any] = {
+    stored: dict[str, Any] = {
         field: value for field, value in zip(mutable_fields, row)
     }
     updates = _mission_merge_updates(stored, incoming)
@@ -436,7 +437,7 @@ def mission_identity_key(
     raw_time: object,
     mission_type: object,
     aircraft: object,
-) -> Optional[MissionIdentityKey]:
+) -> MissionIdentityKey | None:
     """Return the schema identity after strict in-memory canonicalization."""
     canonical_date = normalize_date(str(raw_date or ""))
     raw_time_value = str(raw_time or "").strip()
@@ -453,13 +454,13 @@ def mission_identity_key(
 
 def stored_mission_identity_index(
     cursor: sqlite3.Cursor, pilot_id: str
-) -> Dict[MissionIdentityKey, str]:
+) -> dict[MissionIdentityKey, str]:
     """Index valid stored identities without changing legacy database rows.
 
     Exact canonical storage wins when equivalent duplicates already exist;
     otherwise the stable row ID breaks the tie deterministically.
     """
-    choices: Dict[MissionIdentityKey, Tuple[Tuple[int, str], str]] = {}
+    choices: dict[MissionIdentityKey, tuple[tuple[int, str], str]] = {}
     rows = cursor.execute(
         """
         SELECT id, date, time, missionType, aircraft
@@ -488,7 +489,7 @@ def _legacy_mission_alias_candidate(
     incoming_identity: MissionIdentityKey,
     incoming_raw_type: object,
     incoming_source: object,
-) -> Optional[str]:
+) -> str | None:
     """Resolve one same-source row changed by the historical matcher."""
     raw_type = str(incoming_raw_type or "").strip() or incoming_identity[2]
     legacy_type = resolve_legacy_mission_substring_alias(raw_type)
@@ -500,7 +501,7 @@ def _legacy_mission_alias_candidate(
         legacy_type,
         incoming_identity[3],
     )
-    candidates: List[str] = []
+    candidates: list[str] = []
     for row in cursor.execute(
         """
         SELECT id, date, time, missionType, aircraft, source_file
@@ -517,7 +518,7 @@ def _legacy_mission_alias_candidate(
     return candidates[0] if len(candidates) == 1 else None
 
 
-def _victory_mission_links(cursor: sqlite3.Cursor, pilot_id: str) -> Dict[str, str]:
+def _victory_mission_links(cursor: sqlite3.Cursor, pilot_id: str) -> dict[str, str]:
     """Return the stored mission of each victory that already has one."""
     return {
         str(row[0]): str(row[1])
@@ -535,7 +536,7 @@ def _missions_started_with(
     date: object,
     time: object,
     aircraft: object,
-) -> List[str]:
+) -> list[str]:
     """Return the missions that share one PilotClaims start and aircraft.
 
     A PilotClaims row repeats the date, start minute and aircraft of its mission
@@ -561,7 +562,7 @@ def _is_pilot_claims(source_file: object) -> bool:
     return bool(_PILOT_CLAIMS_SOURCE.fullmatch(str(source_file or "").strip()))
 
 
-def mission_mapping_order_key(mission: Dict[str, Any]) -> Optional[MissionOrderKey]:
+def mission_mapping_order_key(mission: dict[str, Any]) -> MissionOrderKey | None:
     """Return the shared deterministic order for a persisted mission mapping."""
     return canonical_mission_order_key(
         mission.get("date"),
@@ -577,8 +578,8 @@ def mission_mapping_order_key(mission: Dict[str, Any]) -> Optional[MissionOrderK
 
 
 def canonicalized_mission_mapping(
-    mission: Dict[str, Any],
-) -> Optional[Tuple[MissionOrderKey, Dict[str, Any]]]:
+    mission: dict[str, Any],
+) -> tuple[MissionOrderKey, dict[str, Any]] | None:
     """Canonicalize a readable legacy row without modifying the database."""
     order_key = mission_mapping_order_key(mission)
     if order_key is None:
@@ -624,7 +625,7 @@ class MissionRepository(BaseRepository):
         cursor: sqlite3.Cursor,
         pilot_id: str,
         victory: WoFFVictory,
-    ) -> Tuple[str, bool]:
+    ) -> tuple[str, bool]:
         """Resolve only explicit or unambiguous positive-claim associations."""
         explicit = str(victory.missionId or "").strip()
         if explicit:
@@ -652,7 +653,7 @@ class MissionRepository(BaseRepository):
                     "Victory association unresolved: category=ambiguous-mission"
                 )
                 return "", False
-        candidates: List[Tuple[str, str]] = []
+        candidates: list[tuple[str, str]] = []
         for mission_id, raw_date, raw_time, raw_claims in cursor.execute(
             """
             SELECT id, date, time, claimsCount
@@ -685,13 +686,13 @@ class MissionRepository(BaseRepository):
         cursor: sqlite3.Cursor,
         pilot_id: str,
         incoming: WoFFVictory,
-    ) -> Tuple[Optional[str], bool]:
+    ) -> tuple[str | None, bool]:
         identity = _victory_identity_key(
             incoming.date, incoming.time, incoming.enemyType
         )
         if identity is None:
             return None, False
-        compatible: List[Tuple[int, str]] = []
+        compatible: list[tuple[int, str]] = []
         for row in cursor.execute(
             f"SELECT {', '.join(_VICTORY_COLUMNS)} "
             "FROM victories WHERE pilotId=?",
@@ -793,8 +794,8 @@ class MissionRepository(BaseRepository):
         self,
         cursor: sqlite3.Cursor,
         pilot_id: str,
-        victories: List[WoFFVictory],
-        mission_id_remap: Dict[str, str],
+        victories: list[WoFFVictory],
+        mission_id_remap: dict[str, str],
         rejected_mission_ids: set[str],
         changed_mission_ids: set[str],
     ) -> RecordMergeCounts:
@@ -859,7 +860,7 @@ class MissionRepository(BaseRepository):
                     continue
                 victory.missionId = resolved_mission
 
-            target_id: Optional[str] = None
+            target_id: str | None = None
             exact_source_replay = False
             if source_record_key:
                 alias = cursor.execute(
@@ -895,7 +896,7 @@ class MissionRepository(BaseRepository):
                     unresolved += 1
                     continue
 
-            stored: Optional[Dict[str, Any]] = None
+            stored: dict[str, Any] | None = None
             if target_id is not None:
                 stored = _victory_row(cursor, target_id)
                 if stored is None or str(stored.get("pilotId") or "") != pilot_id:
@@ -987,7 +988,7 @@ class MissionRepository(BaseRepository):
     def _merge_decoration_records(
         cursor: sqlite3.Cursor,
         pilot_id: str,
-        decorations: List[WoFFDecoration],
+        decorations: list[WoFFDecoration],
     ) -> RecordMergeCounts:
         inserted = updated = unchanged = unresolved = 0
         for decoration in decorations:
@@ -1074,15 +1075,15 @@ class MissionRepository(BaseRepository):
     def upsert_mission(
         self,
         pilot_id: str,
-        missions: List[WoFFMission],
-        victories: List[WoFFVictory],
-        decorations: List[WoFFDecoration],
-    ) -> Tuple[MissionMergeCounts, RecordMergeCounts, RecordMergeCounts]:
+        missions: list[WoFFMission],
+        victories: list[WoFFVictory],
+        decorations: list[WoFFDecoration],
+    ) -> tuple[MissionMergeCounts, RecordMergeCounts, RecordMergeCounts]:
         """Merge missions, victories, and decorations for one pilot."""
         cursor = self._conn.cursor()
         previous_links = _victory_mission_links(cursor, pilot_id)
-        identity_index: Optional[Dict[MissionIdentityKey, str]] = None
-        mission_id_remap: Dict[str, str] = {}
+        identity_index: dict[MissionIdentityKey, str] | None = None
+        mission_id_remap: dict[str, str] = {}
         rejected_mission_ids: set[str] = set()
         changed_mission_ids: set[str] = set()
         updated_mission_ids: set[str] = set()
@@ -1205,7 +1206,7 @@ class MissionRepository(BaseRepository):
 
     def get_missions_by_pilot(
         self, pilot_id: str, limit: int = 10
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Busca as últimas missões de um piloto."""
         with self._lock:
             conn = self._conn
@@ -1230,7 +1231,7 @@ class MissionRepository(BaseRepository):
 
     def get_missions_by_ids(
         self, pilot_id: str, mission_ids: Collection[str]
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Return one pilot's selected missions, oldest first, with ``pilotName``.
 
         Database errors propagate so a caller's transaction can roll back.
@@ -1257,7 +1258,7 @@ class MissionRepository(BaseRepository):
 
     def get_mission_victories(
         self, pilot_id: str, mission_id: str
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Return the victories linked to one mission in a stable order.
 
         Database errors propagate so a caller's transaction can roll back.
@@ -1275,7 +1276,7 @@ class MissionRepository(BaseRepository):
 
     def get_missions_of_victories(
         self, pilot_id: str, victory_ids: Collection[str]
-    ) -> List[str]:
+    ) -> list[str]:
         """Return the distinct missions linked to the selected victories."""
         with self._lock:
             links = _victory_mission_links(self._conn.cursor(), pilot_id)
@@ -1283,7 +1284,7 @@ class MissionRepository(BaseRepository):
 
     def get_id_by_natural_key(
         self, pilot_id: str, mission: WoFFMission
-    ) -> Optional[str]:
+    ) -> str | None:
         """Resolve the stored ID for the schema's mission natural identity."""
         identity = mission_identity_key(
             mission.date, mission.time, mission.missionType, mission.aircraft

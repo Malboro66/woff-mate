@@ -187,7 +187,7 @@ class Canvas:
         self.fill_rect(x, y, thickness, height, color)
         self.fill_rect(x + width - thickness, y, thickness, height, color)
 
-    def paste(self, other: "Canvas", x: int, y: int, scale: int = 1) -> None:
+    def paste(self, other: Canvas, x: int, y: int, scale: int = 1) -> None:
         for source_y in range(other.height):
             for source_x in range(other.width):
                 offset = other._offset(source_x, source_y)

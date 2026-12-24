@@ -17,7 +17,6 @@ import logging
 import os
 import re
 import xml.etree.ElementTree as ET
-from typing import Dict, List, Optional
 
 # Importar modelos de dados e funções de normalização (assumindo que estão na raiz do projeto)
 from ..models import (
@@ -50,23 +49,23 @@ class WoFFXMLParser:
     """Extrai dados de pilotos, missões, vitórias e condecorações de ficheiros XML."""
 
     def __init__(self):
-        self.pilot:       Optional[WoFFPilot]  = None
-        self.missions:    List[WoFFMission]    = []
-        self.victories:   List[WoFFVictory]    = []
-        self.decorations: List[WoFFDecoration] = []
-        self._root:       Optional[ET.Element] = None
-        self._root_idx:   Dict[str, List[str]] = {}
+        self.pilot:       WoFFPilot | None  = None
+        self.missions:    list[WoFFMission]    = []
+        self.victories:   list[WoFFVictory]    = []
+        self.decorations: list[WoFFDecoration] = []
+        self._root:       ET.Element | None = None
+        self._root_idx:   dict[str, list[str]] = {}
 
     def _build_index(self, root: ET.Element) -> dict:
         """Cria um índice case-insensitive para acesso O(1) das tags principais na raiz."""
-        idx: Dict[str, List[str]] = {}
+        idx: dict[str, list[str]] = {}
         for elem in root.iter():
             tag = elem.tag.split(":")[-1].lower()
             if elem.text and elem.text.strip():
                 idx.setdefault(tag, []).append(elem.text.strip())
         return idx
 
-    def _find_in_root(self, *tags: str) -> Optional[str]:
+    def _find_in_root(self, *tags: str) -> str | None:
         """Procura no índice da raiz."""
         for tag in tags:
             vals = self._root_idx.get(tag.lower())
@@ -74,7 +73,7 @@ class WoFFXMLParser:
                 return vals[0]
         return None
 
-    def _find(self, node: ET.Element, *tags: str) -> Optional[str]:
+    def _find(self, node: ET.Element, *tags: str) -> str | None:
         """Procura texto de elemento. Usa índice global se for a raiz, senão itera localmente."""
         if node is self._root:
             return self._find_in_root(*tags)
@@ -86,7 +85,7 @@ class WoFFXMLParser:
                 return elem.text.strip()
         return None
 
-    def _find_attr(self, node: ET.Element, attr: str, *tags: str) -> Optional[str]:
+    def _find_attr(self, node: ET.Element, attr: str, *tags: str) -> str | None:
         """Procura um atributo específico dentro de tags."""
         for tag in tags:
             for elem in node.iter(tag):
@@ -232,7 +231,7 @@ class WoFFXMLParser:
                     m.source_file = self.pilot.source_file or ""
                     self.missions.append(m)
 
-    def _parse_mission_elem(self, elem: ET.Element) -> Optional[WoFFMission]:
+    def _parse_mission_elem(self, elem: ET.Element) -> WoFFMission | None:
         m = WoFFMission()
         raw_date = (
             elem.get("date") or elem.get("Date") or
@@ -377,7 +376,7 @@ class WoFFXMLParser:
                 )
                 self.victories.append(v)
 
-    def _parse_victory_elem(self, elem: ET.Element) -> Optional[WoFFVictory]:
+    def _parse_victory_elem(self, elem: ET.Element) -> WoFFVictory | None:
         """Extrai os dados de uma vitória individual."""
         v = WoFFVictory()
         v.date = normalize_date(
