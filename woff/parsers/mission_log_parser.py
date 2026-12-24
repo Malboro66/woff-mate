@@ -15,7 +15,13 @@ import xml.etree.ElementTree as ET
 from typing import Any
 from xml.parsers import expat
 
-from ..models import MissionCompanion, WoFFMission, WoFFPilot
+from ..models import (
+    FlightPlan,
+    MissionCompanion,
+    RoutePoint,
+    WoFFMission,
+    WoFFPilot,
+)
 from ..nation import normalize_nation_evidence
 from ..normalization import (
     normalize_coordinates,
@@ -124,6 +130,21 @@ def split_mission_document(content: str) -> tuple[str, str]:
     return document[:root_end].decode("utf-8"), document[root_end:].decode("utf-8")
 
 
+def _metres(raw: str) -> int | None:
+    try:
+        return round(float(raw))
+    except (ValueError, OverflowError):
+        return None
+
+
+def _stay(kind: str, raw: str) -> int | None:
+    """Only a patrol lasts; at the other points the time may be a moment."""
+    stay = re.fullmatch(r"(\d{1,2}):([0-5]\d)", raw.strip())
+    if kind.strip() != "Loiter" or stay is None:
+        return None
+    return int(stay[1]) * 60 + int(stay[2]) or None
+
+
 def _decoded(line: bytes) -> str:
     """One line at a time, because the engine, the mission data and the debrief are written apart."""
     try:
@@ -140,8 +161,21 @@ class WoFFMissionLogParser:
         self.debriefing: str = ""
         self.squad_members: list[str] = []
         self.companions: list[MissionCompanion] = []
+        self.route: list[RoutePoint] = []
+        self.weather_file: str = ""
         # FIX: Atualizar a tipagem para aceitar dicionários (usado na Fase 3 para mapas)
         self.flight_plan: list[dict[str, Any]] = []
+
+    def plan(self, weather: str = "") -> FlightPlan:
+        """The orders as the game worded them, with the route of the player's formation."""
+        return FlightPlan(" ".join(self.briefing.split()), weather, tuple(self.route))
+
+    def base(self) -> tuple[float | None, float | None]:
+        """Where the player's formation lands, or its first point when the route names no landing."""
+        points = [point for point in self.route if None not in (point.latitude, point.longitude)]
+        landing = [point for point in points if point.kind == "Landing"]
+        place = (landing[-1:] or points[:1] or [RoutePoint("")])[0]
+        return place.latitude, place.longitude
 
     def parse(self, path: str) -> bool:
         log.info(f"[LOG] Parsing mission log: {os.path.basename(path)}")
@@ -162,6 +196,8 @@ class WoFFMissionLogParser:
         self.debriefing = ""
         self.squad_members = []
         self.companions = []
+        self.route = []
+        self.weather_file = ""
         self.flight_plan = []
         content = "".join(_decoded(line) for line in data.splitlines(keepends=True))
 
@@ -206,6 +242,7 @@ class WoFFMissionLogParser:
             source_file=os.path.basename(source_name),
         )
 
+        self.weather_file = params.get("Weather", "")
         self.mission.weather = params.get("Weather", "Unknown").replace("OFFDynamicMissionWeather.xml", "Dynamic")
 
         overview = root.find("Overview")
@@ -269,6 +306,9 @@ class WoFFMissionLogParser:
                             "raw_lat": lat_raw,
                             "raw_lon": lon_raw
                         })
+                        self.route.append(RoutePoint(
+                            wp_type.strip(), _metres(alt) if "Alt" in wp.attrib else None,
+                            _stay(wp_type, wp.get("Time", "")), lat_dec, lon_dec))
                 break # Já processámos a formação do jogador, podemos sair do ciclo
 
         # 4. Extrair Debriefing do texto pós-XML

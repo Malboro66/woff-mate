@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..career_views import MissionClaim, MissionReport
+from ..career_views import MissionClaim, MissionReport, PlannedPoint
 from ..ui_contracts import DiaryEntryId, FieldValue, MissionId, MissionSummary
 from ..ui_theme import SIZES
 from .formatting import duration_text, field_text, moment_text
@@ -24,6 +24,12 @@ from .widgets import NARROW, Columns, Field, link, pad, text
 _NOT_RECORDED = "Not recorded"
 # The simulator's words for a target; any other word is left out, because it is not meant for a reader.
 _TARGET_TYPES = {"railyards": "Rail yard", "frontsectors": "Front sector", "troops": "Troops"}
+
+# The same rule for the points of a route.
+_POINTS = {"Takeoff": "Take off", "SearchIntercept": "Look for enemy aircraft", "SearchBombing": "Look for a target",
+           "Loiter": "Patrol the area", "AllWeapons": "Attack", "StartLoop": "Begin the patrol line",
+           "EndLoop": "End the patrol line", "Turn": "Change course", "Altitude": "Change height", "Landing": "Land"}
+_ON_THE_GROUND = ("Takeoff", "Landing")
 
 
 def _recorded(value: FieldValue[str]) -> str:
@@ -64,7 +70,8 @@ class _Summary(PaperCard):
         layout = QVBoxLayout(self)
         pad(layout)
         layout.setSpacing(SIZES["space.1"])
-        layout.addWidget(text(when, "paperMuted"))
+        weather = f". {report.weather}" if report is not None and report.weather else ""
+        layout.addWidget(text(when + weather, "paperMuted"))
         layout.addWidget(text(title, "paperDisplay"))
         outcome = f"{field_text(mission.result).rstrip('.')}."
         if report is not None and report.aircraft_damaged:
@@ -114,10 +121,39 @@ def _words(report: MissionReport) -> PaperCard:
     return sheet
 
 
+def _told(report: MissionReport) -> QWidget:
+    """The game's own texts: the orders before the flight, when known, then the report."""
+    if not report.orders:
+        return _words(report)
+    both = QWidget()
+    column = QVBoxLayout(both)
+    column.setContentsMargins(0, 0, 0, 0)
+    column.setSpacing(SIZES["space.6"])
+    orders, inside = _sheet("Your orders")
+    inside.addWidget(text(report.orders, "paper"))
+    column.addWidget(orders)
+    column.addWidget(_words(report), 1)
+    return both
+
+
 def _decision(claim: MissionClaim) -> str:
     if claim.confirmed is None:
         return "No decision yet"
     return "Confirmed" if claim.confirmed else "Rejected"
+
+
+def _planned(route: Iterable[PlannedPoint]) -> list[tuple[str, str]]:
+    """What to do at each point, then how high; the height over an airfield tells a player nothing."""
+    lines = []
+    for point in route:
+        if (what := _POINTS.get(point.kind)) is None:
+            continue
+        if point.minutes:
+            what += f" for {duration_text(FieldValue.known(point.minutes))}"
+        height = "" if point.altitude is None or point.kind in _ON_THE_GROUND else (
+            f"{round(point.altitude / 0.3048, -1):,.0f} ft ({point.altitude:,} m)")
+        lines.append((what, height))
+    return lines
 
 
 def _pairs(title: str, pairs: Iterable[tuple[str, str]]) -> PaperCard:
@@ -129,6 +165,10 @@ def _pairs(title: str, pairs: Iterable[tuple[str, str]]) -> PaperCard:
         line = QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, SIZES["space.2"])
         line.setSpacing(SIZES["space.4"])
+        if not detail:
+            line.addWidget(text(subject, "paper"), 1)
+            layout.addWidget(row)
+            continue
         said = text(detail, "paperStrong")
         said.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
         said.setAccessibleName(f"{subject}: {detail}")
@@ -172,6 +212,8 @@ class MissionReportPage(QWidget):
         column = QVBoxLayout(beside)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SIZES["space.6"])
+        if planned := _planned(report.route):
+            column.addWidget(_pairs("Planned route", planned))
         if report.companions:
             column.addWidget(_pairs("Flew with you", (
                 (_recorded(airman.name), _recorded(airman.aircraft)) for airman in report.companions)))
@@ -185,7 +227,7 @@ class MissionReportPage(QWidget):
             inside.addWidget(link("Open diary entry", lambda: open_entry(entry.diary_entry_id)))
         column.addWidget(sheet)
         column.addStretch(1)
-        self._columns = Columns([(_words(report), 3), (beside, 2)])
+        self._columns = Columns([(_told(report), 3), (beside, 2)])
         layout.addWidget(self._columns)
 
     def adapt(self, width: int) -> None:

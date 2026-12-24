@@ -25,6 +25,7 @@ from .career_views import (
     Memorial,
     MissionClaim,
     MissionReport,
+    PlannedPoint,
 )
 from .nation import NationService
 from .normalization import normalize_date, normalize_time
@@ -445,6 +446,7 @@ class CareerQueries:
             if row is None:
                 return None
             decisions: dict[object, bool] = {1: True, 0: False}
+            plan = next(iter(reader.mission_plan(mission.value)), {"orders": None, "weather": None})
             return MissionReport(
                 _text(row.get("targetName")), _text(row.get("targetType")).value or "",
                 _text(row.get("aerodrome")), _text(row["sector"]).value or "",
@@ -456,7 +458,11 @@ class CareerQueries:
                 tuple(MissionClaim(_text(claim["enemyType"]), decisions.get(claim["confirmed"]))
                       for claim in reader.mission_claims(owner.value, mission.value)),
                 tuple(Companion(_text(airman["name"]), _text(airman["companionAircraft"]))
-                      for airman in reader.mission_companions(mission.value)))
+                      for airman in reader.mission_companions(mission.value)),
+                _text(plan["orders"]).value or "", _text(plan["weather"]).value or "",
+                tuple(PlannedPoint(str(point["kind"]), _number(point["altitude"]).value,
+                                   _number(point["minutes"]).value)
+                      for point in reader.mission_route(mission.value)))
 
         return self._fact(read)
 

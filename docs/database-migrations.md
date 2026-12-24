@@ -4,7 +4,7 @@ This guide describes the existing migration safeguards and an offline manual rec
 
 ## Schema compatibility
 
-Current schema: `3.9`, sourced from `woff.version.SCHEMA_VERSION`.
+Current schema: `3.10`, sourced from `woff.version.SCHEMA_VERSION`.
 
 Schema versions use `MAJOR.MINOR`:
 
@@ -12,10 +12,28 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, and `3.8` to `3.9` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, and `3.9` to `3.10` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
+
+## Schema 3.10 flight plans
+
+Schema **3.10** adds the tables `mission_plans` (orders and weather) and
+`mission_route_points` (the planned route of the player's formation), and changes
+no existing one. Both come from the same `mission.log` as the companions, with the
+same key and the same limits as in schema 3.9.
+
+- Altitudes are metres and `minutes` is the stay at a patrol point. Latitude and
+  longitude are decimal degrees; no screen uses them yet.
+- `mission.log` only names the weather file, `weather\OFFDynamicMissionWeather.xml`
+  in the installed game, which the game rewrites before each flight. WoFF Mate reads
+  it only when it is not newer than `mission.log`, and keeps one short text for the
+  place where the formation lands. `NULL` means that it could not be read for certain.
+- Reading the same flight again never erases a weather that is already stored.
+
+A validated backup is made before the change. A binary that supports only an
+earlier schema rejects a 3.10 database before any write.
 
 ## Schema 3.9 mission companions
 

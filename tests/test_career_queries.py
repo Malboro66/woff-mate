@@ -12,7 +12,7 @@ from career_database_support import HOMONYM, IMPORTED, OWNER, career_database, c
 
 import woff_desktop
 from woff.career_queries import CareerQueries
-from woff.career_views import ClaimOutcomes, FlightGroup, MissionClaim
+from woff.career_views import ClaimOutcomes, FlightGroup, MissionClaim, PlannedPoint
 from woff.ui_contracts import (
     Completeness,
     FieldValue,
@@ -119,6 +119,27 @@ def test_mission_report_names_the_companions_of_that_flight_only(database: Path)
     assert companions("m-1") == []
     change(database, "DROP TABLE mission_companions")
     assert companions("m-1") == []
+
+
+def test_mission_report_tells_the_plan_of_that_flight_only(database: Path) -> None:
+    def plan(mission: str) -> tuple[str, str, tuple[PlannedPoint, ...]]:
+        report = _queries(database).mission_report(FIRST, MissionId(mission))
+        assert report is not None
+        return report.orders, report.weather, report.route
+
+    flight = "'1917-04-01', '06:30', 'Fictional scout', 'Cedar'"
+    change(database, f"INSERT INTO mission_plans VALUES ({flight}, 'Fictional orders.', NULL)")
+    change(database, f"INSERT INTO mission_route_points VALUES ({flight}, 1, 'Landing', 300, NULL, 50.5, 2.5)")
+    change(database, f"INSERT INTO mission_route_points VALUES ({flight}, 0, 'Loiter', 400, 21, NULL, NULL)")
+    assert plan("m-1") == ("Fictional orders.", "", (
+        PlannedPoint("Loiter", 400, 21), PlannedPoint("Landing", 300, None)))
+    assert plan("m-2") == ("", "", ())
+    change(database, "INSERT INTO mission_plans VALUES "
+           "('1917-04-01', '06:30', 'Fictional Scout', 'Birch', 'Other orders.', 'Rain')")
+    assert plan("m-1")[:2] == ("", "")
+    change(database, "DROP TABLE mission_plans")
+    change(database, "DROP TABLE mission_route_points")
+    assert plan("m-1") == ("", "", ())
 
 
 def test_memorial_exists_only_for_a_pilot_who_died(database: Path) -> None:

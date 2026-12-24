@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- The mission report of the experimental window shows your orders, the planned route and the weather of the flight. The game keeps them only until the next flight, so they appear from now on, starting with the last flight, when the game's `Logs` folder is in `watch_paths`.
 - With `WoFF Mate.cmd` open while you play, the report of the mission you have just flown opens by itself, in the career that flew it. It never moves a window that you are using.
 - The mission report of the experimental window lists the airmen who flew in your formation and their aircraft. The game keeps these names only until the next flight, so they appear from now on, starting with the last flight, when the game's `Logs` folder is in `watch_paths`.
 - In the experimental window, "Open mission report" shows one mission in full: target, airfield, flight time, claims, the game's whole report and the diary. The target, the airfield and the end of long reports are stored from now on, and are added to earlier missions when the game's log is read again.
@@ -24,7 +25,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
-- The database moves to schema 3.9 on first start, after a backup, and older versions of the application no longer open it.
+- The database moves to schema 3.10 on first start, after a backup, and older versions of the application no longer open it.
 - Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).

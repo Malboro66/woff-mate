@@ -1848,7 +1848,21 @@ assert any(label.accessibleName() == 'Fictional Cedar: Not recorded' for label i
 for width in (680, 1440):
     w.resize(width, 900); said(); said(); assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
 w.resize(size); said()
-db.execute('DELETE FROM mission_companions'); db.commit(); db.close()
+assert not {'Your orders', 'Planned route'} & set(shown)
+flight = "'1917-04-01', '06:30', 'Fictional Scout', ''"
+db.execute(f"INSERT INTO mission_plans VALUES ({flight}, 'Fictional orders. {'Hold the line. ' * 30}', 'Sleet')")
+for place, (kind, height, stay) in enumerate((
+        ('SearchIntercept', 400, None), ('Loiter', 1500, 81), ('Turn', None, None), ('Unheard', 9, None), ('Landing', 300, None))):
+    db.execute(f"INSERT INTO mission_route_points VALUES ({flight}, {place}, ?, ?, ?, NULL, NULL)", (kind, height, stay))
+db.commit(); w._open_report(MissionId('m-1')); shown = said()
+assert {'1 Apr 1917 at 06:30. Sleet', 'Your orders', 'Planned route', 'Look for enemy aircraft', '1,310 ft (400 m)',
+        'Patrol the area for 1 h 21 min', '4,920 ft (1,500 m)', 'Change course', 'Land'} <= set(shown), shown
+assert not any('Unheard' in line or '300 m' in line for line in shown)
+for width in (680, 1440):
+    w.resize(width, 900); said(); said(); assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
+w.resize(size); said()
+for table in ('mission_companions', 'mission_plans', 'mission_route_points'): db.execute(f'DELETE FROM {table}')
+db.commit(); db.close()
 buttons()['Later mission'].click(); shown = said()
 assert {'Escort', '1 claim', 'No decision yet', 'No diary entry is linked to this mission.'} <= set(shown)
 assert {'Later mission', 'Earlier mission'} <= set(buttons()) and 'Open diary entry' not in buttons()

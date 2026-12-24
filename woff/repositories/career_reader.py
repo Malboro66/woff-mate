@@ -65,30 +65,40 @@ class CareerReader:
             pilot_id, mission_id)
 
     def mission_companions(self, mission_id: str) -> list[Row]:
+        return self._of_flight("mission_companions", mission_id, "position")
+
+    def mission_plan(self, mission_id: str) -> list[Row]:
+        return self._of_flight("mission_plans", mission_id, "squadron")
+
+    def mission_route(self, mission_id: str) -> list[Row]:
+        return self._of_flight("mission_route_points", mission_id, "position")
+
+    def _of_flight(self, table: str, mission_id: str, order: str) -> list[Row]:
         """Nothing while two stored missions, or two squadrons, could be the flight of mission.log."""
-        if not self._has_table("mission_companions"):
+        if not self._has_table(table):
             return []
         return self._rows(
-            """
-            SELECT companion.name, companion.companionAircraft
-            FROM missions AS flown JOIN mission_companions AS companion
-              ON companion.date = flown.date AND companion.time = flown.time
-             AND companion.aircraft = flown.aircraft
+            f"""
+            SELECT kept.*
+            FROM missions AS flown JOIN {table} AS kept
+              ON kept.date = flown.date AND kept.time = flown.time
+             AND kept.aircraft = flown.aircraft
             WHERE flown.id = ? AND NOT EXISTS (
                 SELECT 1 FROM missions AS other
                 WHERE other.id <> flown.id AND other.date = flown.date AND other.time = flown.time
                   AND other.aircraft = flown.aircraft COLLATE NOCASE)
               AND NOT EXISTS (
-                SELECT 1 FROM mission_companions AS rival
-                WHERE rival.date = companion.date AND rival.time = companion.time
-                  AND rival.aircraft = companion.aircraft AND rival.squadron <> companion.squadron)
-            ORDER BY companion.position
+                SELECT 1 FROM {table} AS rival
+                WHERE rival.date = kept.date AND rival.time = kept.time
+                  AND rival.aircraft = kept.aircraft AND rival.squadron <> kept.squadron)
+            ORDER BY kept.{order}
             """, mission_id)
 
     def mission_records(self, pilot_id: str) -> list[Row]:
-        """Companions of every career: a short table, and the rows name none."""
-        companions = self._rows("SELECT * FROM mission_companions") if self._has_table("mission_companions") else []
-        return (companions + self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
+        """What mission.log gave, of every career: short tables, and the rows name none."""
+        kept = [row for table in ("mission_companions", "mission_plans", "mission_route_points")
+                if self._has_table(table) for row in self._rows(f"SELECT * FROM {table}")]
+        return (kept + self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
                 + self._rows("SELECT * FROM victories WHERE pilotId = ? ORDER BY id", pilot_id))
 
     def claims(self, pilot_id: str) -> list[Row]:
