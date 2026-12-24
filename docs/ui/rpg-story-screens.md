@@ -79,10 +79,12 @@ for. Names are indicative.
   already in order. Each one holds its kind, whether it raised or lowered the value, a date, the
   people of its event, the Trait when it is one, and, for missions, how many and since when. The
   rules steps must supply this. The window only chooses the sentence for the kind.
-- The causes supplied for a band are only those that explain it: the ones that raised regard for
+- In `PilotCondition` and `CompanionStory`, the causes supplied for a band are only those that explain it: the ones that raised regard for
   `Friendly` and `Close`, that lowered it for `Cold` and `Hostile`, and none for `Neutral`. In the
   condition, `Rested`, `Steady` and `Calm` have none, `High` has those that raised morale, and every
-  other band has those that made it worse.
+  other band has those that made it worse. In `StoryChange`, the cause is the one that moved the
+  value most in the direction of the change, whatever the band. If that was recovery or the return
+  of regard to rest, the kind is recovery.
 - Every view belongs to one career and one Campaign World. A view with another owner is
   rejected, as in the closed contracts.
 - Bands arrive as names, not numbers. No simulated number reaches the window, not even in a
@@ -97,16 +99,20 @@ for. Names are indicative.
 ```text
 ( ruled paper )
   Begin the squadron story
-  From 6 Jan 1917, your companions remember what happens and form
+  After 6 Jan 1917, your companions remember what happens and form
   their own opinion of you. Your mechanic and the squadron adjutant
   join them. WoFF Mate creates those two, because the game does not
   record ground crew.
   Missions you have already flown stay in your record, but nobody
   will remember them.
+  Once begun, the story stays with this career.
   [ Begin the story ]  [ Not now ]
 ```
 
 The date is the activation date that the service would use, the latest known campaign date.
+
+**Proposed, not decided:** in the first version the player cannot stop the story of a career after
+it begins, and the card says so before the press. The maintainer has not decided this yet.
 
 | Situation | What appears |
 |---|---|
@@ -147,7 +153,7 @@ The date is the activation date that the service would use, the latest known cam
   Squadron screen. At most three. A link, `See 1 more change` or `See {n} more changes`, opens the rest in the same card.
 - The card stays while the comparison shows a change. A later campaign date may remove it, because
   recovery counts. It is not a notification, has no counter and is not marked as read.
-- **Recovery:** when only time caused the change, the cause is `This changed with time.`
+- **Recovery:** when time moved the value most, the cause is `This changed with time.`
 - **After the career ends** the card is absent, whatever the last flight changed.
 - A companion who died is never listed as a change of regard.
 
@@ -158,7 +164,7 @@ The date is the activation date that the service would use, the latest known cam
 | Stress | `Your nerves are {uneasy}` | `Before, you were {calm}.` |
 | Regard | `{Name} is {friendly} now` | `Before, he was {neutral} toward you.` |
 | Trait gained | `New reputation: {Ace}` | None |
-| Trait lost | `Reputation lost: {Braggart}` | None |
+| Trait lost | `Reputation lost: {Braggart}` | None. The title stands alone, without a cause. |
 
 For ground crew the name is followed by the role and origin in `type.small`:
 `Your mechanic, created by WoFF Mate`. The name of a companion links to his page in Squadron. The
@@ -209,10 +215,14 @@ The order comes from the [bands](../architecture/rpg-psychological-state.md#comm
 [                        you  About ]  Toward you
 [ Finch ...              Friendly   ]  Hostile Cold Neutral FRIENDLY Close
 [ Ground crew, ruled paper       ]     You know each other well.
-( Tom Birch   Friendly           )     Why he is friendly
-( Henry Lowe  Neutral            )     - You were shot down and survived.
-                                       What he remembers
-                                       The death of Edward Marsh   Vivid
+( Tom Birch             Friendly )     Why he is friendly
+( Your mechanic,                 )     - You both lost Edward Marsh.
+( created by WoFF Mate           )     - You were shot down and survived.
+( Henry Lowe            Neutral  )     What he remembers
+( Squadron adjutant,             )     The death of Edward Marsh     Vivid
+( created by WoFF Mate           )       known by 28 Mar 1917
+                                       The day you were shot down    Vivid
+                                         13 Apr 1917
 ```
 
 **List.** The existing list gains one column, `Toward you`, only while the story is active, or ended
@@ -292,7 +302,7 @@ was first known, so their sentence says `by {date}` and never `on {date}`.
 | Aircraft damaged | `Your aircraft was damaged on {date}.` | | |
 | Enemy contact, certain | `You met the enemy on {date}.` | | |
 | Enemy contact, probable | `You probably met the enemy on {date}.` | | |
-| Machines that did not return | `Not every machine of your formation came back on {date}.` | | |
+| Machines that did not return | `Probably not every machine of your formation came back on {date}.` | | |
 | Claim submitted | `You claimed a victory on {date}.` | | |
 | Claim confirmed | `Your victory had been confirmed by {date}.` | `Your victory was confirmed.` | `Your confirmed victory` |
 | Claim rejected | `Your claim had been rejected by {date}.` | `Your claim was rejected.` | |
@@ -329,7 +339,7 @@ the whole career. Good Comrade and Aloof receive their text with the conversatio
 | Situation | What appears |
 |---|---|
 | Loading, missing or failed screen | The notices of [Operations Room screens](operations-room-screens.md), and no story card |
-| Story active, no counted flight yet | Condition at rest, companions with their first regard, no `Since your last flight` |
+| Story active, no counted flight yet | The states as calculated: at rest if nothing happened, but a Dossier may already have changed them. No `Since your last flight`. |
 | Pilot status unknown | The states as calculated. No text about the status is added. |
 | Story could not be read | One line on ruled paper in place of the first story card of each screen: `The squadron story could not be read. Your records were not changed.` with `Try again`. The game records above stay visible. |
 | Story being rebuilt by an import | The last complete state. A half-built one is never shown. |
@@ -376,7 +386,7 @@ Captures use an invented career. No capture with real data enters the repository
 
 | Point | Who decides |
 |---|---|
-| Whether a player can stop the story after it begins. The contract does not define it. Until it does, the card of section 4 should say so: `Once begun, the story stays with this career.` | Maintainer |
+| Whether a player can stop the story after it begins. The contract does not define it. Section 4 proposes that he cannot in the first version. | Maintainer, not decided |
 | Titles and names of the ground crew for each service. "Mechanic" and "adjutant" are used here in English until there are sources. | Maintainer, with historical sources |
 | The window is read-only today. The two actions that write need Gates A and B or an explicit exception. | Maintainer |
 | Pronouns in the sentences follow the contract, which calls companions "he". | Maintainer |
