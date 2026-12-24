@@ -35,7 +35,7 @@ current formulas read.
 | Campaign date | Yes, from the Dossier and missions | Direct |
 | Pilot status | Only when the Dossier states it | Direct, may be unknown |
 | Companion death | Only for companions detailed in the Dossier | Direct, never deduced from absence |
-| Aircraft damage | Sometimes, as a sentence in the mission report | Direct when present. The application does not read it yet. |
+| Aircraft damage | Sometimes, as a sentence in the mission report | Direct when present. Reading it is tracked in issue #262. |
 | Date of a confirmed claim | Sometimes, as a confirmation record in PilotLog | Direct when present. The application skips that record today. |
 | Enemy contact | No field, always stored as 0 | Deduced |
 | Machines of the formation that did not return | Sometimes, as counts in the report | Deduced |
@@ -54,8 +54,8 @@ unknown until it is observed.
 
 - The three values are integers from 0 to 100. Each change is applied, then limited
   to that range.
-- Class: Persistent Simulation State. Origin: Rule, or Random draw for the
-  aftermath below. They are never shown as WoFF data. The displayed band is Derived
+- Class: Persistent Simulation State. Origin: Rule, Deduction for the
+  deductions below, or Random draw for the minor injury and the aftermath. They are never shown as WoFF data. The displayed band is Derived
   State.
 - The values are a projection of the event ledger and can be rebuilt from it.
 - They belong to one Character in one Campaign World. The career pilot has all the
@@ -108,12 +108,15 @@ Every deduction follows RPG-INFER-001 in the domain contract.
 | Deduction | Evidence, in order of strength | Fatigue | Morale | Stress |
 |---|---|---:|---:|---:|
 | Quiet task | Type is Test Flight or Free Flight | 0 | 0 | 0 |
-| Usual task | Any other known type | 0 | 0 | +2 |
+| Usual task | Any other recognized type | 0 | 0 | +2 |
 | Unknown task | The type is absent or not recognized | 0 | 0 | 0, and the trace records that the type is unknown |
-| Dangerous task | Type is Balloon Busting, Ground Attack / Strafing or Close Air Support | 0 | 0 | +5 |
+| Dangerous task | Type is Balloon Busting, Ground Attack / Strafing or Close Air Support (CAS) | 0 | 0 | +5 |
 | Enemy contact | Certain: a claim linked to the mission. Probable: the report says the formation shot down enemy aircraft. | 0 | 0 | +4, once per mission |
 | Machines that did not return | Probable: the report gives both how many took off and how many landed safely, and the second is lower | 0 | -2 each, at most -6 | +3 each, at most +9 |
 
+- Recognized types are the canonical values of `MISSION_TYPE_MAP` in `woff/maps.py`,
+  plus Test Flight and Free Flight, which the PilotLog writes as they are. A readable
+  type outside this list, such as "Line Patrol", is unknown until it is added.
 - Being shot down already includes enemy contact, so the +4 is not added to it.
 - The pilot's own machine is not counted among those that did not return when the
   pilot did not land at the home field.
@@ -240,7 +243,8 @@ These properties must also hold:
 - Advancing 3 days and then 4 equals advancing 7, for every state and status.
 - Importing the same mission twice changes nothing after the first time.
 - Rebuilding the projection gives the same values, whatever the import order.
-- An unknown date, an undecided claim or an absent companion changes nothing.
+- An unknown date or an absent companion changes nothing.
+- A missing claim decision adds nothing beyond the effects of the submission.
 - A deduction never changes status, identity, claims, victories or any source record.
 - Replacing a deduction with direct evidence equals having that evidence from the start.
 - Leaving the application open changes nothing.
@@ -270,8 +274,8 @@ limits at ordinary paces.
 
 ## Open points
 
-- The parser must read forced landings, damage and formation counts from the report
-  before these rules can run. More real reports are needed to list their wording.
+- The parser must read forced landings and damage (issue #262) and formation counts
+  from the report before these rules can run. More real reports are needed to list their wording.
 - Several numeric Dossier fields have no verified meaning and are not used.
 - Mission duration may later replace the fixed fatigue value.
 - Personality may later change these effects, once it is defined.
