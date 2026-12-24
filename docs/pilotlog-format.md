@@ -112,16 +112,38 @@ positions, because later report text may describe other airmen. Reimporting a lo
 corrects stored results, but only the latest mission's diary entry is rewritten:
 older entries may have been edited by the user. A mission result never changes the pilot's status, which comes only from the Dossier.
 
+## Formation outcome
+
+Three facts are read from the whole report, before its text is shortened. They were
+observed in one real report, and they are not stored yet:
+
+| Fact | Exact wording |
+|---|---|
+| Machines that took off | `A total of 3 machines took off successfully.` |
+| Machines that landed | `1 machines landed safely!` |
+| The formation shot down enemies | `We managed to shoot down some enemy aircraft!` |
+
+A count is unknown when this wording is absent or appears more than once.
+The absence of the third sentence proves nothing.
+
 ## Claim confirmations and rejected records
 
 The sanitized evidence includes a claim-confirmation record with a verified
 minimum structure of 26 fields whose sixth field (index 5) begins with
 `Confirmation Received of Claim submitted on:`. The signature is detected
 independently of field count and before mission classification. Signature-bearing
-records with at least 26 fields are ignored as valid confirmations; this permits
+records with at least 26 fields never become missions; this permits
 semicolons in the free-form claim narrative to create additional fragments.
 Signature-bearing records with fewer than 26 fields are logged as truncated and
-skipped, so they can never fall through to mission parsing. Victory parsing and
+skipped, so they can never fall through to mission parsing.
+
+The record starts with the date and time of the confirmation. After the signature it
+repeats the claim, in the order of PilotClaims: mission date and time, region, base,
+mission type, aircraft, a number, enemy aircraft and the player's text, which ends with
+`Status : Confirmed`. The parser keeps both dates and times, the aircraft and the enemy
+aircraft in `confirmations`. They are not stored yet. A record without that ending, with
+an invalid date, dated before its mission, or without an aircraft gives no confirmation.
+It is logged without its text and is not a rejected record. Victory parsing and
 the separate claims parser are outside the historical PilotLog format change.
 
 The separate PilotClaims parser treats confirmation as independent source

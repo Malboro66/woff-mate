@@ -8,6 +8,7 @@ import os
 import re
 
 from ..models import (
+    WoFFClaimConfirmation,
     WoFFMission,
     WoFFPilot,
     WoFFVictory,
@@ -29,6 +30,7 @@ class WoFFPilotDataParser:
         self.pilot: WoFFPilot | None = None
         self.missions: list[WoFFMission] = []
         self.victories: list[WoFFVictory] = []
+        self.confirmations: list[WoFFClaimConfirmation] = []
         self.valid_empty = False
         self.rejected_records = 0
         self.declared_records: int | None = None
@@ -134,6 +136,55 @@ class WoFFPilotDataParser:
     def _has_claim_confirmation_signature(parts: list[str]) -> bool:
         return len(parts) > 5 and parts[5].lower().startswith(
             "confirmation received of claim submitted on:"
+        )
+
+    @classmethod
+    def _claim_confirmation(cls, parts: list[str]) -> WoFFClaimConfirmation | None:
+        """Read a confirmation record, or nothing when any of it is in doubt.
+
+        After its own date, the record repeats the claim: mission date and time,
+        region, base, mission type, aircraft, number, enemy aircraft, the
+        player's text with the game's decision at its end, and other details.
+        """
+        claim = [parts[5].partition(":")[2], *parts[6:]]
+        # The player's text may hold semicolons, or words that look like a decision.
+        # The game writes its decision after that text, so only the last one counts.
+        decisions = [
+            part for part in claim[11:] if re.search(r"\bstatus\s*:|confirmed\b", part, re.I)
+        ]
+        if not decisions or not re.search(r"\bstatus\s*:\s*confirmed\Z", decisions[-1], re.I):
+            return None
+        try:
+            date, time = cls._validated_date_time(parts)
+            mission_date, mission_time = cls._validated_date_time(claim)
+        except ValueError:
+            return None
+        if not claim[8] or not claim[10] or (date, time) < (mission_date, mission_time):
+            return None
+        return WoFFClaimConfirmation(
+            mission_date, mission_time, claim[8], claim[10], date, time
+        )
+
+    @staticmethod
+    def _formation_count(sentence: str, report: str) -> int | None:
+        """A count that the report states exactly once."""
+        counts = re.findall(sentence, report)
+        return int(counts[0]) if len(counts) == 1 else None
+
+    @classmethod
+    def _read_formation(cls, mission: WoFFMission, report: str) -> None:
+        """Read the formation's outcome from the whole report.
+
+        Only the sentences observed in a real log count. Other wording stays unknown.
+        """
+        mission.formationTookOff = cls._formation_count(
+            r"\bA total of ([0-9]{1,3}) machines took off successfully\.", report
+        )
+        mission.formationLanded = cls._formation_count(
+            r"(?<!\S)([0-9]{1,3}) machines landed safely!", report
+        )
+        mission.formationShotDownEnemy = (
+            "We managed to shoot down some enemy aircraft!" in report
         )
 
     @staticmethod
@@ -310,6 +361,15 @@ class WoFFPilotDataParser:
                             len(parts),
                             "claim confirmation has fewer than 26 fields",
                         )
+                    elif confirmation := self._claim_confirmation(parts):
+                        self.confirmations.append(confirmation)
+                    else:
+                        log.warning(
+                            "[TXT] PilotLog confirmation not understood: "
+                            "source=%s line=%d category=unknown-confirmation",
+                            os.path.basename(path),
+                            line_number,
+                        )
                     continue
 
                 if len(parts) < 20:
@@ -334,7 +394,9 @@ class WoFFPilotDataParser:
                     m.duration = parts[10]
                     m.squadron = parts[13]
                     m.woundsReceived = False
-                    m.notes = ";".join(parts[19:])[:500]
+                    report = ";".join(parts[19:])
+                    self._read_formation(m, report)
+                    m.notes = report[:500]
                     m.damageReceived = self._reports_damage(m.notes)
                     m.result = self._mission_result(parts[9], m.notes)
                     self.missions.append(m)
