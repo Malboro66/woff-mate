@@ -266,6 +266,7 @@ This is a **direction of work, not a delivery schedule or permission to implemen
 - [RPG and social simulation domain contract (draft)](docs/architecture/rpg-domain-contract.md)
 - [Fatigue, morale, stress and recovery (draft)](docs/architecture/rpg-psychological-state.md)
 - [Personality, values, memory, relationship and pilot traits (draft)](docs/architecture/rpg-character-social-state.md)
+- [RPG event types and identity keys (draft)](docs/architecture/rpg-events.md)
 - [Threat model](docs/security/threat-model.md)
 
 **Interface**

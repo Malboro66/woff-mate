@@ -108,7 +108,9 @@ Each event contains at minimum:
 
 | Field | Purpose |
 |---|---|
-| `event_id` | Stable identity used to reject duplicates |
+| `event_id` | Stable identity used to reject duplicates, defined in [Event identity](rpg-events.md#event-identity) |
+| `event_key` | Identity shared by all revisions of one event, used by references and by ties between memories |
+| `revision`, `withdrawn` | Position among the corrections of one event, and whether it still counts |
 | `campaign_world_id` | World that owns the consequence |
 | `aggregate_type`, `aggregate_id` | Entity that the event belongs to |
 | `event_type`, `payload` | What happened, including any stored draw |
@@ -253,7 +255,7 @@ Three kinds of evidence answer different questions and are never conflated:
 - [ ] Domain glossary
 - [ ] Approval of [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
 - [ ] Approval of [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md)
-- [ ] Event types and identity keys for the first version
+- [ ] Approval of [Event types and identity keys](rpg-events.md)
 - [ ] Inventory of current formulas and stored fields
 - [ ] Evaluation catalogue with Given, Event and Expected State cases
 - [ ] Explicit maintainer approval of the final revision
