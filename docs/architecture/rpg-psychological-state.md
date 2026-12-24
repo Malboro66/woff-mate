@@ -249,7 +249,8 @@ These properties must also hold:
 - A deduction never changes status, identity, claims, victories or any source record.
 - Replacing a deduction with direct evidence equals having that evidence from the start.
 - Leaving the application open changes nothing.
-- Missions before activation change nothing.
+- Missions before activation change nothing, and neither do their claims, even when
+  decided later.
 
 ## Balance check
 

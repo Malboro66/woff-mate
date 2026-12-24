@@ -129,9 +129,8 @@ A dimension stays only while an encounter needs it. Emotional reactivity, curios
 and intelligence are left out, because no first-version encounter needs them.
 
 - **Creation:** once. For ground crew, see above. For the others, dated by the earliest
-  Dossier at or after activation that gives
-  the companion complete identity. If an earlier Dossier arrives late, the creation
-  moves to its date and keeps its draws. Each dimension is the sum of two stored draws
+  Dossier at or after activation that gives the companion complete identity. If an
+  earlier Dossier arrives late, the creation moves to its date and keeps its draws. Each dimension is the sum of two stored draws
   from 0 to 50. Middle values are more common than extremes.
 - **Scale:** 0 to 100. Low is 0-30, middle is 31-69 and high is 70-100.
 - **Changes:** none. Personality is fixed in the first version. No event, state,
@@ -473,7 +472,8 @@ These properties must also hold:
 - Changing only A's stress, fatigue or morale changes none of these states.
 - Changing the regard of A for B does not change the regard of B for A.
 - Two companions with the same name stay separate, and so do two Campaign Worlds.
-- Changing only nationality, service or rank at creation changes no draw and no value.
+- Changing only nationality, service or rank at creation changes no draw and no value,
+  except the name and title of ground crew.
 - A squadron member with incomplete identity owns none of these states.
 - No memory names a person, date or fact that its evidence does not contain.
 - An absent row, an unknown status, mission count or date changes nothing.
