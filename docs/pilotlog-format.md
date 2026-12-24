@@ -63,8 +63,14 @@ Index 19 is exclusively `notes`, truncated to the application's existing
 500-character maximum after all of its semicolon-delimited fragments have been
 reconstructed. Index 18 remains independent and is not interpreted as
 damage. The verified samples establish no fixed aircraft-damage or pilot-wound
-positions, so both flags are `False`. In particular, phrases such as “Aircraft
-Destroyed” in notes do not imply death, crash, damage, or wounds.
+field, so the wound flag is always `False`.
+
+The damage flag is `True` only when the notes start with `Final Status: You ...`
+and the next sentence states `Aircraft damaged`, with at most one word before
+`damaged` other than `not`, such as `Aircraft lightly damaged, 2 days to repair`. This wording was
+observed in one real career. Later text, such as the commander's report, never
+sets the flag, because it may describe other airmen. “Aircraft Destroyed” does not
+imply death, crash, damage, or wounds.
 
 ## Verified-layout priority
 
@@ -76,7 +82,7 @@ An extended-looking record cannot be distinguished safely from a verified
 record whose reserved field is non-empty and whose notes contain semicolons.
 Field count and flag-like values such as `Damaged`, `Yes`, `No`, or `Wounded`
 are not reliable layout markers. Consequently, PilotLog damage and wound flags
-are not inferred: both values remain `False`.
+are never inferred from field positions.
 
 Future support for an extended layout requires sanitized evidence establishing
 its positions or a reliable external format marker. Until then, speculative
@@ -94,8 +100,12 @@ Result classification is case-insensitive and applies the first matching rule:
    `Completed`.
 4. The notes contain `killed`: the existing `Shot Down — KIA` label. When the
    notes start with `Final Status:`, only that first sentence is examined.
-5. The notes contain `crash`: `Crash Landing — Survived`.
-6. Anything else: `Completed`.
+5. The notes start with `Final Status: You were forced to land`:
+   `Force-Landed (Friendly Lines)` when that sentence says `within friendly lines`,
+   otherwise `Force-Landed`. If the notes contain `crash` before the
+   `Kommandant Report`, rule 6 applies instead.
+6. The notes contain `crash`: `Crash Landing — Survived`.
+7. Anything else: `Completed`.
 
 The fixed wording was observed in real logs and is matched at fixed
 positions, because later report text may describe other airmen. Reimporting a log

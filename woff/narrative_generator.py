@@ -7,6 +7,7 @@ nos dados exatos extraídos da missão, eventos de vida e wingmen.
 ══════════════════════════════════════════════════════════════════
 """
 import logging
+import re
 from collections import Counter
 from collections.abc import Sequence
 from typing import Any
@@ -34,6 +35,10 @@ class NarrativeGenerator:
         damage = int(mission_data.get("damageReceived", 0))
 
         shot_down = "shot down" in result
+        forced_landing = re.search(
+            r"\bforced?[-\s]*(?:down\b|to[-\s]+land|land)", result
+        ) is not None
+        crashed = "crash" in result
 
         # Um piloto morto não escreve o próprio diário: nota da esquadrilha.
         # "Shot Down — KIA" abrange qualquer morte e não prova que foi abatido.
@@ -71,7 +76,7 @@ class NarrativeGenerator:
                 narrative += "Despite the dogfights, I could not confirm a single kill. They are as slippery as eels.\n"
         elif victories:
             narrative += self._claims_text(victories, claims)
-        elif not shot_down:
+        elif not (shot_down or forced_landing or crashed) and damage <= 0:
             narrative += "The patrol was uneventful. The sky was peaceful, though the guns below never stop thundering.\n"
 
         # 3. Conclusão (Danos e Resultado)
@@ -79,10 +84,19 @@ class NarrativeGenerator:
             narrative += "\nMy aircraft was hit and I was wounded. The pain is searing, but the doctors say I will survive. I need rest."
         elif shot_down:
             narrative += "\nI was shot down by the enemy. My aircraft did not return to base."
-        elif "force" in result:
-            narrative += "\nThe engine began to fail and I had to make a forced landing. It was a miracle that I walked away from the wreck unhurt."
+        elif forced_landing:
+            narrative += "\nI was forced to land"
+            if "friendly" in result:
+                narrative += ", fortunately within our own lines"
+            elif "enemy" in result:
+                narrative += ", on the enemy side of the lines"
+            narrative += "."
+            if damage > 0:
+                narrative += " My aircraft was damaged and will need repair."
+        elif crashed:
+            narrative += "\nMy aircraft crashed, but I survived."
         elif damage > 0:
-            narrative += "\nI returned to base with my aircraft riddled with bullets. The workshop will be busy for days, but I am alive to tell the tale."
+            narrative += "\nI returned to base with a damaged aircraft. The workshop will be busy, but I am alive to tell the tale."
         else:
             narrative += "\nI landed safely at base. One more day in this war that seems to have no end."
 
