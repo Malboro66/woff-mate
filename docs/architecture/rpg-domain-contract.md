@@ -33,7 +33,7 @@ narrative and UI make domain decisions.
 
 ## Decisions
 
-The maintainer accepted the first six decisions on 2026-12-23 and added the seventh
+The maintainer accepted the first six decisions on 2026-12-23 and added the other two
 on the same day.
 
 | Topic | Decision |
@@ -44,7 +44,8 @@ on the same day.
 | Incomplete identity | The squadron member is shown, but owns no personality or memory. |
 | Days without missions | Recovery uses the days between known campaign dates. |
 | Missing data | Aspects that the game does not record are deduced from what it supplies. |
-| First version | Eight states are fully defined. The other concepts stay listed. |
+| Career pilot | The pilot has no simulated personality or opinions, but earns Traits during the campaign, and they influence the companions. |
+| First version | Eight states and the pilot's Traits are fully defined. The other concepts stay listed. |
 
 ## Principles
 
@@ -162,7 +163,7 @@ The schema version and the ruleset version remain separate.
 ## First version
 
 Full definitions are required only for Fatigue, Morale, Stress, Recovery,
-Personality, Values, Memory and Relationship.
+Personality, Values, Memory and Relationship, and for the Traits of the career pilot.
 
 Each definition covers meaning, class and origin, stored or derived status, scale,
 initial state, causes, recovery and decay, update boundary, bounds, interactions,
@@ -170,7 +171,7 @@ unknown-data behavior, provenance, explainability, evaluation and version behavi
 
 Squadron morale is defined before the stage that introduces it. These concepts stay
 listed and undefined: grief, confidence, competence, interests, motivations, goals,
-learned behavior, reputation, social effects, encounters and NPC behavior.
+learned behavior, reputation beyond Pilot Traits, social effects, encounters and NPC behavior.
 
 ## Explainability
 
@@ -248,7 +249,7 @@ Three kinds of evidence answer different questions and are never conflated:
 
 - [ ] Domain glossary
 - [ ] Approval of [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
-- [ ] Approval of [Personality, Values, Memory and Relationship](rpg-character-social-state.md)
+- [ ] Approval of [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md)
 - [ ] Event types and identity keys for the first version
 - [ ] Inventory of current formulas and stored fields
 - [ ] Evaluation catalogue with Given, Event and Expected State cases

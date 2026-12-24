@@ -1,4 +1,4 @@
-# Personality, Values, Memory and Relationship
+# Personality, Values, Memory, Relationship and Pilot Traits
 
 Status: Draft, awaiting maintainer approval
 
@@ -36,6 +36,8 @@ which the first version does not define.
   evidence. Each companion owns Personality, Values, Memories and Relationships.
 - The **career pilot** owns none of them. The player decides what the pilot thinks and
   feels about others. Fatigue, morale and stress still belong to the pilot.
+- The career pilot also earns **Traits** during the campaign. They describe what the
+  pilot has done, never what the pilot thinks, and they influence the companions.
 - Relationships go from a companion to the career pilot, and from a companion to
   another companion. A to B and B to A are separate records.
 - Members with incomplete identity, and historical pilots shown from the game's
@@ -159,7 +161,7 @@ Meaning: how one companion sees one other person. It has two independent dimensi
 | Dimension | Meaning | Scale | Start |
 |---|---|---|---:|
 | Familiarity | How well he knows the other person | 0 to 100 | 20 if the latest Dossier at activation lists both, otherwise 0 |
-| Regard | How much he likes and trusts the other person | 0 to 100 | 45, 50 or 55 for low, middle or high Warmth |
+| Regard | How much he likes and trusts the other person | 0 to 100 | The resting value |
 
 A relationship is created with the companion, for the career pilot and for each other
 companion. The start of 20 is an initial value, not a memory of earlier events. The
@@ -210,11 +212,13 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 - Events other than encounters never raise regard above 75 or lower it below 35. Only
   contact between two people makes them Close or Hostile. On one date, these events are
   added and limited first, and then the encounters are added.
-- **Return to the start:** for every 10 whole campaign days since the last event that
-  changed this regard, it moves 1 point toward its start value and stops there. It is
-  calculated from the date of that event, so no daily record is needed. A date whose
-  events leave regard unchanged, because they cancel out or a limit stops them, does
-  not restart the count.
+- **Resting value:** 45, 50 or 55 for low, middle or high Warmth. For the career pilot,
+  the influence of the [Traits](#pilot-traits) is added.
+- **Return to rest:** for every 10 whole campaign days since the last event that changed
+  this regard or its resting value, regard moves 1 point toward the resting value, from
+  above or below, and stops there. It is calculated from the date of that event, so no
+  daily record is needed. A date whose events leave both unchanged, because they cancel
+  out or a limit stops them, does not restart the count.
 
 | Regard | Shown as |
 |---|---|
@@ -271,6 +275,66 @@ and the initial strength. It stores no text. Text belongs to the narrative.
 
 When a companion dies, his memories are kept and no longer recalled.
 
+## Pilot Traits
+
+Meaning: what the career pilot has become known for. A Trait is earned from events, never
+drawn, chosen from a list or given at the start. It is not Personality and never decides
+for the player.
+
+- **Class and origin:** Persistent Simulation State, from a rule. Gaining or losing a
+  Trait is a domain event that names the events that caused it.
+- **Start:** none. Only events from activation onward count.
+- **Boundary:** Traits are evaluated after all other events of a campaign date, and take
+  effect then. Each Trait is held or not held. It has no level.
+- **Unknown data:** a mission without a recognized type, a claim without a decision and an
+  unknown date are not counted. No Trait is earned from silence, so there is none for
+  avoiding damage.
+- **Shown to the player:** the name and what caused it.
+
+| Trait | Gained when | Lost when |
+|---|---|---|
+| Veteran | 50 missions flown | Never |
+| Ace | 5 claims confirmed | Never |
+| Survivor | 5 missions survived with a shoot-down, crash or forced landing | Never |
+| Hardened | At least 5 of the last 10 missions of recognized type were dangerous tasks | 2 or fewer of the last 10 were |
+| Braggart | At least 4 of the last 5 decided claims were rejected | 2 or fewer of the last 5 were |
+| Good Comrade | At least 7 of the last 10 encounter choices were supportive | 4 or fewer of the last 10 were |
+| Aloof | At least 7 of the last 10 encounter choices were dismissive | 4 or fewer of the last 10 were |
+
+- Traits that look at the last 5 or 10 need that many events first.
+- Dangerous tasks are those defined in
+  [Deductions](rpg-psychological-state.md#deductions).
+- Good Comrade and Aloof are how the player shapes the pilot. Each encounter states which
+  of its choices are supportive, dismissive or neither. A neutral choice also counts as
+  one of the last 10. Until encounters exist, nobody has these two Traits.
+
+### Influence on companions
+
+Traits change the resting value of a companion's regard for the pilot. Regard then moves
+slowly toward it, and a companion created later starts from it, as someone who already
+knows the pilot's reputation.
+
+| Trait | Change of the resting value | Exception |
+|---|---:|---|
+| Veteran | +3 | None |
+| Ace | +5 | -3 if the companion's Credit is high |
+| Survivor | +3 | None |
+| Hardened | 0 | +5 if his Boldness is high, -3 if it is low |
+| Braggart | -5 | None |
+| Good Comrade | +5 | +8 if his Priority is low (comrades first) |
+| Aloof | -5 | -8 if his Priority is low (comrades first) |
+
+- The changes are added, and the resting value stays between 35 and 65. Reputation alone
+  makes no one Close or Hostile.
+- A companion learns of a gained or lost Trait only while in service. If he is not, he
+  learns on the first date when he is in service again.
+- An encounter may require a Trait, exclude it or choose its lines by it. It never
+  removes a choice from the player without saying why.
+- Traits do not change the pilot's fatigue, morale or stress, and they change nothing in
+  the regard between two companions.
+- Regard may change once for a claim and later through the Trait that the claim completed.
+  The first is the reaction to one event, the second is lasting reputation.
+
 ## Order, late evidence and corrections
 
 The order of the [other four
@@ -285,15 +349,18 @@ these additions:
    current state, and the correction stays in the event history.
 4. A late Dossier with known statuses splits an interval. Each part is evaluated again.
 5. An event without a valid campaign date produces no change until its date is known.
-6. When the date moves forward without an event, the current regard and memory
+6. Traits are evaluated last on each date. For the windows of 5 or 10 events, claims
+   follow the date of their decision, and events of one date follow the order given by
+   their evidence.
+7. When the date moves forward without an event, the current regard and memory
    strength are the same as after advancing one day at a time.
 
 ## Evaluation cases
 
 Unless stated, the companion A has 50 in every dimension and value, is in service on
 every date, and is listed with P and B in the Dossier at activation, on day 0. P is the
-career pilot and B is another companion. These results were calculated from the rules
-above.
+career pilot, without Traits, and B is another companion. These results were calculated
+from the rules above.
 
 | # | Given and event | Expected state |
 |---:|---|---|
@@ -343,12 +410,24 @@ above.
 | 44 | Regard is 60 for B since day 1, and B is killed on day 11 | Priority 50, memory 90: regard is 59 on that date |
 | 45 | A is wounded and B is killed on the same date | No effect of the death of B on A |
 | 46 | Regard is 74, then an encounter of +8 and P shot down on the same date | Regard 83 |
+| 47 | The fifth claim of P since activation is confirmed | Ace, from the end of that date |
+| 48 | Regard is 50 after the events of day 20, when P becomes an Ace | Resting value 55. Regard 52 on day 40 and 55 from day 70 |
+| 49 | Case 48 with Credit 80 | Resting value 47. Regard 48 on day 40 and 47 from day 50 |
+| 50 | A is first listed when P is already an Ace | Regard starts at 55 |
+| 51 | Decided claims: 4 rejected, then 1 confirmed | Braggart |
+| 52 | Case 51, then 1 more confirmed, then another | Still Braggart, then no longer |
+| 53 | A has Warmth 70, and P is Veteran, Ace, Survivor and Good Comrade | Resting value 65 |
+| 54 | P becomes Hardened, A has Boldness 80, B has Boldness 20 | Resting values 55 and 47 |
+| 55 | P becomes a Survivor on day 30 while A is wounded, and A is in service again on day 45 | Resting value 53 from day 45 |
+| 56 | P had 4 claims confirmed before activation, and 1 after | Not an Ace |
+| 57 | Case 47, then one of the five confirmations is corrected to a rejection | Not an Ace, and the resting value is 50 for the whole history |
 
 These properties must also hold:
 
 - Reopening, replaying or importing the same evidence again changes nothing.
 - Rebuilding gives the same state, whatever the import order.
 - No event changes Personality.
+- Traits never change a source record, the pilot's status or a choice of the player.
 - Changing only A's stress, fatigue or morale changes none of these states.
 - Changing the regard of A for B does not change the regard of B for A.
 - Two companions with the same name stay separate, and so do two Campaign Worlds.
@@ -378,6 +457,22 @@ companion in 0.3%, 1% or 3%; and a shared mission on 30% of the days.
 Without encounters, a shared hard campaign makes a companion friendly but never
 close, and a quiet one leaves regard near its start.
 
+A third one gave the share of 4,000 pilots who hold each Trait. Test assumptions per
+mission, for the three sectors: a hard landing in 5%, 10% or 25%; a dangerous task in 10%,
+20% or 45%; a decided claim in 5%, 15% or 30%, of which 70%, 60% or 50% are confirmed.
+The two Traits that depend on encounters are not included.
+
+| Sector | Veteran | Ace | Survivor | Hardened | Braggart |
+|---|---:|---:|---:|---:|---:|
+| Quiet, day 60 | 0% | 1% | 3% | 0% | 0% |
+| Quiet, day 180 | 100% | 33% | 64% | 1% | 3% |
+| Usual, day 60 | 0% | 21% | 29% | 7% | 8% |
+| Usual, day 180 | 100% | 97% | 98% | 8% | 16% |
+| Heavy losses, day 60 | 0% | 63% | 95% | 78% | 31% |
+| Heavy losses, day 180 | 100% | 100% | 100% | 77% | 32% |
+
+The regard table above does not include Traits, because it was made without them.
+
 ## Open points
 
 - The number of companions depends on how many the Dossier details. The maintainer
@@ -388,6 +483,7 @@ close, and a quiet one leaves regard near its start.
   confirmed with real files.
 - Rank order must be listed for each service before a promotion can be recognized.
 - The mission count of a companion needs more real Dossiers before it is trusted.
+- Which encounter choices are supportive or dismissive is defined with the encounters.
 - Encounter effects are defined with the encounters, inside the limits given here.
 - Slow changes of Personality, competence and grief need their own specification.
 - The numbers need a playtest before the ruleset becomes final.

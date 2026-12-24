@@ -98,7 +98,7 @@ the current formulas are not converted, because they have no recorded cause.
 Effects of the result, damage and claims are added to those of the mission.
 A claim without a decision produces only the submission event. A companion missing
 from a partial roster produces no event. Dossier status events follow the transition
-rule in [Personality, Values, Memory and Relationship](rpg-character-social-state.md#common-rules).
+rule in [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md#common-rules).
 
 ## Deductions
 
