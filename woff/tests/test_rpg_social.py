@@ -499,6 +499,31 @@ def test_a_dead_man_is_not_changed_by_his_promotion():
     assert (state.priority("A"), remembered(state)) == (50, [])
 
 
+def test_a_dead_man_takes_nothing_from_an_encounter():
+    career = killed_on(in_mess(), 2, "A")
+    career.encounter(4, "A", PILOT, 8, memory=30)
+    state = career.on(4)
+    assert (state.regard("A", PILOT), remembered(state)) == (50, [])
+
+
+def test_the_regard_for_a_dead_man_does_not_change_with_the_next_death():
+    career = Mess()
+    career.dossiers(dossier(0, *(companion(name) for name in "ABC")))
+    killed_on(career, 2, "B")
+    killed_on(career, 4, "C")
+    state = career.on(4)
+    assert (state.regard("A", "B"), state.regard("A", PILOT)) == (50, 58)
+
+
+def test_no_dossier_brings_back_a_pilot_who_died_in_a_mission():
+    career = in_mess()
+    career.log(mission(2, result="Shot down and died"))
+    career.dossiers(dossier(5, status="Wounded"))
+    killed_on(career, 8, "B")
+    state = career.on(8)
+    assert (state.regard("A", PILOT), state.memories) == (50, [])
+
+
 def test_a_proud_man_dislikes_the_promotion_of_another():
     career = Mess({"B": {"credit": 70}})
     career.dossiers(dossier(0, companion("A", rank="Lieutenant"), companion("B")))

@@ -263,8 +263,9 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 | 80-100 | Close |
 
 When either person dies or the career ends, the relationship is frozen at that date.
-It is kept and no longer changes. If a pilot who was a prisoner is stated in another
-status later, the relationships continue from that date, including its events.
+It is kept and no longer changes. If a later Dossier states another status, such as the
+return of a prisoner, the relationship continues from that date, including its events. A
+death of the pilot that a mission result states is final.
 
 ## Memory
 

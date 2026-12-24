@@ -322,7 +322,7 @@ class SocialState:
                 effects.encounters.append(SocialChange(
                     self.date, "encounter", owner, "regard", amount, person, event.event_id
                 ))
-            if strength:
+            if strength and self.statuses.get(owner) != "killed":
                 self._remember(effects, event, "encounter", owner, person, strength)
 
     def _regard(
