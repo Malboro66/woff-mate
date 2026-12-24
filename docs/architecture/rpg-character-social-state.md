@@ -106,7 +106,7 @@ The game does not record ground crew, so these people contradict none of its dat
 - **Learning of an event:** a companion is affected by an event about someone else only
   when his latest known status is in service, including the status stated on that date.
   That he heard of it is a probable deduction. This applies to Values, Regard and
-  Memory. His own wound and promotion always affect him.
+  Memory. His own wound and promotion always affect him, unless he is dead on that date.
 - A claim or mission from before activation never counts, even when the claim is decided
   later.
 - The player sees words, never numbers.
@@ -263,7 +263,8 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 | 80-100 | Close |
 
 When either person dies or the career ends, the relationship is frozen at that date.
-It is kept and no longer changes.
+It is kept and no longer changes. If a pilot who was a prisoner is stated in another
+status later, the relationships continue from that date, including its events.
 
 ## Memory
 

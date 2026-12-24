@@ -191,14 +191,20 @@ class SocialState:
             self._create(people[person])
         ended_before = self._ended
         self._update_statuses(events)
-        if not ended_before:
+        # A pilot who is back from captivity takes part again from this date.
+        self._freeze(False)
+        if not (ended_before and self._ended):
             self._apply(self._effects(events))
+        self._freeze(True)
+
+    def _freeze(self, frozen: bool) -> None:
+        """Freeze the relationships that ended, or release those that did not."""
         for (owner, person), regard in self._regards.items():
-            frozen = self._ended or "killed" in {
+            ended = self._ended or "killed" in {
                 self.statuses.get(owner), self.statuses.get(person)
             }
-            if frozen != regard.frozen:
-                self._store(regard, owner, person, regard.on(day))
+            if ended == frozen != regard.frozen:
+                self._store(regard, owner, person, regard.on(self.date))
                 regard.frozen = frozen
 
     def _create(self, companion: Companion) -> None:
@@ -235,10 +241,12 @@ class SocialState:
             if event.event_type == "claim_decided":
                 self._about_claim(effects, event, facts["decision"] == "confirmed")
             elif event.event_type == "mission_flown":
-                # A death that a Dossier states on the same date is no survival.
-                if landing_of(facts["result"]) == "shot down" and (
-                    self.statuses.get(self.pilot) != "killed"
-                ):
+                # When only a Dossier states his death on the date, this mission may be
+                # the one that killed him.
+                survived = not died(event) and (
+                    self._died_in_mission or self.statuses.get(self.pilot) != "killed"
+                )
+                if survived and landing_of(facts["result"]) == "shot down":
                     for owner in self._informed(self.pilot):
                         self._regard(effects, event, "pilot shot down", owner, self.pilot, 3)
                         self._remember(effects, event, "pilot shot down", owner, self.pilot)
@@ -276,7 +284,7 @@ class SocialState:
         for owner in self._informed(person):
             amount = -3 if self._proud(owner) else 2
             self._regard(effects, event, "promotion", owner, person, amount)
-        if person in self.companions:
+        if person in self.companions and self.statuses.get(person) != "killed":
             self._value(effects, event, "own promotion", person, "priority", 3)
             self._remember(effects, event, "own promotion", person, person)
 
@@ -301,11 +309,15 @@ class SocialState:
             self._remember(effects, event, "companion killed", owner, person)
 
     def _about_encounter(self, effects: _Effects, event: Event) -> None:
+        pairs = set()
         for effect in event.facts["effects"]:
             owner, person = effect["owner"], effect["person"]
             amount, strength = effect.get("regard", 0), effect.get("memory", 0)
             if abs(amount) > MAX_ENCOUNTER_REGARD or not 0 <= strength <= MAX_ENCOUNTER_MEMORY:
                 raise ValueError("an encounter exceeds the limits of its effects")
+            if (owner, person) in pairs:
+                raise ValueError("an encounter has two effects between the same people")
+            pairs.add((owner, person))
             if amount:
                 effects.encounters.append(SocialChange(
                     self.date, "encounter", owner, "regard", amount, person, event.event_id
@@ -373,17 +385,16 @@ class SocialState:
         lowest, highest = REGARD_LIMITS
         total = before + sum(change.amount for change in events)
         # An encounter may already have taken it beyond the limits of the events.
-        after = _between(min(before, lowest), total, max(before, highest))
-        self._trace(events, after - total)
-        total = after + sum(change.amount for change in encounters)
-        after = _between(0, total, 100)
-        self._trace(encounters, after - total)
-        if after == before:
-            # Nothing changed, so the days to the next point keep counting.
-            return
-        first = (events or encounters)[0]
-        self._store(regard, first.owner, first.person, before)
-        regard.value = after
+        limited = _between(min(before, lowest), total, max(before, highest))
+        final = limited + sum(change.amount for change in encounters)
+        after = _between(0, final, 100)
+        if after != before:
+            first = (events or encounters)[0]
+            self._store(regard, first.owner, first.person, before)
+            regard.value = after
+        # Otherwise nothing changed, so the days to the next point keep counting.
+        self._trace(events, limited - total)
+        self._trace(encounters, after - final)
 
     def _store(self, regard: _Regard, owner: str, person: str, value: int) -> None:
         """Store the value after the return to rest, and restart its count."""

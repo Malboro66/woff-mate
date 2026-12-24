@@ -13,6 +13,7 @@ from woff.rpg_events import Event, derive, event_id, event_key
 from woff.rpg_ground_crew import ADJUTANT, MECHANIC
 from woff.rpg_social import (
     MEMORIES,
+    Memory,
     SocialState,
     memory_band,
     project_social,
@@ -63,15 +64,17 @@ class Mess(Career):
         while rest or effect:
             amount = max(-8, min(8, rest))
             rest -= amount
-            effects = [{"owner": owner, "person": person, "regard": amount, **effect}]
+            self.resolve(number, [{"owner": owner, "person": person, "regard": amount, **effect}])
             effect = {}
-            parts = (f"encounter-{len(self.ledger)}",)
-            key = event_key(self.world.world_id, "encounter_resolved", parts)
-            self.ledger.append(Event(
-                event_id(key, 1), key, 1, False, self.world.world_id, "encounter", parts[0],
-                "encounter_resolved", json.dumps({"effects": effects}), day(number), "",
-                "test", "rule", (), (), parts,
-            ))
+
+    def resolve(self, number: int, effects: list[dict]) -> None:
+        parts = (f"encounter-{len(self.ledger)}",)
+        key = event_key(self.world.world_id, "encounter_resolved", parts)
+        self.ledger.append(Event(
+            event_id(key, 1), key, 1, False, self.world.world_id, "encounter", parts[0],
+            "encounter_resolved", json.dumps({"effects": effects}), day(number), "",
+            "test", "rule", (), (), parts,
+        ))
 
     def on(self, number: int) -> SocialState:
         return project_social(self.ledger, later(number))
@@ -451,10 +454,88 @@ def test_a_death_freezes_both_directions():
 def test_the_end_of_the_career_freezes_everything(status):
     career = in_mess()
     career.encounter(1, "A", "B", 15)
+    career.encounter(1, "A", MECHANIC, 15)
     career.dossiers(dossier(2, status=status))
     killed_on(career, 5, "B", status=status)
     state = career.on(100)
-    assert (state.regard("A", "B"), state.priority("A"), state.memories) == (65, 50, [])
+    assert state.regard("A", "B") == state.regard("A", MECHANIC) == 65
+    assert (state.priority("A"), state.memories) == (50, [])
+
+
+def test_the_events_of_the_last_date_count():
+    career = killed_on(in_mess(), 2, "B", status="Prisoner of War")
+    state = career.on(100)
+    assert state.regard("A", PILOT) == 54
+    assert remembered(career.on(2)) == [("companion killed", 90)]
+
+
+def test_the_return_of_a_prisoner():
+    career = in_mess()
+    career.encounter(1, "A", PILOT, 10)
+    career.dossiers(dossier(2, status="Prisoner of War"))
+    killed_on(career, 20, "B", status="Wounded")
+    state = career.on(20)
+    # 60 since his capture, then +3 for his wound and +4 for the death of B.
+    assert state.regard("A", PILOT) == 67
+    assert sorted(remembered(state)) == [("companion killed", 90), ("pilot wounded", 70)]
+    assert career.on(30).regard("A", PILOT) == 66
+
+
+def test_a_shoot_down_survived_before_a_fatal_mission_of_the_date():
+    career = in_mess()
+    career.log(
+        mission(2, "08:00", result="Shot Down"), mission(2, "14:00", result="Shot down and died")
+    )
+    state = career.on(2)
+    assert (state.regard("A", PILOT), remembered(state)) == (53, [("pilot shot down", 60)])
+
+
+def test_a_dead_man_is_not_changed_by_his_promotion():
+    career = Mess()
+    career.dossiers(dossier(0, companion("A", rank="Lieutenant"), companion("B")))
+    career.dossiers(dossier(2, companion("A", "Killed")))
+    career.dossiers(dossier(5, companion("A", "Killed", rank="Captain")))
+    state = career.on(5)
+    assert (state.priority("A"), remembered(state)) == (50, [])
+
+
+def test_a_proud_man_dislikes_the_promotion_of_another():
+    career = Mess({"B": {"credit": 70}})
+    career.dossiers(dossier(0, companion("A", rank="Lieutenant"), companion("B")))
+    career.dossiers(dossier(4, companion("A", rank="Captain")))
+    assert career.on(4).regard("B", "A") == 47
+
+
+@pytest.mark.parametrize(
+    ("regard", "priority", "strength"), [(59, 50, 90), (60, 45, 100), (45, 50, 90), (44, 50, 80)]
+)
+def test_the_borders_of_friend_and_cold(regard, priority, strength):
+    career = in_mess()
+    career.encounter(1, "A", "B", regard - 50)
+    state = killed_on(career, 2, "B").on(2)
+    assert (state.priority("A"), remembered(state)) == (
+        priority, [("companion killed", strength)]
+    )
+
+
+def test_a_memory_that_starts_below_its_limit_stays_there():
+    memory = Memory("A", "own wound", "A", day(0), 30, "key")
+    assert (memory.strength(day(0)), memory.strength(day(20))) == (30, 30)
+
+
+def test_a_tie_of_strength_goes_to_the_later_event():
+    career = shot_down_on(shot_down_on(in_mess(), 2), 9)
+    state = career.on(100)
+    assert [memory.date for memory in state.recall("A", [PILOT])] == [day(9), day(2)]
+    assert {memory.strength(state.date) for memory in state.memories} == {20}
+
+
+def test_encounters_stay_inside_the_scale():
+    career = in_mess()
+    career.encounter(1, "A", PILOT, 80)
+    career.encounter(1, "A", "B", -80)
+    state = career.on(1)
+    assert (state.regard("A", PILOT), state.regard("A", "B")) == (100, 0)
 
 
 def test_a_death_that_only_the_mission_states_ends_the_career():
@@ -475,11 +556,14 @@ def test_encounter_memories():
     assert remembered(career.on(37)) == [("encounter", 0)]
 
 
-@pytest.mark.parametrize("effect", [{"memory": 61}, {"memory": -1}])
-def test_an_encounter_cannot_exceed_its_limits(effect):
+@pytest.mark.parametrize(
+    "effects", [[{"memory": 61}], [{"memory": -1}], [{"regard": 9}], [{"regard": -9}],
+                [{"regard": 8}, {"regard": 8}]]
+)
+def test_an_encounter_cannot_exceed_its_limits(effects):
     career = in_mess()
-    career.encounter(1, "A", PILOT, **effect)
-    with pytest.raises(ValueError, match="limits"):
+    career.resolve(1, [{"owner": "A", "person": PILOT, **effect} for effect in effects])
+    with pytest.raises(ValueError, match="an encounter"):
         career.on(1)
 
 
@@ -497,10 +581,14 @@ def test_the_trace_adds_up_and_names_its_cause():
             assert not change.event_id
         else:
             assert known[change.event_id].effective_at == change.date
-    total = sum(
-        change.amount for change in state.changes
+    own = [
+        change for change in state.changes
         if (change.owner, change.person, change.state) == ("A", PILOT, "regard")
-    )
+    ]
+    assert [(change.rule, change.amount) for change in own if change.date == day(12)] == [
+        ("return to rest", -1), ("pilot shot down", 3), ("limit", -1),
+    ]
+    total = sum(change.amount for change in own)
     assert state.regard("A", PILOT) == 50 + total
     assert [
         (change.state, change.amount, change.basis)
@@ -530,11 +618,15 @@ def random_career(seed: int) -> list[tuple[str, tuple]]:
             )
             for name in "ABC" if chance.random() < 0.8
         ]
+        pilot = {
+            "status": chance.choice(["In Service", "In Service", "Wounded", "Prisoner of War"]),
+            "rank": chance.choice(["Lieutenant", "Captain", None]),
+        }
         if number == 21:
             people.append(companion("D", "Killed"))
         elif number < 21:
             people.append(companion("D"))
-        steps.append(("dossiers", (dossier(number, *people, missions=number),)))
+        steps.append(("dossiers", (dossier(number, *people, missions=number, **pilot),)))
     return steps
 
 
@@ -564,6 +656,7 @@ def test_properties_of_any_career(seed):
     # Reading the same evidence again, or in another order, changes nothing.
     for method, records in steps:
         assert getattr(career, method)(*records) == []
+    assert summary(played(steps[::-1]).on(60)) == expected
     random.Random(seed).shuffle(steps)
     assert summary(played(steps).on(60)) == expected
     # Nor does the order in which the ledger is stored.
@@ -585,11 +678,12 @@ def test_properties_of_any_career(seed):
 
 
 def test_the_states_of_the_pilot_do_not_change_these():
-    career = after_claim()
-    before = summary(career.on(5))
-    project_condition(career.ledger, later(5))
-    assert summary(career.on(5)) == before
-    assert career.on(1).regard("A", "B") == career.on(1).regard("B", "A") == 50
+    calm, hard = after_claim(), after_claim()
+    calm.log(mission(1), mission(3))
+    hard.log(mission(1), mission(3, result="Crash Landed", damaged=True))
+    conditions = [project_condition(career.ledger, day(3)) for career in (calm, hard)]
+    assert conditions[0] != conditions[1]
+    assert summary(calm.on(5)) == summary(hard.on(5))
 
 
 def test_regard_has_a_direction():
