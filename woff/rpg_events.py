@@ -54,6 +54,12 @@ class MissionRecord:
     raw_type: str = ""
     result: str = ""
     damaged: bool = False
+    landed_home: bool = False
+    """The report says that the pilot landed at the home field."""
+    took_off: int | None = None
+    landed: int | None = None
+    shot_down_enemy: bool = False
+    """The report says that the formation shot down enemy aircraft."""
 
 
 @dataclass(frozen=True)
@@ -152,6 +158,8 @@ class Evidence:
                     new,
                     raw_type=new.raw_type if _is_stated(new.raw_type) else old.raw_type,
                     result=new.result if _is_stated(new.result) else old.result,
+                    took_off=old.took_off if new.took_off is None else new.took_off,
+                    landed=old.landed if new.landed is None else new.landed,
                 )]
             self.missions[key] = tuple(records)
 
@@ -407,12 +415,28 @@ def derive(world: World, evidence: Evidence) -> list[Draft]:
     return drafts
 
 
+def _not_returned(record: MissionRecord) -> int | None:
+    """Machines of the others that probably did not return, or None if unknown."""
+    if record.took_off is None or record.landed is None:
+        return None
+    # Unless the report says that the pilot landed at home, his own machine may be
+    # one of the missing.
+    others = record.took_off - record.landed - (not record.landed_home)
+    return max(0, others)
+
+
 def _missions_and_claims(
     world: World, evidence: Evidence, missions: dict[MissionKey, MissionRecord]
 ) -> list[Draft]:
     career = ("career", world.career_id)
+    claims: dict[MissionKey, list[tuple[Part, ...]]] = {}
+    for group, records in evidence.claims.items():
+        claims.setdefault(group[:3], []).extend(
+            ("PilotClaims", *group, number) for number in range(1, len(records) + 1)
+        )
     drafts = []
     for key, record in missions.items():
+        linked = claims.get(key, [])
         task = normalize_mission_type(record.raw_type)
         recognized = task in {*MISSION_TYPE_MAP.values(), *_UNMAPPED_TASKS}
         drafts.append(Draft(
@@ -421,8 +445,12 @@ def _missions_and_claims(
                 "task": task if recognized else UNKNOWN,
                 "result": record.result if _is_stated(record.result) else UNKNOWN,
                 "damaged": record.damaged,
+                "contact": (
+                    "certain" if linked else "probable" if record.shot_down_enemy else UNKNOWN
+                ),
+                "not_returned": _not_returned(record),
             },
-            career, "WoFF", (("PilotLog", *key),), key[1],
+            career, "WoFF", (("PilotLog", *key), *linked), key[1],
         ))
     for group in evidence.claims:
         key = group[:3]

@@ -9,6 +9,9 @@ Scope: specification only. It defines four of the eight first-version states of 
 authorizes no production code, schema migration or change to current formulas.
 All numbers are proposed game balance, not medical or historical claims.
 
+The rules are in `woff/rpg_condition.py`, in memory only. Nothing in the application uses
+them yet, and the current formulas did not change.
+
 ## Current behavior
 
 This summary describes `main` at `89159fc`. The [legacy inventory](rpg-legacy-inventory.md)
@@ -121,7 +124,8 @@ Every deduction follows RPG-INFER-001 in the domain contract.
   type outside this list, such as "Line Patrol", is unknown until it is added.
 - Being shot down already includes enemy contact, so the +4 is not added to it.
 - The pilot's own machine is not counted among those that did not return when the
-  pilot did not land at the home field.
+  pilot did not land at the home field. When the report does not say where the pilot
+  landed, one machine less is counted too, because the missing one may be the pilot's.
 - "Did not return" is not a death. It names no companion and changes no record. The
   machine may have landed elsewhere.
 - If a count is absent or the report was cut, nothing is deduced.
@@ -179,6 +183,10 @@ For one day, with every fraction rounded up:
 | Wounded | Fatigue and stress recover. Morale does not. |
 | Unknown | One step per day, and the trace records that the status is unknown |
 | Dead, prisoner, retired or another end of career | No further changes |
+
+A mission result that states the pilot's death has the effect of that status from then on.
+Its own effects still count, without injury or aftermath. A status with other words is
+treated as unknown.
 
 The status in effect at the start of an interval applies to all its days. An unknown
 date changes nothing. A mission without a valid date produces no state event until

@@ -12,8 +12,8 @@ one is identified, and how late evidence and corrections work. It follows the
 It authorizes no production code or schema migration.
 
 The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
-only. Nothing in the application uses them yet. The deductions in `mission_flown`, the names
-of the ground crew, `trait_changed` and `encounter_resolved` belong to later steps of the
+only. Nothing in the application uses them yet. The names of the ground crew,
+`trait_changed` and `encounter_resolved` belong to later steps of the
 [first version plan](rpg-first-version-plan.md).
 
 ## Current identities
@@ -272,7 +272,7 @@ saved in a temporary SQLite database in memory, with an index on the event key.
 
 - Most of it is `days_together`: 68% of the events with one companion and 87% with ten,
   because the pairs grow with the square of the people.
-- Corrections, deductions and Traits are not in these numbers. Neither are the evidence
+- Corrections and Traits are not in these numbers. Neither are the evidence
   records and the projections.
 - With one companion the size is not a problem. If a career with many companions appears,
   joining consecutive intervals of the same pair is the first thing to consider. It would
