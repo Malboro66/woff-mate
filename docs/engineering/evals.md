@@ -894,6 +894,15 @@ condition passes.
   `enemyContacts` count as zero, and fatigue, morale, and stress stay within
   their documented bounds.
 
+### Social RPG rules
+
+The cases are those of the [RPG evaluation catalogue](../architecture/rpg-evaluation-catalog.md).
+They have no issue, so they have no entry in the graph's eval registry, which needs one.
+
+| Plan step | Cases | Enforced by |
+|---|---|---|
+| 4 | `EVT` 2, 3, 5 to 17, 21, 24 to 30, and the order of ranks | `woff/tests/test_rpg_events.py` |
+
 ### Implemented confirmation and duration semantic evals
 
 - `EVAL-PARSE-SEM-001` is enforced by
