@@ -572,8 +572,7 @@ class P0Window(QMainWindow):
         top = table.first_shown() if table is not None else None
         reading = self._report_id
         self._render(focus=False, speak=speak)
-        if (reading is not None and self.current_snapshot is not None
-                and self.current_snapshot.envelope.state is ScreenState.ERROR):
+        if reading is not None and self.current_snapshot is not None and not _has_payload(self.current_snapshot):
             self._report_id = reading  # The database did not answer; the report returns when it does.
         table = self._mission_table()
         if table is not None:
