@@ -254,9 +254,9 @@ def test_reimport_corrects_a_forced_landing_stored_as_completed(dossier_runtime)
     assert len(entries) == 1 and "I was forced to land" in entries[0][0]
 
 
-def test_uneventful_mission_narrative_is_unchanged() -> None:
+def test_completed_mission_keeps_its_safe_landing() -> None:
     text = _narrate("Completed")
-    assert "uneventful" in text and "I landed safely" in text
+    assert "uneventful" not in text and "I landed safely" in text
 
 
 def test_fatal_log_reaches_the_diary(dossier_runtime) -> None:

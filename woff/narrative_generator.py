@@ -12,7 +12,18 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Any
 
+from .normalization import status_group
+
 log = logging.getLogger("WoFFWatch")
+
+# The game records no contacts, so their absence proves nothing.
+NO_CONTACT_TEXT = "The guns below never stop thundering.\n"
+# Entries stored before issue #276 may still hold this sentence.
+OLD_NO_CONTACT_TEXT = (
+    "The patrol was uneventful. The sky was peaceful, "
+    "though the guns below never stop thundering.\n"
+)
+
 
 class NarrativeGenerator:
     def __init__(self):
@@ -77,7 +88,7 @@ class NarrativeGenerator:
         elif victories:
             narrative += self._claims_text(victories, claims)
         elif not (shot_down or forced_landing or crashed) and damage <= 0:
-            narrative += "The patrol was uneventful. The sky was peaceful, though the guns below never stop thundering.\n"
+            narrative += NO_CONTACT_TEXT
 
         # 3. Conclusão (Danos e Resultado)
         if wounds > 0:
@@ -153,12 +164,13 @@ class NarrativeGenerator:
             new_s = new_status.lower()
             old_s = old_status.lower()
 
-            if "wound" in new_s or "hospital" in new_s:
-                event_text += "I woke up in searing pain. The doctor said I was hit and will need weeks to recover. I am stuck in this hospital bed while my comrades fight on in the sky.\n"
+            wounded_before = status_group(old_status) == "wounded"
+            if status_group(new_status) == "wounded":
+                event_text += "" if wounded_before else "I woke up in searing pain. The doctor said I was hit and will need weeks to recover. I am stuck in this hospital bed while my comrades fight on in the sky.\n"
             elif "leave" in new_s:
                 event_text += "My leave has been granted. I will use this time away from the front to clear my mind of these months of endless combat.\n"
             elif "in service" in new_s or "active" in new_s:
-                if "wound" in old_s or "hospital" in old_s:
+                if wounded_before:
                     event_text += "The doctors have discharged me at last! It is good to be back with the squadron. Oil and canvas never smelled so good. I am ready to fly again.\n"
                 elif "leave" in old_s:
                     event_text += "I am back from leave. The peace and quiet are over, but it is good to be with the lads again.\n"
@@ -174,9 +186,9 @@ class NarrativeGenerator:
     def generate_wingman_event(self, wingman_name: str, event_type: str) -> str | None:
         """Gera texto para eventos de vida de wingmen (mortes, ferimentos, chegadas)."""
         if event_type == "wounded":
-            return f"My comrade {wingman_name} was wounded in combat and taken to hospital. The squadron feels the absence."
+            return f"My comrade {wingman_name} has been wounded. The squadron feels the absence."
         elif event_type == "kia":
-            return f"Word has come that {wingman_name} was shot down over enemy lines. A fine pilot, who will be missed in the mess tonight."
+            return f"Word has come that {wingman_name} has died. A fine comrade, who will be missed in the mess tonight."
         elif event_type == "missing":
             return f"I lost contact with {wingman_name} in the confusion of the air. I fear the worst."
         elif event_type == "new":

@@ -85,7 +85,7 @@ def test_claim_names_the_aircraft_in_either_import_order(
     texts = campaign.texts()
     assert f"I submitted a claim for an enemy {ALBATROS}." in texts[6]
     assert "uneventful" not in texts[6]
-    assert "claim" not in texts[5] and "uneventful" in texts[5]
+    assert "claim" not in texts[5] and "uneventful" not in texts[5]
     assert campaign.links() == [(ALBATROS, "1917-04-06")]
 
 
