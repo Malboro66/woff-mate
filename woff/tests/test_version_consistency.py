@@ -9,8 +9,8 @@ import pytest
 from woff import __version__
 from woff.config import UnsupportedConfigVersion, WatchdogConfig, load_config
 from woff.database import (
-    DatabaseManager,
     SCHEMA_TABLES,
+    DatabaseManager,
     SchemaCompatibilityError,
     UnsupportedSchemaVersion,
 )

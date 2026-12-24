@@ -1,5 +1,6 @@
 """Synthetic regression contracts for Issue #186."""
 import pytest
+
 from ..parsers.pilot_data_parser import WoFFPilotDataParser
 
 HEADER = (

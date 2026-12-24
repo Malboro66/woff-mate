@@ -7,13 +7,13 @@ docs/engineering/dependency-policy.md.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from datetime import date, timedelta
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable, Mapping
+from datetime import date, timedelta
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PIN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)", re.MULTILINE)

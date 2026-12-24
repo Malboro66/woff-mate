@@ -12,6 +12,7 @@ from typing import Optional
 
 from .nation import NationCode, NationService, NationState, ServiceCode
 
+
 def _uid() -> str:
     return uuid.uuid4().hex[:12]
 

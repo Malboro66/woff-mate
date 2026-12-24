@@ -1,9 +1,9 @@
 """A fictional campaign database, written only through the application's own schema."""
 from __future__ import annotations
 
+import sqlite3
 from contextlib import closing
 from pathlib import Path
-import sqlite3
 
 from woff.database import DatabaseManager
 

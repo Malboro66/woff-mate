@@ -1,8 +1,8 @@
-from concurrent.futures import ThreadPoolExecutor
-from queue import Queue
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from queue import Queue
 from typing import Any, Callable
 from unittest import mock
 
@@ -20,7 +20,6 @@ from ..ingestion.snapshot import (
     FileGeneration,
     StableFileSnapshot,
 )
-
 
 DEPENDENCY_KEY = ("root-v1:synthetic", 1)
 

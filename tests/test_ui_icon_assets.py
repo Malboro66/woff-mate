@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = REPOSITORY_ROOT / "woff" / "assets" / "ui" / "icons"
 EVIDENCE_ROOT = (

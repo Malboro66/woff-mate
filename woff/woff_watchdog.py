@@ -24,18 +24,18 @@ Modos de uso:
 
 from __future__ import annotations
 
-import os
-import sys
-import stat
 import argparse
 import logging
+import os
 import sqlite3
+import stat
+import sys
 import threading
 import time
 from contextlib import nullcontext
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Optional, List, Any, TextIO
+from typing import Any, List, Optional, TextIO
 
 # ──────────────────────────────────────────────────────────────
 # VERIFICAÇÃO DE DEPENDÊNCIAS E MÓDULOS
@@ -59,28 +59,28 @@ except Exception as e:  # noqa: BLE001 - start-up boundary: explain and exit
     sys.exit(1)
 
 try:
+    from .campaign_engine import CampaignEngine
     from .campaign_namespace import (
         campaign_namespace_for_root,
         campaign_namespace_label,
     )
     from .command_contract import ExitCode
     from .config import InvalidConfigurationError, WatchdogConfig, load_config
+    from .database import DatabaseManager
+    from .discovery import DiscoveryLogger
     from .handler import WoFFEventHandler
     from .identity import dossier_source_name, pilot_slot
     from .ingestion.snapshot import MAX_SOURCE_BYTES, digest_expected_bytes
     from .ingestion.vacancy import UnsettledInventoryError, scan_dossiers
-    from .database import DatabaseManager
-    from .discovery import DiscoveryLogger
     from .medal_cataloger import catalog_medals
-    from .squadron_cataloger import catalog_squadrons
-    from .campaign_engine import CampaignEngine
-    from .version import __version__
 
     # Importar os Parsers para a ferramenta de debug e leitura inicial
-    from .parsers.xml_parser import WoFFXMLParser
+    from .parsers.dossier_parser import WoFFDossierParser
     from .parsers.mission_log_parser import WoFFMissionLogParser
     from .parsers.pilot_data_parser import WoFFPilotDataParser
-    from .parsers.dossier_parser import WoFFDossierParser
+    from .parsers.xml_parser import WoFFXMLParser
+    from .squadron_cataloger import catalog_squadrons
+    from .version import __version__
 except ImportError as e:
     print(
         f"\n[ERROR] Could not load internal modules: {type(e).__name__} - {e}\n"

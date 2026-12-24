@@ -6,10 +6,25 @@ from uuid import uuid4
 import pytest
 
 from woff.source_preview_contracts import (
-    FieldEvidence, MissionLogPreview, PreviewAuthority, PreviewFailure, PreviewField,
-    PreviewProvenance, PreviewRequest, PreviewSnapshot, RecordPolicy, RouteEntry, SourceSelection,
+    FieldEvidence,
+    MissionLogPreview,
+    PreviewAuthority,
+    PreviewFailure,
+    PreviewField,
+    PreviewProvenance,
+    PreviewRequest,
+    PreviewSnapshot,
+    RecordPolicy,
+    RouteEntry,
+    SourceSelection,
 )
-from woff.ui_contracts import FieldValue, Freshness, RequestId, ScreenState, UnavailableReason
+from woff.ui_contracts import (
+    FieldValue,
+    Freshness,
+    RequestId,
+    ScreenState,
+    UnavailableReason,
+)
 
 
 def selection(alias="M-01"):

@@ -994,7 +994,7 @@ evals:
   EVAL-SDD-GOVERNANCE-001:
     work_items: [issue-157]
     status: implemented
-    evidence: The SDD pilot requires maintainer approval bound to the exact specification path, revision, and Git commit; capability-level read-only independent review starts from a fresh context; and issue-151 entered its specification/Q0 phase only after issue-157 was complete.
+    evidence: The SDD process requires maintainer approval bound to the exact specification path, revision, and Git commit; capability-level read-only independent review starts from a fresh context; and issue-151 entered its specification/Q0 phase only after issue-157 was complete.
     enforced_by: [woff/tests/test_sdd_governance.py]
   EVAL-OUTPUT-PATH-ISOLATION-001:
     work_items: [issue-151]

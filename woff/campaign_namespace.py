@@ -8,7 +8,6 @@ import os
 import re
 from typing import Optional, Sequence
 
-
 CAMPAIGN_NAMESPACE_PREFIX = "root-v1:"
 LEGACY_CAMPAIGN_NAMESPACE = "legacy-v3.2"
 _CAMPAIGN_NAMESPACE = re.compile(r"^root-v1:[0-9a-f]{64}$")

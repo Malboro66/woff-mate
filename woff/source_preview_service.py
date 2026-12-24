@@ -6,23 +6,33 @@ buffers, names, source paths, digests and exceptions stay private and discarded.
 from __future__ import annotations
 
 import contextlib
-from datetime import datetime, timezone
 import logging
 import re
 import threading
-from typing import Iterator
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from typing import Iterator
 
 from .parsers.dossier_parser import WoFFDossierParser
 from .parsers.mission_log_parser import WoFFMissionLogParser, split_mission_document
 from .parsers.pilot_data_parser import WoFFPilotDataParser
-from .source_preview_inputs import CopyInputError, CopySource, VerifiedCopyInputs
 from .source_preview_contracts import (
-    DiagnosticPreview, DiagnosticStatus, MAX_INSPECTION_ROWS, MAX_TEXT,
-    MissionLogPreview, PilotSquadsPreview, PreviewFailure, PreviewField,
-    PreviewProvenance, PreviewRequest, PreviewSnapshot, RecordPolicy, RouteEntry,
+    MAX_INSPECTION_ROWS,
+    MAX_TEXT,
+    DiagnosticPreview,
+    DiagnosticStatus,
+    MissionLogPreview,
+    PilotSquadsPreview,
+    PreviewFailure,
+    PreviewField,
+    PreviewProvenance,
+    PreviewRequest,
+    PreviewSnapshot,
+    RecordPolicy,
+    RouteEntry,
     SourceSelection,
 )
+from .source_preview_inputs import CopyInputError, CopySource, VerifiedCopyInputs
 from .ui_contracts import FieldValue, ScreenState, UnavailableReason
 
 _PARSER_LOCK = threading.Lock()

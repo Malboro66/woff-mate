@@ -22,8 +22,12 @@ from typing import Iterable, Literal, Optional, Tuple
 
 # Importar as tabelas estáticas e regex do maps.py
 from .maps import (
-    MISSION_TYPE_MAP, STATUS_PATTERNS, WOUND_RE, SEVERE_RE,
-    VICTORY_TYPE_MAP, MONTHS_MAP
+    MISSION_TYPE_MAP,
+    MONTHS_MAP,
+    SEVERE_RE,
+    STATUS_PATTERNS,
+    VICTORY_TYPE_MAP,
+    WOUND_RE,
 )
 from .nation import NationService, normalize_nation_evidence
 

@@ -9,8 +9,8 @@ Cada repositório gere uma entidade de domínio.
 
 from __future__ import annotations
 
-from .pilot import PilotRepository
 from .mission import MissionRepository
+from .pilot import PilotRepository
 from .rpg import RpgRepository
 from .wingman import WingmanRepository
 

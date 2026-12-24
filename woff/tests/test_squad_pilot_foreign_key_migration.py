@@ -15,7 +15,6 @@ import pytest
 from ..database import DatabaseManager, SchemaCompatibilityError
 from ..version import SCHEMA_VERSION
 
-
 _COLUMNS = """
     id TEXT PRIMARY KEY, pilotId TEXT, rank TEXT, fName TEXT,
     sName TEXT, skill INTEGER, morale INTEGER, status TEXT, missions INTEGER,

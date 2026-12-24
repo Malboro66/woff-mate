@@ -1,14 +1,17 @@
 """Contracts for reproducible dependency and CI action inputs (#153)."""
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from pathlib import Path
-import re
 
 import yaml
 
 from scripts.audit_dependency_locks import (
-    EXCEPTIONS, audit_batches, current_exceptions, locked_versions,
+    EXCEPTIONS,
+    audit_batches,
+    current_exceptions,
+    locked_versions,
 )
 from scripts.update_dependency_locks import LOCKS
 

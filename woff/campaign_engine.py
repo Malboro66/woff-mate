@@ -11,10 +11,10 @@ from typing import Collection, Dict, List, Literal, Optional, Sequence, Tuple
 
 from .database import DatabaseManager, DossierState, DossierWingmanState
 from .identity import PilotIdentityEvidence, PilotIdentityKind
-from .rpg_system import rpg_system
-from .narrative_generator import narrative_generator
 from .models import WoFFDecoration, WoFFPilot, WoFFWingman
+from .narrative_generator import narrative_generator
 from .normalization import normalize_date
+from .rpg_system import rpg_system
 
 log = logging.getLogger("WoFFWatch")
 

@@ -1,5 +1,4 @@
 """Replay bounded #82 evidence without importing Qt or production services."""
-from pathlib import Path
 import ast
 import hashlib
 import json
@@ -7,9 +6,9 @@ import re
 import runpy
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / 'docs/ui/evidence/issue-82-pyside6'

@@ -16,7 +16,6 @@ import pytest
 from ..command_contract import ExitCode
 from ..database import DatabaseManager
 
-
 REPOSITORY_ROOT = Path(__file__).parents[2]
 QUERY_SCRIPT = REPOSITORY_ROOT / "woff_query.py"
 EMPTY_DETAIL_CONTRACTS = (

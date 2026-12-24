@@ -10,14 +10,14 @@ porque é coordenado dentro de uma transação cross-entidade.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import logging
 import ntpath
 import re
 import sqlite3
-import logging
-from typing import Collection, List, Dict, Any, Optional, Tuple
+from dataclasses import dataclass
+from typing import Any, Collection, Dict, List, Optional, Tuple
 
-from ..models import WoFFMission, WoFFVictory, WoFFDecoration
+from ..models import WoFFDecoration, WoFFMission, WoFFVictory
 from ..normalization import (
     MissionOrderKey,
     canonical_mission_order_key,
@@ -26,7 +26,6 @@ from ..normalization import (
     resolve_legacy_mission_substring_alias,
     resolve_victory_alias,
 )
-
 from .base import BaseRepository
 
 log = logging.getLogger("WoFFWatch")

@@ -111,6 +111,7 @@ def test_late_saturated_positive_revokes_verified_inventory(tmp_path):
 def test_final_startup_inventory_rejects_changed_dossier_generation(tmp_path):
     """Unchanged filenames do not prove the previously imported bytes are current."""
     import pytest
+
     from .. import woff_watchdog
 
     root = tmp_path / "campaign"
@@ -148,6 +149,7 @@ def test_final_startup_inventory_rejects_changed_dossier_generation(tmp_path):
 def test_startup_rejection_does_not_commit_an_ambiguous_initial_worker(tmp_path):
     """A live duplicate after preflight invalidates the initial worker before commit."""
     import pytest
+
     from .. import woff_watchdog
 
     root = tmp_path / "campaign"
@@ -290,6 +292,7 @@ def test_inventory_rejection_before_outer_commit_rolls_back_binding(
 def test_prelock_callback_delay_cannot_rebind_after_finalization(tmp_path):
     """A callback overtaken by finish still cannot persist a competing slot."""
     import threading
+
     from .. import woff_watchdog
 
     root, source, db, engine, handler = _fixture(tmp_path)

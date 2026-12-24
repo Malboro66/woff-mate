@@ -1,22 +1,21 @@
-import unittest
-import tempfile
-import threading
 import os
 import shutil
 import sqlite3
-from unittest.mock import patch, MagicMock
+import tempfile
+import threading
+import unittest
+from unittest.mock import MagicMock, patch
 
-
+from .. import woff_watchdog
+from ..campaign_engine import CampaignEngine
 from ..campaign_namespace import campaign_namespace_for_root
 from ..config import WatchdogConfig
 from ..database import DatabaseManager
-from ..campaign_engine import CampaignEngine
 from ..handler import WoFFEventHandler
 from ..ingestion.outcome import ProcessingStatus
 from ..ingestion.scheduler import EventScheduler
-from .. import woff_watchdog
-from .test_dossier_parser import _encode_dossier
 from .dossier_support import verified_fixture
+from .test_dossier_parser import _encode_dossier
 
 
 def _scheduler_metrics(**overrides):

@@ -1,15 +1,15 @@
 # woff/tests/conftest.py
 import os
-
-
-import pytest
 import tempfile
 
-from ..database import DatabaseManager
+import pytest
+
 from ..campaign_engine import CampaignEngine
+from ..database import DatabaseManager
 from ..handler import FileProcessor
-from ..models import WoFFPilot, WoFFMission
+from ..models import WoFFMission, WoFFPilot
 from .dossier_support import CompleteRosterDomainHarness
+
 
 @pytest.fixture
 def db_manager():

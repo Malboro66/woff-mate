@@ -7,19 +7,20 @@ Exporta o diário para um ficheiro de texto, abre o editor padrão,
 e importa as alterações de volta para a Base de Dados.
 ══════════════════════════════════════════════════════════════════
 """
-import os
-import sys
-import sqlite3
-import json
-import subprocess
-import platform
-import tempfile
 import argparse
+import json
+import os
+import platform
+import sqlite3
+import subprocess
+import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
 from woff.career_selection import CareerResolutionError, resolve_career
+
 
 def get_db_path():
     config_path = "config.json"

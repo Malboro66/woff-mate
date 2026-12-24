@@ -13,16 +13,18 @@ O WoFF ofusca este ficheiro com:
 ══════════════════════════════════════════════════════════════════
 """
 
-import ntpath
 import logging
+import ntpath
 from dataclasses import replace
 from datetime import datetime
 from enum import Enum
-from typing import Optional, List
-from ..models import WoFFPilot, WoFFWingman, WoFFDecoration
+from typing import List, Optional
+
+from ..models import WoFFDecoration, WoFFPilot, WoFFWingman
+from ..nation import NationCode, ServiceCode, normalize_nation_evidence
+
 # FIX: Importa as funções de normalização para aplicar aos dados do Dossier.
 from ..normalization import normalize_date
-from ..nation import NationCode, ServiceCode, normalize_nation_evidence
 from .numeric import (
     SIGNED_SQLITE_INTEGER,
     UNSIGNED_SQLITE_INTEGER,

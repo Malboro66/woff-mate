@@ -1,22 +1,27 @@
 """Fictional input, parser fidelity, safety, privacy and isolation checks."""
 from __future__ import annotations
 
-from dataclasses import replace
 import ast
 import hashlib
 import json
 import logging
 import os
-from pathlib import Path
 import subprocess
 import sys
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
-
 from source_preview_support import mission, replace_source, squads, write_dataset
+
 from woff.source_preview_contracts import (
-    DiagnosticPreview, DiagnosticStatus, FieldEvidence, MissionLogPreview,
-    PilotSquadsPreview, PreviewFailure, PreviewRequest,
+    DiagnosticPreview,
+    DiagnosticStatus,
+    FieldEvidence,
+    MissionLogPreview,
+    PilotSquadsPreview,
+    PreviewFailure,
+    PreviewRequest,
 )
 from woff.source_preview_inputs import CopyInputError, VerifiedCopyInputs, _path
 from woff.source_preview_service import SourcePreviewService

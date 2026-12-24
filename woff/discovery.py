@@ -212,7 +212,7 @@ class DiscoveryLogger:
                 try:
                     with open(p, "r", encoding="utf-8", errors="replace") as src:
                         content = src.read(self.PREVIEW_LIMIT)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - the record says the content could not be read
                     note = f"Could not read content: {e}\n"
             elif size >= 1_000_000:
                 note = "[File too large — no preview]\n"
@@ -255,7 +255,7 @@ class DiscoveryLogger:
 
             log.info(f"[DISCOVER] {event_type}: {p.name} ({size}B)")
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - the discovery log must not stop the monitoring
             log.error(f"Discovery log error: {e}")
 
     def _backups(self) -> list[Path]:

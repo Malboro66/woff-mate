@@ -1,7 +1,9 @@
 """Capture synthetic P0 review views; output directory is explicitly supplied."""
-from pathlib import Path
 import sys
+from pathlib import Path
+
 from PySide6.QtWidgets import QApplication
+
 from woff.p0_desktop.window import P0Window
 
 

@@ -12,7 +12,6 @@ from ..parsers.xml_parser import WoFFXMLParser
 from .identity_support import dependent_evidence, dossier_evidence
 from .test_pilot_status_merge import _dossier_bytes
 
-
 LOG = (
     "1\n6;4;1917;10;30;Arras;Filescamp;OP;SE.5a;;45;100;"
     "SE.5a;No. 56 Sqn;troops;Target;N50;E2;;Mission completed.\n"

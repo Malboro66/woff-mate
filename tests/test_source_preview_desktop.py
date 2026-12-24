@@ -1,20 +1,24 @@
 """Optional Qt checks with fictional copies; no private files in public CI."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
-from PySide6.QtCore import QEventLoop, QTimer, Qt
+from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
-
 from source_preview_support import write_dataset
-from woff.source_preview_contracts import PreviewFailure, PreviewRequest, PreviewSnapshot
+
+from woff.source_preview_contracts import (
+    PreviewFailure,
+    PreviewRequest,
+    PreviewSnapshot,
+)
 from woff.source_preview_desktop.__main__ import PreviewWorker, _check_bindings
 from woff.source_preview_desktop.window import SourcePreviewWindow
 from woff.source_preview_service import SourcePreviewService

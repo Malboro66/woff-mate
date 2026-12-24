@@ -3,17 +3,17 @@ import pytest
 from ..campaign_engine import CampaignEngine
 from ..database import DatabaseManager
 from ..handler import FileProcessor
-from ..ingestion.outcome import ProcessingStatus
 from ..identity import PilotIdentityEvidence, PilotIdentityKind, PilotIdentityRejected
+from ..ingestion.outcome import ProcessingStatus
 from ..models import WoFFPilot
 from ..normalization import normalize_status
 from ..parsers.dossier_parser import WoFFDossierParser
 from ..parsers.mission_log_parser import WoFFMissionLogParser
 from ..parsers.pilot_data_parser import WoFFPilotDataParser
 from ..parsers.xml_parser import WoFFXMLParser
+from .dossier_support import verified_fixture
 from .identity_support import dependent_evidence, dossier_evidence
 from .test_dossier_parser import _encode_dossier
-from .dossier_support import verified_fixture
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 

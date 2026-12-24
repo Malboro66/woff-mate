@@ -1,9 +1,9 @@
 """Contracts for the threat model and SEC-GATE (#154)."""
 from __future__ import annotations
 
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 from typing import Any, cast
 
 import pytest

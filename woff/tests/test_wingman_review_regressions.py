@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from .dossier_support import CompleteRosterDomainHarness
-
 import json
 import sqlite3
 
@@ -13,6 +11,7 @@ from ..campaign_engine import CampaignEngine
 from ..campaign_namespace import campaign_namespace_for_root
 from ..database import DatabaseManager
 from ..ingestion.outcome import ProcessingReason, ProcessingStatus
+from .dossier_support import CompleteRosterDomainHarness
 from .test_dossier_transactions import _dossier_bytes, _stored_state
 from .test_roster_identity import _ids, _import, _member, _roster
 from .test_wingman_identity_evidence import _parse_single_wingman

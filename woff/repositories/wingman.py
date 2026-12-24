@@ -11,10 +11,10 @@ Responsável por:
 
 from __future__ import annotations
 
-import sqlite3
-import logging
 import json
-from typing import Optional, List, Dict, Any
+import logging
+import sqlite3
+from typing import Any, Dict, List, Optional
 
 from ..identity import (
     WingmanIdentityResolutionError,
@@ -22,7 +22,7 @@ from ..identity import (
     resolve_wingman_identity,
     wingman_identity_key,
 )
-from ..models import _uid, WoFFWingman
+from ..models import WoFFWingman, _uid
 from .base import BaseRepository
 
 log = logging.getLogger("WoFFWatch")

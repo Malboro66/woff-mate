@@ -3,8 +3,8 @@
 ## Principle
 
 Autonomy depends on risk. Work that can be reviewed before it takes effect may
-reach a draft pull request. Destructive operations, merges and releases stay
-with a human. Riskier areas need more gates, not only a lower level.
+reach a draft pull request. Destructive operations and releases stay with a
+human, and so do merges, except for [reviewed issue fixes](#reviewed-issue-fixes). Riskier areas need more gates, not only a lower level.
 
 ## Levels
 
@@ -24,12 +24,12 @@ with a human. Riskier areas need more gates, not only a lower level.
 | Sanitized tests and fixtures | L2 | Low risk without personal data |
 | Documentation and governance | L2 | Low runtime risk and simple review |
 | Isolated CLI correction | L2 | Limited data impact |
-| Parser and normalization | L2 | Changes campaign interpretation; the maintainer decides the merge |
-| Concurrency and watchdog | L2 | Failures may lose events; the maintainer decides the merge |
-| Transactions and repositories | L2 | Partial-state risk; the maintainer decides the merge |
+| Parser and normalization | L2 | Changes campaign interpretation |
+| Concurrency and watchdog | L2 | Failures may lose events |
+| Transactions and repositories | L2 | Partial-state risk |
 | Schema and migration | L2 | Direct database risk; needs Q2 and the migration and reopen test |
 | Retained/production read-only interface | L2 only after R2, applicable ADR adoption gates, and applicable Product Gates | Maximum execution level after every prerequisite is satisfied |
-| Merge to `main` | Human only | Official integration point |
+| Merge to `main` | Human only, except [reviewed issue fixes](#reviewed-issue-fixes) | Official integration point |
 | Release and distribution | Human only | Affects real users |
 | Destructive operation | Human only | May be irreversible |
 
@@ -51,9 +51,34 @@ release or change gate criteria. Current documentation/governance, including
 Issue #209, remains limited to a Draft PR under L2; integration and any
 sensitive decision remain human-controlled.
 
+## Reviewed issue fixes
+
+The maintainer gave Claude a standing permission to merge a pull request without
+asking each time. It holds only when all of these are true:
+
+- the pull request resolves a GitHub issue and contains nothing else;
+- `woff-reviewer` approved the final commit, under
+  [Review before merge](quality-gates.md#review-before-merge);
+- every P1 is corrected, and every P2 and P3 is corrected or was accepted by the
+  maintainer;
+- CI is green on the final commit.
+
+A later commit that changes only the task record in `.claude/agent-runs/` needs no
+new review, but CI must be green on it.
+
+The permission includes marking the pull request ready for review. It belongs to
+the session that talks with the maintainer. The agents in `.claude/agents/` keep
+their own limits and do not merge.
+
+It never covers an SDD issue, a change to governance, gates, autonomy or agent
+definitions, a Product Gate, a public release, a destructive operation, or another
+decision listed below. A critical doubt goes to the maintainer before the merge. The
+maintainer may withdraw the permission at any time, and the
+[immediate reduction](#immediate-reduction) rules suspend it.
+
 ## Permanently human decisions
 
-- merge to `main`
+- merge to `main`, except [reviewed issue fixes](#reviewed-issue-fixes)
 - public release or installer publication
 - destructive campaign-data operation
 - acceptance of a migration without tested recovery
@@ -91,6 +116,7 @@ Autonomy drops when:
 | 2026-08-14 | Merge and release | Human only | Approved Master Plan and repository policy |
 | 2026-10-18 | Governance reconciliation (#209) | L2 maximum, unchanged | Documentation and checkpoint Draft PR permitted; no autonomy promotion, gate approval or merge |
 | 2026-12-23 | Parser, watchdog, repositories, schema and migration | L2, before L1 (schema: L0 or L1) | The maintainer decided it in the project thread, which settles the conflict with `AGENTS.md`. The five comparable changes that the promotion rule asks for were not counted. The immediate reduction rules still apply |
+| 2026-12-23 | Merge of reviewed issue fixes | Allowed for Claude, before human only | The maintainer gave the permission in the project thread and asked to record it here. Conditions in [Reviewed issue fixes](#reviewed-issue-fixes) |
 
 See [the dated integrated checkpoint](governance-checkpoint-2026-12-23.md) for
 current-state qualification and the proportional-evidence rule. Historical

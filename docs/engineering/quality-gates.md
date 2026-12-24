@@ -64,12 +64,12 @@ The outcome controls implementation:
 
 The issue or draft pull request must record the historical references, current-main code path, and reproduction result so the Q0 decision is auditable.
 
-For an issue explicitly selected for the SDD pilot, Q0 additionally requires
+For an issue for which the maintainer asks for SDD, Q0 additionally requires
 the exact specification revision to satisfy the approval contract in
 [`spec-driven-development.md`](spec-driven-development.md#approval-contract).
 An `Approved` status without the complete, current, revision-bound maintainer
 approval record does not authorize implementation. The project graph may add a
-foundation dependency that must be satisfied before the pilot issue is ready.
+foundation dependency that must be satisfied before the SDD issue is ready.
 Historically, Issue #151 was blocked on Issue #157; #157 was completed first,
 and #151 was then implemented in merge commit
 `a585525caca2767fa373c2cbf185431c9fcea76c`.
@@ -452,13 +452,16 @@ implementation merged through PR #164. No aggregate tracker is declared for 3.4.
    new context, on the final commit, and its conclusion goes in the pull request
    description, together with the sentence "Codex Review unavailable".
 3. An open P1 blocks the merge. A P2 or P3 that is not corrected is listed in the
-   description with the reason, and the maintainer accepts it by merging.
+   description with the reason, and the maintainer accepts it by merging or in
+   writing. Claude does not accept it when it merges a
+   [reviewed issue fix](autonomy.md#reviewed-issue-fixes).
 4. A correction made after the last review is itself reviewed, or the description
    says that it was not.
 
 This replaces Codex Review only while it is unavailable. It does not replace the
 Independent Reviewer of an SDD issue, a Full Application Review, or the
-maintainer's merge decision.
+maintainer's merge decision, except for
+[reviewed issue fixes](autonomy.md#reviewed-issue-fixes).
 
 ## Pull request evidence
 

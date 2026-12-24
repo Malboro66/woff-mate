@@ -1,17 +1,20 @@
 """Contracts for revision-bound reviews and the fixture-backed product path."""
 
 import ast
-from copy import deepcopy
 import hashlib
-from pathlib import Path
 import re
 import textwrap
+from copy import deepcopy
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
-from scripts.validate_project_graph import GraphValidationError, load_graph, validate_graph
-
+from scripts.validate_project_graph import (
+    GraphValidationError,
+    load_graph,
+    validate_graph,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = "docs/engineering/product-milestones.md"
@@ -173,7 +176,7 @@ def test_p0_prototype_packaging_gate_is_bounded_and_does_not_replace_q4() -> Non
         assert phrase in bounded_quality
 
 
-def test_autonomy_keeps_merge_and_release_human_while_data_work_reaches_a_draft() -> None:
+def test_autonomy_limits_merge_to_reviewed_issue_fixes_and_keeps_release_human() -> None:
     lines = (ROOT / "docs/engineering/autonomy.md").read_text(encoding="utf-8").splitlines()
     table = lines[lines.index("| Area | Maximum | Reason |") + 2 :]
     levels = {}
@@ -183,8 +186,25 @@ def test_autonomy_keeps_merge_and_release_human_while_data_work_reaches_a_draft(
         area, level = [cell.strip() for cell in line.split("|")[1:3]]
         levels[area] = level
 
-    for area in ("Merge to `main`", "Release and distribution", "Destructive operation"):
+    for area in ("Release and distribution", "Destructive operation"):
         assert levels[area] == "Human only"
+    assert levels["Merge to `main`"] == (
+        "Human only, except [reviewed issue fixes](#reviewed-issue-fixes)"
+    )
+    exception = _text("docs/engineering/autonomy.md").split("## Reviewed issue fixes", 1)[
+        1
+    ].split("## Permanently human decisions", 1)[0]
+    for phrase in (
+        "resolves a GitHub issue and contains nothing else",
+        "`woff-reviewer` approved the final commit",
+        "every P1 is corrected",
+        "CI is green on the final commit",
+        "never covers an SDD issue, a change to governance, gates, autonomy or agent definitions",
+        "a Product Gate, a public release, a destructive operation",
+        "A critical doubt goes to the maintainer before the merge",
+        "may withdraw the permission",
+    ):
+        assert phrase in exception
     for area in (
         "Parser and normalization",
         "Concurrency and watchdog",

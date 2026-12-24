@@ -1,11 +1,10 @@
 """Governance contracts for maintainer-available UI adoption evidence."""
 
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from typing import Any, cast
 
 from scripts.validate_project_graph import load_graph
-
 
 ROOT = Path(__file__).resolve().parents[2]
 R2_RECORD = Path("docs/engineering/r2-ui-architecture-review.md")
