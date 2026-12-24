@@ -63,12 +63,13 @@ first version that follows this evidence alone may have a single companion; see
 - Every record belongs to one stable Character identity in one Campaign World.
 - Every change records its event, rule and `ruleset_version`.
 - All stored values are integers. A change is applied, then limited to its range.
-- All events of one campaign date read the state from before that date. Their changes
+- All events of one campaign date read the state from before that date, after the return
+  for the elapsed days up to that date. Their changes
   are added up, applied once, and only then limited. The order of the events within a
   date therefore never matters.
-- If several Dossiers have the same campaign date, the one with the highest mission
-  count of the pilot gives the values for that date. If they tie and disagree about a
-  value, that value is unknown for the date.
+- If several Dossiers have the same campaign date, each value comes from the Dossier
+  that states it with the highest mission count of the pilot. One that does not state
+  the value is ignored. If they tie and disagree, the value is unknown for the date.
 - **Status and rank events** need a change between two known values, both observed at
   or after activation. The first known value is a baseline and causes no event.
   Unknown values between them are ignored. The same rule applies to these events in
@@ -77,9 +78,9 @@ first version that follows this evidence alone may have a single companion; see
   `Dead` and `KIA` to inside it. "Wounded" means the same for the group of statuses
   that contain `wounded` or `hospital`. A change inside one group is not a new event.
 - **Learning of an event:** a companion is affected by an event about someone else only
-  when his latest known status up to that date is in service. That he heard of it is a
-  probable deduction. This applies to Values, Regard and Memory. His own wound and
-  promotion always affect him.
+  when his latest known status is in service, including the status stated on that date.
+  That he heard of it is a probable deduction. This applies to Values, Regard and
+  Memory. His own wound and promotion always affect him.
 - The player sees words, never numbers.
 - "In service" means that the Dossier states `In Service` or `Active`.
 - Nationality, service, rank, age and squadron never set or change these values.
@@ -102,14 +103,15 @@ and intelligence are left out, because no first-version encounter needs them.
 
 - **Creation:** once, dated by the earliest Dossier at or after activation that gives
   the companion complete identity. If an earlier Dossier arrives late, the creation
-  moves to its date and keeps its draws. Each dimension is the sum of two stored draws from 0 to 50. Middle values are more
-  common than extremes.
+  moves to its date and keeps its draws. Each dimension is the sum of two stored draws
+  from 0 to 50. Middle values are more common than extremes.
 - **Scale:** 0 to 100. Low is 0-30, middle is 31-69 and high is 70-100.
 - **Changes:** none. Personality is fixed in the first version. No event, state,
   reopening or replay draws it again.
 - **Correction:** if two records prove to be the same person, the creation with the
   earlier campaign date is kept. A tie keeps the lower stable identity. The events of
-  both are then evaluated once for that person. If identity evidence is withdrawn, the state is kept but not used.
+  both are then evaluated once for that person. If identity evidence is withdrawn, the
+  state is kept but not used.
 
 ### Descriptors
 
@@ -160,10 +162,10 @@ Meaning: how one companion sees one other person. It has two independent dimensi
 | Regard | How much he likes and trusts the other person | 0 to 100 | 45, 50 or 55 for low, middle or high Warmth |
 
 A relationship is created with the companion, for the career pilot and for each other
-companion. The start of 20 is an initial value, not a memory of earlier events. The start of 0
-does not claim that someone arrived; it says only that nothing earlier is known.
-Trust, respect, rivalry, fear and resentment are not separate numbers. A dimension
-is added only when an encounter cannot be explained without it.
+companion. The start of 20 is an initial value, not a memory of earlier events. The
+start of 0 does not claim that someone arrived; it says only that nothing earlier is
+known. Trust, respect, rivalry, fear and resentment are not separate numbers. A
+dimension is added only when an encounter cannot be explained without it.
 
 ### Familiarity
 
@@ -172,7 +174,7 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 | Total | Evidence | Change |
 |---|---|---:|
 | Days together | Probable: both people are in service in two consecutive Dossiers | +1 for each day between them. This total stops when start and days reach 60. |
-| Shared missions | Probable, for a companion and the career pilot: between those two Dossiers, the companion's mission count rose and the pilot flew | +1 for each mission, up to the smaller of the two numbers |
+| Shared missions | Probable, for a companion and the career pilot: after the first of those Dossiers and up to the date of the second, the companion's mission count rose and the pilot flew | +1 for each mission, up to the smaller of the two numbers |
 | Encounters | An encounter that took place | Set by the encounter |
 
 - "Consecutive" counts only Dossiers in which both people have a known status. One
@@ -206,7 +208,8 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 
 - A claim without a decision changes nothing.
 - Events other than encounters never raise regard above 75 or lower it below 35. Only
-  contact between two people makes them Close or Hostile.
+  contact between two people makes them Close or Hostile. On one date, these events are
+  added and limited first, and then the encounters are added.
 - **Return to the start:** for every 10 whole campaign days since the last event that
   changed this regard, it moves 1 point toward its start value and stops there. It is
   calculated from the date of that event, so no daily record is needed. A date whose
@@ -244,9 +247,9 @@ and the initial strength. It stores no text. Text belongs to the narrative.
 | Encounter | A choice or outcome | Set by the encounter, up to 60 before the subjective part | 2 a day | 0 |
 
 - **Subjective part:** when the event is about another person, the initial strength is
-  10 higher if the owner's regard for that person was 60 or more, and 10 lower if it
-  was below 45. An encounter names one person as its subject for this rule. The result stays between 0 and 100. The fading and the lower limit do
-  not change.
+  10 higher if the owner's regard for that person was 60 or more, and 10 lower if it was
+  below 45. An encounter names one person as its subject for this rule. The result stays
+  between 0 and 100. The fading and the lower limit do not change.
 - **Who remembers:** the companions who learned of the event, and the person himself for
   his own wound or promotion.
 - **Current strength** is Derived State, calculated from the campaign days since the
@@ -254,8 +257,8 @@ and the initial strength. It stores no text. Text belongs to the narrative.
   initial strength.
 - **Forgetting:** at 0, a memory is kept as history but is never recalled.
 - **Recall:** an encounter receives at most the three strongest memories that concern
-  its participants. A tie goes to the later event, then to the higher event identity, which comes from the evidence
-  and never from the order of arrival.
+  its participants. A tie goes to the later event, then to the higher event identity,
+  which comes from the evidence and never from the order of arrival.
 - A memory never states more than its evidence. It does not say how someone was shot
   down, or that the owner saw it.
 
@@ -270,8 +273,9 @@ When a companion dies, his memories are kept and no longer recalled.
 
 ## Order, late evidence and corrections
 
-The order of the [other four states](rpg-psychological-state.md#order-late-evidence-and-corrections)
-applies, with these additions:
+The order of the [other four
+states](rpg-psychological-state.md#order-late-evidence-and-corrections) applies, with
+these additions:
 
 1. On one date, a companion's creation comes before every other event.
 2. The memories and the changes of Values and Regard of one date are calculated from the
@@ -287,8 +291,9 @@ applies, with these additions:
 ## Evaluation cases
 
 Unless stated, the companion A has 50 in every dimension and value, is in service on
-every date, and is listed with P and B in the Dossier at activation, on day 0. P is the career
-pilot and B is another companion. These results were calculated from the rules above.
+every date, and is listed with P and B in the Dossier at activation, on day 0. P is the
+career pilot and B is another companion. These results were calculated from the rules
+above.
 
 | # | Given and event | Expected state |
 |---:|---|---|
@@ -333,6 +338,11 @@ pilot and B is another companion. These results were calculated from the rules a
 | 39 | Regard is 75 since day 1, and P is shot down and survives on day 5 | Regard 75 on day 5, 74 on day 11 |
 | 40 | Case 8, then a late Dossier from 5 days before activation | Familiarity 30 |
 | 41 | Two Dossiers of day 5 with the same mission count say A is in service and wounded | Status unknown on day 5, no event |
+| 42 | Case 8, then a second Dossier of day 10, with more missions, does not list A | Familiarity 30 |
+| 43 | Regard is 75 since day 1, and P is shot down and survives on day 11 | Regard 75: the return to 74 comes first |
+| 44 | Regard is 60 for B since day 1, and B is killed on day 11 | Priority 50, memory 90: regard is 59 on that date |
+| 45 | A is wounded and B is killed on the same date | No effect of the death of B on A |
+| 46 | Regard is 74, then an encounter of +8 and P shot down on the same date | Regard 83 |
 
 These properties must also hold:
 
