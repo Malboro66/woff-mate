@@ -29,6 +29,15 @@ def test_every_rule_of_the_policy_is_selected() -> None:
     assert {state for _, state in rows} == {"Required"}
 
 
+def test_no_setting_turns_a_selected_rule_off() -> None:
+    text = (ROOT / "ruff.toml").read_text(encoding="utf-8")
+    before_exceptions = text.split("[lint.per-file-ignores]\n", 1)[0]
+    settings = set(re.findall(r"^\s*([^#\s=]+)\s*=", before_exceptions, re.MULTILINE))
+    assert settings == {"target-version", "extend-exclude", "select"}
+    assert re.findall(r"^\[(.+)\]$", text, re.MULTILINE) == ["lint", "lint.per-file-ignores"]
+    assert 'extend-exclude = ["docs/ui/evidence", "build", "dist"]' in text
+
+
 def test_the_target_is_the_oldest_supported_python() -> None:
     text = (ROOT / "ruff.toml").read_text(encoding="utf-8")
     assert re.search(r'^target-version = "py310"$', text, re.MULTILINE)

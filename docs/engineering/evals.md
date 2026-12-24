@@ -974,6 +974,10 @@ completed scoped work items. The cycle 3.5.0 aggregate is still
   `woff/tests/test_issue46_squadron_payload_blob.py`. It covers byte equality,
   backup, restore after a failure, reopening, text that is not hexadecimal,
   and repeated cataloging.
+- `EVAL-LINT-001` is enforced by `woff/tests/test_lint_policy.py` and by the
+  `ruff check .` step of CI. The test fails when a rule of
+  `docs/engineering/lint-policy.md` is dropped or turned off, when an exception
+  names a missing file, and when the Ruff version is not pinned.
 
 ### Pilot provenance regression evidence — Issue #99
 

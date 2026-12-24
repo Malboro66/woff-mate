@@ -1127,6 +1127,11 @@ def test_done_work_item_rejects_a_planned_eval_outside_completed_cycle() -> None
     issue_30 = work_items["issue-30"]
     assert isinstance(issue_30, dict)
     issue_30["state"] = "done"
+    evals = graph["evals"]
+    assert isinstance(evals, dict)
+    evaluation = evals["EVAL-LINT-001"]
+    assert isinstance(evaluation, dict)
+    evaluation["status"] = "planned"
 
     with pytest.raises(
         GraphValidationError,
