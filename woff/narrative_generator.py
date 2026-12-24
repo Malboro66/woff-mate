@@ -7,6 +7,7 @@ nos dados exatos extraídos da missão, eventos de vida e wingmen.
 ══════════════════════════════════════════════════════════════════
 """
 import logging
+import re
 from collections import Counter
 from collections.abc import Sequence
 from typing import Any
