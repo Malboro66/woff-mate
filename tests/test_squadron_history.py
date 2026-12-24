@@ -73,8 +73,8 @@ def test_an_unsupported_file_gives_no_period(game: Path, data: bytes) -> None:
     assert SquadronHistory(game).period("Cedar 9", IN_APRIL) is SquadronGap.UNREADABLE
 
 
-@pytest.mark.parametrize("count", ["3", "9999999999"])
-def test_a_truncated_file_gives_no_period(tmp_path: Path, count: str) -> None:
+@pytest.mark.parametrize("count", ["3", "9999999999", "0" * 20 + "2"])
+def test_a_file_with_an_impossible_count_gives_no_period(tmp_path: Path, count: str) -> None:
     squadron_file(tmp_path, "Cedar 9.txt", [FIRST, SECOND], count=count)
     assert SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL) is SquadronGap.UNREADABLE
 

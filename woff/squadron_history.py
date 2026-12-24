@@ -30,6 +30,7 @@ _ACE_LINES = 20
 _VICTORY_LINES = 9
 _RANK_LINES = 10
 _END = "EOR"
+_COUNT = re.compile(r"[0-9]{1,6}")  # A damaged count could hold millions of digits, slow to convert.
 # A damaged file can hold numbers too large for a character or a date.
 _UNSUPPORTED = (ValueError, IndexError, OverflowError)
 Result = TypeVar("Result")
@@ -75,7 +76,7 @@ def _periods(path: Path) -> list[list[str]]:
     key = parser._create_key(path.stem)
     lines = _read(path).splitlines()
     header = [parser._decode_lines([line], key)[0] for line in lines[:_HEADER_LINES]]
-    if len(header) < _HEADER_LINES or header[2] != str(_PERIOD_LINES) or not header[1].isdecimal():
+    if len(header) < _HEADER_LINES or header[2] != str(_PERIOD_LINES) or not _COUNT.fullmatch(header[1]):
         raise ValueError("unsupported layout")
     return _records(parser._decode_lines(lines[_HEADER_LINES:], key), header[1], _PERIOD_LINES)
 
@@ -83,7 +84,7 @@ def _periods(path: Path) -> list[list[str]]:
 def _plain_lines(path: Path, size: int) -> tuple[str, list[str]]:
     """The stated number of records and the lines after the header of an uncoded file."""
     lines = [line.strip() for line in _read(path).decode("cp1252", errors="replace").splitlines()]
-    if len(lines) < 2 or lines[1] != str(size) or not lines[0].isdecimal():
+    if len(lines) < 2 or lines[1] != str(size) or not _COUNT.fullmatch(lines[0]):
         raise ValueError("unsupported layout")
     return lines[0], lines[2:]
 
