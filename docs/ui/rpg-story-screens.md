@@ -70,11 +70,11 @@ for. Names are indicative.
 
 | View | Holds |
 |---|---|
-| `StoryStatus` | One of: career ended before the story, no campaign date, can begin, active, active with a newer ruleset available, ended after it began, unreadable |
+| `StoryStatus` | The activation date, or the one that would be used, and one of: career ended before the story, no campaign date, can begin, active, active with a newer ruleset available, ended after it began, unreadable |
 | `PilotCondition` | For fatigue, morale and stress: the band and its causes, in order |
 | `StoryChange` | One change since the last flying day: the subject, the band before, the band now, and one cause |
 | `HeldTrait` | The Trait, the campaign date when it was gained, and its cause |
-| `CompanionStory` | Stable identity, whether fictional, role, up to two descriptors, regard band and causes, familiarity band, up to three memories |
+| `CompanionStory` | Stable identity, name for ground crew, whether fictional, role, the date when the relationship was frozen, if it was, up to two descriptors, regard band and causes, familiarity band, up to three memories |
 
 - **Causes** come from `top_contributors` of the [trace](../architecture/rpg-domain-contract.md#explainability),
   already in order. Each one holds its kind, whether it raised or lowered the value, a date, the
@@ -86,6 +86,8 @@ for. Names are indicative.
   other band has those that made it worse. In `StoryChange`, the cause is the one that moved the
   value most in the direction of the change, whatever the band. If that was recovery or the return
   of regard to rest, the kind is recovery.
+- A row of the members list and a `CompanionStory` are joined only by the stable identity of the
+  member, never by name. `CareerMember` does not carry that identity today and must receive it.
 - Every view belongs to one career and one Campaign World. A view with another owner is
   rejected, as in the closed contracts.
 - Bands arrive as names, not numbers. No simulated number reaches the window, not even in a
@@ -104,8 +106,8 @@ for. Names are indicative.
   their own opinion of you. Your mechanic and the squadron adjutant
   join them. WoFF Mate creates those two, because the game does not
   record ground crew.
-  Missions you have already flown stay in your record, but nobody
-  will remember them.
+  Missions up to that date stay in your record, but nobody will
+  remember them.
   Once begun, the story stays with this career.
   [ Begin the story ]  [ Not now ]
 ```
@@ -139,15 +141,16 @@ says so before the press.
 ( ruled paper )
   Since your last flight
   Your nerves are uneasy   You are tired            Harold Finch is friendly now
-  You were shot down on    2 flights since          You were shot down and
-  13 Apr 1917. Before,     12 Apr 1917. Before,     survived. Before, he
-  you were calm.           you were rested.         was neutral toward you.
+  You were shot down on    You flew on 13 Apr 1917. You were shot down and
+  13 Apr 1917. Before,     Before, you were         survived. Before, he
+  you were calm.           rested.                  was neutral toward you.
   See how you are bearing up
   Part of the WoFF Mate story, not a game record.
 ```
 
 - **What is compared:** the state now, and the state just before the latest campaign date with a
   counted mission. All flights of that date count together. Recovery in between is included.
+- **Causes** on this card come only from the days compared. A flight before them is never counted.
 - **What appears:** only changes of band, and Traits gained or lost. If nothing changed, the card
   is absent. No text says that nothing changed.
 - **Order and limit:** Traits, then stress, morale and fatigue, then companions in the order of the
@@ -235,7 +238,7 @@ after it began. Below the list, one line says
 | Companion with complete identity | The regard band |
 | Career pilot, historical pilot | Empty, and nothing is read |
 | Member without complete identity | Empty. He has no page. No text explains it. |
-| Dead companion | Empty in the list. His page says `Toward you, until {date}` above the last band. |
+| Dead companion | Empty in the list. His page says `Toward you, until {date}` above the last band, with the date when his death became known. If his first known status was already dead, that block is absent. |
 
 **Ground crew** has its own card, on ruled paper, below the members. Each row has the name, then
 `Your mechanic, created by WoFF Mate` or `Squadron adjutant, created by WoFF Mate`. They never enter the members list or a count.
@@ -257,7 +260,8 @@ and has the same link `Back to the squadron`. In order:
 
 The Values of a companion are never named or hinted at in a label. When the Traits of the pilot
 change his regard, the cause is `Your reputation counts with him: {Ace}.` or
-`Your reputation counts against you: {Braggart}.`
+`Your reputation counts against you: {Braggart}.` If the pilot no longer holds the Trait but its effect
+remains, the cause is `Your past reputation still weighs: {Braggart}.`
 
 When the content is 1056 wide or more, the page may stand beside the list, as drawn. Below
 that, it replaces the list, as the historical profile does.
@@ -373,7 +377,7 @@ the whole career. Good Comrade and Aloof receive their text with the conversatio
 | S8 | For each band of each state and of regard, exactly one word is marked, in the fixed order. |
 | S9 | A member without complete identity has an empty cell and no page. |
 | S10 | After the pilot dies, is captured or retires, the condition block and `Since your last flight` are absent and the Traits remain. |
-| S11 | A view that belongs to another career or world is rejected and never drawn, including for two pilots of the same name. |
+| S11 | A view that belongs to another career or world is rejected and never drawn, including for two pilots of the same name. Two companions of the same name each show their own regard, causes and memories. |
 | S12 | Every cause kind and Trait of the ruleset, apart from those of encounters, has a sentence. An unknown kind is left out and logged. |
 | S13 | A failure to read the story leaves every game record of the screen visible. |
 | S14 | Contrast on ruled paper is at least 4.5:1 for all text, including where a line passes. |
