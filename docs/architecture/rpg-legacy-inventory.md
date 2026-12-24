@@ -46,15 +46,15 @@ but those files are rejected today because they do not prove which career they b
 
 | Table and fields | Written by | Read by | In the new model |
 |---|---|---|---|
-| `pilot_rpg_stats`: `fatigue`, `morale`, `stress`, `last_updated` | `process_mission_end`. The date is the computer's clock. | Nothing in the application | Replaced by projections. Never converted. |
+| `pilot_rpg_stats`: `fatigue`, `morale`, `stress`, `last_updated` | `process_mission_end`. The date is the computer's clock. | `woff-query` shows them, and so does `diagnostico.py`. The window does not. | Replaced by projections. Never converted. Both readers must change with it. |
 | `wingmen_personalities`: six values and `personality_trait` | Nothing in the application | Nothing in the application | Kept unchanged, never read as Personality |
 | `wingmen_memory`: type, date, text, `impact_morale`, `impact_stress` | Nothing in the application | Nothing in the application | Kept unchanged, never read as Memory |
-| `squad_members`: `skill`, `morale` | The Dossier parser, only for a layout that was not observed in the real file. In the observed one, position 4 is shown by the game as kills. | The roster comparison and storage code | Never read as simulated state or as evidence |
-| `squad_members`: `rank`, `status`, `missions`, identity fields | The Dossier parser, latest values only | Diary effects and the squadron view | Evidence, but a dated history is needed |
-| `pilots`: `skill`, `reputation` | The Dossier parser | The Overview and the report | Shown as they are. Not Traits and not simulated state |
-| `pilots`: `status`, `rank` | The Dossier parser, latest values only | Diary effects, `calculate_morale` and the window | Evidence, but a dated history is needed |
+| `squad_members`: `skill`, `morale` | The Dossier parser, only for a layout that was not observed in the real file. In the observed one, position 4 is shown by the game as kills. | `woff-query` and the watchdog's console show `skill`. Nothing uses `morale`. | Never read as simulated state or as evidence |
+| `squad_members`: `rank`, `status`, `missions`, identity fields | The Dossier parser, latest values only | Diary effects, the squadron view and `woff-query` | Evidence, but a dated history is needed |
+| `pilots`: `skill`, `reputation` | The Dossier parser | The Overview, `woff-query` and the watchdog's console show both. The report and `diagnostico.py` show only `skill`. | Shown as they are. Not Traits and not simulated state |
+| `pilots`: `status`, `rank` | The Dossier parser. PilotSquads also writes `rank`, and the last file read wins. Latest values only. | Diary effects, `calculate_morale`, the window and `woff-query` | Evidence, but a dated history is needed |
 | `missions`, `victories` | The PilotLog and PilotClaims parsers | Many | Evidence, under the [identity keys](rpg-events.md#evidence-records) |
-| `diary_entries` | `CampaignEngine`, and the diary editor | The diary view and the editor | Narrative. Never evidence. |
+| `diary_entries` | `CampaignEngine`, and the diary editor | The diary view, the editor, `woff-query` and `diagnostico.py` | Narrative. Never evidence. |
 
 `skill` and `reputation` have no verified meaning beyond their position in the Dossier.
 
@@ -75,7 +75,7 @@ These were confirmed by running the code. None is fixed here.
 | Nothing recovers while the pilot rests | A week without missions leaves fatigue as it was | RPG-TIME-002 |
 | Leave lowers morale by 20 | Status `Leave` | Decision of the maintainer: it no longer does |
 | `In Hospital` does not lower morale | Only the exact word `hospital` does | [Wounded group](rpg-character-social-state.md#common-rules) |
-| `force` is found inside other words | "reinforced" adds 20 of stress | RPG-FACT-001 |
+| `force` is found inside other words | "reinforced" adds 20 of stress when the function receives it. PilotLog results come from a fixed list without such words. | RPG-FACT-001 |
 | The diary says that a mission without contacts was uneventful, but contacts are always 0 | "The patrol was uneventful" | RPG-FACT-001 |
 | A companion with the status `Deceased` gets no diary entry; `Dead` and `KIA` do | In Service, then `Deceased` | [Killed group](rpg-character-social-state.md#common-rules) |
 | `Wounded`, then `In Hospital`, writes a second entry about being wounded | The same companion | [One wound event](rpg-character-social-state.md#evaluation-cases) |
@@ -88,15 +88,14 @@ of these status words the game writes.
 ## Tests that preserve this behavior
 
 `woff/tests/test_rpg_system.py` covers one mission, wounds, damage, an old mission, invalid
-dates, claims, the status `hospital`, the window of ten missions, contacts, a forced landing
+dates, claims, the status `wounded`, the window of ten missions, contacts, a forced landing
 and each random part. `woff/tests/test_issue76_life_events.py` covers negative contacts and
-the limits.
+the limits. `woff/tests/test_pilot_death_evidence.py` covers the results crash and shot down.
 
 Before these formulas are replaced, these cases need a test:
 
 - the window of five missions in stress, and the edge of four dates in fatigue;
-- the results crash and shot down in stress;
-- the statuses `wounded`, `leave` and `invalided`, and `In Hospital`, which has no effect;
+- the statuses `hospital`, `leave` and `invalided`, and `In Hospital`, which has no effect;
 - damage and a wound in the same mission;
 - new draws when the latest mission changes, and no new values when only a claim or a
   status changes.

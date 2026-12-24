@@ -16,7 +16,7 @@ each rule. It registers nothing in the project graph: an eval enters
 | `PSY` | 30 | [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md#evaluation-cases) |
 | `SOC` | 65 | [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md#evaluation-cases) |
 | `EVT` | 30 | [Event Types and Identity Keys](rpg-events.md#evaluation-cases) |
-| `CON` | 14 | This document |
+| `CON` | 15 | This document |
 
 `PSY-7` is case 7 of the first table. A number is never reused: a removed case leaves a gap,
 and a new one goes at the end. The two lists of properties that follow the first two tables
@@ -59,6 +59,7 @@ tasks and has draw 99; A and B have 50 in every dimension and value.
 | 12 | Case 1 | The roster, claims, losses and mission totals are read | Neither ground crew member appears, and the totals equal those of the game |
 | 13 | A world on ruleset 1 | The application starts to supply ruleset 2 | No change until the world is explicitly migrated |
 | 14 | An active career with a world | A new career starts in the same slot | A new world with none of the old state, unless the player chooses to continue |
+| 15 | `PSY-27`, whose trace names the evidence, the rule and "probable" for both deductions | A claim linked to that mission is read | 12, 76, 12. The contact becomes certain in a revision and still adds 4 of stress only once. The claim adds 5 of morale |
 
 ### One complete career
 
@@ -105,11 +106,27 @@ The ledger has 23 events: 1 `world_started`, 4 `character_created`, 3 first know
 | 12. Stored draws | `EVT-3`, `EVT-13`, `SOC-35`, `SOC-64`, `PSY-11` |
 | 13. Corrections | `PSY-11`, `PSY-20`, `SOC-28`, `SOC-57`, `CON-2` |
 | 14. Before activation | `SOC-29`, `SOC-56`, `SOC-61`, `EVT-14` |
-| 15. Deductions | `PSY-27`, `CON-9` |
+| 15. Deductions | `CON-15`, and `EVT-9` and `EVT-21` for a date that evidence states |
 | 16. Fictional people | `SOC-65`, `CON-12` |
 
-Together, these rows cover every invariant of the contract. RPG-START-001 is row 14,
-RPG-FICTION-001 is row 16, RPG-WORLD-002 is `CON-14`, and RPG-CORRECT-001 is row 13.
+Each invariant of the contract also has a case:
+
+| Invariant | Cases |
+|---|---|
+| RPG-AUTH-001 | Rows 4 and 16 |
+| RPG-FACT-001 | Row 3, `EVT-15` |
+| RPG-INFER-001 | Row 15 |
+| RPG-NARRATIVE-001 | Row 10 |
+| RPG-TIME-001 | Row 6 |
+| RPG-TIME-002 | `PSY-2`, `PSY-3`, `PSY-5`, `PSY-6`, `SOC-15`, `CON-6` |
+| RPG-REPLAY-001, RPG-EVENT-001 | Rows 1 and 2 |
+| RPG-CORRECT-001 | Row 13 |
+| RPG-WORLD-001, RPG-WORLD-002 | Row 5 |
+| RPG-TRACE-001 | Row 11 |
+| RPG-IDENTITY-001, RPG-IDENTITY-002 | Rows 8 and 9 |
+| RPG-FICTION-001 | Row 16 |
+| RPG-RANDOM-001 | Row 12 |
+| RPG-START-001 | Row 14 |
 
 ## Before the current formulas are replaced
 
