@@ -102,7 +102,9 @@ These detailed records are **partial observations, not a complete active
 squadron census**. Omission cannot prove departure, transfer or death. Partial
 observations preserve trusted complete historical baselines and existing absence
 candidates; they cannot confirm those candidates or produce roster arrival or
-absence events. Persistent identities, historical personality/memory and
+absence events. A changed status of the same identified member is explicit evidence, so a
+wound or death that the Dossier states is written once in the diary. The first known
+status of a member writes nothing. Persistent identities, historical personality/memory and
 field-presence semantics remain intact.
 
 `FileProcessor` explicitly requires verified structure through the parser's

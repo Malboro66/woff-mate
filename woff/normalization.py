@@ -138,6 +138,16 @@ def resolve_legacy_mission_substring_alias(raw: str) -> str | None:
     return None
 
 
+def status_group(status: str | None) -> str | None:
+    """Return ``killed`` or ``wounded`` for the statuses that mean one of them."""
+    words = set(re.findall(r"[a-z]+", (status or "").lower()))
+    if words & {"deceased", "dead", "kia", "killed"}:
+        return "killed"
+    if words & {"wound", "wounded", "hospital"}:
+        return "wounded"
+    return None
+
+
 def normalize_status(
     raw: str | None, root: ET.Element | None = None
 ) -> str | None:
