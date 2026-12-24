@@ -902,6 +902,7 @@ They have no issue, so they have no entry in the graph's eval registry, which ne
 | Plan step | Cases | Enforced by |
 |---|---|---|
 | 4 | `EVT` 2, 3, 5 to 17, 21, 24 to 30, and the order of ranks | `woff/tests/test_rpg_events.py` |
+| 5 | `PSY` 1 to 30, `EVT` 22 and 23, `CON` 9 and 15, and the properties of the four pilot states | `woff/tests/test_rpg_condition.py` |
 
 ### Implemented confirmation and duration semantic evals
 
