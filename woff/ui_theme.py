@@ -122,6 +122,7 @@ QLabel#noticeText {{ {_type("type.small")} }}
 QLabel#stat {{ {serif} {_type("type.stat")} }}
 
 QLabel#paper {{ color: {ink}; }}
+QLabel#paperStrong {{ color: {ink}; font-weight: {TYPE["type.body-strong"].weight}; }}
 QLabel#paperMuted {{ color: {muted_ink}; {_type("type.small")} }}
 QLabel#paperTitle {{ color: {ink}; {serif} {_type("type.heading-2")} }}
 QLabel#paperHeading {{ color: {ink}; {serif} {_type("type.heading-1")} }}

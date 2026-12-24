@@ -12,11 +12,12 @@ from career_database_support import HOMONYM, IMPORTED, OWNER, career_database, c
 
 import woff_desktop
 from woff.career_queries import CareerQueries
-from woff.career_views import ClaimOutcomes, FlightGroup
+from woff.career_views import ClaimOutcomes, FlightGroup, MissionClaim
 from woff.ui_contracts import (
     Completeness,
     FieldValue,
     Freshness,
+    MissionId,
     PilotId,
     ScreenState,
     SnapshotReason,
@@ -68,6 +69,31 @@ def test_claim_outcomes_need_records_that_cover_the_dossier(database: Path) -> N
     change(database, "UPDATE missions SET claimsCount = 0 WHERE id = 'm-3'")
     change(database, "UPDATE pilots SET killsCount = 5 WHERE id = ?", OWNER)
     assert outcomes() is None
+
+
+def test_mission_report_shows_the_record_of_one_flight(database: Path) -> None:
+    change(database, """UPDATE missions SET targetName = 'Fictional Junction', targetType = 'railyards',
+           aerodrome = 'Fictional Farm', sector = 'Flanders', damageReceived = 1,
+           notes = ' Final Status: You landed. ;; The rail yard burned.; ' WHERE id = 'm-1'""")
+    change(database, "UPDATE victories SET enemyType = 'Fictional Two-Seater' WHERE id = 'v-1'")
+    report = _queries(database).mission_report(FIRST, MissionId("m-1"))
+    assert report is not None
+    assert (report.target.value, report.target_type, report.aerodrome.value, report.sector) == (
+        "Fictional Junction", "railyards", "Fictional Farm", "Flanders")
+    assert (report.minutes.value, report.aircraft.value, report.aircraft_damaged) == (40, "Fictional Scout", True)
+    assert report.paragraphs == ("Final Status: You landed.", "The rail yard burned.")
+    assert report.claims == (MissionClaim(FieldValue.known("Fictional Two-Seater"), True),)
+
+
+def test_mission_report_of_an_earlier_schema_or_another_career(database: Path) -> None:
+    for column in ("targetName", "targetType", "aerodrome"):
+        change(database, f"ALTER TABLE missions DROP COLUMN {column}")
+    queries = _queries(database)
+    report = queries.mission_report(FIRST, MissionId("m-2"))
+    assert report is not None and (report.target.value, report.target_type, report.paragraphs) == (None, "", ())
+    assert [claim.confirmed for claim in report.claims] == [None]
+    assert queries.mission_report(SECOND, MissionId("m-2")) is None
+    assert queries.mission_report(FIRST, MissionId("missing")) is None
 
 
 def test_memorial_exists_only_for_a_pilot_who_died(database: Path) -> None:

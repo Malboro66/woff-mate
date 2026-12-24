@@ -24,6 +24,8 @@ from ..normalization import (
 
 log = logging.getLogger("WoFFWatch")
 
+STATUS_LENGTH = 500  # Characters of a mission report that may state how the flight ended.
+
 class WoFFPilotDataParser:
     def __init__(self):
         self.pilot: WoFFPilot | None = None
@@ -334,9 +336,15 @@ class WoFFPilotDataParser:
                     m.duration = parts[10]
                     m.squadron = parts[13]
                     m.woundsReceived = False
-                    m.notes = ";".join(parts[19:])[:500]
-                    m.damageReceived = self._reports_damage(m.notes)
-                    m.result = self._mission_result(parts[9], m.notes)
+                    m.aerodrome = parts[6]
+                    m.targetType = parts[14]
+                    m.targetName = parts[15]
+                    m.notes = ";".join(parts[19:])
+                    # The outcome keeps coming from the part that earlier versions stored,
+                    # so that reading a flight again never changes its result.
+                    status = m.notes[:STATUS_LENGTH]
+                    m.damageReceived = self._reports_damage(status)
+                    m.result = self._mission_result(parts[9], status)
                     self.missions.append(m)
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1

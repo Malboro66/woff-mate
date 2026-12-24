@@ -48,6 +48,7 @@ from ..career_views import (
     DossierPictures,
     HistoricalPilot,
     Memorial,
+    MissionReport,
     SquadronGap,
     SquadronPeriod,
 )
@@ -78,6 +79,7 @@ from .formatting import (
     squadron_roster,
 )
 from .formatting import field_text as _field_text
+from .mission_report import MissionReportPage
 from .missions import Diary, MissionLog, MissionTable, index_diary
 from .notices import Action, mission_not_found, notice_for
 from .overview import (
@@ -137,6 +139,8 @@ class LivePresentation(Presentation, Protocol):
     def figures(self, career_id: PilotId) -> CareerFigures | None: ...
 
     def memorial(self, career_id: PilotId) -> Memorial | None: ...
+
+    def mission_report(self, career_id: PilotId, mission_id: MissionId) -> MissionReport | None: ...
 
     def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap: ...
 
@@ -251,6 +255,8 @@ class P0Window(QMainWindow):
         self._profile_id: str | None = None
         # In the same way, the information card of this award of the dossier.
         self._award: Decoration | None = None
+        # And the full report of this mission of the log.
+        self._report_id: MissionId | None = None
         self._period: SquadronPeriod | SquadronGap = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
         self._requested: _Record | None = None
@@ -726,7 +732,7 @@ class P0Window(QMainWindow):
             notice = None  # It speaks of the career's record, not of this pilot or medal.
         if notice is not None:
             self._place(NoticeFrame(notice, self._page_image))
-        if self.destination in ("OPR-01", "MIS-01"):
+        if detail is None and self.destination in ("OPR-01", "MIS-01"):
             self._undated_line(envelope)
         if detail is not None:
             self._arrival = detail
@@ -736,7 +742,7 @@ class P0Window(QMainWindow):
         if notice is not None and notice.actions:
             self._place(action_row(notice.actions, self._run_action, self._page_image))
         # The mission log uses the free height itself.
-        self.page_layout.addStretch(0 if retained and self.destination == "MIS-01" else 1)
+        self.page_layout.addStretch(0 if retained and detail is None and self.destination == "MIS-01" else 1)
         if envelope.state is ScreenState.ERROR:
             self.page.drawing = COLORS["color.border.dark"]
         elif self.destination == "OPR-01" and envelope.state is ScreenState.READY:
@@ -800,7 +806,7 @@ class P0Window(QMainWindow):
 
     def _mission_log(self, snapshot: MissionsSnapshot, requested: bool, lost: bool) -> None:
         log = MissionLog(snapshot.missions, self._diary(snapshot), self._select_mission,
-                         self._open_diary_entry)
+                         self._open_diary_entry, self._open_report if self._live is not None else None)
         if not lost and not log.table.select(self._mission_id):
             log.table.select(snapshot.missions[0].mission_id)
         self._place(log, stretch=1)
@@ -827,6 +833,9 @@ class P0Window(QMainWindow):
     def _detail(self, snapshot: Snapshot) -> QWidget | None:
         """The record that a name on this page asked for, shown in place of the page."""
         award, self._award = self._award, None
+        report_id, self._report_id = self._report_id, None
+        if report_id is not None and isinstance(snapshot, MissionsSnapshot):
+            return self._mission_report(snapshot, report_id)
         profile = self._squadron_profile(snapshot)
         if profile is not None and isinstance(self._period, SquadronPeriod):
             return PilotProfile(
@@ -838,6 +847,25 @@ class P0Window(QMainWindow):
         return MedalCard(award.name, date_text(award.awarded_on) if award.awarded_on.value is not None else "",
                          self._live.medal_card(self.active_career_id, award.name), self._page_image,
                          lambda: self._close_card(award))
+
+    def _mission_report(self, log: MissionsSnapshot, mission_id: MissionId) -> QWidget | None:
+        """The report with its neighbours in the log, or None when the log no longer has the mission."""
+        place = next((index for index, mission in enumerate(log.missions)
+                      if mission.mission_id == mission_id), None)
+        if place is None or self._live is None or self.active_career_id is None:
+            return None
+        earlier = log.missions[place + 1].mission_id if place + 1 < len(log.missions) else None
+        later = log.missions[place - 1].mission_id if place else None
+        return MissionReportPage(
+            log.missions[place], self._live.mission_report(self.active_career_id, mission_id),
+            self._diary(log), lambda: self._open_mission(mission_id), self._open_report,
+            self._open_diary_entry, earlier, later)
+
+    def _open_report(self, mission_id: MissionId) -> None:
+        # The log returns to the mission that was read last.
+        self._mission_id = self._report_id = mission_id
+        self._render(focus=True)
+        self._scroll_to_top()
 
     def _squadron_profile(self, snapshot: Snapshot) -> HistoricalPilot | None:
         """Read the squadron period for this page, and the pilot of it whose profile was asked for."""

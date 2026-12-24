@@ -316,7 +316,12 @@ _MISSION_TEXT_FIELDS = (
     "weather",
     "result",
     "notes",
+    "aerodrome",
+    "targetType",
+    "targetName",
 )
+# Read by the mission report only: no diary entry and no pilot state depends on them.
+_MISSION_REPORT_FIELDS = frozenset({"notes", "aerodrome", "targetType", "targetName"})
 _MISSION_INTEGER_FIELDS = ("enemyContacts", "claimsCount")
 _MISSION_BOOLEAN_FIELDS = ("damageReceived", "woundsReceived")
 _DEFAULT_TEXT_VALUES = {
@@ -405,7 +410,8 @@ def _mission_merge_updates(
 
 def _merge_existing_mission(
     cursor: sqlite3.Cursor, stored_mission_id: str, incoming: WoFFMission
-) -> bool:
+) -> frozenset[str]:
+    """Write what the source adds to a stored mission and name the changed fields."""
     mutable_fields = (
         *_MISSION_TEXT_FIELDS,
         *_MISSION_INTEGER_FIELDS,
@@ -423,13 +429,13 @@ def _merge_existing_mission(
     }
     updates = _mission_merge_updates(stored, incoming)
     if not updates:
-        return False
+        return frozenset()
     assignments = ", ".join(f"{field} = ?" for field in updates)
     cursor.execute(
         f"UPDATE missions SET {assignments} WHERE id = ?",
         (*updates.values(), stored_mission_id),
     )
-    return True
+    return frozenset(updates)
 
 
 def mission_identity_key(
@@ -1120,10 +1126,14 @@ class MissionRepository(BaseRepository):
             if stored_mission_id is not None:
                 if m.id and m.id != stored_mission_id:
                     mission_id_remap[m.id] = stored_mission_id
-                if _merge_existing_mission(cursor, stored_mission_id, m):
+                changed_fields = _merge_existing_mission(cursor, stored_mission_id, m)
+                if changed_fields:
                     updated_m += 1
                     changed_mission_ids.add(stored_mission_id)
-                    updated_mission_ids.add(stored_mission_id)
+                    # An updated mission gets its diary entry written again, which would
+                    # discard the player's own text for a change that the diary never shows.
+                    if not changed_fields <= _MISSION_REPORT_FIELDS:
+                        updated_mission_ids.add(stored_mission_id)
                 else:
                     unchanged_m += 1
                 continue
@@ -1160,14 +1170,14 @@ class MissionRepository(BaseRepository):
                     id, pilotId, date, time, missionType, aircraft, duration,
                     altitude, sector, squadron, weather, enemyContacts,
                     claimsCount, result, damageReceived, woundsReceived, notes,
-                    source_file
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    source_file, aerodrome, targetType, targetName
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (
                 m.id, m.pilotId, m.date, m.time, m.missionType, m.aircraft,
                 m.duration, m.altitude, m.sector, m.squadron, m.weather,
                 m.enemyContacts, m.claimsCount, m.result,
                 m.damageReceived, m.woundsReceived, m.notes,
-                m.source_file
+                m.source_file, m.aerodrome, m.targetType, m.targetName
             ))
             inserted_m += 1
             inserted_mission_ids.add(str(m.id))

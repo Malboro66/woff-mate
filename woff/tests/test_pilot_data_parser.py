@@ -337,12 +337,12 @@ class TestPilotLogRecordClassification(unittest.TestCase):
                 self.assertTrue(ok)
                 self.assertEqual(parser.missions[0].result, expected)
 
-    def test_notes_limit_is_applied_after_semicolon_reconstruction(self):
+    def test_a_long_report_is_kept_whole_across_semicolons(self):
         fields = VERIFIED_FIELDS.copy()
         fields[19] = ("a" * 300) + "; " + ("b" * 300)
         parser, ok = self.parse_content("1\n" + self.line(fields) + "\n")
         self.assertTrue(ok)
-        self.assertEqual(len(parser.missions[0].notes), 500)
+        self.assertEqual(len(parser.missions[0].notes), 601)
         self.assertIn(";", parser.missions[0].notes)
 
     def test_nonempty_reserved_values_are_independent_from_semicolon_notes(self):
@@ -357,11 +357,11 @@ class TestPilotLogRecordClassification(unittest.TestCase):
                 self.assertFalse(parser.missions[0].damageReceived)
                 self.assertFalse(parser.missions[0].woundsReceived)
 
-    def test_notes_are_limited_to_existing_maximum(self):
+    def test_a_long_report_is_kept_whole(self):
         fields = VERIFIED_FIELDS.copy()
         fields[19] = "n" * 501
         parser, _ = self.parse_content("1\n" + self.line(fields) + "\n")
-        self.assertEqual(parser.missions[0].notes, "n" * 500)
+        self.assertEqual(parser.missions[0].notes, "n" * 501)
 
     def test_extended_looking_record_is_preserved_and_later_record_recovers(self):
         ambiguous = VERIFIED_FIELDS[:18] + ["perhaps", "Wounded", "secret complete record text"]

@@ -17,6 +17,7 @@ from woff.career_views import (
     CareerNotes,
     DossierPictures,
     Memorial,
+    MissionReport,
     SquadronGap,
     SquadronPeriod,
 )
@@ -28,6 +29,7 @@ from woff.ui_contracts import (
     Completeness,
     FieldValue,
     Freshness,
+    MissionId,
     PilotId,
     ScreenState,
     SnapshotEnvelope,
@@ -59,6 +61,9 @@ class DatabasePresentation:
 
     def memorial(self, career_id: PilotId) -> Memorial | None:
         return self._queries.memorial(career_id)
+
+    def mission_report(self, career_id: PilotId, mission_id: MissionId) -> MissionReport | None:
+        return self._queries.mission_report(career_id, mission_id)
 
     def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap:
         if self._history is None:

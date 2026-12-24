@@ -1,0 +1,123 @@
+"""Target, airfield and the whole report of a mission: read, stored, migrated, never at the diary's cost."""
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+from ..campaign_engine import CampaignEngine
+from ..database import DatabaseManager
+from ..models import WoFFPilot
+from ..parsers.pilot_data_parser import WoFFPilotDataParser
+from ..version import SCHEMA_VERSION
+from .identity_support import dossier_evidence
+
+TAIL = "The formation returned together. " * 30
+LINE = ("10/;10/;1917;8h;18;Flanders;SampleBase;Railyard Attack;Sopwith Camel;;13;100;camel;Sample Squadron;"
+        "railyards;Sample Junction;N50*00'00.0000;E2*00'00.0000;;"
+        f"Final Status: You landed at your home field. {TAIL}The crash was elsewhere.;")
+NEW_COLUMNS = ("aerodrome", "targetType", "targetName")
+
+
+def _parsed() -> WoFFPilotDataParser:
+    parser = WoFFPilotDataParser()
+    assert parser.parse_bytes(f"1\n{LINE}\n".encode("cp1252"), "Pilot1Log.txt")
+    return parser
+
+
+def _import(db: DatabaseManager) -> tuple[str, frozenset[str]]:
+    parser = _parsed()
+    outcome = db.merge_and_write(
+        pilot=WoFFPilot(name="Fictional Aster", source_file="Pilot1Dossier.txt"), missions=parser.missions, victories=[], decorations=[],
+        identity=dossier_evidence(1), return_outcome=True)
+    assert outcome
+    return outcome.pilot_id, outcome.updated_mission_ids
+
+
+def _row(path: Path) -> tuple[object, ...]:
+    with closing(sqlite3.connect(path)) as connection:
+        [row] = connection.execute(
+            "SELECT aerodrome, targetType, targetName, notes, result FROM missions").fetchall()
+    return row
+
+
+def _as_schema_36(path: Path) -> None:
+    """What version 3.6 stored about the same flight."""
+    with closing(sqlite3.connect(path)) as connection, connection:
+        for column in NEW_COLUMNS:
+            connection.execute(f"ALTER TABLE missions DROP COLUMN {column}")
+        connection.execute("UPDATE missions SET notes = substr(notes, 1, 500)")
+        connection.execute("UPDATE meta SET value = '3.6' WHERE key = 'schema_version'")
+
+
+def test_the_log_gives_target_airfield_and_the_whole_report() -> None:
+    [mission] = _parsed().missions
+    assert (mission.aerodrome, mission.targetType, mission.targetName) == (
+        "SampleBase", "railyards", "Sample Junction")
+    assert len(mission.notes) > 900 and "The crash was elsewhere." in mission.notes
+    assert mission.result == "Completed"
+
+
+def test_reading_an_earlier_mission_again_completes_it_and_keeps_the_diary(tmp_path: Path) -> None:
+    path = tmp_path / "careers.db"
+    db = DatabaseManager(str(path))
+    pilot, _ = _import(db)
+    with closing(sqlite3.connect(path)) as connection:
+        [(mission,)] = connection.execute("SELECT id FROM missions").fetchall()
+    assert CampaignEngine(db).process_mission_end(pilot, mission)
+    db.close()
+    _as_schema_36(path)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE diary_entries SET narrative = 'My own words.'")
+
+    db = DatabaseManager(str(path))
+    assert _row(path)[:3] == (None, None, None)
+    _, updated = _import(db)
+    db.close()
+    assert updated == frozenset()  # An updated mission would have its diary entry written again.
+    row = _row(path)
+    assert row[:3] == ("SampleBase", "railyards", "Sample Junction") and row[4] == "Completed"
+    assert "The crash was elsewhere." in str(row[3])
+    with closing(sqlite3.connect(path)) as connection:
+        assert connection.execute("SELECT narrative FROM diary_entries").fetchall() == [("My own words.",)]
+
+
+def test_a_new_result_still_counts_as_an_update(tmp_path: Path) -> None:
+    path = tmp_path / "careers.db"
+    db = DatabaseManager(str(path))
+    _import(db)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE missions SET result = '', targetName = NULL")
+    assert len(_import(db)[1]) == 1
+    db.close()
+
+
+def test_migration_keeps_the_missions_and_a_failure_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "careers.db"
+    db = DatabaseManager(str(path))
+    _import(db)
+    db.close()
+    _as_schema_36(path)
+    with closing(sqlite3.connect(path)) as connection:
+        before = list(connection.iterdump())
+
+    def fail(*_args: object) -> None:
+        raise sqlite3.DatabaseError("injected failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(DatabaseManager, "_validate_schema_contract", fail)
+        with pytest.raises(sqlite3.DatabaseError, match="injected failure"):
+            DatabaseManager(str(path))
+    with closing(sqlite3.connect(path)) as connection:
+        assert list(connection.iterdump()) == before
+
+    for _ in range(2):  # The second opening finds nothing left to do.
+        DatabaseManager(str(path)).close()
+        with closing(sqlite3.connect(path)) as connection:
+            assert connection.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone() == (
+                SCHEMA_VERSION,)
+            assert connection.execute("SELECT COUNT(*), MAX(length(notes)) FROM missions").fetchone() == (1, 500)

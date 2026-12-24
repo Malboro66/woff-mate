@@ -49,6 +49,16 @@ class CareerReader:
             "WHERE pilotId = ?",
             pilot_id)
 
+    def mission(self, pilot_id: str, mission_id: str) -> Row | None:
+        """Every stored column; a database not migrated yet lacks the newest ones."""
+        rows = self._rows("SELECT * FROM missions WHERE pilotId = ? AND id = ?", pilot_id, mission_id)
+        return rows[0] if rows else None
+
+    def mission_claims(self, pilot_id: str, mission_id: str) -> list[Row]:
+        return self._rows(
+            "SELECT enemyType, confirmed FROM victories WHERE pilotId = ? AND missionId = ? ORDER BY time, id",
+            pilot_id, mission_id)
+
     def claims(self, pilot_id: str) -> list[Row]:
         return self._rows("SELECT missionId, date, confirmed FROM victories WHERE pilotId = ?", pilot_id)
 
