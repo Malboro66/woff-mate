@@ -186,7 +186,8 @@ must be able to read it.
 
 ## Legacy compatibility
 
-All current formulas and stored fields are inventoried before replacement.
+All current formulas and stored fields are listed in the
+[RPG Legacy Inventory](rpg-legacy-inventory.md) before replacement.
 Characterization tests preserve existing behavior while this contract remains a
 specification. No legacy value is silently reinterpreted or regenerated.
 
@@ -252,10 +253,10 @@ Three kinds of evidence answer different questions and are never conflated:
 
 ## Remaining work before approval
 
-- [ ] Domain glossary
+- [ ] Approval of the [Domain glossary](rpg-glossary.md)
 - [ ] Approval of [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
 - [ ] Approval of [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md)
 - [ ] Approval of [Event types and identity keys](rpg-events.md)
-- [ ] Inventory of current formulas and stored fields
-- [ ] Evaluation catalogue with Given, Event and Expected State cases
+- [ ] Approval of the [Inventory of current formulas and stored fields](rpg-legacy-inventory.md)
+- [ ] Approval of the [Evaluation catalogue](rpg-evaluation-catalog.md) with Given, Event and Expected State cases
 - [ ] Explicit maintainer approval of the final revision
