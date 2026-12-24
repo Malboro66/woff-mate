@@ -220,8 +220,9 @@ def test_crash_is_not_told_as_a_safe_return(damage: int) -> None:
         assert wrong not in text
 
 
-def test_unrelated_word_is_not_a_forced_landing() -> None:
-    assert "forced to land" not in _narrate("Reinforced patrol")
+@pytest.mark.parametrize("result", ["Reinforced patrol", "Forced to return early"])
+def test_unrelated_word_is_not_a_forced_landing(result: str) -> None:
+    assert "forced to land" not in _narrate(result)
 
 
 def test_damaged_return_is_not_uneventful() -> None:
