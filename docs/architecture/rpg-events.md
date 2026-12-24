@@ -153,17 +153,9 @@ events that should exist, and compare it with the latest revision of each key.
   withdraws it, because the player lived that moment.
 - Disappearance of a record from a file withdraws nothing. The evidence was seen, and a
   missing record is not negative evidence.
-- **Replaced missions:** the one exception is a mission whose date, time or aircraft was
-  changed by the source, which changes its key. It is proven only when all of this is true
-  for two consecutive readings of PilotLog:
-  - the old key is in the earlier reading only, and the new key in the later one only;
-  - exactly one of date, start time and aircraft is different;
-  - the mission immediately before and the one immediately after are the same in both
-    readings. The first mission of the file needs only the one after. The last mission is
-    never proven, because it could be a different flight.
-- When it is proven, the old mission and its claims no longer support events. Their events
-  are withdrawn, and the new keys get new events with new draws. Without proof, both
-  missions are kept.
+- A mission with another date, start time or aircraft is another mission, even if it is in
+  the place of one that disappeared. Both are kept. No file examined shows WoFF changing
+  these fields after the flight.
 
 ## Order of events
 
@@ -234,9 +226,8 @@ gives to claims.
 | 26 | B is in service in the latest Dossier up to activation, and killed on day 3 | A first known value, then `status_changed` on day 3 |
 | 27 | Dossiers of days 0 and 10 state that A is in service, then wounded | No `days_together` |
 | 28 | One reading of PilotLog holds two different records with the same complete key | Both are kept as evidence, with no event |
-| 29 | The start of a mission changes from 10:00 to 10:05, with the same missions before and after it | The old event is withdrawn, and a new one is added with new draws |
-| 30 | The last mission disappears, and one with another start time is in its place | Both missions are kept |
-| 31 | Activation on day 0, Dossiers of days 5 and 10, two ground crew | `days_together` of 5 and 5 days |
+| 29 | A mission of 10:00 disappears, and one of 10:05 is in its place | Both missions are kept |
+| 30 | Activation on day 0, Dossiers of days 5 and 10, two ground crew | `days_together` of 5 and 5 days |
 
 Two things depend on when a file was read: the first observed date, and which reading of
 a changed record is the latest. They are the only exceptions to the rules that say
