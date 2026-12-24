@@ -128,7 +128,7 @@ class IdentityCard(PaperCard):
     """Portrait, name and the four identity fields of the dossier."""
 
     def __init__(self, snapshot: PilotDossierSnapshot, pilot: PilotIdentityView, exemplar: bool,
-                 image: ImageHook) -> None:
+                 image: ImageHook, coverage: bool) -> None:
         super().__init__()
         self._portrait = Portrait(exemplar, field_text(pilot.display_name))
         image(self._portrait.draw)
@@ -155,7 +155,8 @@ class IdentityCard(PaperCard):
         body.addLayout(self._grid)
         body.addSpacing(SIZES["space.4"])
         body.addStretch(1)
-        body.addWidget(text(coverage_text(snapshot.envelope), "paperMuted"))
+        if coverage:
+            body.addWidget(text(coverage_text(snapshot.envelope), "paperMuted"))
         # A grid keeps the portrait column as wide as the portrait and its caption.
         layout = QGridLayout(self)
         pad(layout)
@@ -197,7 +198,7 @@ def dossier_footer(latest: MissionSummary | None, open_mission: OpenMission,
     if decorations is None:
         lines = ["Not available. The current source does not provide this record."]
     else:
-        lines = list(decorations) or ["No decoration in the imported record."]
+        lines = list(decorations) or ["No decorations."]
     parts.append((_sheet(panel, (text("Decorations", "feltTitle"), *map(text, lines))), 1))
     return Columns(parts)
 

@@ -26,8 +26,8 @@ class CareerReader:
     def pilot(self, pilot_id: str) -> Optional[Row]:
         rows = self._rows(
             """
-            SELECT id, name, nation, squadron, status, missions, claimsCount, killsCount,
-                   skill, reputation, last_updated
+            SELECT id, name, rank, nation, squadron, birthDate, startDate, status, missions, claimsCount,
+                   killsCount, skill, reputation, last_updated
             FROM pilots WHERE id = ?
             """, pilot_id)
         return rows[0] if rows else None
@@ -71,7 +71,7 @@ class CareerReader:
         retired = WingmanRepository.load_retired_wingman_ids(self._connection, pilot_id)
         rows = self._rows(
             """
-            SELECT id, rank, fName, sName, status FROM squad_members
+            SELECT id, rank, fName, sName, status, missions, birthDate, bio FROM squad_members
             WHERE pilotId = ? ORDER BY sName, fName, id
             """, pilot_id)
         return [row for row in rows if row["id"] not in retired]

@@ -8,12 +8,12 @@ from __future__ import annotations
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import sqlite3
 from typing import Callable, Mapping, Optional, Sequence, TypeVar
 
 from .career_selection import list_careers
-from .career_views import CareerNotes, Decoration
+from .career_views import CareerMember, CareerNotes, Decoration
 from .nation import NationService
 from .normalization import normalize_date, normalize_time
 from .repositories.career_reader import CareerReader, Row
@@ -31,6 +31,7 @@ RECENT_MISSIONS = 5
 _ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
 _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
+_DEAD = {"Deceased", "Dead", "KIA"}
 
 Connect = Callable[[], sqlite3.Connection]
 Result = TypeVar("Result")
@@ -186,6 +187,13 @@ def _identity(owner: PilotId, pilot: Row, slot: Optional[int]) -> PilotIdentityV
         FieldValue.unavailable(_NOT_SUPPLIED), _text(pilot["squadron"]), _text(pilot["status"]))
 
 
+def _member(row: Row, name: object, victories: object, own: bool = False) -> CareerMember:
+    return CareerMember(
+        own, _text(name).value or "", _text(row["rank"]).value or "", _text(row["status"]).value or "",
+        _number(row["missions"]), _number(victories), _day(row["birthDate"]),
+        _text(row.get("bio")).value or "")
+
+
 def _flight_minutes(pilot: Row, missions: Sequence[Row]) -> FieldValue[int]:
     """The sum of the mission durations, only while every flight of the career is stored.
 
@@ -337,14 +345,34 @@ class CareerQueries:
             return tuple(Decoration(str(row["name"]), _day(row["date"]))
                          for row in reader.decorations(owner.value) if row["name"])
 
-        def member_status(reader: CareerReader) -> tuple[tuple[SquadronMemberId, str], ...]:
-            return tuple((SquadronMemberId(str(row["id"])), str(row["status"]))
-                         for row in reader.members(owner.value) if row["status"])
+        def members(reader: CareerReader) -> tuple[CareerMember, ...]:
+            pilot = reader.pilot(owner.value)
+            if pilot is None:
+                return ()
+            return (_member(pilot, pilot["name"], pilot["killsCount"], own=True), *(
+                # The Dossier's victory count of a companion is not stored.
+                _member(row, f"{row['fName'] or ''} {row['sName'] or ''}", None)
+                for row in reader.members(owner.value)))
 
         def undated(reader: CareerReader) -> int:
             return len(_undated(reader.missions(owner.value)))
 
-        return CareerNotes(self._fact(decorations), self._fact(member_status), self._fact(undated))
+        return CareerNotes(self._fact(decorations), self._fact(members), self._fact(undated))
+
+    def squadron_day(self, owner: PilotId) -> Optional[tuple[str, date]]:
+        """The squadron of the career and the day it is seen on: the last flight of a pilot who
+        died, whose campaign clock may run on, or else the current campaign date."""
+        def read(reader: CareerReader) -> Optional[tuple[str, date]]:
+            pilot = reader.pilot(owner.value)
+            name = _text(pilot["squadron"]).value if pilot is not None else None
+            if pilot is None or name is None:
+                return None
+            flown = [day for row in reader.missions(owner.value) if (day := _date(row["date"]))]
+            died = pilot["status"] in _DEAD
+            day = max(flown) if flown and died else _date(pilot["startDate"]) or max(flown, default="")
+            return (name, date.fromisoformat(day)) if day else None
+
+        return self._fact(read)
 
     def _fact(self, read: Read[Result]) -> Optional[Result]:
         try:

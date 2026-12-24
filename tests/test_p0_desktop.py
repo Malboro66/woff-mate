@@ -1577,16 +1577,26 @@ for size in ((1440, 900), (680, 520)):
 def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Path) -> None:
     sys.path.insert(0, str(ROOT / 'tests'))
     from career_database_support import career_database
+    from squadron_files_support import ace_file, period, picture_file, squadron_file
     path = career_database(tmp_path)
+    ace_file(tmp_path)
+    picture_file(tmp_path, 'Squadrons/Cedar Squadron.bmp')
+    picture_file(tmp_path, 'Aces/Alder.bmp')
+    (tmp_path / 'Aces' / 'Alder.txt').write_text('Alder\nTestland\n\nA quiet life.')
+    squadron_file(tmp_path, 'Cedar Squadron.txt', [period(
+        ('01', '04', '1917'), ('05', '04', '1917'), short='Cedar Squadron')])
     code = '''
 import sys
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from woff.career_queries import CareerQueries
+from pathlib import Path
 from woff.p0_desktop.window import P0Window
+from woff.squadron_history import SquadronHistory
 from woff_desktop import DatabasePresentation
 from woff_query import connect_db
 app = QApplication([])
-w = P0Window(live=DatabasePresentation(CareerQueries(lambda: connect_db(sys.argv[1]))))
+w = P0Window(live=DatabasePresentation(CareerQueries(lambda: connect_db(sys.argv[1])),
+                                       SquadronHistory(Path(sys.argv[1]).parent)))
 w.show(); app.processEvents()
 def said():
     app.processEvents()
@@ -1596,9 +1606,12 @@ wanted = {
     'OPR-01': ('Balloon Busting', '1 h 44 min'),
     'DOS-01': ('Fictional Aster', 'Portrait unavailable', 'Fictional Cross, 2 Apr 1917'),
     'MIS-01': ('The balloon came down.',),
-    'SQD-01': ('Captain Fictional Birch', 'Status: In Service'),
+    'SQD-01': ('Squadron members', 'Your pilot. Active. 3 missions.', 'Fictional Birch', 'Captain',
+               'Companion in your career. In Service. Born 1 Jan 1890.',
+               'Squadron history, 1 Apr 1917 to 5 Apr 1917', 'Base: Cedar Field, Test Sector',
+               'Historical pilot.', '2', 'Cedar Squadron in full, on 3 Apr 1917.'),
     'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
-    'RPT-01': ('No source for report library', 'This career has no source for this view.'),
+    'RPT-01': ('No reports yet.',),
     'SYS-01': ('2 careers stored.',),
 }
 for career in range(2):
@@ -1607,11 +1620,77 @@ for career in range(2):
         w.navigate(screen)
         shown = said()
         assert not any('ynthetic' in line or 'P0' in line for line in shown), (screen, shown)
+        # How the data was read matters to nobody who plays; only the data status tells it.
+        technical = ('Observed', 'Partial record', 'Complete record', 'unavailable;', 'source', 'files', 'imported')
+        assert screen == 'SYS-01' or not any(word in line for word in technical for line in shown), (screen, shown)
+        assert screen == 'SYS-01' or not [b for b in w.page.findChildren(QPushButton) if b.text() == 'View data status']
         if career == 0:
             assert all(phrase in shown for phrase in phrases), (screen, shown)
         elif screen not in ('RPT-01', 'SYS-01', 'DOS-01'):
-            assert not any(phrase in shown for phrase in phrases), (screen, shown)
-w.navigate('DOS-01'); assert 'No decoration in the imported record.' in said()
+            # Both careers have a squadron list; only its title is the same.
+            assert not any(phrase in shown for phrase in phrases if phrase != 'Squadron members'), (screen, shown)
+        if (career, screen) == (1, 'SQD-01'):
+            assert shown.index('Name') < shown.index('Your pilot. Deceased. 0 missions.')
+            assert 'No companions recorded.' in shown and 'Your pilot. Deceased. 0 missions.' in shown
+        elif screen == 'SQD-01':
+            size = w.size()
+            for width in (640, 1400):  # The parts of a person stay together and inside the page.
+                w.resize(width, 900); said()
+                cells = {l.text(): l for l in w.findChildren(QLabel) if l.isVisibleTo(w)}
+                name, about = cells['Fictional Birch'], cells['Companion in your career. In Service. Born 1 Jan 1890.']
+                assert about.x() > name.x() and (about.y() >= name.geometry().bottom()) == (width == 640)
+                assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
+            w.resize(size); said()
+# A historical pilot opens in place of the list, and closing returns to the same name.
+from woff.p0_desktop.squadron import GamePicture, SquadronRoster
+w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
+def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture)
+                        if not p.pixmap().isNull() and p.isVisibleTo(w)]
+assert pictures() == ['Emblem of Cedar Squadron']
+[name] = w.page.findChild(SquadronRoster).names.values()
+name.click(); shown = said()
+assert app.focusWidget().accessibleName() == 'Profile of Fictional Alder' and pictures() == ['Photo of Fictional Alder']
+assert {'Fictional Alder', 'Victories up to 3 Apr 1917', '2', 'A quiet life.'} <= set(shown)
+assert 'Squadron members' not in shown and 'Partial record' not in shown
+assert 'Rank' in shown
+from PySide6.QtWidgets import QPushButton
+[back] = [b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the squadron']
+back.click(); assert 'Squadron members' in said() and app.focusWidget().text() == 'Fictional Alder'
+app.focusWidget().click(); w.navigate('SQD-01'); assert 'Squadron members' in said()
+size = w.size(); w.resize(800, 420); w.navigate('SQD-01'); said()
+w._open_profile('TestAce1'); said(); bar = w.scroll_area.verticalScrollBar(); bar.setValue(bar.maximum()); assert bar.value()
+w.navigate('SQD-01'); said(); assert w.scroll_area.verticalScrollBar().value() == 0 and w.heading.hasFocus()
+w.resize(size); said()
+w._open_profile('TestAce1'); w.career.setCurrentIndex(1); assert 'Squadron members' in said()
+from woff.p0_desktop.formatting import RosterRow
+long_name = 'Fictional Bartholomew Freiherr von Aldersleben'
+roster = SquadronRoster([RosterRow(long_name, 'Captain', '1', 'Historical pilot.', 'id')], [], print)
+assert roster.names['id'].text().split('\\n') == ['Fictional Bartholomew Freiherr', 'von Aldersleben']
+assert long_name in roster.names['id'].accessibleName()
+# The name looks like plain text until the pointer is on it, then turns bold in the same place.
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtTest import QTest
+def ink(widget):
+    image = w.grab(QRect(widget.mapTo(w, QPoint(0, 0)), widget.size())).toImage()
+    paper = image.pixelColor(image.width() - 1, 0).lightness()
+    rows = [sum(image.pixelColor(x, y).lightness() < paper - 60 for x in range(image.width()))
+            for y in range(image.height())]
+    return sum(rows), max(rows) / image.width()
+w.career.setCurrentIndex(0); w.navigate('SQD-01'); w.heading.setFocus(); said()
+[name] = w.page.findChild(SquadronRoster).names.values()
+QTest.mouseMove(w.heading, QPoint(1, 1)); said()
+(rest, line), place = ink(name), name.geometry()
+assert line < 0.8, 'the name is underlined'
+QTest.mouseMove(name, name.rect().center()); said()
+assert name.underMouse() and ink(name)[0] > rest * 1.15 and name.geometry() == place
+bold = name.font(); bold.setBold(True)
+from PySide6.QtGui import QFontMetrics
+assert name.width() >= QFontMetrics(bold).horizontalAdvance(name.text()) + 6  # Not cut by its own ring.
+assert name.cursor().shape() == Qt.CursorShape.PointingHandCursor
+QTest.mouseMove(w.heading, QPoint(1, 1)); said(); assert ink(name)[0] == rest
+w.career.setCurrentIndex(1)
+w._open_profile('Unknown'); assert 'Squadron members' in said()
+w.navigate('DOS-01'); assert 'No decorations.' in said()
 w.navigate('MIS-01'); assert 'No missions recorded.' in said()
 w.career.setCurrentIndex(0); w.navigate('OPR-01')
 w._open_mission(w.current_snapshot.recent_missions[1].mission_id)
@@ -1628,6 +1707,11 @@ left_out = '1 recorded mission has no complete date and time, so the mission log
 w.navigate('OPR-01'); assert left_out in said() and 'No recent mission in this overview' in said()
 w.navigate('DOS-01'); assert 'Latest mission' not in said()
 w.navigate('MIS-01'); assert left_out in said()
+from woff.career_views import CareerNotes
+read, w._live.notes = w._live.notes, lambda career: CareerNotes(None, None, None)  # The count cannot be read.
+for screen in ('OPR-01', 'MIS-01'):
+    w.navigate(screen); assert 'Some recorded missions cannot be listed.' in said(), screen
+w._live.notes = read
 def press(label): next(b for b in w.page.findChildren(QPushButton) if b.text() == label).click()
 w.navigate('JRN-01'); assert 'Entries 1 to 50 of 63.' in said() and 'Old day 046.' in said()
 assert 'Old day 047.' not in said()
@@ -1640,6 +1724,6 @@ w.career.setCurrentIndex(1); w.career.setCurrentIndex(0); assert 'Entries 1 to 5
 w.close()
 '''
     result = subprocess.run([sys.executable, '-c', code, str(path)], cwd=ROOT,
-                            env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
+                            env=dict(os.environ, QT_QPA_PLATFORM='offscreen', QT_SCALE_FACTOR='1'),
                             capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr

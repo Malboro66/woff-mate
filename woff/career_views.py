@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
+from enum import Enum
 from typing import Optional
 
-from .ui_contracts import FieldValue, SquadronMemberId
+from .ui_contracts import FieldValue
 
 
 @dataclass(frozen=True)
@@ -15,9 +16,64 @@ class Decoration:
 
 
 @dataclass(frozen=True)
+class CareerMember:
+    """The career's own pilot, or a companion that its Dossier details."""
+
+    is_own_pilot: bool
+    name: str
+    rank: str
+    status: str
+    missions: FieldValue[int]
+    confirmed_victories: FieldValue[int]
+    born_on: FieldValue[datetime]
+    biography: str
+
+
+@dataclass(frozen=True)
 class CareerNotes:
     """Each fact is None when it could not be read."""
 
     decorations: Optional[tuple[Decoration, ...]]
-    member_status: Optional[tuple[tuple[SquadronMemberId, str], ...]]
+    members: Optional[tuple[CareerMember, ...]]
     undated_missions: Optional[int]
+
+
+class SquadronGap(Enum):
+    """Why no squadron period can be shown."""
+
+    NO_GAME_FOLDER = "no-game-folder"
+    NO_SQUADRON_OR_DATE = "no-squadron-or-date"
+    UNREADABLE = "unreadable"
+    NO_PERIOD = "no-period"
+
+
+@dataclass(frozen=True)
+class HistoricalPilot:
+    """A pilot of the simulator's own files, as known on the day the squadron is seen."""
+
+    identifier: str
+    name: str
+    rank: str  # The one of that day when the files date it, otherwise the one for the whole war.
+    victories: Optional[int]  # None when no dated list of victories can be read.
+    photo: Optional[bytes]
+    biography: tuple[str, ...]  # Paragraphs, about the whole life.
+
+
+@dataclass(frozen=True)
+class SquadronPeriod:
+    """What the simulator itself records about a squadron between two dates, in any campaign."""
+
+    name: str
+    seen_on: date
+    starts_on: date
+    ends_on: date
+    base: str
+    sector: str
+    aircraft: tuple[str, ...]
+    role: str
+    quality: str
+    supplies: str
+    personnel: str
+    pilots: tuple[HistoricalPilot, ...]
+    unnamed_pilots: int
+    emblem: Optional[bytes]

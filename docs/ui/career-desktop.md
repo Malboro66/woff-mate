@@ -14,7 +14,7 @@ woff-watchdog --config config.json
 python woff_desktop.py --config config.json
 ```
 
-`woff-watchdog` imports the campaign files and keeps running. It can stay open in another terminal or be closed with Ctrl+C. `--db` opens a database file directly. The window needs at least one imported career.
+`woff-watchdog` imports the campaign files and keeps running. It can stay open in another terminal or be closed with Ctrl+C. `--db` opens a database file directly. `--game-data` names the simulator's `CampaignData` folder; without it, the window looks for `Squadrons` at or beside the watched folders of `config.json`. The window needs at least one imported career.
 
 ## Data path
 
@@ -22,28 +22,40 @@ python woff_desktop.py --config config.json
 
 - `woff/repositories/career_reader.py` holds the SQL. It only reads.
 - `woff/career_queries.py` turns rows into the snapshots of `woff/ui_contracts.py`. Each request opens the database, reads one consistent generation and closes it.
-- `woff/career_views.py` carries decorations and member status, which the closed contracts have no field for.
-- The window never reads game files. Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
+- `woff/career_views.py` carries decorations and squadron members, which the closed contracts have no field for.
+- `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and their victories, ranks, photos and biographies in `CampaignData\Aces`. It only reads; nothing is stored or copied. The other views never read game files. Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
 
 SQLite may create its own `-shm` and `-wal` files beside the database while it is read. The database file is not changed.
+
+## What the player reads
+
+The maintainer decided on 2026-12-23 that the window shows nothing that does not matter to a player. Where a value comes from and how complete the record is belong in this document; Data & System Status shows the newest update of all careers. Here this rule takes precedence over the "Partial record" notice of `ui-v2-visual-system.md` and `ui-v2-reference.md`. A missing value still says so in its own place, and failures, conflicts and missions that cannot be listed still have their message. The synthetic catalog of P0 keeps its own wording.
 
 ## What each value means
 
 | Value | Source |
 |---|---|
-| Observed | When the career was last updated in the database. Whether the game has moved on since is unknown. |
+| Newest career update, in Data & System Status | When any career was last updated in the database. Whether the game has moved on since is unknown. |
 | Flight time | Sum of the stored mission durations. Unknown unless every mission counted by the Dossier is stored with a duration. |
 | Claims | Number of stored claim records. Unknown while the Dossier counts more claims or victories than the records hold. |
 | Claims and confirmed, per mission | Claim records linked to the mission. Zero needs evidence: both are unknown when the records do not cover the Dossier counters, the mission reports more claims, or a claim without a mission may belong to it. An undecided claim leaves the confirmations unknown. |
 | Missions without a complete date and time | Not listed, because the closed contract orders by time. Operations and Missions say how many. No latest mission is named while one of them may be newer. |
 | Decorations | Awards imported from the Dossier. |
-| Squadron | Imported members that are not retired. A notice appears when the Dossier listed only part of the squadron. |
+| Squadron members | One list: the career's pilot, the companions that the Dossier details and are not retired, then the simulator's historical pilots of the period. The order gives no one a role in the squadron. The Dossier may list only part of the squadron, and the view does not say so. |
+| Companion | Rank, status, missions, birth date and biography from the Dossier. Victories are not available, because that count is not stored, and `squad_members.flminutes` is not shown, because its meaning is not confirmed. |
+| Historical victories | Victories dated up to the day used for the squadron history. Not available when `CampaignData\Aces` has no readable dated list, unless the total of the war is zero. |
+| Historical rank | The rank dated for that day in `CampaignData\Aces\Ranks`, which covers few pilots. Otherwise the single rank of the `<Nation>Aces.txt` file, which may be later; the view does not mark it. |
+| Historical profile | Opens from the pilot's name, which turns bold under the pointer. Photo and biography come from `CampaignData\Aces`; the biography tells the whole life, beyond the date of the career. The view says when none can be shown. |
+| Emblem | The picture that the squadron period names in `CampaignData\Squadrons`, or the one named after the squadron file. |
+| Squadron history | The period of the simulator's squadron file that holds the current campaign date, or the last flight of a pilot who died. It ships with the game and is the same in every campaign, so it says nothing about what happened to these pilots in this one. The view does not explain this. |
+
+A squadron file is used only when its own record repeats the squadron name of the career. The file named after the squadron is tried first, then the files with the same number. A unit that changed its name without a number (Jasta 2 became Jasta Boelcke) is not found under the new name yet. The layout was confirmed in five files of one installation; training units use another one and show no history. The view says whether the game folder, a readable file or a matching period is what is missing. An identifier that the simulator gives to two pilots is counted, never named.
 
 `pilots.flminutes` is not shown. Databases from earlier versions keep the seconds of the campaign clock there; see `docs/compatibility.md`.
 
 ## Not included
 
-Reports have no stored source, so that view says so. The pilot photo and medal pictures belong to #235. Mission detail, automatic refresh, editing and any control of the game or the watchdog are outside this window.
+Reports have no stored source, so that view says "No reports yet." The pilot photo and medal pictures belong to #235. Mission detail, automatic refresh, editing and any control of the game or the watchdog are outside this window.
 
 ## Checks
 

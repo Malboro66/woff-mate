@@ -169,6 +169,10 @@ QPushButton#link {{ min-height: {s["space.8"] - 2 * focus}px; padding: 0 {focus}
   background: transparent; color: {ink}; text-align: left; }}
 QPushButton#link:hover {{ border-bottom-color: {c["color.focus.inner"]}; color: {c["color.focus.inner"]}; }}
 QPushButton#link:focus {{ {paper_ring} padding: 0 {focus}px 0 0; }}
+QPushButton#name {{ min-height: {s["space.8"] - 2 * focus}px; padding: 0 {focus}px 0 0;
+  {unused_ring} border-radius: 0; background: transparent; color: {ink}; text-align: left; }}
+QPushButton#name:hover {{ font-weight: bold; }}
+QPushButton#name:focus {{ {paper_ring} }}
 
 QTableView {{ background: transparent; color: {ink}; {unused_ring}
   selection-background-color: {c["color.surface.paper-raised"]}; selection-color: {ink}; }}

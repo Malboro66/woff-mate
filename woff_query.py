@@ -67,28 +67,39 @@ def get_color(c: Colors, value: int, warn: int, danger: int, reverse: bool = Fal
             return c.YELLOW
         return c.GREEN
 
+def _load_config(config_path: str) -> Optional[WatchdogConfig]:
+    """The validated configuration, or None when the file does not exist."""
+    config = Path(config_path)
+    if not config.exists():
+        return None
+    try:
+        with config.open("r", encoding="utf-8") as file:
+            cfg = json.load(file)
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise QueryConfigurationError(
+            f"Could not read config {config_path}: {error}"
+        ) from error
+    try:
+        return WatchdogConfig.from_dict(cfg)
+    except InvalidConfigurationError as error:
+        raise QueryConfigurationError(
+            f"Config {config_path} is invalid: {error}"
+        ) from error
+
+
 def get_db_path(config_path: str, db_path: Optional[str]) -> str:
     if db_path is not None:
         if not db_path.strip():
             raise QueryConfigurationError("The --db path cannot be empty.")
         return db_path
+    config = _load_config(config_path)
+    return config.export_path if config is not None else "woff_data.db"
 
-    config = Path(config_path)
-    if config.exists():
-        try:
-            with config.open("r", encoding="utf-8") as file:
-                cfg = json.load(file)
-        except (OSError, UnicodeError, json.JSONDecodeError) as error:
-            raise QueryConfigurationError(
-                f"Could not read config {config_path}: {error}"
-            ) from error
-        try:
-            return WatchdogConfig.from_dict(cfg).export_path
-        except InvalidConfigurationError as error:
-            raise QueryConfigurationError(
-                f"Config {config_path} is invalid: {error}"
-            ) from error
-    return "woff_data.db"
+
+def get_watch_paths(config_path: str) -> list[str]:
+    config = _load_config(config_path)
+    return list(config.watch_paths) if config is not None else []
+
 
 def connect_db(db_path: str) -> sqlite3.Connection:
     """Open an existing SQLite export without creating or changing it."""

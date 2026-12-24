@@ -7,26 +7,29 @@ Run from the repository root, after ``woff-watchdog`` has imported a career:
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import sqlite3
 import sys
-from typing import Optional
+from typing import Optional, Union
 
 from woff.career_queries import CONTRACT, CareerQueries
-from woff.career_views import CareerNotes
+from woff.career_views import CareerNotes, SquadronGap, SquadronPeriod
 from woff.command_contract import ExitCode, emit_diagnostic
 from woff.p0_desktop.fixtures import CareerOption, ReportsView, Snapshot
+from woff.squadron_history import SquadronHistory, find_campaign_data
 from woff.ui_contracts import (
     Completeness, FieldValue, Freshness, PilotId, ScreenState, SnapshotEnvelope, SnapshotReason,
     SourceAuthority, UnavailableReason,
 )
-from woff_query import QueryConfigurationError, connect_db, get_db_path
+from woff_query import QueryConfigurationError, connect_db, get_db_path, get_watch_paths
 
 
 class DatabasePresentation:
     """What the window asks for, answered by the application queries on every request."""
 
-    def __init__(self, queries: CareerQueries) -> None:
+    def __init__(self, queries: CareerQueries, history: Optional[SquadronHistory] = None) -> None:
         self._queries = queries
+        self._history = history
         self.careers = tuple(
             CareerOption(career.pilot_id, career.display_name, career.source_slot, career.service,
                          career.squadron)
@@ -34,6 +37,12 @@ class DatabasePresentation:
 
     def notes(self, career_id: PilotId) -> CareerNotes:
         return self._queries.notes(career_id)
+
+    def squadron_period(self, career_id: PilotId) -> Union[SquadronPeriod, SquadronGap]:
+        if self._history is None:
+            return SquadronGap.NO_GAME_FOLDER
+        seen = self._queries.squadron_day(career_id)
+        return self._history.period(*seen) if seen else SquadronGap.NO_SQUADRON_OR_DATE
 
     def snapshot(self, screen: str, career_id: Optional[PilotId],
                  state: str = "ready") -> tuple[str, Snapshot]:
@@ -60,17 +69,34 @@ def _no_reports(career_id: Optional[PilotId]) -> ReportsView:
     ), career_id, ())
 
 
+def _squadron_history(config: str, game_data: Optional[str]) -> Optional[SquadronHistory]:
+    """The named CampaignData folder, or the one beside the folders watched in config.json."""
+    if game_data is not None:
+        if not (Path(game_data) / "Squadrons").is_dir():
+            raise FileNotFoundError(f"No Squadrons folder in {game_data}")
+        return SquadronHistory(Path(game_data))
+    try:
+        watched = get_watch_paths(config)
+    except (QueryConfigurationError, OSError):
+        return None  # get_db_path already reported a config it needed.
+    folder = find_campaign_data(watched)
+    return SquadronHistory(folder) if folder is not None else None
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="WoFF Mate desktop - view the careers of the local database, read-only")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     parser.add_argument("--db", default=None, help="Direct path to the SQLite database")
+    parser.add_argument("--game-data", default=None,
+                        help="Path to the simulator's CampaignData folder, only read, for the squadron history")
     parser.add_argument("--smoke", action="store_true", help="Open and close the window, then exit")
     args = parser.parse_args(argv)
     try:
         path = get_db_path(args.config, args.db)
-        presentation = DatabasePresentation(CareerQueries(lambda: connect_db(path)))
-    except (QueryConfigurationError, FileNotFoundError) as error:
+        presentation = DatabasePresentation(
+            CareerQueries(lambda: connect_db(path)), _squadron_history(args.config, args.game_data))
+    except (QueryConfigurationError, OSError) as error:
         emit_diagnostic(f"[ERROR] {error}")
         return int(ExitCode.USAGE_ERROR)
     except (sqlite3.Error, ValueError) as error:
