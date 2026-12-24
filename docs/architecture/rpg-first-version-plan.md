@@ -146,8 +146,8 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 ## Decisions for the maintainer
 
-1. **Where the RPG appears.** Two designs exist: inside the current screens, or in one screen
-   of its own. The choice is open and affects only steps 11 and 15.
+1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
+   in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
 2. **Authorization of code.** It can cover one step, one stage or the whole plan. The
    recommendation is to begin with step 1 alone.
 3. **Product Gates.** The [governance checkpoint](../engineering/governance-checkpoint-2026-12-23.md)
