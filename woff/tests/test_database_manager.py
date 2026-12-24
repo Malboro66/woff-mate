@@ -1,16 +1,17 @@
-import unittest
-import tempfile
+import gc
 import os
 import sqlite3
-import gc
+import tempfile
+import unittest
 from typing import Any
 
 import pytest
 
 from ..database import DatabaseManager
 from ..identity import PilotIdentityRejected
-from ..models import WoFFPilot, WoFFMission, WoFFVictory, WoFFDecoration, WoFFWingman
+from ..models import WoFFDecoration, WoFFMission, WoFFPilot, WoFFVictory, WoFFWingman
 from .identity_support import dependent_evidence, dossier_evidence
+
 
 class TestDatabaseManager(unittest.TestCase):
 

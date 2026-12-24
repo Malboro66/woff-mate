@@ -1,16 +1,16 @@
-import unittest
-import tempfile
+import gc
 import os
 import sqlite3
-import gc
+import tempfile
+import unittest
 from typing import Any
 from unittest.mock import patch
 
-
-from ..database import DatabaseManager
 from ..campaign_engine import CampaignEngine
-from ..models import WoFFPilot, WoFFMission
+from ..database import DatabaseManager
+from ..models import WoFFMission, WoFFPilot
 from .identity_support import dossier_evidence
+
 
 class TestCampaignEngine(unittest.TestCase):
     # Anotações de tipo ao nível da classe

@@ -10,8 +10,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from .. import woff_watchdog
-from ..config import WatchdogConfig
 from ..campaign_namespace import campaign_namespace_for_root
+from ..config import WatchdogConfig
 from .test_handler_integration import _encoded_dossier
 
 
@@ -387,9 +387,9 @@ def test_live_event_during_startup_cannot_run_a_worker(
     tmp_path: Path,
 ) -> None:
     """A concurrent live positive must fail startup without a preflight DB write."""
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
     from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     root = tmp_path / "campaign"
     root.mkdir()
@@ -419,10 +419,10 @@ def test_live_event_during_startup_cannot_run_a_worker(
 
 def test_callback_filter_in_flight_cannot_finalize_startup(tmp_path: Path) -> None:
     """Callback entering before finish is counted even if filename filtering blocks."""
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
-    from ..campaign_engine import CampaignEngine
     from .. import handler as handler_module
+    from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     root = tmp_path / "campaign"
     root.mkdir()
@@ -483,9 +483,9 @@ def test_queued_duplicate_callback_after_finalization_cannot_submit(
     tmp_path: Path,
 ) -> None:
     """A duplicate already on disk cannot bypass validation via a late observer callback."""
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
     from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     root = tmp_path / "campaign"
     first = root / "alpha"
@@ -523,9 +523,9 @@ def test_queued_duplicate_callback_after_finalization_cannot_submit(
 
 def test_new_live_source_is_revalidated_on_later_modifications(tmp_path: Path) -> None:
     """A valid new source remains admissible, but its identity is rechecked."""
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
     from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     root = tmp_path / "campaign"
     root.mkdir()
@@ -554,9 +554,9 @@ def test_new_live_source_is_revalidated_on_later_modifications(tmp_path: Path) -
 
 def test_delayed_duplicate_is_root_scoped(tmp_path: Path) -> None:
     """The same pilot slot in two independent roots is not a duplicate."""
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
     from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     roots = [tmp_path / "first", tmp_path / "second"]
     for root in roots:
@@ -588,9 +588,9 @@ def test_delayed_duplicate_is_root_scoped(tmp_path: Path) -> None:
 def test_live_scheduler_rejection_during_startup_remains_a_blocker(
     tmp_path: Path,
 ) -> None:
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
     from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     root = tmp_path / "campaign"
     root.mkdir()
@@ -662,9 +662,9 @@ def test_finalization_rejects_new_event_after_last_epoch_read(
     tmp_path: Path,
 ) -> None:
     """An event just before finalization must not disappear after the final scan."""
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
     from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     root = tmp_path / "campaign"
     root.mkdir()
@@ -759,9 +759,9 @@ def test_directory_departure_during_startup_cannot_run_vacancy_worker(
     tmp_path: Path, event_type: str,
 ) -> None:
     """A subtree departure fails cold startup before any vacancy persistence."""
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
     from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     root = tmp_path / "campaign"
     root.mkdir()
@@ -792,9 +792,9 @@ def test_non_pilot_live_source_keeps_its_existing_startup_policy(
     tmp_path: Path, extensions: list[str],
 ) -> None:
     """The recursive pilot inventory cannot block unrelated live-only sources."""
-    from ..handler import WoFFEventHandler
-    from ..database import DatabaseManager
     from ..campaign_engine import CampaignEngine
+    from ..database import DatabaseManager
+    from ..handler import WoFFEventHandler
 
     root = tmp_path / "campaign"
     root.mkdir()

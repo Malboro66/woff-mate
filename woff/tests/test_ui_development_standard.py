@@ -4,7 +4,6 @@ from pathlib import Path
 
 import yaml
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 STANDARD_PATH = REPOSITORY_ROOT / "docs" / "ui" / "ui-development-standard.md"
 GRAPH_PATH = REPOSITORY_ROOT / "docs" / "architecture" / "project-graph.yaml"

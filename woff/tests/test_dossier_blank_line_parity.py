@@ -3,7 +3,6 @@ from pathlib import Path
 
 from ..parsers.dossier_parser import WoFFDossierParser
 
-
 _DOSSIER_FIXTURES = Path(__file__).parent / "fixtures" / "dossier"
 _FILENAME = "Pilot1Dossier.txt"
 _WINGMAN_RECORD = (

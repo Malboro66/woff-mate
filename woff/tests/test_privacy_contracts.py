@@ -9,8 +9,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from woff import win_registry
-from woff.config import WatchdogConfig
 from woff.campaign_engine import CampaignEngine
+from woff.config import WatchdogConfig
 from woff.database import DatabaseManager
 from woff.discovery import DiscoveryLogger
 from woff.handler import FileProcessor, WoFFEventHandler
@@ -21,7 +21,6 @@ from woff.ingestion.snapshot import (
     StableFileSnapshot,
 )
 from woff.models import WoFFPilot
-
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PRODUCTION_ROOT = REPO_ROOT / "woff"

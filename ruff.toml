@@ -12,11 +12,26 @@ select = [
     "E9",  # files that do not parse
     "BLE", # broad `except Exception` without a stated reason
     "F",   # Pyflakes: unused or undefined names
+    "I",   # import order
     "W",   # trailing white space and the end of a file
 ]
 
 [lint.per-file-ignores]
-# The recorded UI adoption evidence holds the SHA-256 of this file.
-"scripts/ui_adoption_support.py" = ["F401"]
-# Another change is open in this module (#246). Remove this line with the next batch.
-"woff/discovery.py" = ["BLE001"]
+# tests/test_ui_adoption.py compares these files byte by byte with recorded
+# UI evidence, so they keep the form they had when it was recorded.
+"scripts/ui_adoption_inventory.py" = ["I001"]
+"scripts/ui_adoption_support.py" = ["F401", "I001"]
+"ui_adoption_launcher.py" = ["I001"]
+"woff/p0_desktop/fixtures.py" = ["I001"]
+"woff/ui_contracts.py" = ["I001"]
+# Another change is open in these files (#250). Remove these lines with the next batch.
+"tests/squadron_files_support.py" = ["I001"]
+"tests/test_career_queries.py" = ["I001"]
+"tests/test_p0_desktop.py" = ["I001"]
+"tests/test_squadron_history.py" = ["I001"]
+"woff/career_queries.py" = ["I001"]
+"woff/p0_desktop/formatting.py" = ["I001"]
+"woff/p0_desktop/window.py" = ["I001"]
+"woff/squadron_history.py" = ["I001"]
+"woff_desktop.py" = ["I001"]
+"woff_query.py" = ["I001"]

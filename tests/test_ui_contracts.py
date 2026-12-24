@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import ast
+import json
 from dataclasses import FrozenInstanceError, fields, replace
 from datetime import datetime, timedelta, timezone
-import json
 from pathlib import Path
 from typing import Any, cast, get_args, get_type_hints
 
@@ -27,9 +27,9 @@ from woff.ui_contracts import (
     MissionId,
     MissionOrderPolicy,
     MissionSelection,
-    MissionSummary,
     MissionsQueryService,
     MissionsSnapshot,
+    MissionSummary,
     OperationsQueryService,
     OperationsSnapshot,
     PilotDossierQueryService,
@@ -53,8 +53,8 @@ from woff.ui_contracts import (
     SquadronQueryService,
     SquadronSelection,
     SquadronSnapshot,
-    SystemDiagnosticId,
     SystemDiagnosticCode,
+    SystemDiagnosticId,
     SystemDiagnosticView,
     SystemStatusQueryService,
     SystemStatusSnapshot,
@@ -64,7 +64,6 @@ from woff.ui_contracts import (
     Warning,
     WarningCode,
 )
-
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = ROOT / "woff" / "tests" / "fixtures" / "ui_states" / "catalog.json"

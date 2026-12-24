@@ -1,17 +1,20 @@
 """Contracts for revision-bound reviews and the fixture-backed product path."""
 
 import ast
-from copy import deepcopy
 import hashlib
-from pathlib import Path
 import re
 import textwrap
+from copy import deepcopy
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
-from scripts.validate_project_graph import GraphValidationError, load_graph, validate_graph
-
+from scripts.validate_project_graph import (
+    GraphValidationError,
+    load_graph,
+    validate_graph,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = "docs/engineering/product-milestones.md"

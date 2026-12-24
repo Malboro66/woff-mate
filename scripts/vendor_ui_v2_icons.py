@@ -13,7 +13,6 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-
 UPSTREAM_REVISION = "8ab43f850c7e8858edf9cb848ba2376f30b7faa3"
 SIZES = (16, 20, 24, 32)
 ICON_SOURCES = {

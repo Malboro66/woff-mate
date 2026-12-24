@@ -14,7 +14,6 @@ from typing import Any, cast
 
 import yaml
 
-
 DEFAULT_GRAPH_PATH = Path("docs/architecture/project-graph.yaml")
 VALID_WORK_ITEM_STATES = {
     "backlog",

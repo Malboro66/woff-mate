@@ -1,17 +1,17 @@
 # Legacy synthetic decoding here is nonauthoritative; runtime admission is tested separately.
-import unittest
-import tempfile
 import os
+import tempfile
 import time
+import unittest
 from datetime import datetime, timedelta
 from typing import Any
-from unittest.mock import patch, mock_open
+from unittest.mock import mock_open, patch
 
-
-from ..parsers.dossier_parser import WoFFDossierParser
 from ..database import DatabaseManager
-from ..models import WoFFPilot, WoFFMission
+from ..models import WoFFMission, WoFFPilot
+from ..parsers.dossier_parser import WoFFDossierParser
 from .identity_support import dossier_evidence
+
 
 def _generate_large_encoded_dossier(filename: str, num_lines: int = 50000) -> bytes:
     """Gera um ficheiro Dossier ofuscado gigante para testes de stress."""

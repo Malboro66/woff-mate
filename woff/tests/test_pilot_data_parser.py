@@ -1,9 +1,9 @@
 import unittest
 from pathlib import Path
-from unittest.mock import patch, mock_open
-
+from unittest.mock import mock_open, patch
 
 from ..parsers.pilot_data_parser import WoFFPilotDataParser
+
 
 class TestWoFFPilotDataParser(unittest.TestCase):
 

@@ -14,48 +14,28 @@ import ntpath
 import os
 import sqlite3
 import stat
-import time
 import threading
+import time
 import weakref
 from contextlib import contextmanager, nullcontext
 from typing import Any, Callable, ContextManager, Iterable, Iterator, Optional, Sequence
 
 from watchdog.events import FileSystemEventHandler
 
+from .campaign_engine import CampaignEngine
 from .campaign_namespace import (
+    CampaignNamespaceError,
+    CampaignNamespaceResolver,
+    campaign_namespace_label,
     canonical_windows_path,
-    CampaignNamespaceError, CampaignNamespaceResolver, campaign_namespace_label,
 )
+from .config import SUPPORTED_WATCHED_EXTENSIONS
 from .database import (
+    SQLITE_BUSY_TIMEOUT_SECONDS,
     DatabaseManager,
     MergeWriteOutcome,
-    SQLITE_BUSY_TIMEOUT_SECONDS,
 )
-from .campaign_engine import CampaignEngine
-from .config import SUPPORTED_WATCHED_EXTENSIONS
 from .discovery import is_preview_allowed
-from .ingestion.scheduler import EventScheduler
-from .ingestion.outcome import (
-    ProcessingOutcome,
-    ProcessingReason,
-    ProcessingStatus,
-    PersistenceRetryPolicy,
-    VerifiedProcessingInput,
-    classify_transient_sqlite_error,
-    is_storage_failure,
-)
-from .ingestion.snapshot import (
-    FileGeneration,
-    SnapshotFailure,
-    StableFileSnapshot,
-    StableSnapshotReader,
-    digest_expected_bytes,
-)
-from .ingestion.vacancy import (
-    DossierVacancyGuard,
-    UnsettledInventoryError,
-    VacancyState,
-)
 from .identity import (
     PilotIdentityError,
     PilotIdentityEvidence,
@@ -68,12 +48,33 @@ from .identity import (
     is_dossier_source,
     pilot_slot,
 )
+from .ingestion.outcome import (
+    PersistenceRetryPolicy,
+    ProcessingOutcome,
+    ProcessingReason,
+    ProcessingStatus,
+    VerifiedProcessingInput,
+    classify_transient_sqlite_error,
+    is_storage_failure,
+)
+from .ingestion.scheduler import EventScheduler
+from .ingestion.snapshot import (
+    FileGeneration,
+    SnapshotFailure,
+    StableFileSnapshot,
+    StableSnapshotReader,
+    digest_expected_bytes,
+)
+from .ingestion.vacancy import (
+    DossierVacancyGuard,
+    UnsettledInventoryError,
+    VacancyState,
+)
 from .normalization import canonical_mission_order_key
-
-from .parsers.xml_parser import WoFFXMLParser
+from .parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 from .parsers.mission_log_parser import WoFFMissionLogParser
 from .parsers.pilot_data_parser import WoFFPilotDataParser
-from .parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
+from .parsers.xml_parser import WoFFXMLParser
 
 log = logging.getLogger("WoFFWatch")
 

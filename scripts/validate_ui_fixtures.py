@@ -7,14 +7,13 @@ that a name, narrative, diagnostic, or path is safe to publish.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path
 import re
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
-
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "woff" / "tests" / "fixtures" / "ui_states"

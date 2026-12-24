@@ -1,36 +1,36 @@
-from dataclasses import dataclass, replace
 import hashlib
 import os
 import threading
 import time
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
 
-from ..campaign_namespace import campaign_namespace_for_root
-from ..handler import FileProcessor, FileStabilityGuard
 from ..campaign_engine import CampaignEngine
+from ..campaign_namespace import campaign_namespace_for_root
 from ..database import DatabaseManager
+from ..handler import FileProcessor, FileStabilityGuard
+from ..identity import (
+    PilotIdentityEvidence,
+    PilotIdentityKind,
+    PilotIdentityUnavailable,
+)
+from ..ingestion import snapshot as snapshot_module
 from ..ingestion.outcome import (
     ProcessingOutcome,
     ProcessingReason,
     ProcessingStatus,
 )
 from ..ingestion.scheduler import EventScheduler
-from ..ingestion import snapshot as snapshot_module
 from ..ingestion.snapshot import (
     FileGeneration,
     SnapshotFailure,
     SnapshotFailureKind,
     StableFileSnapshot,
     StableSnapshotReader,
-)
-from ..identity import (
-    PilotIdentityEvidence,
-    PilotIdentityKind,
-    PilotIdentityUnavailable,
 )
 from ..models import WoFFMission, WoFFPilot, WoFFWingman
 from ..narrative_generator import narrative_generator

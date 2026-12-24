@@ -14,11 +14,11 @@ import pytest
 
 from scripts.validate_ui_v2_evidence import (
     EVIDENCE,
-    EvidenceError,
     PROFILES,
     SCREENS,
     STATES,
     STATUS_LABELS,
+    EvidenceError,
     contrast_ratio,
     main,
     validate_evidence,

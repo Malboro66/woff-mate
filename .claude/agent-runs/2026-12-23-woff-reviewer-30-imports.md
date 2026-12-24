@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar o lote da ordem dos imports (#30) no commit `7a65fe6`, sem mudança de comportamento
+- Resultado: entregue; "pronto para PR"
+- Causa, se não foi entregue: não se aplica
+- Evidência: 194 módulos importados em processos novos antes e depois, exceções testadas uma a uma e merge simulado com a PR 250
+- Tentativas que falharam e o que mostraram: uma rodada com `--basetemp` dentro do clone deu falhas falsas
+- Revisão: um P2 (arquivos novos da PR 250 deixariam o Ruff vermelho), tratado com exceções temporárias; um P3 de comentários, corrigido
+- Aguardando: CI

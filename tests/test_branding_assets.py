@@ -1,22 +1,22 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import json
 import math
-from unittest import mock
+import os
 import re
 import shutil
 import struct
 import subprocess
 import sys
 import zlib
-
-import pytest
-from scripts import generate_branding_assets as branding_generator
 from pathlib import Path
+from unittest import mock
 from xml.etree import ElementTree as ET
 
+import pytest
+
+from scripts import generate_branding_assets as branding_generator
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = REPOSITORY_ROOT / "woff" / "assets" / "ui" / "branding"

@@ -22,14 +22,13 @@ from scripts.validate_project_graph import (
     validate_graph,
 )
 from scripts.validate_ui_v2_evidence import (
-    EvidenceError,
     SCREENS,
+    EvidenceError,
     refresh_manifest_text_payloads,
-    validate_evidence as validate_ui_evidence,
     verify_manifest,
     verify_manifest_text_payloads,
 )
-
+from scripts.validate_ui_v2_evidence import validate_evidence as validate_ui_evidence
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 GRAPH_PATH = REPOSITORY_ROOT / "docs" / "architecture" / "project-graph.yaml"

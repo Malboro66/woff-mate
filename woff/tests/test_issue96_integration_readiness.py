@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from .dossier_support import CompleteRosterDomainHarness
-
 import json
 import sqlite3
 from contextlib import closing
@@ -12,6 +10,8 @@ from unittest.mock import patch
 
 import pytest
 
+import woff_query
+
 from ..campaign_engine import CampaignEngine
 from ..campaign_namespace import campaign_namespace_for_root
 from ..database import DatabaseManager
@@ -19,13 +19,12 @@ from ..handler import FileProcessor
 from ..ingestion.outcome import ProcessingReason
 from ..models import WoFFWingman
 from ..parsers.dossier_parser import WoFFDossierParser
+from .dossier_support import CompleteRosterDomainHarness
 from .test_dossier_parser import _encode_dossier
 from .test_dossier_transactions import _dossier_bytes, _wingman
 from .test_issue96_codex_exception_regressions import _observed
 from .test_issue96_observed_partial_roster import _physical_lines
 from .test_wingman_identity_migration import _LEGACY_SQUAD_MEMBERS_DDL
-
-import woff_query
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 

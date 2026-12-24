@@ -22,14 +22,14 @@ import ntpath
 import os
 import stat
 import uuid
-from dataclasses import dataclass, asdict, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, List, Tuple
 
 from .campaign_namespace import (
     CampaignNamespaceConflict,
-    canonical_windows_path,
     campaign_namespaces_for_roots,
+    canonical_windows_path,
 )
 from .version import CONFIG_VERSION
 

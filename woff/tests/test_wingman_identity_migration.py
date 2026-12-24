@@ -8,7 +8,6 @@ import pytest
 from ..database import DatabaseManager
 from ..version import SCHEMA_VERSION
 
-
 _LEGACY_SQUAD_MEMBERS_DDL = """
 CREATE TABLE squad_members (
     id TEXT PRIMARY KEY,

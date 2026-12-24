@@ -16,13 +16,12 @@ from ..identity import (
 from ..parsers.dossier_parser import WoFFDossierParser
 from ..parsers.pilot_data_parser import WoFFPilotDataParser
 from ..parsers.xml_parser import WoFFXMLParser
-from .test_dossier_parser import _dossier_fixture, _encode_dossier
 from .identity_support import (
     TEST_CAMPAIGN_NAMESPACE,
     dependent_evidence,
     dossier_evidence,
 )
-
+from .test_dossier_parser import _dossier_fixture, _encode_dossier
 
 STAT_FIELDS = (
     "missions",

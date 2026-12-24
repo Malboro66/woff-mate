@@ -11,7 +11,13 @@ from enum import Enum
 from typing import Optional, Union
 from uuid import UUID
 
-from .ui_contracts import FieldValue, Freshness, RequestId, ScreenState, UnavailableReason
+from .ui_contracts import (
+    FieldValue,
+    Freshness,
+    RequestId,
+    ScreenState,
+    UnavailableReason,
+)
 
 ALIASES = tuple(f"S-{i:02d}" for i in range(1, 7)) + ("M-01",) + tuple(
     f"{family}-{i:02d}" for family in ("D", "C") for i in range(1, 7)

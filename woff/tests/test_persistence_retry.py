@@ -14,8 +14,8 @@ from ..ingestion.outcome import (
     ProcessingStatus,
     classify_transient_sqlite_error,
 )
-from .test_dossier_parser import _encode_dossier
 from .dossier_support import verified_fixture
+from .test_dossier_parser import _encode_dossier
 
 
 def _encoded_dossier() -> bytes:

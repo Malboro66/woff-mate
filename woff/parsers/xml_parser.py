@@ -17,7 +17,7 @@ import logging
 import os
 import re
 import xml.etree.ElementTree as ET
-from typing import Optional, List, Dict
+from typing import Dict, List, Optional
 
 # Importar modelos de dados e funções de normalização (assumindo que estão na raiz do projeto)
 from ..models import (
@@ -30,11 +30,11 @@ from ..models import (
 from ..nation import normalize_nation_evidence
 from ..normalization import (
     ConfirmationState,
+    normalize_date,
     normalize_mission_type,
     normalize_status,
-    normalize_victory_type,
-    normalize_date,
     normalize_time,
+    normalize_victory_type,
     parse_confirmation,
 )
 from .numeric import (

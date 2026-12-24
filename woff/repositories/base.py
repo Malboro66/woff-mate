@@ -9,8 +9,8 @@ e ao lock de concorrência partilhado pelo DatabaseManager.
 
 from __future__ import annotations
 
-import sqlite3
 import logging
+import sqlite3
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:

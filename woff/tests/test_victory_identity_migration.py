@@ -8,7 +8,6 @@ import pytest
 from ..database import DatabaseManager
 from ..version import SCHEMA_VERSION
 
-
 _LEGACY_VICTORIES_DDL = """
 CREATE TABLE victories (
     id TEXT PRIMARY KEY,

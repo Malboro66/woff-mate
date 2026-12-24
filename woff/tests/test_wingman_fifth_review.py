@@ -5,17 +5,16 @@ Completeness is stipulated by the test domain, never by v1.38 Dossier details.
 
 from __future__ import annotations
 
-
 import sqlite3
 
 import pytest
 
 from ..database import DatabaseManager, SchemaCompatibilityError
 from ..ingestion.outcome import ProcessingReason, ProcessingStatus
+from . import test_wingman_identity_migration as migration
 from .test_dossier_transactions import _dossier_bytes, _stored_state
 from .test_roster_identity import _ids, _import, _member, _roster
 from .test_wingman_review_regressions import _field, _submit
-from . import test_wingman_identity_migration as migration
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 

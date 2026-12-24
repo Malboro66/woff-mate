@@ -1,20 +1,35 @@
 """Fonts, icons, paper and the generic biplane drawing. No career data arrives here."""
 from __future__ import annotations
 
-from functools import lru_cache
 import math
-from pathlib import Path
 import random
+from functools import lru_cache
+from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
-    QBrush, QColor, QFont, QFontDatabase, QImage, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap,
+    QBrush,
+    QColor,
+    QFont,
+    QFontDatabase,
+    QImage,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+    QPixmap,
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QFrame
 
 from ..ui_theme import (
-    COLORS, HEADING_FALLBACKS, HEADING_FAMILY, PAPER_VARIATION, SIZES, TEXT_FAMILIES, TYPE,
+    COLORS,
+    HEADING_FALLBACKS,
+    HEADING_FAMILY,
+    PAPER_VARIATION,
+    SIZES,
+    TEXT_FAMILIES,
+    TYPE,
 )
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets/ui"

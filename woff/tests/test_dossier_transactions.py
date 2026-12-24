@@ -6,15 +6,15 @@ from unittest.mock import patch
 
 import pytest
 
-from ..campaign_namespace import campaign_namespace_for_root
 from ..campaign_engine import CampaignEngine
+from ..campaign_namespace import campaign_namespace_for_root
 from ..database import DatabaseManager
 from ..handler import FileProcessor
 from ..identity import PilotIdentityEvidence, PilotIdentityKind
 from ..ingestion.outcome import ProcessingReason, ProcessingStatus
 from ..parsers.dossier_parser import WoFFDossierParser
-from .test_dossier_parser import _dossier_fixture, _encode_dossier
 from .dossier_support import CompleteRosterDomainHarness
+from .test_dossier_parser import _dossier_fixture, _encode_dossier
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 
