@@ -198,7 +198,7 @@ def dossier_footer(latest: MissionSummary | None, open_mission: OpenMission,
     if decorations is None:
         lines = ["Not available. The current source does not provide this record."]
     else:
-        lines = list(decorations) or ["No decorations yet."]
+        lines = list(decorations) or ["No decorations."]
     parts.append((_sheet(panel, (text("Decorations", "feltTitle"), *map(text, lines))), 1))
     return Columns(parts)
 

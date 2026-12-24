@@ -1690,7 +1690,7 @@ assert name.cursor().shape() == Qt.CursorShape.PointingHandCursor
 QTest.mouseMove(w.heading, QPoint(1, 1)); said(); assert ink(name)[0] == rest
 w.career.setCurrentIndex(1)
 w._open_profile('Unknown'); assert 'Squadron members' in said()
-w.navigate('DOS-01'); assert 'No decorations yet.' in said()
+w.navigate('DOS-01'); assert 'No decorations.' in said()
 w.navigate('MIS-01'); assert 'No missions recorded.' in said()
 w.career.setCurrentIndex(0); w.navigate('OPR-01')
 w._open_mission(w.current_snapshot.recent_missions[1].mission_id)
@@ -1707,6 +1707,11 @@ left_out = '1 recorded mission has no complete date and time, so the mission log
 w.navigate('OPR-01'); assert left_out in said() and 'No recent mission in this overview' in said()
 w.navigate('DOS-01'); assert 'Latest mission' not in said()
 w.navigate('MIS-01'); assert left_out in said()
+from woff.career_views import CareerNotes
+read, w._live.notes = w._live.notes, lambda career: CareerNotes(None, None, None)  # The count cannot be read.
+for screen in ('OPR-01', 'MIS-01'):
+    w.navigate(screen); assert 'Some recorded missions cannot be listed.' in said(), screen
+w._live.notes = read
 def press(label): next(b for b in w.page.findChildren(QPushButton) if b.text() == label).click()
 w.navigate('JRN-01'); assert 'Entries 1 to 50 of 63.' in said() and 'Old day 046.' in said()
 assert 'Old day 047.' not in said()

@@ -29,19 +29,19 @@ SQLite may create its own `-shm` and `-wal` files beside the database while it i
 
 ## What the player reads
 
-The maintainer decided on 2026-12-23 that the window shows nothing that does not matter to a player. Where a value comes from, how complete the record is and when it was read belong in this document and in Data & System Status. A missing value still says so in its own place, and failures, conflicts and missions that cannot be listed still have their message. The synthetic catalog of P0 keeps its own wording.
+The maintainer decided on 2026-12-23 that the window shows nothing that does not matter to a player. Where a value comes from and how complete the record is belong in this document; Data & System Status shows the newest update of all careers. Here this rule takes precedence over the "Partial record" notice of `ui-v2-visual-system.md` and `ui-v2-reference.md`. A missing value still says so in its own place, and failures, conflicts and missions that cannot be listed still have their message. The synthetic catalog of P0 keeps its own wording.
 
 ## What each value means
 
 | Value | Source |
 |---|---|
-| Observed, in Data & System Status | When the career was last updated in the database. Whether the game has moved on since is unknown. |
+| Newest career update, in Data & System Status | When any career was last updated in the database. Whether the game has moved on since is unknown. |
 | Flight time | Sum of the stored mission durations. Unknown unless every mission counted by the Dossier is stored with a duration. |
 | Claims | Number of stored claim records. Unknown while the Dossier counts more claims or victories than the records hold. |
 | Claims and confirmed, per mission | Claim records linked to the mission. Zero needs evidence: both are unknown when the records do not cover the Dossier counters, the mission reports more claims, or a claim without a mission may belong to it. An undecided claim leaves the confirmations unknown. |
 | Missions without a complete date and time | Not listed, because the closed contract orders by time. Operations and Missions say how many. No latest mission is named while one of them may be newer. |
 | Decorations | Awards imported from the Dossier. |
-| Squadron members | One list: the career's pilot, the companions that the Dossier details and are not retired, then the simulator's historical pilots of the period. The order gives no one a role in the squadron. |
+| Squadron members | One list: the career's pilot, the companions that the Dossier details and are not retired, then the simulator's historical pilots of the period. The order gives no one a role in the squadron. The Dossier may list only part of the squadron, and the view does not say so. |
 | Companion | Rank, status, missions, birth date and biography from the Dossier. Victories are not available, because that count is not stored, and `squad_members.flminutes` is not shown, because its meaning is not confirmed. |
 | Historical victories | Victories dated up to the day used for the squadron history. Not available when `CampaignData\Aces` has no readable dated list, unless the total of the war is zero. |
 | Historical rank | The rank dated for that day in `CampaignData\Aces\Ranks`, which covers few pilots. Otherwise the single rank of the `<Nation>Aces.txt` file, which may be later; the view does not mark it. |

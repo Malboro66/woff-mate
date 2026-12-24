@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from ..ui_contracts import (
     DiaryEntryId, DiaryEntryView, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
-    PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
+    PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot, WarningCode,
 )
 from ..career_views import CareerNotes, HistoricalPilot, SquadronGap, SquadronPeriod
 from ..ui_theme import COLORS, SIZES, stylesheet
@@ -636,7 +636,7 @@ class P0Window(QMainWindow):
         if notice is not None:
             self._place(NoticeFrame(notice, self._page_image))
         if self.destination in ("OPR-01", "MIS-01"):
-            self._undated_line()
+            self._undated_line(envelope)
         if profile is not None and isinstance(self._period, SquadronPeriod):
             self._arrival = PilotProfile(
                 profile, self._period, self._page_image, lambda: self._close_profile(profile.identifier))
@@ -757,7 +757,7 @@ class P0Window(QMainWindow):
             if name is not None:
                 self._arrive(name)
 
-    def _undated_line(self) -> None:
+    def _undated_line(self, envelope: SnapshotEnvelope) -> None:
         """Name the flights that no list can place, instead of leaving them out in silence."""
         notes = self._notes()
         count = notes.undated_missions if notes is not None else None
@@ -765,6 +765,9 @@ class P0Window(QMainWindow):
             subject, them = ("mission has", "it") if count == 1 else ("missions have", "them")
             self._place(text(f"{count} recorded {subject} no complete date and time, "
                              f"so the mission log cannot list {them}."))
+        elif (count is None and self._live is not None
+              and any(warning.code is WarningCode.PARTIAL_RECORD for warning in envelope.warnings)):
+            self._place(text("Some recorded missions cannot be listed."))
 
     def _decorations(self) -> Optional[list[str]]:
         """Stored awards with their dates, or None when this source has no such record."""

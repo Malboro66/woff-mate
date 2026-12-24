@@ -73,8 +73,8 @@ def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False,
                synthetic: bool = True) -> Optional[Notice]:
     """Return the page notice, or None when a ready view has nothing to report.
 
-    A stored career leaves out how the data was read: the player needs what is known,
-    and each unknown value already says so in its place.
+    A stored career leaves out how the data was read. An unknown value says so in its
+    place, and the page itself tells of missions that it cannot list.
     """
     view = VIEWS[screen]
     state, reason = envelope.state, envelope.reason
