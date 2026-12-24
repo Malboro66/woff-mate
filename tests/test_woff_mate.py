@@ -294,6 +294,62 @@ w.show_feed(CampaignFeed.FAILED); assert 'New flights are not being read. Close 
 
 
 @needs_qt
+def test_the_report_of_the_flight_just_landed_opens_by_itself(tmp_path: Path) -> None:
+    path = career_database(tmp_path)
+    _python('''
+import sys
+from pathlib import Path
+from PySide6.QtWidgets import QApplication
+from tests.career_database_support import HOMONYM, OWNER, change
+from woff.career_views import CampaignFeed
+from woff.p0_desktop.mission_report import MissionReportPage
+from woff.p0_desktop.window import P0Window
+from woff_desktop import database_presentation
+path = Path(sys.argv[1])
+app = QApplication([])
+source = database_presentation(str(path), None)
+w = P0Window(live=source); w.show()
+active = False; w.isActiveWindow = lambda: active
+def fly(name, day, owner=OWNER, time='07:00'):
+    change(path, "INSERT INTO missions (id, pilotId, date, time, missionType, aircraft, result) "
+                 "VALUES (?, ?, ?, ?, 'Fictional Sweep', 'Fictional Scout', 'Completed')", name, owner, day, time)
+def refresh(): assert source.read_careers() and w.refresh(); app.processEvents()
+def opened():
+    page = w.page.findChild(MissionReportPage); return page.mission_id.value if page is not None else None
+place = lambda: (w.destination, w.active_career_id.value, opened())
+
+# The first reading may bring one mission too: it was flown before.
+w.show_feed(CampaignFeed.READING); fly('early', '1917-05-01'); refresh(); assert place() == ('OPR-01', OWNER, None)
+fly('late', '1917-05-02'); w.show_feed(CampaignFeed.WATCHING); refresh(); assert place() == ('OPR-01', OWNER, None)
+fly('landed', '1917-05-03'); refresh(); assert place() == ('MIS-01', OWNER, 'landed')
+w.navigate('DOS-01'); refresh(); assert place() == ('DOS-01', OWNER, None)  # Only once.
+fly('other', '1917-05-04', HOMONYM); refresh(); assert place() == ('MIS-01', HOMONYM, 'other')
+assert w.career.currentData() == HOMONYM
+w.navigate('JRN-01')
+fly('two-a', '1917-05-05'); fly('two-b', '1917-05-06'); refresh(); assert place() == ('JRN-01', HOMONYM, None)
+fly('older', '1917-01-01'); refresh(); assert place() == ('JRN-01', HOMONYM, None)
+fly('undated', '1917-06-01', time=''); refresh(); assert place() == ('JRN-01', HOMONYM, None)
+active = True; fly('reading', '1917-06-02'); refresh(); assert place() == ('JRN-01', HOMONYM, None)
+active = False; refresh(); assert place() == ('JRN-01', HOMONYM, None)
+fly('again', '1917-06-03'); w.career.showPopup(); app.processEvents()
+assert not w.refresh(); w.career.hidePopup(); refresh(); assert place() == ('MIS-01', OWNER, 'again')
+# One failed reading only delays it.
+w.navigate('DOS-01'); fly('delayed', '1917-06-04'); read = source.flights
+source.flights = lambda: None; assert not w.refresh(); assert place()[2] is None
+source.flights = read; whole = source.snapshot
+def broken(screen, career, state='ready'):
+    if screen != 'MIS-01': return whole(screen, career, state)
+    change(path, 'ALTER TABLE missions RENAME TO gone')
+    try: return whole(screen, career, state)
+    finally: change(path, 'ALTER TABLE gone RENAME TO missions')
+source.snapshot = broken; assert not w.refresh(); assert place()[2] is None
+source.snapshot = whole; refresh(); assert place() == ('MIS-01', OWNER, 'delayed')
+w._flights = None; fly('unnoticed', '1917-06-05'); refresh(); fly('noticed', '1917-06-06'); refresh()
+assert place() == ('MIS-01', OWNER, 'noticed')
+''', str(path))
+
+
+@needs_qt
 def test_program_waits_for_a_pilot_then_follows_the_campaign(tmp_path: Path) -> None:
     config = tmp_path / "config.json"
     config.write_text(json.dumps(_config(tmp_path).to_dict()), encoding="utf-8")

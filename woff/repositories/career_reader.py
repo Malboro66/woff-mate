@@ -51,6 +51,9 @@ class CareerReader:
             "WHERE pilotId = ?",
             pilot_id)
 
+    def flights(self) -> list[Row]:
+        return self._rows("SELECT id, pilotId FROM missions")
+
     def mission(self, pilot_id: str, mission_id: str) -> Row | None:
         """Every stored column; a database not migrated yet lacks the newest ones."""
         rows = self._rows("SELECT * FROM missions WHERE pilotId = ? AND id = ?", pilot_id, mission_id)

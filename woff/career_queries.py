@@ -433,6 +433,11 @@ class CareerQueries:
 
         return self._fact(read)
 
+    def flights(self) -> dict[MissionId, PilotId] | None:
+        """Whose every stored mission is; None when the database does not answer."""
+        return self._fact(lambda reader: {
+            MissionId(str(row["id"])): PilotId(str(row["pilotId"])) for row in reader.flights()})
+
     def mission_report(self, owner: PilotId, mission: MissionId) -> MissionReport | None:
         """One recorded flight of this career; None when it cannot be read."""
         def read(reader: CareerReader) -> MissionReport | None:
