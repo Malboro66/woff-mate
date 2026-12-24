@@ -37,11 +37,11 @@ def test_the_report_states_the_outcome_of_the_formation(tmp_path) -> None:
     assert _formation(tmp_path, REPORT) == (3, 1, True)
 
 
-def test_the_whole_report_counts_and_the_stored_text_stays_short(tmp_path) -> None:
+def test_the_whole_report_counts_and_is_kept(tmp_path) -> None:
     report = REPORT.replace("to patrol.", "to patrol; " + "the front. " * 80)
     [mission] = _parse(tmp_path, _log(report)).missions
-    assert len(mission.notes) == 500
-    assert RETURNED not in mission.notes
+    assert len(mission.notes) > 500
+    assert RETURNED in mission.notes[500:]
     assert (mission.formationTookOff, mission.formationLanded) == (3, 1)
     assert mission.formationShotDownEnemy
     assert (mission.result, mission.damageReceived) == ("Completed", False)

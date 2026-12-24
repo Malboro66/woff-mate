@@ -84,6 +84,28 @@ class Memorial:
 
 
 @dataclass(frozen=True)
+class MissionClaim:
+    enemy: FieldValue[str]
+    confirmed: bool | None  # None without a readable decision.
+
+
+@dataclass(frozen=True)
+class MissionReport:
+    """What the record of one flight says beyond its line in the mission log."""
+
+    target: FieldValue[str]
+    target_type: str  # The simulator's own word, empty when it gives none.
+    aerodrome: FieldValue[str]
+    sector: str
+    minutes: FieldValue[int]
+    aircraft: FieldValue[str]
+    squadron: FieldValue[str]
+    aircraft_damaged: bool
+    paragraphs: tuple[str, ...]  # The simulator's own text.
+    claims: tuple[MissionClaim, ...]
+
+
+@dataclass(frozen=True)
 class DossierPictures:
     """What the installed game shows for this pilot; anything without a certain match is left out."""
 

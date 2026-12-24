@@ -10,7 +10,7 @@
 
 - It uses `config.json` of the same folder. Without that file, it looks for the installed game and creates one, as `woff-watchdog` does. While no pilot is found, the waiting window names the folder being read and the `config.json` that chooses it. When a Dossier is there but was refused, it says so and names the log.
 - One watchdog runs in a background thread and reads the campaign files; it never writes to them. The window opens as soon as one career is stored, and follows every later change within a few seconds.
-- A refresh redraws the page only when the record of the career changed. It keeps the career, the selected mission, the diary page, the scroll position and the focused control. A medal card or a historical profile stays open until the reader goes back.
+- A refresh redraws the page only when the record of the career changed. It keeps the career, the selected mission, the diary page, the scroll position and the focused control. An open mission report is redrawn in the same way. A medal card or a historical profile stays open until the reader goes back.
 - When the campaign cannot be read, or its files are refused for more than ten seconds, every page except an open card or profile says so, and the import tries again by itself. Two copies of the same pilot's file inside the watched folder have this effect. A Dossier that is refused for its content is only written to the log while other careers are open. A campaign folder that appears later is noticed. When the database cannot be opened, nothing is tried again, because that could repeat a failed migration.
 - Closing the window stops the import. Flights made meanwhile are read at the next start.
 - A second copy over the same database is refused. A separate `woff-watchdog` over that database is not detected; run only one of them.
@@ -34,7 +34,7 @@ python woff_desktop.py --config config.json
 
 - `woff/repositories/career_reader.py` holds the SQL. It only reads.
 - `woff/career_queries.py` turns rows into the snapshots of `woff/ui_contracts.py`. Each request opens the database, reads one consistent generation and closes it.
-- `woff/career_views.py` carries decorations and squadron members, which the closed contracts have no field for.
+- `woff/career_views.py` carries mission reports, decorations and squadron members, which the closed contracts have no field for.
 - `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and their victories, ranks, photos and biographies in `CampaignData\Aces`. It only reads; nothing is stored or copied.
 - `woff/pilot_pictures.py` reads the photo and the medal pictures when the Pilot Dossier opens, and the card of a medal when its caption is clicked. It lists the game folders and compares names, so stored text never becomes a path. The other views never read game files.
 
@@ -55,6 +55,7 @@ The maintainer decided on 2026-12-23 that the window shows nothing that does not
 | Claims | Number of stored claim records. Unknown while the Dossier counts more claims or victories than the records hold. |
 | Claims and confirmed, per mission | Claim records linked to the mission. Zero needs evidence: both are unknown when the records do not cover the Dossier counters, the mission reports more claims, or a claim without a mission may belong to it. An undecided claim leaves the confirmations unknown. |
 | Missions without a complete date and time | Not listed, because the closed contract orders by time. Operations and Missions say how many. No latest mission is named while one of them may be newer. |
+| Mission report | Opens from "Open mission report" beside the log. Target, airfield, region and the simulator's own text come from the pilot's log; "Not recorded" means that the stored mission lacks them, as in a database whose log was not read since schema 3.8. The kind of target is shown only for the simulator's words that are known (`railyards`, `frontsectors`, `troops`). The claims are the records linked to the mission; "No decision yet" also covers a decision that could not be read. |
 | Decorations | Awards imported from the Dossier, each with the picture `CampaignData\Medals\(<Country>) <Name>.bmp`. Only the exact name in the pilot's own country counts. A medal with a bar or palms (`… with the 1st bar`, `… avec 2 Palmes d'argent`) has no such file in the installation examined, so it shows the picture of the medal itself beside its full name. These names follow the game's own file names; no Dossier with one was examined. Without a match, a neutral outline takes its place. |
 | Medal card | Opens from the medal's caption, which turns bold under the pointer. The picture `CampaignData\Medals\(<Country>) <Name> and Info.jpg` shows the medal, bars and palms included, and the game's text about it. Only the whole name in the pilot's own country counts; without such a file the caption is plain text. The text is part of the picture, so a screen reader hears only the name of the card. |
 | Pilot photo | `CampaignData\PilotPhotos\<Country>\Pilot<number>.bmp`, with the number that the Dossier records. The maintainer confirmed on 2026-12-23 that this is the photo shown by the game. Without an exact match the view says "Portrait unavailable". |
@@ -75,7 +76,7 @@ A squadron file is used only when its own record repeats the squadron name of th
 
 ## Not included
 
-Mission detail, editing and any control of the game are outside this window. The social RPG has a [screen specification](rpg-story-screens.md) and no screen code.
+Editing and any control of the game are outside this window. The social RPG has a [screen specification](rpg-story-screens.md) and no screen code.
 
 ## Checks
 

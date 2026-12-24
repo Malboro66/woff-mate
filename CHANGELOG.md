@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- In the experimental window, "Open mission report" shows one mission in full: target, airfield, flight time, claims, the game's whole report and the diary. The target, the airfield and the end of long reports are stored from now on, and are added to earlier missions when the game's log is read again.
 - In the experimental window, Reports shows the missions by aircraft, type and result, with flight times and claim results, and the Pilot Dossier shows a memorial for a pilot who died.
 - The Squadron view of the experimental window lists the squadron members in one table: the career's pilot, the companions detailed by the Dossier and the simulator's historical pilots, with rank and the victories of that day. A historical pilot's name opens a profile with photo and biography. It also shows the emblem, base, aircraft and condition that the simulator records for the squadron on the pilot's date.
 - The Pilot Dossier of the experimental window shows the photo chosen in the game and the picture of each medal, read from the installed game (#235). A medal with a bar or palms shows the picture of the medal itself. The medal's caption opens the information card of the game.
@@ -21,7 +22,8 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
-- Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. The database moves to schema 3.7 on first start, after a backup, and older versions of the application no longer open it.
+- The database moves to schema 3.8 on first start, after a backup, and older versions of the application no longer open it.
+- Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).
 - New diary entries are written in English. Entries already stored are not changed.

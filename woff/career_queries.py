@@ -22,6 +22,8 @@ from .career_views import (
     Decoration,
     FlightGroup,
     Memorial,
+    MissionClaim,
+    MissionReport,
 )
 from .nation import NationService
 from .normalization import normalize_date, normalize_time
@@ -429,6 +431,30 @@ class CareerQueries:
                 _outcomes(pilot, missions, claims))
 
         return self._fact(read)
+
+    def mission_report(self, owner: PilotId, mission: MissionId) -> MissionReport | None:
+        """One recorded flight of this career; None when it cannot be read."""
+        def read(reader: CareerReader) -> MissionReport | None:
+            row = reader.mission(owner.value, mission.value)
+            if row is None:
+                return None
+            decisions: dict[object, bool] = {1: True, 0: False}
+            return MissionReport(
+                _text(row.get("targetName")), _text(row.get("targetType")).value or "",
+                _text(row.get("aerodrome")), _text(row["sector"]).value or "",
+                _minutes([row]), _text(row["aircraft"]), _text(row["squadron"]),
+                row["damageReceived"] == 1,
+                # The simulator separates and ends its sentences with the mark of its own fields.
+                tuple(part.strip() for line in (_text(row["notes"]).value or "").splitlines()
+                      for part in line.split(";") if part.strip()),
+                tuple(MissionClaim(_text(claim["enemyType"]), decisions.get(claim["confirmed"]))
+                      for claim in reader.mission_claims(owner.value, mission.value)))
+
+        return self._fact(read)
+
+    def mission_records(self, owner: PilotId) -> object:
+        """All that the mission reports of a career are made of, only to notice a change."""
+        return self._fact(lambda reader: reader.mission_records(owner.value))
 
     def memorial(self, owner: PilotId) -> Memorial | None:
         """The service of a pilot who died; None for any other status."""

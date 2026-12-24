@@ -258,6 +258,23 @@ assert 'Back to the dossier' in [b.text() for b in w.page.findChildren(type(w.sk
 store(90, '1917-12-03'); assert refresh(); assert 'Decorations' not in said()
 w.navigate('DOS-01'); assert 'Decorations' in said()
 
+# An open mission report follows its record; the scroll position and the focused control stay.
+w.resize(800, 520); w.navigate('MIS-01'); w._open_report(MissionId('m-1')); said()
+next(b for b in w.page.findChildren(QPushButton) if b.text() == 'Later mission').setFocus(); place = focused()
+bar = w.scroll_area.verticalScrollBar(); bar.setValue(60); assert bar.value() == 60
+change(path, "UPDATE missions SET targetName = 'Fictional Bridge' WHERE id = 'm-1'")
+assert 'Fictional Bridge' not in said() and refresh() and 'Fictional Bridge' in said()
+assert focused() == place and bar.value() == 60 and w._mission_table() is None
+change(path, "UPDATE diary_entries SET narrative = 'Written after the landing.' WHERE missionId = 'm-1'")
+assert refresh() and 'Written after the landing.' in said()
+away = path.rename(path.with_name('away.db')); w.show_feed(CampaignFeed.RETRYING)
+assert 'Written after the landing.' not in said()
+away.rename(path); w.show_feed(CampaignFeed.WATCHING); assert 'Written after the landing.' in said()
+change(path, "UPDATE missions SET pilotId = 'career-new' WHERE id = 'm-1'")
+assert refresh(); shown = said()
+assert any('Mission not found' in line for line in shown) and w._mission_table() is not None, shown
+change(path, "UPDATE missions SET pilotId = ? WHERE id = 'm-1'", OWNER); assert refresh()
+
 # Only a problem shows on every page; Data & System Status always tells where flights come from.
 calm = 'New flights appear here by themselves. WoFF Mate only reads your campaign files and never changes them.'
 trouble = 'New flights cannot be read right now. WoFF Mate tries again by itself.'

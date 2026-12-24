@@ -196,9 +196,9 @@ def restyle(widget: QWidget, name: str, value: object) -> None:
 
 
 class Field(QFrame):
-    """A labelled value on paper, read as one phrase."""
+    """A labelled value on paper, read as one phrase, and a smaller line that explains it."""
 
-    def __init__(self, caption: str, value: str) -> None:
+    def __init__(self, caption: str, value: str, more: str = "") -> None:
         super().__init__()
         self.setObjectName("field")
         self.caption = caption
@@ -208,6 +208,9 @@ class Field(QFrame):
         layout.addWidget(text(caption, "paperMuted"))
         self.value = text(value, "paper")
         layout.addWidget(self.value)
+        if more:
+            layout.addWidget(text(more, "paperMuted"))
+        layout.addStretch(1)
         self.show_value(value)
 
     def show_value(self, value: str) -> None:

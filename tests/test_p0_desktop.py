@@ -1825,6 +1825,37 @@ w.navigate('MIS-01'); assert 'No missions recorded.' in said()
 w.career.setCurrentIndex(0); w.navigate('OPR-01')
 w._open_mission(w.current_snapshot.recent_missions[1].mission_id)
 assert w.destination == 'MIS-01' and 'Escort' in said()
+# A mission opens its full report in place of the log, and closing returns to the same mission.
+from woff.ui_contracts import MissionId
+def buttons(): return {b.text(): b for b in w.page.findChildren(QPushButton) if b.isVisibleTo(w)}
+w._open_mission(MissionId('m-1')); said(); buttons()['Open mission report'].click(); shown = said()
+assert app.focusWidget().accessibleName() == 'Mission report: Dawn Patrol, 1 Apr 1917 at 06:30'
+assert {'Not recorded', '40 min', '1 claim, 1 confirmed', 'Confirmed', 'The dawn was quiet.',
+        'No report recorded.'} <= set(shown) and 'Escort' not in shown
+assert 'Later mission' in buttons() and 'Earlier mission' not in buttons()
+size = w.size()
+for width in (680, 1440):
+    w.resize(width, 900); said(); said(); assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
+w.resize(size); said()
+buttons()['Later mission'].click(); shown = said()
+assert {'Escort', '1 claim', 'No decision yet', 'No diary entry is linked to this mission.'} <= set(shown)
+assert {'Later mission', 'Earlier mission'} <= set(buttons()) and 'Open diary entry' not in buttons()
+buttons()['Later mission'].click(); shown = said()
+assert 'No claims' in shown and 'Claims from this mission' not in shown and 'Later mission' not in buttons()
+buttons()['Back to the mission log'].click(); said()
+table = w._mission_table(); assert table.hasFocus() and table.mission(table.selected_row()).mission_id.value == 'm-3'
+read, w._live.mission_report = w._live.mission_report, lambda career, mission: None
+buttons()['Open mission report'].click()
+assert 'The report could not be read. Your records were not changed.' in said()
+w._live.mission_report = read
+w._open_report(MissionId('gone')); shown = said()
+assert w._mission_table() is not None and any('Mission not found' in line for line in shown), shown
+w._select_mission(MissionId('m-3'))
+w.navigate('MIS-01'); assert w._mission_table() is not None  # Navigation closes it too.
+buttons()['Open mission report'].click(); buttons()['Open diary entry'].click()
+assert w.destination == 'JRN-01' and 'The balloon came down.' in said()
+w.navigate('MIS-01'); buttons()['Open mission report'].click()
+w.career.setCurrentIndex(1); assert 'No missions recorded.' in said(); w.career.setCurrentIndex(0)
 # A long diary opens page by page, and a link lands on the page of its entry.
 import sqlite3
 from PySide6.QtWidgets import QPushButton

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QHeaderView,
+    QPushButton,
     QSizePolicy,
     QStyle,
     QStyledItemDelegate,
@@ -73,6 +74,17 @@ def index_diary(entries: tuple[DiaryEntryView, ...]) -> Diary:
         if entry.mission_id.value is not None:
             found.setdefault(entry.mission_id.value, entry)
     return found
+
+
+def diary_words(diary: Diary | None, mission_id: MissionId) -> tuple[DiaryEntryView | None, str]:
+    """The entry of a mission, and what to show of it or why there is nothing to show."""
+    if diary is None:
+        return None, _NO_DIARY
+    entry = diary.get(mission_id)
+    if entry is None:
+        return None, _NO_ENTRY
+    return entry, (excerpt(entry.narrative.value) if entry.narrative.value is not None
+                   else field_text(entry.narrative))
 
 
 def _full_text(mission: MissionSummary, column: int) -> str:
@@ -300,10 +312,12 @@ class MissionTable(QTableView):
 class MissionPanel(PaperCard):
     """The selected mission and what the war diary says about it."""
 
-    def __init__(self, diary: Diary | None, open_entry: Callable[[DiaryEntryId], None]) -> None:
+    def __init__(self, diary: Diary | None, open_entry: Callable[[DiaryEntryId], None],
+                 open_report: Callable[[MissionId], None] | None = None) -> None:
         super().__init__()
         self._diary = diary
         self._entry: DiaryEntryView | None = None
+        self._mission: MissionSummary | None = None
         layout = QVBoxLayout(self)
         pad(layout)
         layout.setSpacing(SIZES["space.3"])
@@ -313,6 +327,9 @@ class MissionPanel(PaperCard):
         self._result = Field("Result", "")
         self._claims = Field("Claims", "")
         self._confirmed = Field("Confirmed victories", "")
+        self.report = QPushButton("Open mission report")
+        self.report.clicked.connect(lambda: self._open_report(open_report))
+        self._has_reports = open_report is not None
         self._section = text("From the war diary", "paperTitle")
         self._narrative = text("", "paper")
         self._link = link("Open diary entry", lambda: self._open(open_entry))
@@ -322,6 +339,8 @@ class MissionPanel(PaperCard):
             self._title.setText, self._when.setText, self._result.show_value, self._claims.show_value,
             self._confirmed.show_value, self._narrative.setText)
         for part in (self._hint, *self._details, self._link):
+            if part is self._section:
+                layout.addWidget(self.report)
             layout.addWidget(part)
         layout.addStretch(1)
         self.show_mission(None)
@@ -330,21 +349,19 @@ class MissionPanel(PaperCard):
         if self._entry is not None:
             open_entry(self._entry.diary_entry_id)
 
+    def _open_report(self, open_report: Callable[[MissionId], None] | None) -> None:
+        if self._mission is not None and open_report is not None:
+            open_report(self._mission.mission_id)
+
     def show_mission(self, mission: MissionSummary | None) -> None:
         # Empty first and compose before showing: a failure on the way leaves an
         # empty panel, never one mission's title over another's narrative.
+        self._mission = None
         self._show(("",) * len(self._values), "none", None)
         if mission is None:
             return
-        entry = self._diary.get(mission.mission_id) if self._diary is not None else None
-        if self._diary is None:
-            said = _NO_DIARY
-        elif entry is None:
-            said = _NO_ENTRY
-        elif entry.narrative.value is None:
-            said = field_text(entry.narrative)
-        else:
-            said = excerpt(entry.narrative.value)
+        entry, said = diary_words(self._diary, mission.mission_id)
+        self._mission = mission
         title, when = field_text(mission.title), moment_text(mission.occurred_at)
         self._show((title, when, field_text(mission.result), field_text(mission.claims),
                     field_text(mission.confirmed_victories), said), f"{title}, {when}", entry, chosen=True)
@@ -359,6 +376,7 @@ class MissionPanel(PaperCard):
         for part in self._details:
             part.setVisible(chosen)
         self._link.setVisible(entry is not None)
+        self.report.setVisible(chosen and self._has_reports)
 
 
 class MissionLog(QWidget):
@@ -366,11 +384,12 @@ class MissionLog(QWidget):
 
     def __init__(self, missions: tuple[MissionSummary, ...], diary: Diary | None,
                  selected: Callable[[MissionId | None], None],
-                 open_entry: Callable[[DiaryEntryId], None]) -> None:
+                 open_entry: Callable[[DiaryEntryId], None],
+                 open_report: Callable[[MissionId], None] | None = None) -> None:
         super().__init__()
         self._selected = selected
         self.table = MissionTable(missions)
-        self.panel = MissionPanel(diary, open_entry)
+        self.panel = MissionPanel(diary, open_entry, open_report)
         sheet = PaperCard()
         inside = QVBoxLayout(sheet)
         # The table keeps clear of the card border and of its rounded corners.

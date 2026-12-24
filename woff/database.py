@@ -142,7 +142,8 @@ ALLOWED_MIGRATIONS: dict[str, dict[str, str]] = {
     },
     "missions": {
         "time": "TEXT", "squadron": "TEXT", "enemyContacts": "INTEGER",
-        "claimsCount": "INTEGER"
+        "claimsCount": "INTEGER", "aerodrome": "TEXT", "targetType": "TEXT",
+        "targetName": "TEXT"
     },
     "squad_members": {
         "skill": "INTEGER", "morale": "INTEGER", "missions": "INTEGER",
@@ -160,7 +161,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "meta": {"key": "TEXT", "value": "TEXT"},
     "pilots": {"id": "TEXT", "name": "TEXT", "fName": "TEXT", "sName": "TEXT", "nation": "TEXT", "rank": "TEXT", "squadron": "TEXT", "aircraft": "TEXT", "aerodrome": "TEXT", "sector": "TEXT", "startDate": "TEXT", "enlisted": "TEXT", "status": "TEXT", "notes": "TEXT", "photo": "TEXT", "birthDate": "TEXT", "birthPlace": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "claimsCount": "INTEGER", "killsCount": "INTEGER", "skill": "INTEGER", "reputation": "INTEGER", "source_file": "TEXT", "last_updated": "TEXT"},
     "pilot_slot_bindings": {"campaign_namespace": "TEXT", "slot": "INTEGER", "pilotId": "TEXT", "dossier_digest": "TEXT", "last_updated": "TEXT"},
-    "missions": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionType": "TEXT", "aircraft": "TEXT", "duration": "TEXT", "altitude": "TEXT", "sector": "TEXT", "squadron": "TEXT", "weather": "TEXT", "enemyContacts": "INTEGER", "claimsCount": "INTEGER", "result": "TEXT", "damageReceived": "INTEGER", "woundsReceived": "INTEGER", "notes": "TEXT", "source_file": "TEXT"},
+    "missions": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionType": "TEXT", "aircraft": "TEXT", "duration": "TEXT", "altitude": "TEXT", "sector": "TEXT", "squadron": "TEXT", "weather": "TEXT", "enemyContacts": "INTEGER", "claimsCount": "INTEGER", "result": "TEXT", "damageReceived": "INTEGER", "woundsReceived": "INTEGER", "notes": "TEXT", "source_file": "TEXT", "aerodrome": "TEXT", "targetType": "TEXT", "targetName": "TEXT"},
     "victories": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionId": "TEXT", "enemyType": "TEXT", "victoryType": "TEXT", "location": "TEXT", "confirmed": "INTEGER", "witnesses": "TEXT", "notes": "TEXT", "sector": "TEXT", "aircraft": "TEXT", "source_file": "TEXT"},
     "victory_source_records": {"pilotId": "TEXT", "source_record_key": "TEXT", "victoryId": "TEXT"},
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
@@ -565,6 +566,9 @@ class DatabaseManager:
                     woundsReceived INTEGER,
                     notes TEXT,
                     source_file TEXT,
+                    aerodrome TEXT,
+                    targetType TEXT,
+                    targetName TEXT,
                     UNIQUE(pilotId, date, time, missionType, aircraft),
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
@@ -2847,6 +2851,7 @@ class DatabaseManager:
                     sector TEXT, squadron TEXT, weather TEXT, enemyContacts INTEGER,
                     claimsCount INTEGER, result TEXT, damageReceived INTEGER,
                     woundsReceived INTEGER, notes TEXT, source_file TEXT,
+                    aerodrome TEXT, targetType TEXT, targetName TEXT,
                     UNIQUE(pilotId, date, time, missionType, aircraft),
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )

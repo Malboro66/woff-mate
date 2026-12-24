@@ -59,9 +59,10 @@ Names intentionally remain generic where the evidence is incomplete.
 | 18 | empty or reserved text | empty in real mission samples | High for position; semantics unknown |
 | 19 | free-form text | complete mission report and notes | High |
 
-Index 19 is exclusively `notes`, truncated to the application's existing
-500-character maximum after all of its semicolon-delimited fragments have been
-reconstructed. Index 18 remains independent and is not interpreted as
+Index 19 is exclusively `notes`, kept whole after all of its semicolon-delimited
+fragments have been reconstructed. Only its first 500 characters may decide the
+result and the damage flag, as in earlier versions. Indexes 6, 14 and 15 are
+stored as the airfield, the target category and the target name of the mission. Index 18 remains independent and is not interpreted as
 damage. The verified samples establish no fixed aircraft-damage or pilot-wound
 field, so the wound flag is always `False`.
 
@@ -119,7 +120,7 @@ older entries may have been edited by the user. A mission result never changes t
 
 ## Formation outcome
 
-Three facts are read from the whole report, before its text is shortened. They were
+Three facts are read from the whole report. They were
 observed in one real report, and they are not stored yet:
 
 | Fact | Exact wording |
