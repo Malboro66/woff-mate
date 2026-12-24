@@ -49,11 +49,12 @@ _WAITING = {
 class Program(QObject):
     """Opens the window with the first career, then shows whatever the import stores."""
 
-    def __init__(self, importing: CampaignImport, database: str, game: Path | None) -> None:
+    def __init__(self, importing: CampaignImport, database: str, game: Path | None, source: str) -> None:
         super().__init__()
         self._importing = importing
         self._database = database
         self._game = game
+        self._source = source
         self._changes = StoredChanges(lambda: connect_db(database))
         self._due = 0  # Ticks since the oldest change that is not on screen yet.
         self._presentation: DatabasePresentation | None = None
@@ -64,7 +65,8 @@ class Program(QObject):
         self.waiting.setWindowTitle("WoFF Mate")
         self.waiting.setWindowIcon(QIcon(str(ASSETS / "branding/woff_mate_app.ico")))
         self.waiting.setStyleSheet(stylesheet(heading_families()))
-        self.waiting.resize(520, 220)
+        self.waiting.setWordWrap(True)
+        self.waiting.resize(720, 320)
         self.waiting.show()
         self._timer = QTimer(self, interval=_TICK_MS)
         self._timer.timeout.connect(self.tick)
@@ -90,7 +92,8 @@ class Program(QObject):
             presentation = None
         feed = self._importing.feed
         if presentation is None or not presentation.careers:
-            self.waiting.setText(_WAITING[feed])
+            # An empty career list is often another folder than the one of the game.
+            self.waiting.setText(_WAITING[feed] + (self._source if feed is CampaignFeed.WATCHING else ""))
             return
         self._presentation = presentation
         self.window = P0Window(live=presentation)
@@ -110,6 +113,13 @@ class Program(QObject):
             return
         if self._presentation is not None and self._presentation.read_careers() and window.refresh():
             self._due = 0
+
+
+def _source(config: WatchdogConfig, file: Path) -> str:
+    """Where pilots are looked for, and how to choose another folder."""
+    folders = "\n".join(str(Path(path)) for path in config.watch_paths)
+    return (f"\n\nLooking for pilots in:\n{folders}"
+            f"\n\nIf your game is somewhere else, close WoFF Mate and correct watch_paths in:\n{file}")
 
 
 def _tell(message: str, quiet: bool) -> None:
@@ -132,9 +142,9 @@ def _keep_log(config: WatchdogConfig) -> logging.Handler:
     return handler
 
 
-def _run(app: QApplication, config: WatchdogConfig, lock: QLockFile, smoke: bool) -> int:
+def _run(app: QApplication, config: WatchdogConfig, file: Path, lock: QLockFile, smoke: bool) -> int:
     importing = CampaignImport(config)
-    program = Program(importing, config.export_path, find_campaign_data(config.watch_paths))
+    program = Program(importing, config.export_path, find_campaign_data(config.watch_paths), _source(config, file))
     importing.start()
     try:
         if not smoke:
@@ -184,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
         if not lock.tryLock(0):
             _tell("WoFF Mate is already open.", args.smoke)
             return int(ExitCode.USAGE_ERROR)
-        return _run(app, config, lock, args.smoke)
+        return _run(app, config, Path(args.config).resolve(), lock, args.smoke)
     finally:
         logging.getLogger().removeHandler(handler)
         handler.close()

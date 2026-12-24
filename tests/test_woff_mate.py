@@ -282,7 +282,7 @@ woff_mate._TICK_MS = 50
 folder = Path(sys.argv[1]); app = QApplication([])
 config = load_config(str(folder / 'config.json'))
 importing = woff_mate.CampaignImport(config)
-program = woff_mate.Program(importing, config.export_path, None)
+program = woff_mate.Program(importing, config.export_path, None, woff_mate._source(config, folder / 'config.json'))
 def until(done):
     end = time.monotonic() + 40
     while not done():
@@ -290,6 +290,7 @@ def until(done):
 def shown(phrase): return any(phrase in l.text() for l in program.window.findChildren(QLabel) if l.isVisibleTo(program.window))
 importing.start()
 until(lambda: 'No pilot yet' in program.waiting.text()); assert program.window is None and program.waiting.isVisible()
+assert str(folder / 'Pilots') in program.waiting.text() and str(folder / 'config.json') in program.waiting.text()
 source = folder / 'Pilots' / 'Pilot1Dossier.txt'
 shutil.copy(folder / 'new.txt', source)
 until(lambda: program.window is not None); assert program.window.isVisible() and not program.waiting.isVisible()
