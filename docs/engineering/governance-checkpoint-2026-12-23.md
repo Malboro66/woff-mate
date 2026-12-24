@@ -46,6 +46,8 @@ Decided by the maintainer later on 2026-12-23:
 - The Spec-Driven Development pilot ended. The process stays as
   [an option](spec-driven-development.md#when-it-applies) for large or hard-to-undo
   work, only when the maintainer asks for it.
+- Claude may merge [reviewed issue fixes](autonomy.md#reviewed-issue-fixes) without
+  asking each time.
 
 ## Limits of this checkpoint
 
