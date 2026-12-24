@@ -107,6 +107,11 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
         (NEVER_GOING, "", "Never Got Going"),
         (NEVER_GOING + " C.O. Report: One machine crashed.", "", "Never Got Going"),
         (NEVER_GOING + " C.O. Report: One of our men was killed.", "", "Never Got Going"),
+        (NEVER_GOING + " You crashed.", "", "Crash Landing — Survived"),
+        (
+            "Final Status: You were forced to land within friendly lines! "
+            "Kommandant Report: Leutnant Example was killed.", "", FORCED_RESULT,
+        ),
         (NEVER_GOING, DIED, "Died in Line of Duty"),
         (LANDED + " C.O. Report: " + NEVER_GOING, "", "Completed"),
         (FORCED + " Your machine crashed.", "", "Crash Landing — Survived"),
@@ -137,6 +142,7 @@ def test_mission_result_uses_only_attested_evidence(
         (FORCED + DAMAGED, True),
         (LANDED + DAMAGED, True),
         (NEVER_GOING + DAMAGED, True),
+        (NEVER_GOING + "  Aircraft badly damaged, 4 days to repair.", True),
         (NEVER_GOING, False),
         (NEVER_GOING + "  Aircraft not damaged.", False),
         (NEVER_GOING + " C.O. Report: Gentlemen!" + DAMAGED, False),

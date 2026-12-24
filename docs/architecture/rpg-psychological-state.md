@@ -45,7 +45,7 @@ current formulas read.
 
 `Completed` is also the result of a report that matches no known wording. It is
 never treated as proof that a mission was uneventful. `Never Got Going` was observed after
-this contract was approved. It has no row under Causes, so it counts only as a mission flown. The rules below need the wording of
+this contract was approved. The result adds no effect to that of a mission flown; damage and claims still count. The rules below need the wording of
 the report itself.
 
 These report sentences were observed in one real career. Other wording stays

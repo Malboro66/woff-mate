@@ -88,19 +88,22 @@ class WoFFPilotDataParser:
             return "Shot Down"
         if opening.startswith("final status: you landed at your home field"):
             return "Completed"
+        # The commander's report may describe another airman's crash.
+        crashed = "crash" in re.split(
+            r"kommandant report|c\.o\. report", opening, maxsplit=1
+        )[0]
         if opening.startswith(
             "final status: you landed on the ground - but you never really got going"
         ):
-            return "Never Got Going"
+            return "Crash Landing — Survived" if crashed else "Never Got Going"
         own_fate = (
-            opening.split(".", 1)[0]
+            re.split(r"[.!]", opening, maxsplit=1)[0]
             if opening.startswith("final status:") else opening
         )
         if "killed" in own_fate:
             return "Shot Down — KIA"
         if own_fate.startswith("final status: you were forced to land"):
-            # The commander's report may describe another airman's crash.
-            if "crash" in re.split(r"kommandant report|c\.o\. report", opening, maxsplit=1)[0]:
+            if crashed:
                 return "Crash Landing — Survived"
             if "within friendly lines" in own_fate:
                 return "Force-Landed (Friendly Lines)"
