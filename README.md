@@ -233,7 +233,7 @@ versão exata do WoFF ainda não foi confirmada
 | **P0 desktop prototype** | [Synthetic data only](docs/ui/p0-functional-desktop.md), `python -m woff.p0_desktop`. | Demonstration of the interface; reads no campaign. |
 | **Source preview** | [Diagnostic preview](docs/ui/real-source-preview.md) of explicitly selected local copies. | Not connected to the database. |
 | **UI V2** | [Published design reference](https://woff-mate-ui-v2.pilotohans.chatgpt.site/). | A design site, **not** the application. |
-| **Installer, launcher and social RPG** | Planned; the RPG has draft domain documents only. | Separate scope, evidence and approvals required. |
+| **Installer, launcher and social RPG** | Planned; the RPG has an approved domain contract, but no authorized implementation. | Separate scope, evidence and approvals required. |
 
 The desktop toolkit is **PySide6 + Qt Widgets 6.11.2**, accepted on 2026-10-05 in the [UI toolkit ADR](docs/architecture/adr-ui-toolkit.md). The [2026-12-23 governance checkpoint](docs/engineering/governance-checkpoint-2026-12-23.md) records the decisions and the evidence still missing. A green CI run or a working prototype is not a release approval.
 

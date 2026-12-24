@@ -264,5 +264,5 @@ merged in [PR 275](https://github.com/Malboro66/woff-mate/pull/275):
 - [Evaluation catalogue](rpg-evaluation-catalog.md)
 
 The approval covers the rules. It does not authorize code, a schema migration, an issue or
-Product Gate C. The numbers were tested only in simulation, so play may still change them.
-A change to a rule or a number needs a new maintainer approval.
+Product Gate C. The numbers were tested only in simulation and stay adjustable. A later
+change to the rules needs a new review.
