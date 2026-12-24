@@ -199,7 +199,8 @@ class CampaignEngine:
                 # A status known for the first time is not evidence of a change.
                 group = status_group(current.status)
                 before = status_group(previous.status)
-                if previous.status and before not in {group, "killed"}:
+                known = previous.status.strip().lower() not in {"", "n/a", "null"}
+                if known and before not in {group, "killed"}:
                     if group == "wounded":
                         events.append(("wounded", current))
                     elif group == "killed":
@@ -210,20 +211,6 @@ class CampaignEngine:
         for member_id in sorted(new_map.keys() - old_map.keys()):
             events.append(("new", new_map[member_id]))
         return events
-
-    def _death_is_recorded(self, pilot_id: str, narrative: str) -> bool:
-        """Tell whether restored files repeat a death already in the diary.
-
-        Members with the same name share the text, so each of them needs an entry.
-        """
-        dead = sum(
-            status_group(row["status"]) == "killed"
-            and narrative_generator.generate_wingman_event(
-                f"{row['fName'] or ''} {row['sName'] or ''}".strip(), "kia"
-            ) == narrative
-            for row in self.db_manager.get_wingmen_with_identity_by_pilot(pilot_id)
-        )
-        return self.db_manager.count_diary_entries(pilot_id, narrative) >= dead
 
     @staticmethod
     def _is_roster_transfer(stored: DossierState, pilot: WoFFPilot) -> bool:
@@ -318,10 +305,15 @@ class CampaignEngine:
                     roster_events = all_events
 
         for event_type, member in roster_events:
+            # Restored files can state the same death again.
+            if event_type == "kia" and self.db_manager.companion_death_recorded(
+                member.wingman_id or ""
+            ):
+                continue
             name = f"{member.first_name} {member.last_name}".strip()
             narrative = narrative_generator.generate_wingman_event(name, event_type)
             if narrative:
-                effects.append((f"wingman:{event_type}", narrative))
+                effects.append((f"wingman:{event_type}:{member.wingman_id}", narrative))
 
         status_changed = (
             pilot.status is not None
@@ -537,10 +529,10 @@ class CampaignEngine:
                         )
 
                     for category, narrative in effects:
-                        if category == "wingman:kia" and self._death_is_recorded(
-                            real_pilot_id, narrative
-                        ):
-                            continue
+                        if category.startswith("wingman:kia:"):
+                            self.db_manager.record_companion_death(
+                                category.removeprefix("wingman:kia:"), event_date or ""
+                            )
                         if not self.db_manager.save_diary_entry(
                             pilot_id=real_pilot_id,
                             mission_id=None,

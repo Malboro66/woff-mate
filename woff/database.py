@@ -52,6 +52,7 @@ from .version import SCHEMA_VERSION, __version__
 log = logging.getLogger("WoFFWatch")
 _DOSSIER_ROSTER_META_PREFIX = "dossier_roster:"
 _DOSSIER_PARTIAL_DIGEST_PREFIX = "dossier_partial_digest:"
+_COMPANION_DEATH_PREFIX = "companion_death:"
 SQLITE_BUSY_TIMEOUT_SECONDS = 5.0
 _SQUAD_INDEX_SQL = (
     "CREATE INDEX IF NOT EXISTS idx_squad_members_pilot "
@@ -3016,6 +3017,25 @@ class DatabaseManager:
                 (f"{_DOSSIER_PARTIAL_DIGEST_PREFIX}{pilot_id}", digest),
             )
 
+    def companion_death_recorded(self, wingman_id: str) -> bool:
+        """Whether the diary already received the death of this exact member."""
+        with self._lock:
+            return self._get_conn().execute(
+                "SELECT 1 FROM meta WHERE key = ?",
+                (f"{_COMPANION_DEATH_PREFIX}{wingman_id}",),
+            ).fetchone() is not None
+
+    def record_companion_death(self, wingman_id: str, date: str) -> None:
+        """Bind one diary death to its member inside the Dossier transaction."""
+        with self._lock:
+            connection = self._get_conn()
+            if not connection.in_transaction:
+                raise RuntimeError("Companion death requires a transaction")
+            connection.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                (f"{_COMPANION_DEATH_PREFIX}{wingman_id}", date),
+            )
+
     def identityless_wingman_ids(self, pilot_id: str) -> frozenset[str]:
         """Capture historical IDs before an explicit squadron transfer."""
         with self._lock:
@@ -3348,9 +3368,6 @@ class DatabaseManager:
         return self._rpg.replace_mission_diary_text(
             pilot_id, mission_id, expected, narrative
         )
-
-    def count_diary_entries(self, pilot_id: str, narrative: str) -> int:
-        return self._rpg.count_diary_entries(pilot_id, narrative)
 
     def mission_has_diary(self, pilot_id: str, mission_id: str) -> bool:
         return self._rpg.mission_has_diary(pilot_id, mission_id)

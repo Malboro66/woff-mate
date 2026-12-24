@@ -13,6 +13,8 @@ from ..narrative_generator import (
 from .test_dossier_parser import _encode_dossier
 from .test_issue43_mission_victories import ALBATROS, ClaimCampaign, _claim
 from .test_issue96_observed_partial_roster import _bytes, _physical_lines
+from .test_roster_identity import _import as _import_roster
+from .test_roster_identity import _member
 
 pytestmark = pytest.mark.usefixtures("no_arrival_entry")
 
@@ -36,7 +38,7 @@ def test_every_known_death_status_is_a_death(status: str) -> None:
         ("Wounded", "In Hospital"), ("In Hospital", "Wounded"),
         ("Lightly Wounded", "Seriously Wounded"), ("Dead", "Deceased"),
         ("Wounded", "Hospitalized"), ("Dead", "Wounded"), ("Dead", "In Service"),
-        ("", "Wounded"), ("", "Deceased"), ("In Service", ""), ("In Service", "Leave"),
+        ("", "Wounded"), ("N/A", "Wounded"), ("N/A", "Dead"), ("", "Deceased"), ("In Service", ""), ("In Service", "Leave"),
     ],
 )
 def test_no_event_without_a_change_between_known_groups(old: str, new: str) -> None:
@@ -124,6 +126,29 @@ def test_restored_files_do_not_repeat_a_death(dossier_runtime) -> None:
     for day, status in ((10, "In Service"), (11, "Deceased")) * 2:
         _import(processor, path, day=day, second_status=status)
     assert len(_diary(db)) == 1
+
+
+def _homonyms(domain, a: str, b: str) -> list[str]:
+    assert _import_roster(domain, [_member("a", a), _member("b", b)]) is not None
+    return _diary(domain[0])
+
+
+def test_each_homonym_has_its_own_death(complete_roster_domain) -> None:
+    alive, dead = "In Service", "Deceased"
+    # A is already dead when first seen, so only B's death is news, once.
+    for b, entries in ((alive, 0), (dead, 1), (alive, 1), (dead, 1)):
+        assert len(_homonyms(complete_roster_domain, dead, b)) == entries
+
+
+def test_restored_homonym_does_not_hide_another_death(complete_roster_domain) -> None:
+    alive, dead = "In Service", "Deceased"
+    for a, b, entries in ((alive, alive, 0), (dead, alive, 1), (alive, alive, 1), (alive, dead, 2)):
+        assert len(_homonyms(complete_roster_domain, a, b)) == entries
+
+
+def test_homonyms_killed_together_have_two_entries(complete_roster_domain) -> None:
+    _homonyms(complete_roster_domain, "In Service", "In Service")
+    assert len(_homonyms(complete_roster_domain, "Dead", "KIA")) == 2
 
 
 def test_missing_date_omits_the_entry_and_keeps_the_dossier(dossier_runtime) -> None:

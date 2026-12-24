@@ -54,15 +54,6 @@ class RpgRepository(BaseRepository):
                 (pilot_id, mission_id),
             ) is not None
 
-    def count_diary_entries(self, pilot_id: str, narrative: str) -> int:
-        """Count the entries of one career that hold exactly this text."""
-        with self._lock:
-            row = self._fetch_one(
-                "SELECT COUNT(*) FROM diary_entries WHERE pilotId = ? AND narrative = ?",
-                (pilot_id, narrative),
-            )
-            return int(row[0]) if row else 0
-
     def replace_mission_diary_text(
         self, pilot_id: str, mission_id: str, expected: str, narrative: str
     ) -> bool:
