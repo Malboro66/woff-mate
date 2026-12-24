@@ -23,6 +23,8 @@ FORCED = (
     "Final Status: You were forced to land your machine , fortunately within "
     "friendly lines."
 )
+DAMAGED = "  Aircraft lightly damaged, 2 days to repair.  "
+FORCED_RESULT = "Force-Landed (Friendly Lines)"
 DIED = "Died in line of duty"
 
 
@@ -89,7 +91,15 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
         (LANDED, "Nearly died in line of duty", "Completed"),
         (LANDED + " Kommandant Report: Leutnant Example was killed.", "", "Completed"),
         (LANDED + " Kommandant Report: One machine crashed.", "", "Completed"),
-        (FORCED + " Kommandant Report: Leutnant Example was killed.", "", "Completed"),
+        (FORCED, "", FORCED_RESULT),
+        (FORCED + DAMAGED, "", FORCED_RESULT),
+        (FORCED, "Claims Submitted", FORCED_RESULT),
+        (FORCED, DIED, "Died in Line of Duty"),
+        (FORCED + " Kommandant Report: Leutnant Example was killed.", "", FORCED_RESULT),
+        (FORCED + " Kommandant Report: One machine crashed.", "", FORCED_RESULT),
+        # Without the friendly side, the label does not claim one.
+        ("Final Status: You were forced to land your machine.", "", "Force-Landed"),
+        (LANDED + " Kommandant Report: One machine was forced to land.", "", "Completed"),
         (FORCED + " Your machine crashed.", "", "Crash Landing — Survived"),
         (
             "Final Status: You landed on the ground within friendly lines. "
@@ -108,6 +118,32 @@ def test_mission_result_uses_only_attested_evidence(
     tmp_path, report: str, marker: str, expected: str
 ) -> None:
     assert _result(tmp_path, report, marker) == expected
+
+
+@pytest.mark.parametrize(
+    ("report", "damaged"),
+    [
+        (FORCED + DAMAGED, True),
+        (LANDED + DAMAGED, True),
+        (FORCED, False),
+        (LANDED, False),
+        (SHOT, False),
+        # The commander's report describes other airmen.
+        (LANDED + " Kommandant Report:" + DAMAGED, False),
+        (LANDED + " Kommandant Report: One aircraft damaged.", False),
+        ("My report. Aircraft lightly damaged.", False),
+        (LANDED + "  Aircraft not damaged.", False),
+        (LANDED + "  Aircraft undamaged.", False),
+    ],
+)
+def test_damage_comes_only_from_the_status_text(tmp_path, report: str, damaged: bool) -> None:
+    path = tmp_path / "Pilot1Log.txt"
+    path.write_text(_log(report), encoding="cp1252")
+    parser = WoFFPilotDataParser()
+    assert parser.parse(str(path))
+    mission = parser.missions[0]
+    assert mission.damageReceived is damaged
+    assert mission.woundsReceived is False
 
 
 def _narrate(result: str, **changes) -> str:
@@ -154,6 +190,47 @@ def test_being_shot_down_is_as_stressful_as_a_crash(result: str, stress: int) ->
             return 0.99
 
     assert RPGSystem(rng=NoEvents()).calculate_stress([{"result": result}]) == stress
+
+
+@pytest.mark.parametrize(
+    ("result", "side"),
+    [
+        (FORCED_RESULT, "within our own lines"),
+        ("Force-Landed (Enemy Lines)", "on the enemy side of the lines"),
+        ("Force-Landed", ""),
+    ],
+)
+def test_forced_landing_is_told_without_invented_causes(result: str, side: str) -> None:
+    text = _narrate(result)
+    assert "I was forced to land" in text and side in text
+    for invented in ("engine", "wreck", "uneventful", "I landed safely", "damaged"):
+        assert invented not in text
+    assert "My aircraft was damaged" in _narrate(result, damageReceived=1)
+
+
+def test_damaged_return_is_not_uneventful() -> None:
+    text = _narrate("Completed", damageReceived=1)
+    assert "I returned to base with a damaged aircraft" in text
+    assert "uneventful" not in text and "bullets" not in text
+
+
+def test_reimport_corrects_a_forced_landing_stored_as_completed(dossier_runtime) -> None:
+    db, processor, path = dossier_runtime
+    path.write_bytes(_dossier("In Service", 21, 8))
+    assert processor.process(str(path), "modified").acknowledged_generation
+    log_path = path.with_name("Pilot1Log.txt")
+    log_path.write_text(_log(LANDED), encoding="cp1252")
+    assert processor.process(str(log_path), "modified").acknowledged_generation
+    log_path.write_text(_log(FORCED + DAMAGED), encoding="cp1252")
+    assert processor.process(str(log_path), "modified").acknowledged_generation
+    connection = db._get_conn()
+    assert connection.execute(
+        "SELECT result, damageReceived FROM missions"
+    ).fetchall() == [(FORCED_RESULT, 1)]
+    entries = connection.execute(
+        "SELECT narrative FROM diary_entries WHERE missionId IS NOT NULL"
+    ).fetchall()
+    assert len(entries) == 1 and "I was forced to land" in entries[0][0]
 
 
 def test_uneventful_mission_narrative_is_unchanged() -> None:
