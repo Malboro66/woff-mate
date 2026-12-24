@@ -67,8 +67,9 @@ field, so the wound flag is always `False`.
 
 The damage flag is `True` only when the notes start with `Final Status: You ...`
 and the next sentence states `Aircraft damaged`, with at most one word before
-`damaged` other than `not`, such as `Aircraft lightly damaged, 2 days to repair`. This wording was
-observed in one real career. Later text, such as the commander's report, never
+`damaged` other than `not`, such as `Aircraft lightly damaged, 2 days to repair`. The first
+sentence may end with a period or an exclamation mark. This wording was
+observed in two real careers. Later text, such as the commander's report, never
 sets the flag, because it may describe other airmen. “Aircraft Destroyed” does not
 imply death, crash, damage, or wounds.
 
@@ -98,19 +99,37 @@ Result classification is case-insensitive and applies the first matching rule:
    does not state whether the pilot survived.
 3. The notes start with `Final Status: You landed at your home field`:
    `Completed`.
-4. The notes contain `killed`: the existing `Shot Down — KIA` label. When the
+4. The notes start with `Final Status: You landed on the ground - but you never really
+   got going`: `Never Got Going`, or rule 7 if the notes contain `crash` before the
+   commander's report.
+5. The notes contain `killed`: the existing `Shot Down — KIA` label. When the
    notes start with `Final Status:`, only that first sentence is examined.
-5. The notes start with `Final Status: You were forced to land`:
+6. The notes start with `Final Status: You were forced to land`:
    `Force-Landed (Friendly Lines)` when that sentence says `within friendly lines`,
    otherwise `Force-Landed`. If the notes contain `crash` before the
-   `Kommandant Report`, rule 6 applies instead.
-6. The notes contain `crash`: `Crash Landing — Survived`.
-7. Anything else: `Completed`.
+   commander's report, rule 7 applies instead. The report opens with `Kommandant Report`
+   in a German career and with `C.O. Report` in a British one.
+7. The notes contain `crash`: `Crash Landing — Survived`.
+8. Anything else: `Completed`.
 
 The fixed wording was observed in real logs and is matched at fixed
 positions, because later report text may describe other airmen. Reimporting a log
 corrects stored results, but only the latest mission's diary entry is rewritten:
 older entries may have been edited by the user. A mission result never changes the pilot's status, which comes only from the Dossier.
+
+## Formation outcome
+
+Three facts are read from the whole report, before its text is shortened. They were
+observed in one real report, and they are not stored yet:
+
+| Fact | Exact wording |
+|---|---|
+| Machines that took off | `A total of 3 machines took off successfully.` |
+| Machines that landed | `1 machines landed safely!` |
+| The formation shot down enemies | `We managed to shoot down some enemy aircraft!` |
+
+A count is unknown when this wording is absent or appears more than once.
+The absence of the third sentence proves nothing.
 
 ## Claim confirmations and rejected records
 
@@ -118,10 +137,18 @@ The sanitized evidence includes a claim-confirmation record with a verified
 minimum structure of 26 fields whose sixth field (index 5) begins with
 `Confirmation Received of Claim submitted on:`. The signature is detected
 independently of field count and before mission classification. Signature-bearing
-records with at least 26 fields are ignored as valid confirmations; this permits
+records with at least 26 fields never become missions; this permits
 semicolons in the free-form claim narrative to create additional fragments.
 Signature-bearing records with fewer than 26 fields are logged as truncated and
-skipped, so they can never fall through to mission parsing. Victory parsing and
+skipped, so they can never fall through to mission parsing.
+
+The record starts with the date and time of the confirmation. After the signature it
+repeats the claim, in the order of PilotClaims: mission date and time, region, base,
+mission type, aircraft, a number, enemy aircraft and the player's text, which ends with
+`Status : Confirmed`. The parser keeps both dates and times, the aircraft and the enemy
+aircraft in `confirmations`. They are not stored yet. A record without that ending, with
+an invalid date, dated before its mission, or without an aircraft gives no confirmation.
+It is logged without its text and is not a rejected record. Victory parsing and
 the separate claims parser are outside the historical PilotLog format change.
 
 The separate PilotClaims parser treats confirmation as independent source

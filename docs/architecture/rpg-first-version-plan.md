@@ -45,7 +45,7 @@ recommended order. The last column names the steps that must come first.
 | Step | Content | Visible change | After |
 |---:|---|---|---|
 | 1 | Store a dated record of each Dossier: the values of the [Dossier record](rpg-events.md#evidence-records). New table, schema 3.7. Reading again a Dossier that did not change also creates its missing record. | None | None |
-| 2 | Tests for the current formulas that the [legacy inventory](rpg-legacy-inventory.md#tests-that-preserve-this-behavior) lists as missing | None | None |
+| 2 | The tests of the current formulas that were missing, now named in the [legacy inventory](rpg-legacy-inventory.md#tests-that-preserve-this-behavior) | None | None |
 | 3 | Read from PilotLog the date of claim confirmations, the formation counts and the report of enemies shot down. They come from the whole report, not from the shortened text that is stored. | None | None |
 
 **Why step 1 comes first:** WoFF overwrites the Dossier. PilotLog and PilotClaims can be
@@ -149,7 +149,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
    in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
-2. **Authorization of code: step 1 only, on 2026-12-24.** The other steps still need the
+2. **Authorization of code: steps 1 to 3, on 2026-12-24.** The other steps still need the
    maintainer's authorization before they start. Every step is a draft pull request, and
    merging it needs approval too.
 3. **Building before Gate C: authorized on 2026-12-24.** The
