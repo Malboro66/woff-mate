@@ -16,6 +16,7 @@ and section 9 only reserves their place.
 | Date | Decision of the maintainer |
 |---|---|
 | 2026-12-24 | The RPG appears inside the existing screens, not in a screen of its own. He chose it from two drawings. |
+| 2026-12-24 | In the first version, a story that has begun cannot be stopped. The player is told before it begins. |
 | 2026-12-23 | The window shows nothing that does not matter to a player. |
 | 2026-12-23 | Interface text is in English. |
 | 2026-12-24 | The application never generates text with AI. Its sentences are fixed and ship with it. |
@@ -111,8 +112,8 @@ for. Names are indicative.
 
 The date is the activation date that the service would use, the latest known campaign date.
 
-**Proposed, not decided:** in the first version the player cannot stop the story of a career after
-it begins, and the card says so before the press. The maintainer has not decided this yet.
+In the first version the player cannot stop the story of a career after it begins, and the card
+says so before the press.
 
 | Situation | What appears |
 |---|---|
@@ -386,7 +387,6 @@ Captures use an invented career. No capture with real data enters the repository
 
 | Point | Who decides |
 |---|---|
-| Whether a player can stop the story after it begins. The contract does not define it. Section 4 proposes that he cannot in the first version. | Maintainer, not decided |
 | Titles and names of the ground crew for each service. "Mechanic" and "adjutant" are used here in English until there are sources. | Maintainer, with historical sources |
 | The window is read-only today. The two actions that write need Gates A and B or an explicit exception. | Maintainer |
 | Pronouns in the sentences follow the contract, which calls companions "he". | Maintainer |
