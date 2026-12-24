@@ -4,7 +4,7 @@ Status: Draft, awaiting maintainer approval
 
 Owner: maintainer
 
-Scope: a description of what `main` does at `89159fc`. It lists every formula and stored
+Scope: a description of what `main` does at `cd7608b`. It lists every formula and stored
 field that the [RPG domain contract](rpg-domain-contract.md) will replace or must not
 reuse by mistake. It changes nothing and authorizes no fix.
 
@@ -76,11 +76,12 @@ These were confirmed by running the code. None is fixed here.
 | Leave lowers morale by 20 | Status `Leave` | Decision of the maintainer: it no longer does |
 | `In Hospital` does not lower morale | Only the exact word `hospital` does | [Wounded group](rpg-character-social-state.md#common-rules) |
 | `force` is found inside other words | "reinforced" adds 20 of stress when the function receives it. PilotLog results come from a fixed list without such words. | RPG-FACT-001 |
-| The diary says that a mission without contacts was uneventful, but contacts are always 0 | "The patrol was uneventful" | RPG-FACT-001 |
-| A companion with the status `Deceased` gets no diary entry; `Dead` and `KIA` do | In Service, then `Deceased` | [Killed group](rpg-character-social-state.md#common-rules) |
-| `Wounded`, then `In Hospital`, writes a second entry about being wounded | The same companion | [One wound event](rpg-character-social-state.md#evaluation-cases) |
-| A companion missing from a confirmed roster is described as lost in the air | "I fear the worst" | RPG-FACT-001 |
-| The death of a companion is described as a shoot-down over enemy lines | Any change to `Dead` or `KIA` | RPG-NARRATIVE-001 |
+| A companion missing from a confirmed complete roster is described as lost in the air. The real Dossier is always read as partial, so this does not happen with it. | "I fear the worst" | RPG-FACT-001 |
+
+Issue #276 corrected four other differences found by this inventory: companion deaths and
+wounds that were never written, a wound written twice, an invented cause of death, and
+missions called uneventful without evidence. The diary keeps the deaths already written in
+`meta`, one key for each member. They are not events of the new model.
 
 The real file with a killed or wounded companion is still missing, so it is not known which
 of these status words the game writes.
