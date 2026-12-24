@@ -631,9 +631,13 @@ def current_events(ledger: Iterable[Event]) -> list[Event]:
 
 
 def career_events(ledger: Iterable[Event], until: str = "") -> tuple[str, list[Event]]:
-    """The career pilot, and the events that count up to a campaign date, in order."""
+    """The career pilot, and the events that count up to a campaign date, in order.
+
+    An event without a date has no effect until its date is known.
+    """
     events = [
-        event for event in current_events(ledger) if not until or event.effective_at <= until
+        event for event in current_events(ledger)
+        if event.effective_at and (not until or event.effective_at <= until)
     ]
     started = (event.aggregate_id for event in events if event.event_type == "world_started")
     return next(started, ""), events

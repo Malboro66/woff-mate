@@ -176,9 +176,13 @@ def test_an_aloof_pilot(priority, expected):
 
 def test_a_good_comrade_is_worth_more_to_who_puts_comrades_first():
     career = in_mess(A={"priority": 30})
-    for number in range(1, 11):
-        career.resolve(number, [], choice="supportive")
-    assert (resting(career.on(10)), resting(career.on(10), "B")) == (58, 55)
+    choices = ["neither"] * 4 + ["supportive"] * 7 + ["neither"] * 6
+    for number, choice in enumerate(choices, start=1):
+        career.resolve(number, [], choice=choice)
+    # Six of the last ten are not enough, and it lasts until only four are left.
+    assert (held(career, 10), held(career, 11)) == ([], ["Good Comrade"])
+    assert (resting(career.on(11)), resting(career.on(11), "B")) == (58, 55)
+    assert (held(career, 16), held(career, 17)) == (["Good Comrade"], [])
 
 
 def test_soc_54_a_hardened_pilot():
@@ -191,6 +195,16 @@ def test_soc_54_a_hardened_pilot():
     )
     flown(career, 11, *[False] * 8)
     assert (held(career, 17), held(career, 18)) == (["Hardened"], [])
+
+
+def test_a_mission_of_unknown_type_is_not_looked_at():
+    career = flown(in_mess(), 1, *[False] * 5, *[True] * 4)
+    career.log(mission(10, raw_type=""))
+    assert held(career) == []
+    flown(career, 11, True)
+    assert held(career) == ["Hardened"]
+    career.log(*(mission(number, raw_type="") for number in range(12, 25)))
+    assert held(career) == ["Hardened"]
 
 
 def test_soc_55_he_hears_of_it_when_he_is_back():
@@ -246,6 +260,16 @@ def test_soc_59_a_value_that_changes_changes_the_reputation():
     ace_on(career, 3)
     career.dossiers(dossier(9, companion("A", "Wounded")))
     assert [resting(career.on(number)) for number in (3, 8, 9)] == [47, 47, 55]
+    # What changed on day 9 was his Credit, and not the reputation of the pilot.
+    [wound] = [
+        event for event in career.current("status_changed")
+        if event.aggregate_id == "A" and event.effective_at == day(9)
+    ]
+    assert [
+        (change.date, change.rule, change.amount, change.event_id, change.basis)
+        for change in career.on(9).changes
+        if change.owner == "A" and change.state == "resting regard"
+    ][1:] == [(day(9), "Ace", 8, wound.event_id, "")]
 
 
 @pytest.mark.parametrize(("dossier_states_it", "expected"), [(False, ["Survivor"]), (True, [])])
@@ -254,6 +278,53 @@ def test_a_mission_that_may_have_killed_him_was_not_survived(dossier_states_it, 
     if dossier_states_it:
         career.dossiers(dossier(3, companion("A"), status="Killed"))
     assert held(career) == expected
+
+
+def test_only_the_death_of_the_pilot_casts_doubt_on_a_mission():
+    career = survivor_on(in_mess(), 3)
+    killed_on(career, 3, "B")
+    assert held(career) == ["Survivor"]
+
+
+def test_a_mission_that_explains_the_death_leaves_no_doubt_about_the_others():
+    career = survivor_on(in_mess(), 3)
+    career.log(mission(3, "14:00", result="Shot down and died"))
+    career.dossiers(dossier(3, companion("A"), status="Killed"))
+    assert held(career) == ["Survivor"]
+
+
+def test_a_decision_without_a_date_does_not_count():
+    career = in_mess()
+    for number in range(1, 5):
+        decide(career, number, True)
+    career.claims(ClaimRecord(day(6), "08:00", "Nieuport 11", "Fokker E.III"))
+    career.log(mission(6, "08:00"), replace(decided_at(6, 6), date="", time=""))
+    assert len(career.current("claim_decided")) == 5
+    assert held(career) == []
+
+
+def test_the_causes_are_the_first_events_that_completed_it():
+    career = decide(in_mess(), 2, *[True] * 7)
+    [event] = career.current("trait_changed")
+    decisions = [found.event_key for found in career.current("claim_decided")]
+    assert event.facts["causes"] == decisions[:5]
+
+
+def test_the_return_to_rest_before_the_trait_is_kept():
+    career = in_mess()
+    career.encounter(1, "A", PILOT, 10)
+    survivor_on(career, 25)
+    assert [career.on(number).regard("A", PILOT) for number in (24, 25, 34, 35)] == [58, 58, 58, 57]
+
+
+def test_the_lower_limit_of_the_resting_value():
+    career = in_mess(A={"warmth": 10, "priority": 10})
+    decide(career, 1, *[False] * 5)
+    for _ in range(10):
+        career.resolve(2, [], choice="dismissive")
+    assert held(career) == ["Aloof", "Braggart"]
+    # 45 - 5 - 8 is below the limit.
+    assert resting(career.on(2)) == 35
 
 
 def test_a_fatal_crash_is_not_survived():
@@ -309,6 +380,20 @@ def test_the_trace_names_the_trait_and_its_event():
         events["Ace"], events["Survivor"], events["Veteran"], "",
     ]
     assert 55 + sum(change.amount for change in found) == resting(state) == 65
+
+
+def test_the_trace_names_the_loss_of_a_trait():
+    career = decide(in_mess(), 1, *[False] * 5)
+    decide(career, 2, *[True] * 3)
+    lost = career.current("trait_changed")[-1]
+    assert lost.facts["change"] == "lost"
+    change = [
+        found for found in career.on(2).changes
+        if found.owner == "A" and found.state == "resting regard"
+    ][-1]
+    assert (change.rule, change.amount, change.event_id, change.basis) == (
+        "Braggart", 5, lost.event_id, "probable"
+    )
 
 
 def test_reputation_waits_while_the_relationship_is_frozen():

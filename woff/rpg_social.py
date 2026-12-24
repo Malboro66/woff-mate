@@ -268,11 +268,26 @@ class SocialState:
         for trait in sorted({*before, *after}):
             amount = after.get(trait, 0) - before.get(trait, 0)
             if amount:
-                event = self._heard[companion.person].get(trait) or self._traits.get(trait)
+                event_id, basis = self._cause(trait, companion.person, trait in before)
                 self.changes.append(SocialChange(
                     self.date, trait, companion.person, "resting regard", amount, self.pilot,
-                    event.event_id if event else "", "probable" if event else "",
+                    event_id, basis,
                 ))
+
+    def _cause(self, trait: str, person: str, known: bool) -> tuple[str, str]:
+        """The event that changed what a Trait means to a companion, and its basis."""
+        if trait == "limit":
+            return "", ""
+        heard = self._heard[person].get(trait)
+        if known and heard:
+            # He knew it already, so what changed is one of his Values.
+            scores = {score for name, score, _ in INFLUENCE_EXCEPTIONS if name == trait}
+            for change in reversed(self.changes):
+                if change.date != self.date:
+                    break
+                if change.owner == person and change.state in scores and change.event_id:
+                    return change.event_id, change.basis
+        return (heard or self._traits[trait]).event_id, "probable"
 
     def _freeze(self, frozen: bool) -> None:
         """Freeze the relationships that ended, or release those that did not."""
