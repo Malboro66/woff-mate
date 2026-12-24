@@ -202,6 +202,10 @@ def test_being_shot_down_is_as_stressful_as_a_crash(result: str, stress: int) ->
         ("Force-Landed (Enemy Lines)", "on the enemy side of the lines"),
         ("Force-Landed", ""),
         ("Forced down", ""),
+        ("Forced-down", ""),
+        ("Force  down", ""),
+        ("Forced to land", ""),
+        ("Forced landing", ""),
     ],
 )
 def test_forced_landing_is_told_without_invented_causes(result: str, side: str) -> None:
@@ -220,7 +224,7 @@ def test_crash_is_not_told_as_a_safe_return(damage: int) -> None:
         assert wrong not in text
 
 
-@pytest.mark.parametrize("result", ["Reinforced patrol", "Forced to return early"])
+@pytest.mark.parametrize("result", ["Reinforced patrol", "Forced to return early", "Enforced landing"])
 def test_unrelated_word_is_not_a_forced_landing(result: str) -> None:
     assert "forced to land" not in _narrate(result)
 

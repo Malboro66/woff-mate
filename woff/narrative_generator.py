@@ -35,7 +35,9 @@ class NarrativeGenerator:
         damage = int(mission_data.get("damageReceived", 0))
 
         shot_down = "shot down" in result
-        forced_landing = re.search(r"\bforced (?:down|to land)\b|\bforced?[- ]?land", result) is not None
+        forced_landing = re.search(
+            r"\bforced?[-\s]*(?:down\b|to[-\s]+land|land)", result
+        ) is not None
         crashed = "crash" in result
 
         # Um piloto morto não escreve o próprio diário: nota da esquadrilha.
