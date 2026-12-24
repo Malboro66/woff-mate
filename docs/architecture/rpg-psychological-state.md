@@ -44,8 +44,8 @@ current formulas read.
 
 `Completed` is also the result of a report that matches no known wording. It is
 never treated as proof that a mission was uneventful. In particular, a report that
-says the pilot was forced to land is stored as `Completed` today. The rules below
-need the report itself, so reading it correctly is a separate parser change.
+says the pilot was forced to land was stored as `Completed` when this draft was
+written. The rules below need the report itself; reading it is tracked in issue #262.
 
 These report sentences were observed in one real career. Other wording stays
 unknown until it is observed.
@@ -108,7 +108,8 @@ Every deduction follows RPG-INFER-001 in the domain contract.
 | Deduction | Evidence, in order of strength | Fatigue | Morale | Stress |
 |---|---|---:|---:|---:|
 | Quiet task | Type is Test Flight or Free Flight | 0 | 0 | 0 |
-| Usual task | Any other type, or an unknown type | 0 | 0 | +2 |
+| Usual task | Any other known type | 0 | 0 | +2 |
+| Unknown task | The type is absent or not recognized | 0 | 0 | 0, and the trace records that the type is unknown |
 | Dangerous task | Type is Balloon Busting, Ground Attack / Strafing or Close Air Support | 0 | 0 | +5 |
 | Enemy contact | Certain: a claim linked to the mission. Probable: the report says the formation shot down enemy aircraft. | 0 | 0 | +4, once per mission |
 | Machines that did not return | Probable: the report gives both how many took off and how many landed safely, and the second is lower | 0 | -2 each, at most -6 | +3 each, at most +9 |
@@ -155,8 +156,9 @@ changes that mission, the stored number is kept and its effect is evaluated agai
 
 ## Recovery
 
-Recovery is a rule, not a fourth number. It runs once for each campaign day between
-two known dates. The days are processed together, and the result must be the same as
+Recovery is a rule, not a fourth number. The number of daily steps is the
+difference between two known dates: one step from day 1 to day 2, two from day 1 to
+day 3. The days are processed together, and the result must be the same as
 advancing one day at a time.
 
 For one day, with every fraction rounded up:
@@ -228,9 +230,10 @@ draws. These values were calculated from the rules above.
 | 24 | Case 23 with injury draw 5 | 25, 67, 13 |
 | 25 | Balloon busting, shot down | 17, 65, 30 |
 | 26 | One mission, two claims | 12, 85, 6 |
-| 27 | One mission; three took off, one landed safely, formation shot down enemies | 12, 71, 12 |
+| 27 | One mission; three took off, only the pilot landed safely, at the home field; formation shot down enemies | 12, 71, 12 |
 | 28 | One mission; three took off, landing count absent | 12, 75, 2 |
 | 29 | Case 7 with injury draw 39 | 27, 62, 27 |
+| 30 | One mission of unknown type | 12, 75, 0 |
 
 These properties must also hold:
 
