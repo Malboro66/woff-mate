@@ -143,6 +143,11 @@ class WingmanRepository(BaseRepository):
         ).fetchall()
         return [self._row_to_wingman(row) for row in rows]
 
+    def active_wingmen(self, pilot_id: str) -> list[WoFFWingman]:
+        """Members that a new Dossier may match, without the retired rows."""
+        retired = self.load_retired_wingman_ids(self._conn, pilot_id)
+        return [w for w in self._stored_wingmen(pilot_id) if w.id not in retired]
+
     def identityless_wingman_ids(self, pilot_id: str) -> frozenset[str]:
         """Historical rows with no supported personal evidence at all."""
         return frozenset(

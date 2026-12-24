@@ -111,6 +111,9 @@ def _legacy(path, source, variant):
     historical = {"history-john", "history-casey", "history-other"}
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("PRAGMA foreign_keys=OFF")
+        # Schema 3.4 had no Dossier history.
+        connection.execute("DROP TABLE dossier_record_members")
+        connection.execute("DROP TABLE dossier_records")
         connection.execute("DROP TABLE squad_members")
         connection.execute(_LEGACY_SQUAD_MEMBERS_DDL)
         names = [("history-john", "John", "Smith"),

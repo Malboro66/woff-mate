@@ -68,7 +68,7 @@ These steps have no database and no screen. They receive events in memory and re
 
 | Step | Content | Visible change | After |
 |---:|---|---|---|
-| 9 | Tables for worlds, mission, claim and confirmation records, events, draws and projections, schema 3.8. Projections can be deleted and rebuilt. An explicit migration moves one world to a new ruleset. | None | 1, 8 |
+| 9 | Tables for worlds, mission, claim and confirmation records, events, draws and projections, in the next free schema version. Projections can be deleted and rebuilt. An explicit migration moves one world to a new ruleset. | None | 1, 8 |
 | 10 | Activation of one career, and update of its world in the same transaction as each import. Off for every career until activated: a new world begins only at activation, also for a new career in the same slot. | None, because no screen offers activation yet | 2, 3, 5, 9 |
 
 ### Stage 4: first use
