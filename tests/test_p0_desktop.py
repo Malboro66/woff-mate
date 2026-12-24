@@ -1648,6 +1648,7 @@ name.click(); shown = said()
 assert app.focusWidget().accessibleName() == 'Profile of Fictional Alder' and pictures() == ['Photo of Fictional Alder']
 assert {'Fictional Alder', 'Victories up to 3 Apr 1917', '2', 'A quiet life.'} <= set(shown)
 assert 'Squadron members' not in shown and 'Partial record' not in shown
+assert 'Rank, date not known' in shown and 'Rank' not in shown
 from PySide6.QtWidgets import QPushButton
 [back] = [b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the squadron']
 back.click(); assert 'Squadron members' in said() and app.focusWidget().text() == 'Fictional Alder'
@@ -1714,6 +1715,6 @@ w.career.setCurrentIndex(1); w.career.setCurrentIndex(0); assert 'Entries 1 to 5
 w.close()
 '''
     result = subprocess.run([sys.executable, '-c', code, str(path)], cwd=ROOT,
-                            env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
+                            env=dict(os.environ, QT_QPA_PLATFORM='offscreen', QT_SCALE_FACTOR='1'),
                             capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
