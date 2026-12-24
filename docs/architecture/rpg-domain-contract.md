@@ -33,7 +33,8 @@ narrative and UI make domain decisions.
 
 ## Decisions
 
-The maintainer accepted these six decisions on 2026-12-23.
+The maintainer accepted the first six decisions on 2026-12-23 and added the seventh
+on the same day.
 
 | Topic | Decision |
 |---|---|
@@ -42,6 +43,7 @@ The maintainer accepted these six decisions on 2026-12-23.
 | Chance | It stays. Each draw happens once and is stored. |
 | Incomplete identity | The squadron member is shown, but owns no personality or memory. |
 | Days without missions | Recovery uses the days between known campaign dates. |
+| Missing data | Aspects that the game does not record are deduced from what it supplies. |
 | First version | Eight states are fully defined. The other concepts stay listed. |
 
 ## Principles
@@ -70,6 +72,7 @@ Every value has exactly one class and, separately, one origin.
 |---|---|
 | WoFF | Read or normalized from game files |
 | Rule | Produced by an identified rule and ruleset version |
+| Deduction | Concluded by a rule from WoFF evidence that does not state it directly |
 | Random draw | Drawn once by a rule and stored |
 | Player choice | An explicit action in an approved interaction |
 
@@ -123,6 +126,7 @@ The schema version and the ruleset version remain separate.
 |---|---|
 | RPG-AUTH-001 | Simulation-generated state is never presented as WoFF evidence. |
 | RPG-FACT-001 | Missing evidence is not negative evidence. |
+| RPG-INFER-001 | A deduction records its evidence, its rule and whether it is certain or probable. It is shown as a WoFF Mate deduction, never as a game record. It needs positive evidence, never silence alone. It cannot set death, wounded status, identity, claims or victories. Direct evidence replaces it through a correction. |
 | RPG-NARRATIVE-001 | Narrative and presentation cannot create or override domain facts. |
 | RPG-TIME-001 | Host wall-clock time cannot advance RPG state or change historical order. |
 | RPG-TIME-002 | Recovery and decay use the elapsed days between two known campaign dates, applied in one step. An unknown date changes nothing. |
@@ -208,7 +212,8 @@ At minimum, deterministic evaluations prove that:
 11. state transitions identify their causal events and rule version;
 12. stored draws remain unchanged on replay and correction;
 13. a correction leaves the same state as if the corrected fact had arrived first;
-14. missions that predate activation generate no social state.
+14. missions that predate activation generate no social state;
+15. a deduction never changes a source record, and direct evidence replaces it.
 
 Counterfactual evaluations are added where useful. For example, with the same
 Character and history and only Stress changed, only behavior that explicitly
