@@ -14,18 +14,20 @@ from PySide6.QtWidgets import (
 
 from ..ui_contracts import (
     DiaryEntryId, DiaryEntryView, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
-    PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot,
+    PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot, WarningCode,
 )
-from ..career_views import CareerNotes
+from ..career_views import CareerNotes, HistoricalPilot, SquadronGap, SquadronPeriod
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
 from .formatting import (
     coverage_text, date_text, field_text as _field_text, observed_text, slot_text,
+    squadron_history_card, squadron_roster,
 )
 from .missions import Diary, MissionLog, MissionTable, index_diary
 from .notices import Action, mission_not_found, notice_for
 from .overview import IdentityCard, OperationsCard, dossier_footer, dossier_statistics, operations_statistics
 from .painting import ASSETS, heading_families, svg_pixmap
+from .squadron import PilotProfile, SquadronBanner, SquadronRoster
 from .widgets import (
     Adaptive, Columns, FocusReveal, NoticeFrame, Page, action_row, card, restyle, text,
 )
@@ -57,6 +59,8 @@ class LivePresentation(Presentation, Protocol):
     """Stored careers instead of the synthetic catalog; still closed values only."""
 
     def notes(self, career_id: PilotId) -> CareerNotes: ...
+
+    def squadron_period(self, career_id: PilotId) -> Union[SquadronPeriod, SquadronGap]: ...
 
 
 def _career_parts(option: CareerOption) -> list[str]:
@@ -155,6 +159,9 @@ class P0Window(QMainWindow):
         # The selected mission belongs to the active career, not to one page.
         self._mission_id: Optional[MissionId] = None
         self._diary_page = 0
+        # The next page shows the profile of this historical pilot; every later one, the list.
+        self._profile_id: Optional[str] = None
+        self._period: Union[SquadronPeriod, SquadronGap] = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
         self._requested: Optional[_Record] = None
         self._arrival: Optional[QWidget] = None
@@ -575,13 +582,13 @@ class P0Window(QMainWindow):
         QAccessible.updateAccessibility(event)
 
     def _page_header(self, envelope: SnapshotEnvelope, retained: bool) -> None:
-        """Purpose, and on Operations and Missions how much was read and when."""
+        """Purpose, and in the synthetic catalog how much was read and when."""
         purpose = _PURPOSES.get(self.destination)
         if purpose is None:
             return
         parts: list[tuple[QWidget, int]] = [(text(purpose), 1)]
         # Without a record, "complete" would describe nothing.
-        if self.destination != "DOS-01" and (retained or envelope.state is ScreenState.EMPTY):
+        if self._live is None and self.destination != "DOS-01" and (retained or envelope.state is ScreenState.EMPTY):
             coverage = text(coverage_text(envelope))
             coverage.setWordWrap(False)  # One short line at every supported width.
             parts.append((coverage, 0))
@@ -623,11 +630,18 @@ class P0Window(QMainWindow):
                 and all(mission.mission_id != requested for mission in snapshot.missions))
         if lost:
             notice = mission_not_found(notice)
+        profile = self._squadron_profile(snapshot)
+        if profile is not None:
+            notice = None  # It speaks of the career's record, not of this pilot.
         if notice is not None:
             self._place(NoticeFrame(notice, self._page_image))
         if self.destination in ("OPR-01", "MIS-01"):
-            self._undated_line()
-        if retained:
+            self._undated_line(envelope)
+        if profile is not None and isinstance(self._period, SquadronPeriod):
+            self._arrival = PilotProfile(
+                profile, self._period, self._page_image, lambda: self._close_profile(profile.identifier))
+            self._place(self._arrival)
+        elif retained:
             self._content(snapshot, requested, lost)
         if notice is not None and notice.actions:
             self._place(action_row(notice.actions, self._run_action, self._page_image))
@@ -638,7 +652,8 @@ class P0Window(QMainWindow):
         elif self.destination == "OPR-01" and envelope.state is ScreenState.READY:
             self.page.drawing = COLORS["color.decor.line"]
         self._adapt_page()
-        self._restore_scroll((self.destination, envelope.state))
+        # A profile never leaves its scroll position to the list.
+        self._restore_scroll((self.destination if profile is None else "profile", envelope.state))
         self.scroll_area.setAccessibleName(f"{screen_title} content")
         if focus and self._arrival is not None:
             self._arrive(self._arrival)
@@ -719,7 +734,30 @@ class P0Window(QMainWindow):
             return None
         return self._live.notes(self.active_career_id)
 
-    def _undated_line(self) -> None:
+    def _squadron_profile(self, snapshot: Snapshot) -> Optional[HistoricalPilot]:
+        """Read the squadron period for this page, and the pilot of it whose profile was asked for."""
+        requested, self._profile_id = self._profile_id, None
+        if (self._live is None or self.active_career_id is None or not isinstance(snapshot, SquadronSnapshot)
+                or snapshot.envelope.state not in {ScreenState.READY, ScreenState.EMPTY}):
+            return None
+        self._period = self._live.squadron_period(self.active_career_id)
+        pilots = self._period.pilots if isinstance(self._period, SquadronPeriod) else ()
+        return next((pilot for pilot in pilots if pilot.identifier == requested), None)
+
+    def _open_profile(self, pilot_id: str) -> None:
+        self._profile_id = pilot_id
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _close_profile(self, pilot_id: str) -> None:
+        """Back to the list, on the name that was selected."""
+        self._render(focus=True)
+        for roster in self.page.findChildren(SquadronRoster):
+            name = roster.names.get(pilot_id)
+            if name is not None:
+                self._arrive(name)
+
+    def _undated_line(self, envelope: SnapshotEnvelope) -> None:
         """Name the flights that no list can place, instead of leaving them out in silence."""
         notes = self._notes()
         count = notes.undated_missions if notes is not None else None
@@ -727,6 +765,9 @@ class P0Window(QMainWindow):
             subject, them = ("mission has", "it") if count == 1 else ("missions have", "them")
             self._place(text(f"{count} recorded {subject} no complete date and time, "
                              f"so the mission log cannot list {them}."))
+        elif (count is None and self._live is not None
+              and any(warning.code is WarningCode.PARTIAL_RECORD for warning in envelope.warnings)):
+            self._place(text("Some recorded missions cannot be listed."))
 
     def _decorations(self) -> Optional[list[str]]:
         """Stored awards with their dates, or None when this source has no such record."""
@@ -793,7 +834,8 @@ class P0Window(QMainWindow):
         elif isinstance(snapshot, PilotDossierSnapshot):
             if snapshot.pilot is not None:
                 self._place(IdentityCard(snapshot, snapshot.pilot,
-                                         self.current_case_id == "pilot-ready", self._page_image))
+                                         self.current_case_id == "pilot-ready", self._page_image,
+                                         coverage=self._live is None))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
@@ -804,16 +846,19 @@ class P0Window(QMainWindow):
                 self._mission_id = None if lost else requested
             self._mission_log(snapshot, isinstance(requested, MissionId), lost)
         elif isinstance(snapshot, SquadronSnapshot):
+            if self._live is not None:
+                notes, period = self._notes(), self._period
+                if snapshot.squadron:
+                    self._place(SquadronBanner(_field_text(snapshot.squadron.display_name),
+                                               period if isinstance(period, SquadronPeriod) else None,
+                                               self._page_image))
+                self._place(SquadronRoster(*squadron_roster(notes.members if notes else None, period),
+                                           self._open_profile))
+                self._card(*squadron_history_card(period))
+                return
             if snapshot.squadron:
                 self._card("Squadron", [_field_text(snapshot.squadron.display_name)])
-            notes = self._notes()
-            status = dict(notes.member_status or ()) if notes is not None else {}
             for member in snapshot.members:
-                if self._live is not None:
-                    # The simulator record has a status, and neither a role nor a transfer.
-                    self._card(_field_text(member.display_name),
-                               [f"Status: {status.get(member.member_id, 'Not available')}"])
-                    continue
                 self._card(_field_text(member.display_name), [
                     f"Role: {_field_text(member.role)} · Transfer status: {_field_text(member.transfer_status)}"])
         elif isinstance(snapshot, WarDiarySnapshot):

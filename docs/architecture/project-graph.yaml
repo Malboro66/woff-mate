@@ -171,6 +171,20 @@ modules:
       - platform
       - p0_desktop
 
+  squadron_history:
+    responsibility: Read the simulator's own squadron periods and pilot names from the installed game, on request; no storage, copy or write.
+    paths:
+      - woff/squadron_history.py
+    may_depend_on:
+      - foundation
+      - ingestion
+      - presentation
+    forbidden_dependencies:
+      - persistence
+      - application
+      - platform
+      - p0_desktop
+
   career_desktop:
     responsibility: Explicit command that opens the experimental window over the local database; approves no Product Gate and does not complete P1.
     paths:
@@ -179,6 +193,7 @@ modules:
       - foundation
       - presentation
       - career_queries
+      - squadron_history
       - p0_desktop
     forbidden_dependencies:
       - persistence

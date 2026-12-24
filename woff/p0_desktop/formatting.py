@@ -1,8 +1,11 @@
 """One wording for every value: zero, unknown and unavailable stay different."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+import re
+from typing import NamedTuple, Optional, Sequence, Union
 
+from ..career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
 from ..nation import NationServicePresentation
 from ..ui_contracts import (
     Completeness, FieldValue, MissionSummary, SnapshotEnvelope, UnavailableReason,
@@ -43,12 +46,12 @@ def short_text(value: FieldValue) -> str:
     return _SHORT.get(value.reason, "N/A")
 
 
-def _date(moment: datetime) -> str:
+def day_text(moment: date) -> str:
     return f"{moment.day} {_MONTHS[moment.month - 1]} {moment.year}"
 
 
 def date_text(value: FieldValue[datetime]) -> str:
-    return _date(value.value) if value.value is not None else field_text(value)
+    return day_text(value.value) if value.value is not None else field_text(value)
 
 
 def time_text(value: FieldValue[datetime]) -> str:
@@ -104,7 +107,7 @@ def observed_text(envelope: SnapshotEnvelope) -> str:
     if moment is None:
         return "Observation time unknown."
     moment = moment.astimezone(timezone.utc)
-    return f"Observed {_date(moment)}, {moment:%H:%M} UTC."
+    return f"Observed {day_text(moment)}, {moment:%H:%M} UTC."
 
 
 def coverage_text(envelope: SnapshotEnvelope) -> str:
@@ -121,3 +124,90 @@ def excerpt(text: str, limit: int = 280) -> str:
     if not text[limit].isspace():  # The limit falls inside a word.
         cut = cut.rsplit(None, 1)[0]
     return f"{cut.rstrip()}…"
+
+
+_SQUADRON_GAPS = {
+    SquadronGap.NO_GAME_FOLDER: "Not available. The simulator's CampaignData folder was not found; "
+                                "open this window with --game-data and its path.",
+    SquadronGap.NO_SQUADRON_OR_DATE: "Not available. This career has no readable squadron and date.",
+    SquadronGap.UNREADABLE: "Not available. A squadron file of the simulator could not be read.",
+    SquadronGap.NO_PERIOD: "Not available. No squadron file of the simulator covers this squadron and date.",
+}
+
+
+_NOTHING_REPORTED = {"No Material Issues to Report", "No Man Power Issues to Report"}
+
+
+def _situation(note: str) -> str:
+    """The simulator's short note, without its abbreviations."""
+    if note in _NOTHING_REPORTED:
+        return "No problems reported"
+    note = re.sub(r"\bac\b", "aircraft", note)
+    return re.sub(r"^(HS|Hisso)\b", "Hispano-Suiza", note) or "Not available"
+
+
+def squadron_history_card(period: Union[SquadronPeriod, SquadronGap]) -> tuple[str, list[str]]:
+    """Title and lines of the card for the simulator's own squadron record."""
+    if isinstance(period, SquadronGap):
+        return "Squadron history", [_SQUADRON_GAPS[period]]
+    days = day_text(period.starts_on)
+    if period.ends_on != period.starts_on:
+        days += f" to {day_text(period.ends_on)}"
+    unknown = "Not available"
+    base = period.base or unknown
+    return f"Squadron history, {days}", [
+        period.name or unknown,
+        f"Base: {base}, {period.sector}" if period.sector else f"Base: {base}",
+        f"Aircraft types: {', '.join(period.aircraft) or unknown}",
+        f"Role: {period.role or unknown} · Quality: {period.quality or unknown}",
+        f"Aircraft and equipment situation: {_situation(period.supplies)}",
+        f"Personnel situation: {_situation(period.personnel)}",
+    ]
+
+
+class RosterRow(NamedTuple):
+    name: str
+    rank: str
+    victories: str
+    about: str
+    pilot_id: Optional[str] = None  # Only a historical pilot has a profile to open.
+
+
+def _career_row(member: CareerMember) -> RosterRow:
+    about = ["Your pilot" if member.is_own_pilot else "Companion in your career",
+             member.status or "Status not available"]
+    missions = member.missions.value
+    if missions is not None:
+        about.append(f"{missions} {'mission' if missions == 1 else 'missions'}")
+    if member.born_on.value is not None:
+        about.append(f"Born {date_text(member.born_on)}")
+    if member.biography:
+        about.append(member.biography.rstrip("."))
+    return RosterRow(member.name or "Name not available", member.rank or "Not available",
+                     field_text(member.confirmed_victories), ". ".join(about) + ".")
+
+
+def victories_text(pilot: HistoricalPilot) -> str:
+    return str(pilot.victories) if pilot.victories is not None else "Not available"
+
+
+def _historical_row(pilot: HistoricalPilot) -> RosterRow:
+    return RosterRow(pilot.name, pilot.rank or "Not available", victories_text(pilot),
+                     "Historical pilot.", pilot.identifier)
+
+
+def squadron_roster(members: Optional[Sequence[CareerMember]], period: Union[SquadronPeriod, SquadronGap]
+                    ) -> tuple[list[RosterRow], list[str]]:
+    """Everyone known in the squadron, the career first, and what the list cannot say."""
+    rows = [_career_row(member) for member in members or ()]
+    notes = []
+    if members is None:
+        notes.append("The members of this career could not be read.")
+    if isinstance(period, SquadronPeriod):
+        rows += [_historical_row(pilot) for pilot in period.pilots]
+        if period.unnamed_pilots:
+            noun = "pilot" if period.unnamed_pilots == 1 else "pilots"
+            notes.append(f"{period.unnamed_pilots} more listed {noun} could not be named.")
+        if period.pilots:
+            notes.append("Select the name of a historical pilot to read the profile.")
+    return rows, notes

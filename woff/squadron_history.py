@@ -1,0 +1,245 @@
+"""The simulator's own record of a squadron, read from the installed game on request.
+
+``CampaignData/Squadrons/<squadron>.txt`` splits the war into dated periods and
+``CampaignData/<Nation>Aces.txt`` names the pilots a period refers to, whose dated victories
+and ranks, photo and biography are in ``CampaignData/Aces``. All of them ship with the game and are the same in every
+campaign. Nothing is written, stored or copied.
+"""
+from __future__ import annotations
+
+from calendar import monthrange
+from collections import Counter
+from datetime import date
+import logging
+from pathlib import Path
+import re
+import struct
+from typing import Callable, Optional, Sequence, TypeVar, Union
+
+from .career_views import HistoricalPilot, SquadronGap, SquadronPeriod
+from .parsers.dossier_parser import WoFFDossierParser
+
+log = logging.getLogger("WoFFWatch")
+
+# The largest file of the installation examined has 0.9 MB.
+_MAX_BYTES = 8 * 1024 * 1024
+_MAX_TEXT_BYTES = 64 * 1024  # The longest biography examined has 6 KB.
+_HEADER_LINES = 3  # Copyright, number of records, lines in each record.
+_PERIOD_LINES = 70
+_ACE_LINES = 20
+_VICTORY_LINES = 9
+_RANK_LINES = 10
+_END = "EOR"
+# A damaged file can hold numbers too large for a character or a date.
+_UNSUPPORTED = (ValueError, IndexError, OverflowError)
+Result = TypeVar("Result")
+_BLANKS = {"", "null", "spare", "none"}
+_FILE_NAME = re.compile(r"[\w' ()&-]+\.(txt|bmp)", re.IGNORECASE)  # The name comes from file content: never a path.
+
+
+def find_campaign_data(watch_paths: Sequence[str]) -> Optional[Path]:
+    """The game folder that holds ``Squadrons``, at or beside a watched folder."""
+    for watched in watch_paths:
+        for folder in (Path(watched), Path(watched).parent):
+            try:
+                if (folder / "Squadrons").is_dir():
+                    return folder
+            except OSError:
+                continue  # A folder that cannot be opened must not stop the window.
+    return None
+
+
+def _read(path: Path, limit: int = _MAX_BYTES) -> bytes:
+    with path.open("rb") as file:
+        data = file.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("oversized")
+    return data
+
+
+def _records(lines: Sequence[str], count: str, size: int) -> list[list[str]]:
+    """Every whole record; the header may state fewer, as the British pilots do, but not more."""
+    records = []
+    for start in range(0, len(lines) - size + 1, size):
+        if lines[start + size - 1] != _END:
+            break
+        records.append(list(lines[start:start + size]))
+    if not records or len(records) < int(count):
+        raise ValueError("unsupported layout")
+    return records
+
+
+def _periods(path: Path) -> list[list[str]]:
+    """Decode one squadron file: the Dossier cipher, whose key starts over after the header."""
+    parser = WoFFDossierParser()
+    key = parser._create_key(path.stem)
+    lines = _read(path).splitlines()
+    header = [parser._decode_lines([line], key)[0] for line in lines[:_HEADER_LINES]]
+    if len(header) < _HEADER_LINES or header[2] != str(_PERIOD_LINES) or not header[1].isdecimal():
+        raise ValueError("unsupported layout")
+    return _records(parser._decode_lines(lines[_HEADER_LINES:], key), header[1], _PERIOD_LINES)
+
+
+def _plain_lines(path: Path, size: int) -> tuple[str, list[str]]:
+    """The stated number of records and the lines after the header of an uncoded file."""
+    lines = [line.strip() for line in _read(path).decode("cp1252", errors="replace").splitlines()]
+    if len(lines) < 2 or lines[1] != str(size) or not lines[0].isdecimal():
+        raise ValueError("unsupported layout")
+    return lines[0], lines[2:]
+
+
+def _aces(path: Path) -> dict[str, list[str]]:
+    count, lines = _plain_lines(path, _ACE_LINES)
+    records = _records(lines, count, _ACE_LINES)
+    uses = Counter(record[0] for record in records)
+    # An identifier given to two pilots names neither of them.
+    return {record[0]: record for record in records if uses[record[0]] == 1}
+
+
+def _victories(path: Path, on: date) -> int:
+    """Victories dated up to that day, the day included."""
+    count, lines = _plain_lines(path, _VICTORY_LINES)
+    if int(count) == 0:
+        raise ValueError("no dated record")  # Real files keep one empty record here.
+    records = _records(lines, count, _VICTORY_LINES)
+    if len(records) != int(count):
+        raise ValueError("unsupported layout")
+    return sum(_day(record[1:4]) <= on for record in records)
+
+
+def _rank(path: Path, identifier: str, on: date) -> str:
+    """The rank held on that day; where two records overlap, the one that starts later counts."""
+    count, lines = _plain_lines(path, _RANK_LINES)
+    held = [(_day(record[1:4]), index, record[7]) for index, record in enumerate(_records(lines, count, _RANK_LINES))
+            if record[0] == identifier and _day(record[1:4]) <= on <= _day(record[4:7])]
+    return _shown(max(held)[2]) if held else ""
+
+
+def _bitmap(path: Path) -> bytes:
+    """A whole bitmap; Qt would show the missing part of a shortened one as if it were a picture."""
+    data = _read(path)
+    if len(data) < 54 or not data.startswith(b"BM"):
+        raise ValueError("unsupported picture")
+    start, _, width, height, _, bits, compression = struct.unpack_from("<IIiiHHI", data, 10)
+    if (compression != 0 or width <= 0 or height == 0
+            or len(data) < start + (width * bits + 31) // 32 * 4 * abs(height)):
+        raise ValueError("unsupported picture")
+    return data
+
+
+def _biography(path: Path) -> tuple[str, ...]:
+    """The paragraphs, without the heading that repeats the name and the country."""
+    lines = [line.strip() for line in _read(path, _MAX_TEXT_BYTES).decode("cp1252", errors="replace").strip().splitlines()]
+    if len(lines) >= 2 and lines[1] and (len(lines) == 2 or not lines[2]):
+        lines = lines[2:]
+    return tuple(" ".join(line.split()) for line in lines if line)
+
+
+def _day(parts: Sequence[str]) -> date:
+    """Real files hold dates such as 31 September, read here as the last day of that month."""
+    day, month, year = (int(part) for part in parts)
+    if day == 31 and 1 <= month <= 12 and 1 <= year <= 9999:
+        day = monthrange(year, month)[1]
+    return date(year, month, day)
+
+
+def _shown(value: str) -> str:
+    text = value.strip()
+    return "" if text.casefold() in _BLANKS else text
+
+
+class SquadronHistory:
+    """Answers what the game records about one squadron on one day."""
+
+    def __init__(self, campaign_data: Path) -> None:
+        self._folder = campaign_data
+        self._read_files: dict[Path, list[list[str]]] = {}
+
+    def period(self, squadron: str, on: date) -> Union[SquadronPeriod, SquadronGap]:
+        """The matching period, or why no file states one for this exact squadron."""
+        gap = SquadronGap.NO_PERIOD
+        try:
+            for path in self._candidates(squadron):
+                try:
+                    record = self._record(path, squadron, on)
+                except (OSError, *_UNSUPPORTED):
+                    log.warning("squadron-history file skipped: unreadable-or-unsupported")
+                    gap = SquadronGap.UNREADABLE
+                    continue
+                if record is not None:
+                    return self._view(record, on, path)
+        except OSError:
+            log.warning("squadron-history unavailable: inaccessible-folder")
+            gap = SquadronGap.UNREADABLE
+        return gap
+
+    def _candidates(self, squadron: str) -> list[Path]:
+        """The file named after the squadron first, then the files with the same number.
+
+        The names differ for some services, so a file is only trusted when its own
+        record repeats the squadron name.
+        """
+        number = re.findall(r"\d+", squadron)
+        files = sorted(path for path in (self._folder / "Squadrons").iterdir()
+                       if path.suffix.casefold() == ".txt")
+        named = [path for path in files if path.stem.casefold() == squadron.casefold()]
+        return named + [path for path in files if path not in named
+                        and number and re.findall(r"\d+", path.stem) == number]
+
+    def _record(self, path: Path, squadron: str, on: date) -> Optional[list[str]]:
+        if path not in self._read_files:
+            self._read_files[path] = _periods(path)
+        for record in self._read_files[path]:
+            if squadron.casefold() not in {record[1].casefold(), record[52].casefold()}:
+                continue
+            try:
+                if _day(record[5:8]) <= on <= _day(record[8:11]):
+                    return record
+            except _UNSUPPORTED:
+                continue  # One bad date hides its own period only.
+        return None
+
+    def _from_file(self, folder: str, name: str, read: Callable[[Path], Result]) -> Optional[Result]:
+        """What one optional file says, or None when it is missing, unsafe or unsupported."""
+        if not _FILE_NAME.fullmatch(name):
+            return None
+        path = self._folder / folder / name
+        try:
+            return read(path) if path.is_file() else None  # Many records name a placeholder.
+        except (OSError, *_UNSUPPORTED):
+            log.warning("squadron-history detail skipped: unreadable-or-unsupported")
+            return None
+
+    def _pilot(self, ace: list[str], on: date) -> HistoricalPilot:
+        # Only a total of zero says something about one day of the war.
+        victories = (0 if ace[11] in {"0", "00"}
+                     else self._from_file("Aces", ace[9], lambda path: _victories(path, on)))
+        ranks = re.sub(r"kill\.txt$", "Rank.txt", ace[9], flags=re.IGNORECASE)
+        dated = (self._from_file("Aces/Ranks", ranks, lambda path: _rank(path, ace[0], on))
+                 if ranks != ace[9] else None)
+        return HistoricalPilot(
+            ace[0], " ".join(f"{ace[1]} {ace[2]}".split()), dated or _shown(ace[16]), victories,
+            self._from_file("Aces", ace[17], _bitmap),
+            self._from_file("Aces", ace[18], _biography) or ())
+
+    def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
+        ids = list(dict.fromkeys(shown for value in record[39:49] if (shown := _shown(value))))
+        nation = record[2].partition("Pilots")[0]
+        try:
+            # The nation comes from file content, so it may only be a plain name.
+            aces = _aces(self._folder / f"{nation}Aces.txt") if nation.isalpha() else {}
+        except (OSError, *_UNSUPPORTED):
+            log.warning("squadron-history names skipped: unreadable-or-unsupported")
+            aces = {}
+        pilots = tuple(pilot for ace in ids if ace in aces
+                       if (pilot := self._pilot(aces[ace], on)).name)
+        aircraft = dict.fromkeys(shown for value in record[11:39:4] if (shown := _shown(value)))
+        return SquadronPeriod(
+            name=record[1].strip(), seen_on=on, starts_on=_day(record[5:8]), ends_on=_day(record[8:11]),
+            base=_shown(record[3]), sector=_shown(record[49]), aircraft=tuple(aircraft),
+            role=_shown(record[53]), quality=_shown(record[55]),
+            supplies=_shown(record[58]), personnel=_shown(record[59]),
+            pilots=pilots, unnamed_pilots=len(ids) - len(pilots),
+            # Some records name an emblem that is not installed; the squadron file has its own.
+            emblem=(self._from_file("Squadrons", record[50].strip(), _bitmap)
+                    or self._from_file("Squadrons", f"{path.stem}.bmp", _bitmap)))
