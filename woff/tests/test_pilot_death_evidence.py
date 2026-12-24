@@ -26,6 +26,8 @@ FORCED = (
 DAMAGED = "  Aircraft lightly damaged, 2 days to repair.  "
 FORCED_RESULT = "Force-Landed (Friendly Lines)"
 DIED = "Died in line of duty"
+# Observed in a British career.
+NEVER_GOING = "Final Status: You landed on the ground - but you never really got going!"
 
 
 def _dossier(status: str, day: int, missions: int) -> bytes:
@@ -101,6 +103,12 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
         ("Final Status: You were forced to land your machine.", "", "Force-Landed"),
         (LANDED + " Kommandant Report: One machine was forced to land.", "", "Completed"),
         (FORCED + " Kommandant Report: Your wingman crashed.", "", FORCED_RESULT),
+        (FORCED + " C.O. Report: One machine crashed.", "", FORCED_RESULT),
+        (NEVER_GOING, "", "Never Got Going"),
+        (NEVER_GOING + " C.O. Report: One machine crashed.", "", "Never Got Going"),
+        (NEVER_GOING + " C.O. Report: One of our men was killed.", "", "Never Got Going"),
+        (NEVER_GOING, DIED, "Died in Line of Duty"),
+        (LANDED + " C.O. Report: " + NEVER_GOING, "", "Completed"),
         (FORCED + " Your machine crashed.", "", "Crash Landing — Survived"),
         (FORCED + " Your aircraft has crashed.", "", "Crash Landing — Survived"),
         (FORCED + " You crash-landed.", "", "Crash Landing — Survived"),
@@ -128,6 +136,10 @@ def test_mission_result_uses_only_attested_evidence(
     [
         (FORCED + DAMAGED, True),
         (LANDED + DAMAGED, True),
+        (NEVER_GOING + DAMAGED, True),
+        (NEVER_GOING, False),
+        (NEVER_GOING + "  Aircraft not damaged.", False),
+        (NEVER_GOING + " C.O. Report: Gentlemen!" + DAMAGED, False),
         (FORCED, False),
         (LANDED, False),
         (SHOT, False),
@@ -224,6 +236,15 @@ def test_crash_is_not_told_as_a_safe_return(damage: int) -> None:
         assert wrong not in text
 
 
+@pytest.mark.parametrize("damage", [0, 1])
+def test_a_flight_that_never_got_going_is_not_a_safe_landing(damage: int) -> None:
+    text = _narrate("Never Got Going", damageReceived=damage)
+    assert "My flight was over before it had really begun." in text
+    assert ("My aircraft was damaged" in text) is bool(damage)
+    for wrong in ("guns below", "I landed safely", "I returned to base", "crashed"):
+        assert wrong not in text
+
+
 @pytest.mark.parametrize("result", ["Reinforced patrol", "Forced to return early", "Enforced landing"])
 def test_unrelated_word_is_not_a_forced_landing(result: str) -> None:
     assert "forced to land" not in _narrate(result)
@@ -235,23 +256,32 @@ def test_damaged_return_is_not_uneventful() -> None:
     assert "uneventful" not in text and "bullets" not in text
 
 
-def test_reimport_corrects_a_forced_landing_stored_as_completed(dossier_runtime) -> None:
+@pytest.mark.parametrize(
+    ("report", "result", "told"),
+    [
+        (FORCED, FORCED_RESULT, "I was forced to land"),
+        (NEVER_GOING, "Never Got Going", "over before it had really begun"),
+    ],
+)
+def test_reimport_corrects_a_mission_stored_as_completed(
+    dossier_runtime, report: str, result: str, told: str
+) -> None:
     db, processor, path = dossier_runtime
     path.write_bytes(_dossier("In Service", 21, 8))
     assert processor.process(str(path), "modified").acknowledged_generation
     log_path = path.with_name("Pilot1Log.txt")
     log_path.write_text(_log(LANDED), encoding="cp1252")
     assert processor.process(str(log_path), "modified").acknowledged_generation
-    log_path.write_text(_log(FORCED + DAMAGED), encoding="cp1252")
+    log_path.write_text(_log(report + DAMAGED), encoding="cp1252")
     assert processor.process(str(log_path), "modified").acknowledged_generation
     connection = db._get_conn()
     assert connection.execute(
         "SELECT result, damageReceived FROM missions"
-    ).fetchall() == [(FORCED_RESULT, 1)]
+    ).fetchall() == [(result, 1)]
     entries = connection.execute(
         "SELECT narrative FROM diary_entries WHERE missionId IS NOT NULL"
     ).fetchall()
-    assert len(entries) == 1 and "I was forced to land" in entries[0][0]
+    assert len(entries) == 1 and told in entries[0][0]
 
 
 def test_completed_mission_keeps_its_safe_landing() -> None:

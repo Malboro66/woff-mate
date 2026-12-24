@@ -32,6 +32,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- A mission that the game describes as "you never really got going" is no longer stored as completed, and its damage is recorded. The diary no longer says that the pilot landed safely. Reading the log again corrects the stored mission.
 - The journal editor keeps the diary entries that were stored or completed while the text file was open. They were deleted or replaced by the older text. When the player edits the same entry, the player's text still wins (#272).
 - `woff-report` stops at once, with the reason, when the current folder refuses new files. On Windows it could stay stuck. An interruption no longer leaves a temporary file (#259).
 - The game folders found automatically are used even when `config.json` cannot be saved, and a failed save no longer leaves an incomplete file (#252).
