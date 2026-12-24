@@ -6,15 +6,14 @@ Ferramenta de linha de comando para consultar os dados extraídos
 pelo WoFF Watchdog. Lê diretamente da Base de Dados SQLite.
 ══════════════════════════════════════════════════════════════════
 """
-import os
-import sys
-import json
-import csv
-import sqlite3
 import argparse
+import csv
+import json
+import os
+import sqlite3
+import sys
 import textwrap
 from pathlib import Path
-from typing import Optional
 
 from woff.career_selection import (
     CareerResolutionError,
@@ -22,9 +21,9 @@ from woff.career_selection import (
     list_careers,
     resolve_career,
 )
-from woff.nation import NationService
 from woff.command_contract import ExitCode, emit_diagnostic
 from woff.config import InvalidConfigurationError, WatchdogConfig
+from woff.nation import NationService
 from woff.repositories.wingman import WingmanRepository
 
 
@@ -67,7 +66,7 @@ def get_color(c: Colors, value: int, warn: int, danger: int, reverse: bool = Fal
             return c.YELLOW
         return c.GREEN
 
-def _load_config(config_path: str) -> Optional[WatchdogConfig]:
+def _load_config(config_path: str) -> WatchdogConfig | None:
     """The validated configuration, or None when the file does not exist."""
     config = Path(config_path)
     if not config.exists():
@@ -87,7 +86,7 @@ def _load_config(config_path: str) -> Optional[WatchdogConfig]:
         ) from error
 
 
-def get_db_path(config_path: str, db_path: Optional[str]) -> str:
+def get_db_path(config_path: str, db_path: str | None) -> str:
     if db_path is not None:
         if not db_path.strip():
             raise QueryConfigurationError("The --db path cannot be empty.")
@@ -192,7 +191,7 @@ def list_pilots(conn, c: Colors, args):
         print(f"  Missions: {p['missions']} | Victories: {p['killsCount']}")
         print()
 
-def _flight_minutes(conn, pilot_id: str, flown: Optional[int]) -> Optional[int]:
+def _flight_minutes(conn, pilot_id: str, flown: int | None) -> int | None:
     """Add up the mission durations, or None when any flight is not accounted for.
 
     ``pilots.flminutes`` is not used: earlier versions filled it with the
@@ -394,7 +393,7 @@ def show_wingmen(conn, pilot_id, c: Colors, args):
         if w["bio"]:
             print(f"    Bio: {w['bio'][:80]}...")
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="WoFF Query Tool - Query the WoFF Watchdog database")
     selector = ap.add_mutually_exclusive_group()
     selector.add_argument("--pilot", help="Name of the pilot to query (must be unique)")

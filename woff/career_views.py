@@ -5,7 +5,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
-from typing import Optional
 
 from .ui_contracts import FieldValue
 
@@ -34,16 +33,16 @@ class CareerMember:
 class CareerNotes:
     """Each fact is None when it could not be read."""
 
-    decorations: Optional[tuple[Decoration, ...]]
-    members: Optional[tuple[CareerMember, ...]]
-    undated_missions: Optional[int]
+    decorations: tuple[Decoration, ...] | None
+    members: tuple[CareerMember, ...] | None
+    undated_missions: int | None
 
 
 @dataclass(frozen=True)
 class DossierPictures:
     """What the installed game shows for this pilot; anything without a certain match is left out."""
 
-    photo: Optional[bytes]
+    photo: bytes | None
     medals: Mapping[str, bytes]  # By the name of the decoration.
 
 
@@ -63,8 +62,8 @@ class HistoricalPilot:
     identifier: str
     name: str
     rank: str  # The one of that day when the files date it, otherwise the one for the whole war.
-    victories: Optional[int]  # None when no dated list of victories can be read.
-    photo: Optional[bytes]
+    victories: int | None  # None when no dated list of victories can be read.
+    photo: bytes | None
     biography: tuple[str, ...]  # Paragraphs, about the whole life.
 
 
@@ -85,4 +84,4 @@ class SquadronPeriod:
     personnel: str
     pilots: tuple[HistoricalPilot, ...]
     unnamed_pilots: int
-    emblem: Optional[bytes]
+    emblem: bytes | None

@@ -617,8 +617,9 @@ def test_planned_eval_may_omit_enforcement_paths(
     graph = _graph()
     evals = graph["evals"]
     assert isinstance(evals, dict)
-    evaluation = evals["EVAL-LINT-001"]
+    evaluation = evals["EVAL-CYCLE-340-001"]
     assert isinstance(evaluation, dict)
+    assert evaluation["status"] == "planned"
     if enforced_by is None:
         evaluation.pop("enforced_by", None)
     else:
@@ -701,6 +702,9 @@ def test_done_work_item_rejects_an_unsatisfied_dependency() -> None:
     assert isinstance(work_items, dict)
     issue_51 = work_items["issue-51"]
     assert isinstance(issue_51, dict)
+    issue_30 = work_items["issue-30"]
+    assert isinstance(issue_30, dict)
+    issue_30["state"] = "backlog"
     issue_51["depends_on"] = [{"id": "issue-30", "status": "unsatisfied"}]
 
     with pytest.raises(
@@ -1123,6 +1127,11 @@ def test_done_work_item_rejects_a_planned_eval_outside_completed_cycle() -> None
     issue_30 = work_items["issue-30"]
     assert isinstance(issue_30, dict)
     issue_30["state"] = "done"
+    evals = graph["evals"]
+    assert isinstance(evals, dict)
+    evaluation = evals["EVAL-LINT-001"]
+    assert isinstance(evaluation, dict)
+    evaluation["status"] = "planned"
 
     with pytest.raises(
         GraphValidationError,

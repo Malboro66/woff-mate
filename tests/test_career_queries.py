@@ -2,17 +2,24 @@
 from __future__ import annotations
 
 import ast
-from datetime import datetime, timezone
 import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from career_database_support import HOMONYM, IMPORTED, OWNER, career_database, change
 
 import woff_desktop
-from career_database_support import HOMONYM, IMPORTED, OWNER, career_database, change
 from woff.career_queries import CareerQueries
 from woff.ui_contracts import (
-    Completeness, FieldValue, Freshness, PilotId, ScreenState, SnapshotReason, UnavailableReason, WarningCode,
+    Completeness,
+    FieldValue,
+    Freshness,
+    PilotId,
+    ScreenState,
+    SnapshotReason,
+    UnavailableReason,
+    WarningCode,
 )
 from woff_query import connect_db
 

@@ -7,10 +7,9 @@ Run from the repository root, after ``woff-watchdog`` has imported a career:
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sqlite3
 import sys
-from typing import Optional, Union
+from pathlib import Path
 
 from woff.career_queries import CONTRACT, CareerQueries
 from woff.career_views import CareerNotes, DossierPictures, SquadronGap, SquadronPeriod
@@ -19,8 +18,15 @@ from woff.p0_desktop.fixtures import CareerOption, ReportsView, Snapshot
 from woff.pilot_pictures import PilotPictures
 from woff.squadron_history import SquadronHistory, find_campaign_data
 from woff.ui_contracts import (
-    Completeness, FieldValue, Freshness, PilotId, ScreenState, SnapshotEnvelope, SnapshotReason,
-    SourceAuthority, UnavailableReason,
+    Completeness,
+    FieldValue,
+    Freshness,
+    PilotId,
+    ScreenState,
+    SnapshotEnvelope,
+    SnapshotReason,
+    SourceAuthority,
+    UnavailableReason,
 )
 from woff_query import QueryConfigurationError, connect_db, get_db_path, get_watch_paths
 
@@ -28,8 +34,8 @@ from woff_query import QueryConfigurationError, connect_db, get_db_path, get_wat
 class DatabasePresentation:
     """What the window asks for, answered by the application queries on every request."""
 
-    def __init__(self, queries: CareerQueries, history: Optional[SquadronHistory] = None,
-                 pictures: Optional[PilotPictures] = None) -> None:
+    def __init__(self, queries: CareerQueries, history: SquadronHistory | None = None,
+                 pictures: PilotPictures | None = None) -> None:
         self._queries = queries
         self._history = history
         self._pictures = pictures
@@ -41,7 +47,7 @@ class DatabasePresentation:
     def notes(self, career_id: PilotId) -> CareerNotes:
         return self._queries.notes(career_id)
 
-    def squadron_period(self, career_id: PilotId) -> Union[SquadronPeriod, SquadronGap]:
+    def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap:
         if self._history is None:
             return SquadronGap.NO_GAME_FOLDER
         seen = self._queries.squadron_day(career_id)
@@ -53,7 +59,7 @@ class DatabasePresentation:
             return DossierPictures(None, {})
         return self._pictures.read(*keys)
 
-    def snapshot(self, screen: str, career_id: Optional[PilotId],
+    def snapshot(self, screen: str, career_id: PilotId | None,
                  state: str = "ready") -> tuple[str, Snapshot]:
         if screen == "SYS-01":
             return "live", self._queries.status()
@@ -67,7 +73,7 @@ class DatabasePresentation:
         return "live", query(career_id)
 
 
-def _no_reports(career_id: Optional[PilotId]) -> ReportsView:
+def _no_reports(career_id: PilotId | None) -> ReportsView:
     """The database keeps no reports, so this view has no source for any career."""
     return ReportsView(SnapshotEnvelope(
         state=ScreenState.MISSING, reason=SnapshotReason.SOURCE_MISSING,
@@ -78,7 +84,7 @@ def _no_reports(career_id: Optional[PilotId]) -> ReportsView:
     ), career_id, ())
 
 
-def _campaign_data(config: str, game_data: Optional[str]) -> Optional[Path]:
+def _campaign_data(config: str, game_data: str | None) -> Path | None:
     """The named CampaignData folder, or the one beside the folders watched in config.json."""
     if game_data is not None:
         if not (Path(game_data) / "Squadrons").is_dir():
@@ -91,7 +97,7 @@ def _campaign_data(config: str, game_data: Optional[str]) -> Optional[Path]:
     return find_campaign_data(watched)
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="WoFF Mate desktop - view the careers of the local database, read-only")
     parser.add_argument("--config", default="config.json", help="Path to config.json")
@@ -117,6 +123,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return int(ExitCode.USAGE_ERROR)
     try:
         from PySide6.QtWidgets import QApplication
+
         from woff.p0_desktop.window import P0Window
     except ImportError:
         emit_diagnostic('[ERROR] The window needs PySide6. Run: pip install -e ".[ui]"')

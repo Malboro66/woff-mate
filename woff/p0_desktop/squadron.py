@@ -1,8 +1,8 @@
 """The Squadron view: its emblem, one list of people, and the profile of a historical pilot."""
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from textwrap import fill
-from typing import Callable, Optional, Sequence
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFontMetrics
@@ -38,7 +38,7 @@ _WIDE = ((0, 0, 1), (0, 1, 1), (0, 2, 1), (0, 3, 1))
 _STACKED = ((0, 0, 2), (1, 0, 1), (0, 2, 1), (1, 1, 2))
 
 
-def _beside(picture: Optional[GamePicture], body: QWidget) -> QWidget:
+def _beside(picture: GamePicture | None, body: QWidget) -> QWidget:
     if picture is None:
         return body
     frame = QWidget()
@@ -63,7 +63,7 @@ def _column(*parts: QWidget) -> QWidget:
 class SquadronBanner(PaperCard):
     """The squadron of the career below the emblem that the simulator uses on that day."""
 
-    def __init__(self, name: str, period: Optional[SquadronPeriod], image: ImageHook) -> None:
+    def __init__(self, name: str, period: SquadronPeriod | None, image: ImageHook) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
         pad(layout)

@@ -2,18 +2,22 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import FrozenInstanceError
-from pathlib import Path
 import os
 import subprocess
 import sys
+from dataclasses import FrozenInstanceError
+from pathlib import Path
 
 import pytest
 
-from woff.p0_desktop.fixtures import FixturePresentation, SCREENS, ReportsView
+from woff.p0_desktop.fixtures import SCREENS, FixturePresentation, ReportsView
 from woff.ui_contracts import (
-    MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot, PilotId,
-    ScreenState, UnavailableReason,
+    MissionsSnapshot,
+    OperationsSnapshot,
+    PilotDossierSnapshot,
+    PilotId,
+    ScreenState,
+    UnavailableReason,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
