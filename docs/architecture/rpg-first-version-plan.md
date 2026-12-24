@@ -61,7 +61,7 @@ These steps have no database and no screen. They receive events in memory and re
 | 5 | Fatigue, morale, stress, deductions and recovery | None | 4 |
 | 6 | Companions, ground crew, Personality and Familiarity | None | 4 |
 | 7 | Values, Regard and Memory | None | 6 |
-| 8 | Pilot Traits and their influence | None | 7 |
+| 8 | Pilot Traits and their influence | None | 5, 7 |
 
 ### Stage 3: persistence
 
@@ -74,13 +74,13 @@ These steps have no database and no screen. They receive events in memory and re
 
 | Step | Content | Visible change | After |
 |---:|---|---|---|
-| 11 | Activation by the player, with the choice to start a new world or to continue an existing one, and the states, companions and Traits on screen, in words and with their causes | Yes | 10 |
+| 11 | Activation by the player, always with a new world. The move of an active career to a newer ruleset, offered to the player and preceded by a backup. And the states, companions and Traits on screen, in words and with their causes | Yes | 10 |
 | 12 | `woff-query` and `diagnostico.py` show the new states for a career with the social RPG. A career without it keeps the current values. | Yes | 2, 10 |
 
 A playtest follows step 11. It is the first stopping point: the version is already useful,
 and the numbers can be adjusted before more is built on them. New numbers are a new
-ruleset. They reach a career that is already active only through the explicit migration of
-step 9.
+ruleset. They reach a career that is already active only when the player accepts the
+move that step 11 offers.
 
 ### Stage 5: encounters
 
@@ -116,7 +116,7 @@ about importing, reopening and rebuilding run again in steps 9 and 10.
 | 10 | `EVT` 1, 4, 19 and 20, `CON` 1 to 3, 5 to 10, 12, 14 and 15 |
 | 14 | `SOC` 46 and 53 with real encounters |
 
-`CON` 14 is complete in step 11, which offers the choice to continue a world. The other steps
+`CON` 14 is proved for a new world, the only choice of the first version. The other steps
 have no case in the catalogue and state their own tests in their pull requests. Step 13 adds
 the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
@@ -124,8 +124,8 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 - The full test suite passes, and the independent review approves the final commit.
 - New files and new imports between modules enter the
-  [project graph](project-graph.yaml). Rules belong to `domain`, tables to `persistence`. The cases of a step
-  enter [`evals.md`](../engineering/evals.md) with it.
+  [project graph](project-graph.yaml). Rules belong to `domain`, tables to
+  `persistence`. The cases of a step enter [`evals.md`](../engineering/evals.md) with it.
 - Rules never read the computer's clock and never draw a number by themselves. They receive
   both from outside, so that tests are exact.
 - The [quality gates](../engineering/quality-gates.md) apply: Q2 to every step that writes
@@ -153,8 +153,8 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 3. **Product Gates.** The [governance checkpoint](../engineering/governance-checkpoint-2026-12-23.md)
    says that implementing the social RPG needs Gate C, and Gate C itself needs a finished
    version to demonstrate. This plan assumes that the maintainer may authorize building it
-   before Gate C, which then decides whether it is released. That needs an explicit decision
-   before step 4. Steps 11 and 15 also write real data from the window, which needs
+   before Gate C, which then judges whether the social core is coherent and testable.
+   Public release stays with Gate D. Building first needs an explicit decision before step 4. Steps 11 and 15 also write real data from the window, which needs
    Gates A and B or an explicit exception. Step 1 only stores game evidence.
 4. **Who writes the text of the encounters**, and who checks it for the period. Needed for
    step 15.
@@ -163,5 +163,9 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 ## Not in the first version
 
-Squadron morale, grief, confidence, competence, interests, goals, reputation beyond Traits,
+Continuing an existing world in another career: the contract allows it, but what passes from
+one career to the other is not defined, and the mission key does not separate two careers
+inside one world. It needs its own definition first.
+
+Also squadron morale, grief, confidence, competence, interests, goals, reputation beyond Traits,
 fictional pilots, wounds or deaths of ground crew, and any generated text.
