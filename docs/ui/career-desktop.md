@@ -8,10 +8,10 @@
 
 `WoFF Mate.cmd`, in the source folder, starts `woff_mate.py` without a terminal, once the project is installed in `.venv`. The maintainer asked for it on 2026-12-24. It is not an installer and approves no gate.
 
-- It uses `config.json` of the same folder. Without that file, it looks for the installed game and creates one, as `woff-watchdog` does. While no pilot is found, the waiting window names the folder being read and the `config.json` that chooses it.
+- It uses `config.json` of the same folder. Without that file, it looks for the installed game and creates one, as `woff-watchdog` does. While no pilot is found, the waiting window names the folder being read and the `config.json` that chooses it. When a Dossier is there but was refused, it says so and names the log.
 - One watchdog runs in a background thread and reads the campaign files; it never writes to them. The window opens as soon as one career is stored, and follows every later change within a few seconds.
 - A refresh redraws the page only when the record of the career changed. It keeps the career, the selected mission, the diary page, the scroll position and the focused control. A medal card or a historical profile stays open until the reader goes back.
-- When the campaign cannot be read, or its files are refused for more than ten seconds, every page except an open card or profile says so, and the import tries again by itself. Two copies of the same pilot's file inside the watched folder have this effect. A campaign folder that appears later is noticed. When the database cannot be opened, nothing is tried again, because that could repeat a failed migration.
+- When the campaign cannot be read, or its files are refused for more than ten seconds, every page except an open card or profile says so, and the import tries again by itself. Two copies of the same pilot's file inside the watched folder have this effect. A Dossier that is refused for its content is only written to the log while other careers are open. A campaign folder that appears later is noticed. When the database cannot be opened, nothing is tried again, because that could repeat a failed migration.
 - Closing the window stops the import. Flights made meanwhile are read at the next start.
 - A second copy over the same database is refused. A separate `woff-watchdog` over that database is not detected; run only one of them.
 - Messages go to `woff_mate.log` beside the database, with at most two files of 1 MB.

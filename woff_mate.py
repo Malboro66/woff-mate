@@ -40,7 +40,6 @@ _SMOKE_SECONDS = 60
 _LOG_NAME = "woff_mate.log"
 _WAITING = {
     CampaignFeed.READING: "Reading your campaign…",
-    CampaignFeed.WATCHING: "No pilot yet.\nCreate a pilot in the game and the career opens here by itself.",
     CampaignFeed.RETRYING: "Your campaign cannot be read right now.\nWoFF Mate tries again by itself.",
     CampaignFeed.FAILED: "Your career records could not be opened.\nClose WoFF Mate and open it again.",
 }
@@ -49,12 +48,14 @@ _WAITING = {
 class Program(QObject):
     """Opens the window with the first career, then shows whatever the import stores."""
 
-    def __init__(self, importing: CampaignImport, database: str, game: Path | None, source: str) -> None:
+    def __init__(self, importing: CampaignImport, database: str, game: Path | None,
+                 config: WatchdogConfig, file: Path) -> None:
         super().__init__()
         self._importing = importing
         self._database = database
         self._game = game
-        self._source = source
+        self._config = config
+        self._file = file
         self._changes = StoredChanges(lambda: connect_db(database))
         self._due = 0  # Ticks since the oldest change that is not on screen yet.
         self._presentation: DatabasePresentation | None = None
@@ -92,8 +93,8 @@ class Program(QObject):
             presentation = None
         feed = self._importing.feed
         if presentation is None or not presentation.careers:
-            # An empty career list is often another folder than the one of the game.
-            self.waiting.setText(_WAITING[feed] + (self._source if feed is CampaignFeed.WATCHING else ""))
+            self.waiting.setText(_no_pilot(self._config, self._file) if feed is CampaignFeed.WATCHING
+                                 else _WAITING[feed])
             return
         self._presentation = presentation
         self.window = P0Window(live=presentation)
@@ -115,11 +116,18 @@ class Program(QObject):
             self._due = 0
 
 
-def _source(config: WatchdogConfig, file: Path) -> str:
-    """Where pilots are looked for, and how to choose another folder."""
-    folders = "\n".join(str(Path(path)) for path in config.watch_paths)
-    return (f"\n\nLooking for pilots in:\n{folders}"
-            f"\n\nIf your game is somewhere else, close WoFF Mate and correct watch_paths in:\n{file}")
+def _no_pilot(config: WatchdogConfig, file: Path) -> str:
+    """An empty career list is often another folder than the one of the game."""
+    folders = [Path(path) for path in config.watch_paths]
+    names = "\n".join(map(str, folders))
+    if any(any(folder.glob("Pilot*Dossier.txt")) for folder in folders):
+        log_file = Path(config.export_path).resolve().parent / _LOG_NAME
+        return f"A pilot was found, but the file could not be read.\n\nFolder:\n{names}\n\nDetails:\n{log_file}"
+    text = ("No pilot yet.\nCreate a pilot in the game and the career opens here by itself."
+            f"\n\nLooking for pilots in:\n{names}")
+    if file.exists():
+        text += f"\n\nIf your game is somewhere else, close WoFF Mate and correct watch_paths in:\n{file}"
+    return text
 
 
 def _tell(message: str, quiet: bool) -> None:
@@ -144,7 +152,7 @@ def _keep_log(config: WatchdogConfig) -> logging.Handler:
 
 def _run(app: QApplication, config: WatchdogConfig, file: Path, lock: QLockFile, smoke: bool) -> int:
     importing = CampaignImport(config)
-    program = Program(importing, config.export_path, find_campaign_data(config.watch_paths), _source(config, file))
+    program = Program(importing, config.export_path, find_campaign_data(config.watch_paths), config, file)
     importing.start()
     try:
         if not smoke:

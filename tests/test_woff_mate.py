@@ -272,6 +272,7 @@ def test_program_waits_for_a_pilot_then_follows_the_campaign(tmp_path: Path) -> 
     config.write_text(json.dumps(_config(tmp_path).to_dict()), encoding="utf-8")
     (tmp_path / "new.txt").write_bytes(_encoded_dossier("Fictional", "Aster", "Captain", "Cedar Squadron"))
     (tmp_path / "later.txt").write_bytes(_encoded_dossier("Fictional", "Aster", "Captain", "Birch Squadron"))
+    (tmp_path / "refused.txt").write_bytes(b"not a Dossier")
     _python('''
 import shutil, sys, time
 from pathlib import Path
@@ -282,7 +283,7 @@ woff_mate._TICK_MS = 50
 folder = Path(sys.argv[1]); app = QApplication([])
 config = load_config(str(folder / 'config.json'))
 importing = woff_mate.CampaignImport(config)
-program = woff_mate.Program(importing, config.export_path, None, woff_mate._source(config, folder / 'config.json'))
+program = woff_mate.Program(importing, config.export_path, None, config, folder / 'config.json')
 def until(done):
     end = time.monotonic() + 40
     while not done():
@@ -292,6 +293,8 @@ importing.start()
 until(lambda: 'No pilot yet' in program.waiting.text()); assert program.window is None and program.waiting.isVisible()
 assert str(folder / 'Pilots') in program.waiting.text() and str(folder / 'config.json') in program.waiting.text()
 source = folder / 'Pilots' / 'Pilot1Dossier.txt'
+shutil.copy(folder / 'refused.txt', source)
+until(lambda: 'could not be read' in program.waiting.text()); assert 'watch_paths' not in program.waiting.text()
 shutil.copy(folder / 'new.txt', source)
 until(lambda: program.window is not None); assert program.window.isVisible() and not program.waiting.isVisible()
 program.window.navigate('DOS-01'); assert shown('Cedar Squadron')
