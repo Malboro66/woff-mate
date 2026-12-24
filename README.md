@@ -270,6 +270,7 @@ This is a **direction of work, not a delivery schedule or permission to implemen
 - [RPG domain glossary](docs/architecture/rpg-glossary.md)
 - [RPG legacy inventory](docs/architecture/rpg-legacy-inventory.md)
 - [RPG evaluation catalogue](docs/architecture/rpg-evaluation-catalog.md)
+- [RPG first version plan (draft)](docs/architecture/rpg-first-version-plan.md)
 - [Threat model](docs/security/threat-model.md)
 
 **Interface**
