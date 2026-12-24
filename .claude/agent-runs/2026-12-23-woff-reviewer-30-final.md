@@ -1,0 +1,8 @@
+- Agente e versão da definição: woff-reviewer, versão 1
+- Tarefa e critério de aceite: revisar o último lote das regras de estilo, nos arquivos da PR 250, e o fechamento da issue #30
+- Resultado: entregue em duas rodadas; "pronto para PR" em `b20f336` e "precisa de correção" em `092c57c`
+- Causa, se não foi entregue: não se aplica
+- Evidência: quebras da política testadas em clone temporário; validador do grafo; testes focados
+- Tentativas que falharam e o que mostraram: nenhuma relatada
+- Revisão: na primeira rodada, um P3 (registro da #30 no grafo), corrigido. Na segunda, um P2 (teste do grafo que usava a #30 como exemplo e quebrou) e dois P3 (registro em `evals.md` e regra que podia ser desligada sem o teste notar), corrigidos em `3735498`, depois da última rodada e sem nova revisão do agente
+- Aguardando: CI, Codex Review e decisão do Sebastian
