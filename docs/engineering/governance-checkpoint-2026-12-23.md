@@ -36,18 +36,15 @@ and GitHub again before a decision: this page is dated, not live.
 4. The `SEC-GATE` record.
 5. The maintainer's explicit approval.
 
-## Decisions that belong to the maintainer
-
-- Whether Spec-Driven Development continues after its two pilots, #151 and #193.
-  Both are integrated. The measurements listed in
-  [the pilot policy](spec-driven-development.md#pilot-measurements) were not
-  collected in one place.
+## Maintainer decisions
 
 Decided by the maintainer later on 2026-12-23:
 
 - Q4 is split into [Q4 for each change and Q4-RELEASE](quality-gates.md#q4-windows-and-packaging).
 - Parser, watchdog and database work may reach a draft pull request:
   [autonomy record](autonomy.md#current-record).
+- The Spec-Driven Development pilot ended. The process stays as
+  [an option](spec-driven-development.md#when-it-applies) that the maintainer asks for.
 
 ## Limits of this checkpoint
 
