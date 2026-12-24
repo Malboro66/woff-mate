@@ -8,7 +8,7 @@
 
 > Local-first companion for Wings Over Flanders Fields: pilot careers, missions, squadrons and desktop UI development.
 
-**Website/homepage:** **Leave empty for now.** The [published UI V2 site](https://woff-mate-ui-v2.pilotohans.chatgpt.site/) is a *design reference*, not an official released product website. It is linked prominently in the README instead. Do not silently use a design prototype as the product homepage.
+**Website/homepage:** **Leave empty for now.** The [published UI V2 site](https://woff-mate-ui-v2.pilotohans.chatgpt.site/) is a *design reference*, not an official released product website. It is linked in the README instead. Do not silently use a design prototype as the product homepage.
 
 **Suggested GitHub topics:**
 

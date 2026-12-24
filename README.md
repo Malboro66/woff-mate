@@ -37,7 +37,7 @@ WoFF Mate reads the files that the simulator writes while you play, keeps the hi
 
 - **Your campaign is never changed.** Game files are only read.
 - **Your data stays with you.** There is no telemetry and nothing is uploaded. See [privacy and local data](docs/security/privacy-and-local-data.md).
-- **Missing is not zero.** When the game files do not state something, WoFF Mate says it is unknown instead of guessing.
+- **Missing is not zero.** What the game files do not state is never replaced by a guess or by zero.
 
 ## A look at the career window
 
@@ -55,13 +55,13 @@ WoFF Mate reads the files that the simulator writes while you play, keeps the hi
 | **Record your campaign** | Watches the campaign folder and imports pilots, missions, claims, victories, decorations and squadron companions as the game writes them. | `woff-watchdog` |
 | **Browse a career** *(experimental)* | A read-only window with Operations, Pilot Dossier, Missions, Squadron and War Diary. | `python woff_desktop.py` |
 | **Read the war diary** | Writes an entry for each newly imported mission and for the pilot's arrival. | Career window or `woff-query` |
-| **Edit the war diary** | Opens the entries in your text editor and saves your changes. | `python woff_editor.py` |
+| **Edit the war diary** | Opens the entries in your text editor and imports your changes. Stop `woff-watchdog` first; see [the warning below](#edit-the-war-diary). | `python woff_editor.py` |
 | **Query and export** | Lists careers, missions, diary and companions as a table, JSON, CSV or Markdown. | `woff-query` |
 | **Report on the game files** | Writes a text report of what was read from the campaign folders. | `woff-report` |
 
 The Pilot Dossier shows the pilot photo chosen in the game and the pictures of the medals. The Squadron view lists your companions and the simulator's historical pilots, with their profiles, victories up to that day and squadron history. Those pictures and records are read from your own installation and are not part of this repository.
 
-**Not available yet:** the Reports screen is empty, the window does not refresh by itself (open a view again to see newly imported data), and there is no installer or launcher. Fatigue, morale and stress are recorded as a basis for the future social RPG, which does not exist yet. See the [career window guide](docs/ui/career-desktop.md) for the meaning and the limits of each value.
+**Not available yet:** the Reports screen is empty, the window does not refresh by itself (open a view again to see newly imported data, or restart the window to see a new career), and there is no installer or launcher. Fatigue, morale and stress are recorded as a basis for the future social RPG, which does not exist yet. See the [career window guide](docs/ui/career-desktop.md) for the meaning and the limits of each value.
 
 ## Quick Start
 
@@ -86,6 +86,8 @@ python -m venv .venv
 python -m pip install --upgrade pip
 pip install -e ".[ui]"
 ```
+
+If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope Process RemoteSigned` in that window and try again.
 
 The `[ui]` part installs PySide6, which only the desktop windows need. Use `pip install -e .` for the command-line tools alone.
 
@@ -115,7 +117,7 @@ These are two lines of the file; keep its other settings. If `config.json` does 
 woff-watchdog
 ```
 
-It imports the existing files and then waits for new ones. Leave it running while you play, or stop it with `Ctrl+C`.
+It imports the existing files and then waits for new ones. With the example configuration it prints little while it works; set `log_level` to `INFO` in `config.json` to follow it. Leave it running while you play, or stop it with `Ctrl+C`.
 
 ### 4. Open the career window
 
@@ -141,6 +143,14 @@ woff-watchdog --version
 ```
 
 `woff-query` shows 10 records unless `--limit` says otherwise. When two careers have the same name, use `--pilot-id` with the identifier shown by `woff-query`.
+
+### Edit the war diary
+
+> **Stop `woff-watchdog` before editing.** Saving the edited diary removes the entries that are not in the text file, including any that were imported while you were editing.
+
+Save the text file, close the editor, then return to the terminal and press `ENTER`. Nothing is imported before that.
+
+### Exit codes and output
 
 The three installed commands (`woff-watchdog`, `woff-query` and `woff-report`) return `0` for success, `1` for a runtime failure and `2` for invalid input, configuration or a missing required resource. JSON, CSV and Markdown output goes only to stdout; diagnostics go to stderr. See the [command-line contracts](docs/command-line-contracts.md) for selectors, empty results, report generation and backups.
 
@@ -220,7 +230,7 @@ versão exata do WoFF ainda não foi confirmada
 
 | Area | State | Boundary |
 |---|---|---|
-| **Campaign import, database and commands** | Implemented and tested. | A new review, a recovery demonstration with real data and the maintainer's approval are still needed for **Product Gate A**. |
+| **Campaign import, database and commands** | Implemented and tested. | **Product Gate A** still needs a decision on #87 (same-name careers), a new review, a recovery demonstration with real data, the security record (`SEC-GATE`) and the maintainer's approval. |
 | **Career window** | [Experimental, read-only](docs/ui/career-desktop.md), over the local database. | Approves no Product Gate and does **not** complete P1. |
 | **P0 desktop prototype** | [Synthetic data only](docs/ui/p0-functional-desktop.md), `python -m woff.p0_desktop`. | Demonstration of the interface; reads no campaign. |
 | **Source preview** | [Diagnostic preview](docs/ui/real-source-preview.md) of explicitly selected local copies. | Not connected to the database. |
