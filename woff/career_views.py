@@ -4,7 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
-from typing import Optional
 
 from .ui_contracts import FieldValue
 
@@ -33,9 +32,9 @@ class CareerMember:
 class CareerNotes:
     """Each fact is None when it could not be read."""
 
-    decorations: Optional[tuple[Decoration, ...]]
-    members: Optional[tuple[CareerMember, ...]]
-    undated_missions: Optional[int]
+    decorations: tuple[Decoration, ...] | None
+    members: tuple[CareerMember, ...] | None
+    undated_missions: int | None
 
 
 class SquadronGap(Enum):
@@ -54,8 +53,8 @@ class HistoricalPilot:
     identifier: str
     name: str
     rank: str  # The one of that day when the files date it, otherwise the one for the whole war.
-    victories: Optional[int]  # None when no dated list of victories can be read.
-    photo: Optional[bytes]
+    victories: int | None  # None when no dated list of victories can be read.
+    photo: bytes | None
     biography: tuple[str, ...]  # Paragraphs, about the whole life.
 
 
@@ -76,4 +75,4 @@ class SquadronPeriod:
     personnel: str
     pilots: tuple[HistoricalPilot, ...]
     unnamed_pilots: int
-    emblem: Optional[bytes]
+    emblem: bytes | None

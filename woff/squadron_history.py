@@ -7,14 +7,15 @@ campaign. Nothing is written, stored or copied.
 """
 from __future__ import annotations
 
-from calendar import monthrange
-from collections import Counter
-from datetime import date
 import logging
-from pathlib import Path
 import re
 import struct
-from typing import Callable, Optional, Sequence, TypeVar, Union
+from calendar import monthrange
+from collections import Counter
+from collections.abc import Callable, Sequence
+from datetime import date
+from pathlib import Path
+from typing import TypeVar
 
 from .career_views import HistoricalPilot, SquadronGap, SquadronPeriod
 from .parsers.dossier_parser import WoFFDossierParser
@@ -37,7 +38,7 @@ _BLANKS = {"", "null", "spare", "none"}
 _FILE_NAME = re.compile(r"[\w' ()&-]+\.(txt|bmp)", re.IGNORECASE)  # The name comes from file content: never a path.
 
 
-def find_campaign_data(watch_paths: Sequence[str]) -> Optional[Path]:
+def find_campaign_data(watch_paths: Sequence[str]) -> Path | None:
     """The game folder that holds ``Squadrons``, at or beside a watched folder."""
     for watched in watch_paths:
         for folder in (Path(watched), Path(watched).parent):
@@ -155,7 +156,7 @@ class SquadronHistory:
         self._folder = campaign_data
         self._read_files: dict[Path, list[list[str]]] = {}
 
-    def period(self, squadron: str, on: date) -> Union[SquadronPeriod, SquadronGap]:
+    def period(self, squadron: str, on: date) -> SquadronPeriod | SquadronGap:
         """The matching period, or why no file states one for this exact squadron."""
         gap = SquadronGap.NO_PERIOD
         try:
@@ -186,7 +187,7 @@ class SquadronHistory:
         return named + [path for path in files if path not in named
                         and number and re.findall(r"\d+", path.stem) == number]
 
-    def _record(self, path: Path, squadron: str, on: date) -> Optional[list[str]]:
+    def _record(self, path: Path, squadron: str, on: date) -> list[str] | None:
         if path not in self._read_files:
             self._read_files[path] = _periods(path)
         for record in self._read_files[path]:
@@ -199,7 +200,7 @@ class SquadronHistory:
                 continue  # One bad date hides its own period only.
         return None
 
-    def _from_file(self, folder: str, name: str, read: Callable[[Path], Result]) -> Optional[Result]:
+    def _from_file(self, folder: str, name: str, read: Callable[[Path], Result]) -> Result | None:
         """What one optional file says, or None when it is missing, unsafe or unsupported."""
         if not _FILE_NAME.fullmatch(name):
             return None

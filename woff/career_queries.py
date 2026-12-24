@@ -5,12 +5,13 @@ so a new request shows what the watchdog has imported since. Nothing is written.
 """
 from __future__ import annotations
 
+import sqlite3
 from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-import sqlite3
-from typing import Callable, Mapping, Optional, Sequence, TypeVar
+from typing import TypeVar
 
 from .career_selection import list_careers
 from .career_views import CareerMember, CareerNotes, Decoration
@@ -18,12 +19,37 @@ from .nation import NationService
 from .normalization import normalize_date, normalize_time
 from .repositories.career_reader import CareerReader, Row
 from .ui_contracts import (
-    Completeness, ContractVersion, DiaryEntryId, DiaryEntryView, FailureCode, FieldUnavailable,
-    FieldValue, Freshness, MissionId, MissionOrderPolicy, MissionSummary, MissionsSnapshot,
-    OperationsSnapshot, PilotDossierSnapshot, PilotId, PilotIdentityView, PilotStatistics,
-    SanitizedFailure, ScreenState, SnapshotEnvelope, SnapshotReason, SourceAuthority,
-    SquadronIdentityView, SquadronMemberId, SquadronMemberView, SquadronSnapshot,
-    SystemStatusSnapshot, UnavailableReason, WarDiarySnapshot, Warning, WarningCode,
+    Completeness,
+    ContractVersion,
+    DiaryEntryId,
+    DiaryEntryView,
+    FailureCode,
+    FieldUnavailable,
+    FieldValue,
+    Freshness,
+    MissionId,
+    MissionOrderPolicy,
+    MissionsSnapshot,
+    MissionSummary,
+    OperationsSnapshot,
+    PilotDossierSnapshot,
+    PilotId,
+    PilotIdentityView,
+    PilotStatistics,
+    SanitizedFailure,
+    ScreenState,
+    SnapshotEnvelope,
+    SnapshotReason,
+    SourceAuthority,
+    SquadronIdentityView,
+    SquadronMemberId,
+    SquadronMemberView,
+    SquadronSnapshot,
+    SystemStatusSnapshot,
+    UnavailableReason,
+    WarDiarySnapshot,
+    Warning,
+    WarningCode,
 )
 
 CONTRACT = ContractVersion("career-database-v1")
@@ -62,7 +88,7 @@ def _date(date: object) -> str:
     return normalize_date(date if isinstance(date, str) else None)
 
 
-def _moment(date: object, time: object) -> Optional[datetime]:
+def _moment(date: object, time: object) -> datetime | None:
     """The game clock, labelled UTC because the contract needs a zone; never converted."""
     day = _date(date)
     clock = normalize_time(time if isinstance(time, str) else None)
@@ -88,7 +114,7 @@ def _service(nation: object) -> FieldValue[str]:
 
 
 def _envelope(state: ScreenState, observed_at: FieldValue[datetime], *, warnings: Sequence[WarningCode] = (),
-              gaps: Sequence[str] = (), reason: Optional[SnapshotReason] = None) -> SnapshotEnvelope:
+              gaps: Sequence[str] = (), reason: SnapshotReason | None = None) -> SnapshotEnvelope:
     stored = state in {ScreenState.READY, ScreenState.EMPTY}
     return SnapshotEnvelope(
         state=state, reason=reason, observed_at=observed_at,
@@ -177,7 +203,7 @@ def _recent(missions: tuple[MissionSummary, ...], undated: Sequence[Row]) -> tup
     return missions[:RECENT_MISSIONS]
 
 
-def _identity(owner: PilotId, pilot: Row, slot: Optional[int]) -> PilotIdentityView:
+def _identity(owner: PilotId, pilot: Row, slot: int | None) -> PilotIdentityView:
     nation = pilot["nation"]
     affiliation = NationService(nation if isinstance(nation, str) else "")
     return PilotIdentityView(
@@ -230,7 +256,7 @@ class CareerQueries:
             connection.execute("BEGIN")  # One generation, even while the watchdog writes.
             return read(CareerReader(connection))
 
-    def _snapshot(self, owner: Optional[PilotId], build: Callable[[CareerReader, PilotId, Row], Result],
+    def _snapshot(self, owner: PilotId | None, build: Callable[[CareerReader, PilotId, Row], Result],
                   bare: Callable[[SnapshotEnvelope], Result]) -> Result:
         """Build from the stored career, or say in the contract's words why that is impossible."""
         if owner is None:
@@ -260,7 +286,7 @@ class CareerQueries:
                              _text(pilots[career.pilot_id]["squadron"]))
                 for career in list_careers(connection))
 
-    def operations(self, owner: Optional[PilotId]) -> OperationsSnapshot:
+    def operations(self, owner: PilotId | None) -> OperationsSnapshot:
         def build(reader: CareerReader, career: PilotId, pilot: Row) -> OperationsSnapshot:
             rows = reader.missions(career.value)
             undated = _undated(rows)
@@ -274,7 +300,7 @@ class CareerQueries:
         return self._snapshot(owner, build, lambda envelope: OperationsSnapshot(
             envelope, owner, None, None, (), _ORDER))
 
-    def dossier(self, owner: Optional[PilotId]) -> PilotDossierSnapshot:
+    def dossier(self, owner: PilotId | None) -> PilotDossierSnapshot:
         def build(reader: CareerReader, career: PilotId, pilot: Row) -> PilotDossierSnapshot:
             return PilotDossierSnapshot(
                 _envelope(ScreenState.READY, _imported_at(pilot["last_updated"])), career,
@@ -283,7 +309,7 @@ class CareerQueries:
         return self._snapshot(owner, build, lambda envelope: PilotDossierSnapshot(
             envelope, owner, None, None))
 
-    def missions(self, owner: Optional[PilotId]) -> MissionsSnapshot:
+    def missions(self, owner: PilotId | None) -> MissionsSnapshot:
         def build(reader: CareerReader, career: PilotId, pilot: Row) -> MissionsSnapshot:
             rows = reader.missions(career.value)
             incomplete = bool(_undated(rows))
@@ -302,7 +328,7 @@ class CareerQueries:
 
         return self._snapshot(owner, build, bare)
 
-    def diary(self, owner: Optional[PilotId]) -> WarDiarySnapshot:
+    def diary(self, owner: PilotId | None) -> WarDiarySnapshot:
         def build(reader: CareerReader, career: PilotId, pilot: Row) -> WarDiarySnapshot:
             entries = []
             for row in reader.diary(career.value):
@@ -319,7 +345,7 @@ class CareerQueries:
 
         return self._snapshot(owner, build, lambda envelope: WarDiarySnapshot(envelope, owner, ()))
 
-    def squadron(self, owner: Optional[PilotId]) -> SquadronSnapshot:
+    def squadron(self, owner: PilotId | None) -> SquadronSnapshot:
         def build(reader: CareerReader, career: PilotId, pilot: Row) -> SquadronSnapshot:
             members = tuple(
                 SquadronMemberView(
@@ -359,10 +385,10 @@ class CareerQueries:
 
         return CareerNotes(self._fact(decorations), self._fact(members), self._fact(undated))
 
-    def squadron_day(self, owner: PilotId) -> Optional[tuple[str, date]]:
+    def squadron_day(self, owner: PilotId) -> tuple[str, date] | None:
         """The squadron of the career and the day it is seen on: the last flight of a pilot who
         died, whose campaign clock may run on, or else the current campaign date."""
-        def read(reader: CareerReader) -> Optional[tuple[str, date]]:
+        def read(reader: CareerReader) -> tuple[str, date] | None:
             pilot = reader.pilot(owner.value)
             name = _text(pilot["squadron"]).value if pilot is not None else None
             if pilot is None or name is None:
@@ -374,7 +400,7 @@ class CareerQueries:
 
         return self._fact(read)
 
-    def _fact(self, read: Read[Result]) -> Optional[Result]:
+    def _fact(self, read: Read[Result]) -> Result | None:
         try:
             return self._read(read)
         except (sqlite3.Error, FileNotFoundError, ValueError):

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
 
 from ..ui_contracts import ScreenState, SnapshotEnvelope, SnapshotReason, WarningCode
 from .formatting import observed_text
@@ -70,7 +69,7 @@ _UNCHANGED = "Your records were not changed."
 
 
 def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False,
-               synthetic: bool = True) -> Optional[Notice]:
+               synthetic: bool = True) -> Notice | None:
     """Return the page notice, or None when a ready view has nothing to report.
 
     A stored career leaves out how the data was read. An unknown value says so in its
@@ -134,7 +133,7 @@ def notice_for(screen: str, envelope: SnapshotEnvelope, retained: bool = False,
     return build(Tone.ERROR, "error", title, (_UNCHANGED,), (Action.RETRY, *status))
 
 
-def mission_not_found(state: Optional[Notice] = None) -> Notice:
+def mission_not_found(state: Notice | None = None) -> Notice:
     """The overview offered a mission whose ID the log on screen does not hold.
 
     One notice per page: what the log itself reports follows in the same notice.

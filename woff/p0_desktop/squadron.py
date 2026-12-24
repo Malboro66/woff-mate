@@ -1,8 +1,8 @@
 """The Squadron view: its emblem, one list of people, and the profile of a historical pilot."""
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from textwrap import fill
-from typing import Callable, Optional, Sequence
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QFontMetrics, QPixmap
@@ -46,7 +46,7 @@ class GamePicture(QLabel):
         self.setPixmap(shown)
 
 
-def _picture(data: Optional[bytes], box: QSize, name: str, image: ImageHook) -> Optional[GamePicture]:
+def _picture(data: bytes | None, box: QSize, name: str, image: ImageHook) -> GamePicture | None:
     pixmap = QPixmap()
     if data is None or not pixmap.loadFromData(data):
         return None
@@ -55,7 +55,7 @@ def _picture(data: Optional[bytes], box: QSize, name: str, image: ImageHook) -> 
     return picture
 
 
-def _beside(picture: Optional[GamePicture], body: QWidget) -> QWidget:
+def _beside(picture: GamePicture | None, body: QWidget) -> QWidget:
     if picture is None:
         return body
     frame = QWidget()
@@ -80,7 +80,7 @@ def _column(*parts: QWidget) -> QWidget:
 class SquadronBanner(PaperCard):
     """The squadron of the career below the emblem that the simulator uses on that day."""
 
-    def __init__(self, name: str, period: Optional[SquadronPeriod], image: ImageHook) -> None:
+    def __init__(self, name: str, period: SquadronPeriod | None, image: ImageHook) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
         pad(layout)

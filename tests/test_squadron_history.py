@@ -1,17 +1,22 @@
 """The simulator's squadron record: exact squadron, exact day, and nothing guessed."""
 from __future__ import annotations
 
-from datetime import date
 import json
+from datetime import date
 from pathlib import Path
-from typing import Optional
 
 import pytest
-
 from career_database_support import career_database, change
 from squadron_files_support import (
-    ace_file, ace_record, period, picture_file, rank_file, squadron_file, victory_file,
+    ace_file,
+    ace_record,
+    period,
+    picture_file,
+    rank_file,
+    squadron_file,
+    victory_file,
 )
+
 import woff_desktop
 from woff.career_queries import CareerQueries
 from woff.career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
@@ -32,7 +37,7 @@ def game(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _alder(victories: Optional[int]) -> HistoricalPilot:
+def _alder(victories: int | None) -> HistoricalPilot:
     return HistoricalPilot("TestAce1", "Fictional Alder", "Lieutenant", victories, None, ())
 
 
@@ -190,7 +195,7 @@ def test_victories_need_every_stated_record_and_a_real_date(game: Path) -> None:
 
 @pytest.mark.parametrize("total, known", [("00", 0), ("05", None), ("9" * 5000, None), ("x", None)])
 def test_an_undated_total_is_never_shown_unless_it_is_zero(
-        tmp_path: Path, total: str, known: Optional[int]) -> None:
+        tmp_path: Path, total: str, known: int | None) -> None:
     squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
                                                    aces=("TestAce1", "TestAce1"))])
     ace_file(tmp_path).write_text("\n".join(["1", "20", *ace_record("TestAce1", "Alder", total=total)]))
