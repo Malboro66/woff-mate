@@ -1652,7 +1652,16 @@ from PySide6.QtWidgets import QPushButton
 [back] = [b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the squadron']
 back.click(); assert 'Squadron members' in said() and app.focusWidget().text() == 'Fictional Alder'
 app.focusWidget().click(); w.navigate('SQD-01'); assert 'Squadron members' in said()
+size = w.size(); w.resize(800, 420); w.navigate('SQD-01'); said()
+w._open_profile('TestAce1'); said(); bar = w.scroll_area.verticalScrollBar(); bar.setValue(bar.maximum()); assert bar.value()
+w.navigate('SQD-01'); said(); assert w.scroll_area.verticalScrollBar().value() == 0 and w.heading.hasFocus()
+w.resize(size); said()
 w._open_profile('TestAce1'); w.career.setCurrentIndex(1); assert 'Squadron members' in said()
+from woff.p0_desktop.formatting import RosterRow
+long_name = 'Fictional Bartholomew Freiherr von Aldersleben'
+roster = SquadronRoster([RosterRow(long_name, 'Captain', '1', 'Historical pilot.', 'id')], [], print)
+assert roster.names['id'].text().split('\\n') == ['Fictional Bartholomew Freiherr', 'von Aldersleben']
+assert long_name in roster.names['id'].accessibleName()
 w._open_profile('Unknown'); assert 'Squadron members' in said()
 w.navigate('DOS-01'); assert 'No decoration in the imported record.' in said()
 w.navigate('MIS-01'); assert 'No missions recorded.' in said()

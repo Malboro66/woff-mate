@@ -1,6 +1,7 @@
 """The Squadron view: its emblem, one list of people, and the profile of a historical pilot."""
 from __future__ import annotations
 
+from textwrap import fill
 from typing import Callable, Optional, Sequence
 
 from PySide6.QtCore import QSize, Qt
@@ -15,6 +16,7 @@ from .widgets import NARROW, Columns, Field, ImageHook, link, pad, text
 
 _HEADERS = ("Name", "Rank", "Victories", "About")
 _STRETCHES = (4, 3, 2, 7)
+_NAME_WIDTH = 30  # Characters in a line; a button does not wrap by itself.
 # Line, column and columns taken by each part of a person.
 _WIDE = ((0, 0, 1), (0, 1, 1), (0, 2, 1), (0, 3, 1))
 _STACKED = ((0, 0, 2), (1, 0, 1), (0, 2, 1), (1, 1, 2))
@@ -39,7 +41,7 @@ class GamePicture(QLabel):
 
 def _picture(data: Optional[bytes], box: QSize, name: str, image: ImageHook) -> Optional[GamePicture]:
     pixmap = QPixmap()
-    if data is None or not data.startswith(b"BM") or not pixmap.loadFromData(data):
+    if data is None or not pixmap.loadFromData(data):
         return None
     picture = GamePicture(pixmap, box, name)
     image(picture.draw)
@@ -97,14 +99,14 @@ class PilotProfile(PaperCard):
         layout.addWidget(link("Back to the squadron", close))
         photo = _picture(pilot.photo, QSize(200, 250), f"Photo of {pilot.name}", image)
         body = [text("Historical pilot", "paperMuted"), text(pilot.name, "paperDisplay"),
-                Field("Rank", pilot.rank or "Not available"),
+                Field("Rank" if pilot.rank_is_dated else "Rank, date not known", pilot.rank or "Not available"),
                 Field(f"Victories up to {day_text(period.seen_on)}", victories_text(pilot)),
                 Field("Squadron", period.name)]
         if photo is None:
-            body.append(text("The simulator has no photo of this pilot.", "paperMuted"))
+            body.append(text("No photo available.", "paperMuted"))
         layout.addWidget(_beside(photo, _column(*body)))
         layout.addWidget(text("Biography", "paperTitle"))
-        for paragraph in pilot.biography or ("The simulator has no biography of this pilot.",):
+        for paragraph in pilot.biography or ("No biography available.",):
             layout.addWidget(text(paragraph, "paper"))
 
 
@@ -136,7 +138,8 @@ class SquadronRoster(PaperCard):
         name: QWidget = text(row.name, "paper")
         if row.pilot_id is not None:
             pilot_id = row.pilot_id
-            name = self.names[pilot_id] = link(row.name.replace("&", "&&"), lambda: open_profile(pilot_id))
+            name = self.names[pilot_id] = link(
+                fill(row.name.replace("&", "&&"), _NAME_WIDTH), lambda: open_profile(pilot_id))
             name.setAccessibleName(f"Profile of {row.name}")
         cells = [name, text(row.rank, "paper"), text(row.victories, "paper"), text(row.about, "paper")]
         cells[1].setAccessibleName(f"Rank: {row.rank}")

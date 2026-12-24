@@ -13,6 +13,7 @@ from datetime import date
 import logging
 from pathlib import Path
 import re
+import struct
 from typing import Callable, Optional, Sequence, TypeVar, Union
 
 from .career_views import HistoricalPilot, SquadronGap, SquadronPeriod
@@ -22,6 +23,7 @@ log = logging.getLogger("WoFFWatch")
 
 # The largest file of the installation examined has 0.9 MB.
 _MAX_BYTES = 8 * 1024 * 1024
+_MAX_TEXT_BYTES = 64 * 1024  # The longest biography examined has 6 KB.
 _HEADER_LINES = 3  # Copyright, number of records, lines in each record.
 _PERIOD_LINES = 70
 _ACE_LINES = 20
@@ -47,10 +49,10 @@ def find_campaign_data(watch_paths: Sequence[str]) -> Optional[Path]:
     return None
 
 
-def _read(path: Path) -> bytes:
+def _read(path: Path, limit: int = _MAX_BYTES) -> bytes:
     with path.open("rb") as file:
-        data = file.read(_MAX_BYTES + 1)
-    if len(data) > _MAX_BYTES:
+        data = file.read(limit + 1)
+    if len(data) > limit:
         raise ValueError("oversized")
     return data
 
@@ -106,18 +108,30 @@ def _victories(path: Path, on: date) -> int:
 
 
 def _rank(path: Path, identifier: str, on: date) -> str:
-    """The rank held on that day; where two records overlap, the later one counts."""
+    """The rank held on that day; where two records overlap, the one that starts later counts."""
     count, lines = _plain_lines(path, _RANK_LINES)
-    held = [record[7] for record in _records(lines, count, _RANK_LINES)
+    held = [(_day(record[1:4]), index, record[7]) for index, record in enumerate(_records(lines, count, _RANK_LINES))
             if record[0] == identifier and _day(record[1:4]) <= on <= _day(record[4:7])]
-    return _shown(held[-1]) if held else ""
+    return _shown(max(held)[2]) if held else ""
+
+
+def _bitmap(path: Path) -> bytes:
+    """A whole bitmap; Qt would show the missing part of a shortened one as if it were a picture."""
+    data = _read(path)
+    if len(data) < 54 or not data.startswith(b"BM"):
+        raise ValueError("unsupported picture")
+    start, _, width, height, _, bits, compression = struct.unpack_from("<IIiiHHI", data, 10)
+    if (compression != 0 or width <= 0 or height == 0
+            or len(data) < start + (width * bits + 31) // 32 * 4 * abs(height)):
+        raise ValueError("unsupported picture")
+    return data
 
 
 def _biography(path: Path) -> tuple[str, ...]:
     """The paragraphs, without the heading that repeats the name and the country."""
-    lines = [line.strip() for line in _read(path).decode("cp1252", errors="replace").splitlines()]
-    if len(lines) > 3 and lines[0] and not lines[2]:
-        lines = lines[3:]
+    lines = [line.strip() for line in _read(path, _MAX_TEXT_BYTES).decode("cp1252", errors="replace").strip().splitlines()]
+    if len(lines) >= 2 and lines[1] and (len(lines) == 2 or not lines[2]):
+        lines = lines[2:]
     return tuple(" ".join(line.split()) for line in lines if line)
 
 
@@ -204,8 +218,8 @@ class SquadronHistory:
         dated = (self._from_file("Aces/Ranks", ranks, lambda path: _rank(path, ace[0], on))
                  if ranks != ace[9] else None)
         return HistoricalPilot(
-            ace[0], " ".join(f"{ace[1]} {ace[2]}".split()), dated or _shown(ace[16]), victories,
-            self._from_file("Aces", ace[17], _read),
+            ace[0], " ".join(f"{ace[1]} {ace[2]}".split()), dated or _shown(ace[16]), bool(dated), victories,
+            self._from_file("Aces", ace[17], _bitmap),
             self._from_file("Aces", ace[18], _biography) or ())
 
     def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
@@ -227,5 +241,5 @@ class SquadronHistory:
             supplies=_shown(record[58]), personnel=_shown(record[59]),
             pilots=pilots, unnamed_pilots=len(ids) - len(pilots),
             # Some records name an emblem that is not installed; the squadron file has its own.
-            emblem=(self._from_file("Squadrons", record[50].strip(), _read)
-                    or self._from_file("Squadrons", f"{path.stem}.bmp", _read)))
+            emblem=(self._from_file("Squadrons", record[50].strip(), _bitmap)
+                    or self._from_file("Squadrons", f"{path.stem}.bmp", _bitmap)))

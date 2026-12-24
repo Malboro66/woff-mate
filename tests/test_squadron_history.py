@@ -33,7 +33,7 @@ def game(tmp_path: Path) -> Path:
 
 
 def _alder(victories: Optional[int]) -> HistoricalPilot:
-    return HistoricalPilot("TestAce1", "Fictional Alder", "Lieutenant", victories, None, ())
+    return HistoricalPilot("TestAce1", "Fictional Alder", "Lieutenant", False, victories, None, ())
 
 
 def _found(history: SquadronHistory, squadron: str = "Cedar 9", on: date = IN_APRIL) -> SquadronPeriod:
@@ -149,7 +149,7 @@ def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not
     extra = ace_record("TestAce2", "Beech")
     names.write_text(names.read_text() + "\n" + "\n".join([*extra, "EOF"]))
     assert _found(SquadronHistory(game)).pilots == (
-        _alder(2), HistoricalPilot("TestAce2", "Fictional Beech", "Lieutenant", None, None, ()))
+        _alder(2), HistoricalPilot("TestAce2", "Fictional Beech", "Lieutenant", False, None, None, ()))
     shared = ace_record("TestAce1", "Homonym")
     names.write_text("\n".join([*names.read_text().splitlines()[:-1], *shared]))
     found = _found(SquadronHistory(game))
@@ -236,17 +236,18 @@ def test_the_profile_joins_dated_rank_photo_and_biography(game: Path) -> None:
     (game / "Aces" / "Alder.txt").write_text(
         "Alder, Fictional\nTestland\n\n   Born in a  caf\u00e9.\n\n  Flew on.\n", encoding="cp1252")
     rank_file(game, "AlderRank.txt", [
-        ("TestAce1", ("01", "01", "1917"), ("31", "12", "1917"), "Corporal"),
         ("TestAce1", ("01", "04", "1917"), ("31", "12", "1917"), "Sergeant"),
+        ("TestAce1", ("01", "03", "1917"), ("31", "12", "1917"), "Corporal"),
         ("TestAce3", ("01", "04", "1917"), ("31", "12", "1917"), "Major")])
     history = SquadronHistory(game)
     [pilot] = _found(history).pilots
-    assert (pilot.rank, pilot.photo, pilot.biography) == ("Sergeant", photo, ("Born in a caf\u00e9.", "Flew on."))
+    assert (pilot.rank, pilot.rank_is_dated, pilot.photo, pilot.biography) == (
+        "Sergeant", True, photo, ("Born in a caf\u00e9.", "Flew on."))
     assert _found(history, on=IN_MARCH).pilots[0].rank == "Corporal"
     (game / "Aces" / "Ranks" / "AlderRank.txt").write_text("damaged")
     (game / "Aces" / "Alder.txt").write_text("Only one line.")
     [pilot] = _found(SquadronHistory(game)).pilots
-    assert (pilot.rank, pilot.biography) == ("Lieutenant", ("Only one line.",))
+    assert (pilot.rank, pilot.rank_is_dated, pilot.biography) == ("Lieutenant", False, ("Only one line.",))
 
 
 def test_the_emblem_of_the_period_wins_over_the_one_of_the_file(game: Path) -> None:
@@ -255,3 +256,21 @@ def test_the_emblem_of_the_period_wins_over_the_one_of_the_file(game: Path) -> N
     assert _found(SquadronHistory(game)).emblem == own
     dated = picture_file(game, "Squadrons/Cedar 9 (late).bmp", width=9)
     assert _found(SquadronHistory(game)).emblem == dated
+    (game / "Squadrons" / "Cedar 9 (late).bmp").write_bytes(dated[:-20])  # Shortened: not a picture.
+    assert _found(SquadronHistory(game)).emblem == own
+
+
+@pytest.mark.parametrize("content", ["", "Alder\nTestland\n\n", "\nAlder\nTestland\n", "long " * 20_000])
+def test_a_biography_without_text_or_too_long_is_not_shown(game: Path, content: str) -> None:
+    (game / "Aces" / "Alder.txt").write_text(content)
+    assert _found(SquadronHistory(game)).pilots[0].biography == ()
+
+
+def test_picture_and_biography_names_cannot_point_outside_the_folder(game: Path) -> None:
+    picture_file(game, "Outside.bmp")
+    (game / "Outside.txt").write_text("Text")
+    record = ace_record("TestAce1", "Alder")
+    record[17], record[18] = "../Outside.bmp", "../Outside.txt"
+    (game / "TestlandAces.txt").write_text("\n".join(["1", "20", *record]))
+    [pilot] = _found(SquadronHistory(game)).pilots
+    assert (pilot.photo, pilot.biography) == (None, ())

@@ -159,7 +159,7 @@ class P0Window(QMainWindow):
         # The selected mission belongs to the active career, not to one page.
         self._mission_id: Optional[MissionId] = None
         self._diary_page = 0
-        # The historical pilot whose profile replaces the squadron list.
+        # The next page shows the profile of this historical pilot; every later one, the list.
         self._profile_id: Optional[str] = None
         self._period: Union[SquadronPeriod, SquadronGap] = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
@@ -471,7 +471,6 @@ class P0Window(QMainWindow):
         if screen not in self.nav_buttons:
             raise ValueError("Unknown primary destination")
         self.destination = screen
-        self._profile_id = None
         self.fixture_state = "ready"
         self.state_picker.blockSignals(True)
         self.state_picker.setCurrentText("ready")
@@ -492,7 +491,6 @@ class P0Window(QMainWindow):
         self._scroll_offsets.clear()
         self._mission_id = None
         self._diary_page = 0
-        self._profile_id = None
         self.active_career_id = selected
         self.fixture_state = "ready"
         self.state_picker.blockSignals(True)
@@ -640,7 +638,8 @@ class P0Window(QMainWindow):
         if self.destination in ("OPR-01", "MIS-01"):
             self._undated_line()
         if profile is not None and isinstance(self._period, SquadronPeriod):
-            self._arrival = PilotProfile(profile, self._period, self._page_image, self._close_profile)
+            self._arrival = PilotProfile(
+                profile, self._period, self._page_image, lambda: self._close_profile(profile.identifier))
             self._place(self._arrival)
         elif retained:
             self._content(snapshot, requested, lost)
@@ -653,7 +652,8 @@ class P0Window(QMainWindow):
         elif self.destination == "OPR-01" and envelope.state is ScreenState.READY:
             self.page.drawing = COLORS["color.decor.line"]
         self._adapt_page()
-        self._restore_scroll((self.destination, envelope.state))
+        # A profile never leaves its scroll position to the list.
+        self._restore_scroll((self.destination if profile is None else "profile", envelope.state))
         self.scroll_area.setAccessibleName(f"{screen_title} content")
         if focus and self._arrival is not None:
             self._arrive(self._arrival)
@@ -735,29 +735,25 @@ class P0Window(QMainWindow):
         return self._live.notes(self.active_career_id)
 
     def _squadron_profile(self, snapshot: Snapshot) -> Optional[HistoricalPilot]:
-        """Read the squadron period for this page, and the pilot of it whose profile is open."""
+        """Read the squadron period for this page, and the pilot of it whose profile was asked for."""
+        requested, self._profile_id = self._profile_id, None
         if (self._live is None or self.active_career_id is None or not isinstance(snapshot, SquadronSnapshot)
                 or snapshot.envelope.state not in {ScreenState.READY, ScreenState.EMPTY}):
-            self._profile_id = None
             return None
         self._period = self._live.squadron_period(self.active_career_id)
         pilots = self._period.pilots if isinstance(self._period, SquadronPeriod) else ()
-        found = next((pilot for pilot in pilots if pilot.identifier == self._profile_id), None)
-        if found is None:
-            self._profile_id = None
-        return found
+        return next((pilot for pilot in pilots if pilot.identifier == requested), None)
 
     def _open_profile(self, pilot_id: str) -> None:
         self._profile_id = pilot_id
         self._render(focus=True)
         self._scroll_to_top()
 
-    def _close_profile(self) -> None:
+    def _close_profile(self, pilot_id: str) -> None:
         """Back to the list, on the name that was selected."""
-        pilot_id, self._profile_id = self._profile_id, None
         self._render(focus=True)
         for roster in self.page.findChildren(SquadronRoster):
-            name = roster.names.get(pilot_id or "")
+            name = roster.names.get(pilot_id)
             if name is not None:
                 self._arrive(name)
 
