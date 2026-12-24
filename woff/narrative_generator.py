@@ -34,7 +34,8 @@ class NarrativeGenerator:
         damage = int(mission_data.get("damageReceived", 0))
 
         shot_down = "shot down" in result
-        forced_landing = "force" in result
+        forced_landing = "force-land" in result or "forced land" in result
+        crashed = "crash" in result
 
         # Um piloto morto não escreve o próprio diário: nota da esquadrilha.
         # "Shot Down — KIA" abrange qualquer morte e não prova que foi abatido.
@@ -72,7 +73,7 @@ class NarrativeGenerator:
                 narrative += "Despite the dogfights, I could not confirm a single kill. They are as slippery as eels.\n"
         elif victories:
             narrative += self._claims_text(victories, claims)
-        elif not shot_down and not forced_landing and damage <= 0:
+        elif not (shot_down or forced_landing or crashed) and damage <= 0:
             narrative += "The patrol was uneventful. The sky was peaceful, though the guns below never stop thundering.\n"
 
         # 3. Conclusão (Danos e Resultado)
@@ -81,7 +82,7 @@ class NarrativeGenerator:
         elif shot_down:
             narrative += "\nI was shot down by the enemy. My aircraft did not return to base."
         elif forced_landing:
-            narrative += "\nI was forced to land before I could reach our field"
+            narrative += "\nI was forced to land"
             if "friendly" in result:
                 narrative += ", fortunately within our own lines"
             elif "enemy" in result:
@@ -89,6 +90,8 @@ class NarrativeGenerator:
             narrative += "."
             if damage > 0:
                 narrative += " My aircraft was damaged and will need repair."
+        elif crashed:
+            narrative += "\nMy aircraft crashed, but I survived."
         elif damage > 0:
             narrative += "\nI returned to base with a damaged aircraft. The workshop will be busy, but I am alive to tell the tale."
         else:

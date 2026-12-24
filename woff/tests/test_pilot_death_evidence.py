@@ -100,7 +100,10 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
         # Without the friendly side, the label does not claim one.
         ("Final Status: You were forced to land your machine.", "", "Force-Landed"),
         (LANDED + " Kommandant Report: One machine was forced to land.", "", "Completed"),
+        (FORCED + " Kommandant Report: Your wingman crashed.", "", FORCED_RESULT),
         (FORCED + " Your machine crashed.", "", "Crash Landing — Survived"),
+        (FORCED + " Your aircraft has crashed.", "", "Crash Landing — Survived"),
+        (FORCED + " You crash-landed.", "", "Crash Landing — Survived"),
         (
             "Final Status: You landed on the ground within friendly lines. "
             "Leutnant Example was killed.", "", "Completed",
@@ -206,6 +209,18 @@ def test_forced_landing_is_told_without_invented_causes(result: str, side: str) 
     for invented in ("engine", "wreck", "uneventful", "I landed safely", "damaged"):
         assert invented not in text
     assert "My aircraft was damaged" in _narrate(result, damageReceived=1)
+
+
+@pytest.mark.parametrize("damage", [0, 1])
+def test_crash_is_not_told_as_a_safe_return(damage: int) -> None:
+    text = _narrate("Crash Landing — Survived", damageReceived=damage)
+    assert "My aircraft crashed, but I survived." in text
+    for wrong in ("uneventful", "I landed safely", "I returned to base"):
+        assert wrong not in text
+
+
+def test_unrelated_word_is_not_a_forced_landing() -> None:
+    assert "forced to land" not in _narrate("Reinforced patrol")
 
 
 def test_damaged_return_is_not_uneventful() -> None:

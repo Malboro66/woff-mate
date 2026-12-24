@@ -67,7 +67,7 @@ field, so the wound flag is always `False`.
 
 The damage flag is `True` only when the notes start with `Final Status: You ...`
 and the next sentence states `Aircraft damaged`, with at most one word before
-`damaged`, such as `Aircraft lightly damaged, 2 days to repair`. This wording was
+`damaged` other than `not`, such as `Aircraft lightly damaged, 2 days to repair`. This wording was
 observed in one real career. Later text, such as the commander's report, never
 sets the flag, because it may describe other airmen. “Aircraft Destroyed” does not
 imply death, crash, damage, or wounds.
@@ -102,8 +102,8 @@ Result classification is case-insensitive and applies the first matching rule:
    notes start with `Final Status:`, only that first sentence is examined.
 5. The notes start with `Final Status: You were forced to land`:
    `Force-Landed (Friendly Lines)` when that sentence says `within friendly lines`,
-   otherwise `Force-Landed`. If the notes also say that the pilot or the pilot's
-   machine crashed, rule 6 applies instead.
+   otherwise `Force-Landed`. If the notes contain `crash` before the
+   `Kommandant Report`, rule 6 applies instead.
 6. The notes contain `crash`: `Crash Landing — Survived`.
 7. Anything else: `Completed`.
 

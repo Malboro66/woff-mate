@@ -95,7 +95,8 @@ class WoFFPilotDataParser:
         if "killed" in own_fate:
             return "Shot Down — KIA"
         if own_fate.startswith("final status: you were forced to land"):
-            if re.search(r"\byour? (?:\w+ )?crashed\b", opening):
+            # The commander's report may describe another airman's crash.
+            if "crash" in opening.split("kommandant report", 1)[0]:
                 return "Crash Landing — Survived"
             if "within friendly lines" in own_fate:
                 return "Force-Landed (Friendly Lines)"
