@@ -124,6 +124,14 @@ def split_mission_document(content: str) -> tuple[str, str]:
     return document[:root_end].decode("utf-8"), document[root_end:].decode("utf-8")
 
 
+def _decoded(line: bytes) -> str:
+    """One line at a time, because the engine, the mission data and the debrief are written apart."""
+    try:
+        return line.decode("utf-8")
+    except UnicodeDecodeError:  # The game's other text files use cp1252.
+        return line.decode("cp1252", errors="replace")
+
+
 class WoFFMissionLogParser:
     def __init__(self):
         self.mission: WoFFMission | None = None
@@ -155,10 +163,7 @@ class WoFFMissionLogParser:
         self.squad_members = []
         self.companions = []
         self.flight_plan = []
-        try:
-            content = data.decode("utf-8")
-        except UnicodeDecodeError:  # The game's other text files use cp1252.
-            content = data.decode("cp1252", errors="replace")
+        content = "".join(_decoded(line) for line in data.splitlines(keepends=True))
 
         # 1. Extract the validated root boundary, not a textual closing-tag
         # match that may appear inside a comment or CDATA section.

@@ -270,6 +270,10 @@ assert refresh() and 'Written after the landing.' in said()
 change(path, "INSERT INTO mission_companions "
              "VALUES ('1917-04-01', '06:30', 'Fictional Bomber', '', 0, 'Fictional Cedar', NULL)")
 assert refresh() and {'Flew with you', 'Fictional Cedar'} <= set(said())
+away = path.rename(path.with_name('away.db')); w.show_feed(CampaignFeed.RETRYING)
+assert 'Written after the landing.' not in said()
+away.rename(path); w.show_feed(CampaignFeed.WATCHING)
+assert 'Flew with you' in said() and w._mission_table() is None
 change(path, "UPDATE missions SET pilotId = 'career-new' WHERE id = 'm-1'")
 assert refresh(); shown = said()
 assert any('Mission not found' in line for line in shown) and w._mission_table() is not None, shown

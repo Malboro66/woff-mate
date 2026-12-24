@@ -78,6 +78,9 @@ def test_accents_survive_and_the_case_of_the_aircraft_makes_no_new_flight(path: 
     assert _record(db, text.encode("cp1252"))
     assert _record(db, text.replace("Scout A", "SCOUT A").encode("utf-8"))
     assert _rows(path) == [("Jürgen Probe", "Scout B")]
+    # A line in another encoding, before or after the mission, leaves the names alone.
+    assert _record(db, "Pfad Köln\n".encode("cp1252") + text.encode("utf-8") + "Müller\n".encode("cp1252"))
+    assert _rows(path) == [("Jürgen Probe", "Scout B")]
     db.close()
 
 
