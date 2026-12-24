@@ -39,6 +39,51 @@ class CareerNotes:
 
 
 @dataclass(frozen=True)
+class FlightGroup:
+    """The recorded flights that share an aircraft or a type of mission."""
+
+    name: str  # Empty when the flights do not state it.
+    missions: int
+    minutes: FieldValue[int]
+
+
+@dataclass(frozen=True)
+class ClaimOutcomes:
+    confirmed: int
+    rejected: int
+    undecided: int
+
+
+@dataclass(frozen=True)
+class CareerFigures:
+    """The recorded flights and claims of one career, counted in groups, largest first."""
+
+    recorded: int
+    flown: FieldValue[int]  # The Dossier's own count, which may be ahead of the recorded flights.
+    aircraft: tuple[FlightGroup, ...]
+    mission_types: tuple[FlightGroup, ...]
+    results: tuple[tuple[str, int], ...]
+    claims: ClaimOutcomes | None  # None while the claim records do not cover the Dossier counters.
+
+
+@dataclass(frozen=True)
+class Memorial:
+    """What the record of a pilot who died says about the life and the service."""
+
+    name: str
+    squadron: str
+    born_on: FieldValue[datetime]
+    first_flight: FieldValue[datetime]
+    last_flight: FieldValue[datetime]
+    fell_in_flight: bool  # The last recorded flight itself reports the death.
+    aircraft: str  # Of the last flight.
+    missions: FieldValue[int]
+    flight_minutes: FieldValue[int]
+    confirmed_victories: FieldValue[int]
+    decorations: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class DossierPictures:
     """What the installed game shows for this pilot; anything without a certain match is left out."""
 

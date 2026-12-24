@@ -51,6 +51,9 @@ The maintainer decided on 2026-12-23 that the window shows nothing that does not
 | Historical victories | Victories dated up to the day used for the squadron history. Not available when `CampaignData\Aces` has no readable dated list, unless the total of the war is zero. |
 | Historical rank | The rank dated for that day in `CampaignData\Aces\Ranks`, which covers few pilots. Otherwise the single rank of the `<Nation>Aces.txt` file, which may be later; the view does not mark it. |
 | Historical profile | Opens from the pilot's name, which turns bold under the pointer. Photo and biography come from `CampaignData\Aces`; the biography tells the whole life, beyond the date of the career. The view says when none can be shown. |
+| Statistics, in Reports | The stored missions grouped by aircraft, type and result, and the claim records by decision. A flight time is unknown when one mission of the group has no duration. Claim results need records that cover the Dossier counters. The view says when the Dossier counts more missions than are stored. Without a stored mission it says "No reports yet." |
+| Confirmation rate | Confirmed claims among the decided ones. |
+| In memoriam | Shown in the Pilot Dossier while its status says that the pilot died. The date of the last flight is given as the date of death only when the result of that flight reports the death; the age needs it too. Every sentence is a fixed text filled with stored values. |
 | Emblem | The picture that the squadron period names in `CampaignData\Squadrons`, or the one named after the squadron file. |
 | Squadron history | The period of the simulator's squadron file that holds the current campaign date, or the last flight of a pilot who died. It ships with the game and is the same in every campaign, so it says nothing about what happened to these pilots in this one. The view does not explain this. |
 
@@ -60,7 +63,7 @@ A squadron file is used only when its own record repeats the squadron name of th
 
 ## Not included
 
-Reports have no stored source, so that view says "No reports yet." Mission detail, automatic refresh, editing and any control of the game or the watchdog are outside this window.
+Mission detail, automatic refresh, editing and any control of the game or the watchdog are outside this window.
 
 ## Checks
 

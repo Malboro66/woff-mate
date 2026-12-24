@@ -14,7 +14,15 @@ from datetime import date, datetime, timezone
 from typing import TypeVar
 
 from .career_selection import list_careers
-from .career_views import CareerMember, CareerNotes, Decoration
+from .career_views import (
+    CareerFigures,
+    CareerMember,
+    CareerNotes,
+    ClaimOutcomes,
+    Decoration,
+    FlightGroup,
+    Memorial,
+)
 from .nation import NationService
 from .normalization import normalize_date, normalize_time
 from .repositories.career_reader import CareerReader, Row
@@ -58,6 +66,7 @@ _ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
 _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
 _DEAD = {"Deceased", "Dead", "KIA"}
+_DEATH_RESULTS = ("died in line of duty", "kia")
 
 Connect = Callable[[], sqlite3.Connection]
 Result = TypeVar("Result")
@@ -226,11 +235,27 @@ def _flight_minutes(pilot: Row, missions: Sequence[Row]) -> FieldValue[int]:
     ``pilots.flminutes`` is not used: in the Dossier examined it held the seconds of the
     campaign clock, 28 for a career whose eight flights add up to 104 minutes.
     """
+    return _minutes(missions) if pilot["missions"] == len(missions) else FieldValue.unavailable(_UNKNOWN)
+
+
+def _minutes(missions: Sequence[Row]) -> FieldValue[int]:
+    """The sum of these durations, unknown when one of them is."""
     minutes = [int(text) for text in (str(row["duration"] or "").strip() for row in missions)
                if text.isascii() and text.isdigit()]
-    if len(minutes) < len(missions) or pilot["missions"] != len(missions):
-        return FieldValue.unavailable(_UNKNOWN)
-    return FieldValue.known(sum(minutes))
+    return FieldValue.known(sum(minutes)) if len(minutes) == len(missions) else FieldValue.unavailable(_UNKNOWN)
+
+
+def _flight_groups(missions: Sequence[Row], column: str) -> tuple[FlightGroup, ...]:
+    groups: dict[str, list[Row]] = {}
+    for row in missions:
+        groups.setdefault(_text(row[column]).value or "", []).append(row)
+    return tuple(sorted((FlightGroup(name, len(rows), _minutes(rows)) for name, rows in groups.items()),
+                        key=lambda group: (-group.missions, group.name)))
+
+
+def _outcomes(claims: Sequence[Row]) -> ClaimOutcomes:
+    decided = Counter(row["confirmed"] for row in claims)
+    return ClaimOutcomes(decided[1], decided[0], len(claims) - decided[1] - decided[0])
 
 
 def _statistics(owner: PilotId, pilot: Row, reader: CareerReader) -> PilotStatistics:
@@ -384,6 +409,49 @@ class CareerQueries:
             return len(_undated(reader.missions(owner.value)))
 
         return CareerNotes(self._fact(decorations), self._fact(members), self._fact(undated))
+
+    def figures(self, owner: PilotId) -> CareerFigures | None:
+        """The recorded flights and claims in groups; None when they cannot be read."""
+        def read(reader: CareerReader) -> CareerFigures | None:
+            pilot = reader.pilot(owner.value)
+            if pilot is None:
+                return None
+            missions, claims = reader.missions(owner.value), reader.claims(owner.value)
+            results = Counter(_text(row["result"]).value or "" for row in missions)
+            return CareerFigures(
+                len(missions), _number(pilot["missions"]),
+                _flight_groups(missions, "aircraft"), _flight_groups(missions, "missionType"),
+                tuple(sorted(results.items(), key=lambda result: (-result[1], result[0]))),
+                _outcomes(claims) if _claims_are_complete(pilot, claims) else None)
+
+        return self._fact(read)
+
+    def memorial(self, owner: PilotId) -> Memorial | None:
+        """The service of a pilot who died; None for any other status."""
+        def read(reader: CareerReader) -> Memorial | None:
+            pilot = reader.pilot(owner.value)
+            if pilot is None or pilot["status"] not in _DEAD:
+                return None
+            missions = reader.missions(owner.value)
+            flights = sorted((row for row in missions if _date(row["date"])),
+                             key=lambda row: (_date(row["date"]), _moment(row["date"], row["time"]) is not None,
+                                              str(_moment(row["date"], row["time"]))))
+            last = flights[-1] if flights else None
+            result = (_text(last["result"]).value or "").casefold() if last is not None else ""
+            fell = result.endswith(_DEATH_RESULTS)
+            if len(flights) < len(missions) and not fell:
+                last = None  # A flight without a date may be the last one.
+            nothing: FieldValue[datetime] = FieldValue.unavailable(_UNKNOWN)
+            return Memorial(
+                _text(pilot["name"]).value or "", _text(pilot["squadron"]).value or "",
+                _day(pilot["birthDate"]), _day(flights[0]["date"]) if len(flights) == len(missions) and flights else nothing,
+                _day(last["date"]) if last is not None else nothing,
+                fell,
+                (_text(last["aircraft"]).value or "") if last is not None else "",
+                _number(pilot["missions"]), _flight_minutes(pilot, missions), _number(pilot["killsCount"]),
+                tuple(str(row["name"]) for row in reader.decorations(owner.value) if row["name"]))
+
+        return self._fact(read)
 
     def squadron_day(self, owner: PilotId) -> tuple[str, date] | None:
         """The squadron of the career and the day it is seen on: the last flight of a pilot who

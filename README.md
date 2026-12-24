@@ -59,9 +59,9 @@ WoFF Mate reads the files that the simulator writes while you play, keeps the hi
 | **Query and export** | Lists careers, missions, diary and companions as a table, JSON, CSV or Markdown. | `woff-query` |
 | **Report on the game files** | Writes a text report of what was read from the campaign folders. | `woff-report` |
 
-The Pilot Dossier shows the pilot photo chosen in the game and the pictures of the medals. The Squadron view lists your companions and the simulator's historical pilots, with their profiles, victories up to that day and squadron history. Those pictures and records are read from your own installation and are not part of this repository.
+Reports counts the recorded missions by aircraft, type and result, and the claims by decision. The Pilot Dossier shows a memorial when the pilot has died, the pilot photo chosen in the game and the pictures of the medals. The Squadron view lists your companions and the simulator's historical pilots, with their profiles, victories up to that day and squadron history. Those pictures and records are read from your own installation and are not part of this repository.
 
-**Not available yet:** the Reports screen is empty, the window does not refresh by itself (open a view again to see newly imported data, or restart the window to see a new career), and there is no installer or launcher. Fatigue, morale and stress are recorded as a basis for the future social RPG, which does not exist yet. See the [career window guide](docs/ui/career-desktop.md) for the meaning and the limits of each value.
+**Not available yet:** the window does not refresh by itself (open a view again to see newly imported data, or restart the window to see a new career), and there is no installer or launcher. Fatigue, morale and stress are recorded as a basis for the future social RPG, which does not exist yet. See the [career window guide](docs/ui/career-desktop.md) for the meaning and the limits of each value.
 
 ## Quick Start
 

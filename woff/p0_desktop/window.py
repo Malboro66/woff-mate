@@ -42,10 +42,12 @@ from PySide6.QtWidgets import (
 )
 
 from ..career_views import (
+    CareerFigures,
     CareerNotes,
     Decoration,
     DossierPictures,
     HistoricalPilot,
+    Memorial,
     SquadronGap,
     SquadronPeriod,
 )
@@ -89,6 +91,7 @@ from .overview import (
     operations_statistics,
 )
 from .painting import ASSETS, heading_families, svg_pixmap
+from .reports import MemorialCard, statistics_report
 from .squadron import PilotProfile, SquadronBanner, SquadronRoster
 from .widgets import (
     Adaptive,
@@ -130,6 +133,10 @@ class LivePresentation(Presentation, Protocol):
     """Stored careers instead of the synthetic catalog; still closed values only."""
 
     def notes(self, career_id: PilotId) -> CareerNotes: ...
+
+    def figures(self, career_id: PilotId) -> CareerFigures | None: ...
+
+    def memorial(self, career_id: PilotId) -> Memorial | None: ...
 
     def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap: ...
 
@@ -949,6 +956,10 @@ class P0Window(QMainWindow):
                 self._place(IdentityCard(snapshot, snapshot.pilot,
                                          self.current_case_id == "pilot-ready", self._page_image,
                                          coverage=self._live is None, photo=pictures.photo))
+            memorial = (self._live.memorial(self.active_career_id)
+                        if self._live is not None and self.active_career_id is not None else None)
+            if memorial is not None:
+                self._place(MemorialCard(memorial))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
@@ -987,6 +998,13 @@ class P0Window(QMainWindow):
                     sheet.setAccessibleName(f"War Diary entry, {date_text(entry.occurred_at)}")
                     self._arrival = sheet
             self._diary_pager(len(snapshot.entries))
+        elif isinstance(snapshot, ReportsView) and self._live is not None:
+            figures = self._live.figures(self.active_career_id) if self.active_career_id is not None else None
+            if figures is None:
+                self._place(text("Could not be read. Your records were not changed."))
+            else:
+                for part in statistics_report(figures):
+                    self._place(part)
         elif isinstance(snapshot, ReportsView):
             for report in snapshot.reports:
                 self._card(_field_text(report.title), [_field_text(report.summary)])

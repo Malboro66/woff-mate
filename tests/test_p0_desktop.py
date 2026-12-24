@@ -1676,7 +1676,8 @@ wanted = {
                'Squadron history, 1 Apr 1917 to 5 Apr 1917', 'Base: Cedar Field, Test Sector',
                'Historical pilot.', '2', 'Cedar Squadron in full, on 3 Apr 1917.'),
     'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
-    'RPT-01': ('No reports yet.',),
+    'RPT-01': ('Missions by aircraft', 'Fictional Scout', '1 h 44 min', 'Missions by type', 'Balloon Busting',
+               'How the missions ended', 'Completed', 'Claims confirmed', 'Awaiting a decision', '100%'),
     'SYS-01': ('2 careers stored.',),
 }
 for career in range(2):
@@ -1691,6 +1692,11 @@ for career in range(2):
         assert screen == 'SYS-01' or not [b for b in w.page.findChildren(QPushButton) if b.text() == 'View data status']
         if career == 0:
             assert all(phrase in shown for phrase in phrases), (screen, shown)
+            assert 'In memoriam' not in shown
+        elif screen == 'RPT-01':
+            assert 'No reports yet.' in shown and 'Missions by aircraft' not in shown
+        elif screen == 'DOS-01':
+            assert {'In memoriam', 'Gone west.', '0 missions, 0 min of flight, 0 confirmed victories.'} <= set(shown), shown
         elif screen not in ('RPT-01', 'SYS-01', 'DOS-01'):
             # Both careers have a squadron list; only its title is the same.
             assert not any(phrase in shown for phrase in phrases if phrase != 'Squadron members'), (screen, shown)

@@ -12,9 +12,16 @@ import sys
 from pathlib import Path
 
 from woff.career_queries import CONTRACT, CareerQueries
-from woff.career_views import CareerNotes, DossierPictures, SquadronGap, SquadronPeriod
+from woff.career_views import (
+    CareerFigures,
+    CareerNotes,
+    DossierPictures,
+    Memorial,
+    SquadronGap,
+    SquadronPeriod,
+)
 from woff.command_contract import ExitCode, emit_diagnostic
-from woff.p0_desktop.fixtures import CareerOption, ReportsView, Snapshot
+from woff.p0_desktop.fixtures import CareerOption, ReportSummary, ReportsView, Snapshot
 from woff.pilot_pictures import PilotPictures
 from woff.squadron_history import SquadronHistory, find_campaign_data
 from woff.ui_contracts import (
@@ -47,6 +54,12 @@ class DatabasePresentation:
     def notes(self, career_id: PilotId) -> CareerNotes:
         return self._queries.notes(career_id)
 
+    def figures(self, career_id: PilotId) -> CareerFigures | None:
+        return self._queries.figures(career_id)
+
+    def memorial(self, career_id: PilotId) -> Memorial | None:
+        return self._queries.memorial(career_id)
+
     def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap:
         if self._history is None:
             return SquadronGap.NO_GAME_FOLDER
@@ -68,7 +81,7 @@ class DatabasePresentation:
         if screen == "SYS-01":
             return "live", self._queries.status()
         if screen == "RPT-01":
-            return "live", _no_reports(career_id)
+            return "live", self._reports(career_id)
         query = {
             "OPR-01": self._queries.operations, "DOS-01": self._queries.dossier,
             "MIS-01": self._queries.missions, "SQD-01": self._queries.squadron,
@@ -76,9 +89,21 @@ class DatabasePresentation:
         }[screen]
         return "live", query(career_id)
 
+    def _reports(self, career_id: PilotId | None) -> ReportsView:
+        """One report, the career's statistics, once a flight is recorded."""
+        envelope = self._queries.dossier(career_id).envelope
+        if envelope.state is not ScreenState.READY or career_id is None:
+            return ReportsView(envelope, career_id, ())
+        figures = self._queries.figures(career_id)
+        if figures is None or not figures.recorded:
+            return _no_reports(career_id)
+        return ReportsView(envelope, career_id, (ReportSummary(
+            "career-statistics", career_id, FieldValue.known("Career statistics"),
+            FieldValue.unavailable(UnavailableReason.NOT_SUPPLIED)),))
+
 
 def _no_reports(career_id: PilotId | None) -> ReportsView:
-    """The database keeps no reports, so this view has no source for any career."""
+    """Without a recorded flight there is nothing to report."""
     return ReportsView(SnapshotEnvelope(
         state=ScreenState.MISSING, reason=SnapshotReason.SOURCE_MISSING,
         observed_at=FieldValue.unavailable(UnavailableReason.UNKNOWN), freshness=Freshness.UNKNOWN,
