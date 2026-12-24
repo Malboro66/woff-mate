@@ -90,17 +90,17 @@ def mission_text(mission: MissionSummary) -> str:
     return f"{moment_text(mission.occurred_at)}. {result}. {claims_text(mission)}"
 
 
-def service_text(affiliation: FieldValue[NationServicePresentation]) -> str:
-    """A nation never stands in for a missing service."""
+def service_field(affiliation: FieldValue[NationServicePresentation]) -> tuple[str, str]:
+    """Caption and value; a nation never stands in for a missing service."""
     value = affiliation.value
     if value is None:
-        return field_text(affiliation)
+        return "Service", field_text(affiliation)
     if value.service_label:
         name = _SERVICES.get(value.service_label)
-        return f"{name} ({value.service_label})" if name else value.service_label
+        return "Service", f"{name} ({value.service_label})" if name else value.service_label
     if value.nation_state == "unsupported":
-        return _UNAVAILABLE[UnavailableReason.UNSUPPORTED]
-    return f"{value.nation_label}, service unknown" if value.nation_label else "Unknown"
+        return "Service", _UNAVAILABLE[UnavailableReason.UNSUPPORTED]
+    return ("Country", value.nation_label) if value.nation_label else ("Service", "Unknown")
 
 
 def slot_text(slot: FieldValue[int]) -> str:

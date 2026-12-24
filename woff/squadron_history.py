@@ -31,6 +31,7 @@ _ACE_LINES = 20
 _VICTORY_LINES = 9
 _RANK_LINES = 10
 _END = "EOR"
+_COUNT = re.compile(r"[0-9]{1,6}")  # A damaged count could hold millions of digits, slow to convert.
 # A damaged file can hold numbers too large for a character or a date.
 _UNSUPPORTED = (ValueError, IndexError, OverflowError)
 Result = TypeVar("Result")
@@ -76,7 +77,7 @@ def _periods(path: Path) -> list[list[str]]:
     key = parser._create_key(path.stem)
     lines = _read(path).splitlines()
     header = [parser._decode_lines([line], key)[0] for line in lines[:_HEADER_LINES]]
-    if len(header) < _HEADER_LINES or header[2] != str(_PERIOD_LINES) or not header[1].isdecimal():
+    if len(header) < _HEADER_LINES or header[2] != str(_PERIOD_LINES) or not _COUNT.fullmatch(header[1]):
         raise ValueError("unsupported layout")
     return _records(parser._decode_lines(lines[_HEADER_LINES:], key), header[1], _PERIOD_LINES)
 
@@ -84,7 +85,7 @@ def _periods(path: Path) -> list[list[str]]:
 def _plain_lines(path: Path, size: int) -> tuple[str, list[str]]:
     """The stated number of records and the lines after the header of an uncoded file."""
     lines = [line.strip() for line in _read(path).decode("cp1252", errors="replace").splitlines()]
-    if len(lines) < 2 or lines[1] != str(size) or not lines[0].isdecimal():
+    if len(lines) < 2 or lines[1] != str(size) or not _COUNT.fullmatch(lines[0]):
         raise ValueError("unsupported layout")
     return lines[0], lines[2:]
 
@@ -116,7 +117,7 @@ def _rank(path: Path, identifier: str, on: date) -> str:
     return _shown(max(held)[2]) if held else ""
 
 
-def _bitmap(path: Path) -> bytes:
+def read_bitmap(path: Path) -> bytes:
     """A whole bitmap; Qt would show the missing part of a shortened one as if it were a picture."""
     data = _read(path)
     if len(data) < 54 or not data.startswith(b"BM"):
@@ -138,6 +139,8 @@ def _biography(path: Path) -> tuple[str, ...]:
 
 def _day(parts: Sequence[str]) -> date:
     """Real files hold dates such as 31 September, read here as the last day of that month."""
+    if max(map(len, parts)) > 4:
+        raise ValueError("not a date")
     day, month, year = (int(part) for part in parts)
     if day == 31 and 1 <= month <= 12 and 1 <= year <= 9999:
         day = monthrange(year, month)[1]
@@ -220,7 +223,7 @@ class SquadronHistory:
                  if ranks != ace[9] else None)
         return HistoricalPilot(
             ace[0], " ".join(f"{ace[1]} {ace[2]}".split()), dated or _shown(ace[16]), victories,
-            self._from_file("Aces", ace[17], _bitmap),
+            self._from_file("Aces", ace[17], read_bitmap),
             self._from_file("Aces", ace[18], _biography) or ())
 
     def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
@@ -242,5 +245,5 @@ class SquadronHistory:
             supplies=_shown(record[58]), personnel=_shown(record[59]),
             pilots=pilots, unnamed_pilots=len(ids) - len(pilots),
             # Some records name an emblem that is not installed; the squadron file has its own.
-            emblem=(self._from_file("Squadrons", record[50].strip(), _bitmap)
-                    or self._from_file("Squadrons", f"{path.stem}.bmp", _bitmap)))
+            emblem=(self._from_file("Squadrons", record[50].strip(), read_bitmap)
+                    or self._from_file("Squadrons", f"{path.stem}.bmp", read_bitmap)))

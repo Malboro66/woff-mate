@@ -563,16 +563,18 @@ w.close()
 @needs_qt
 def test_offscreen_missing_service_shows_nation_without_inventing_one() -> None:
     _run_offscreen('''
-for raw, expected in (('Germany', 'Germany, service unknown'), ('France', 'France, service unknown'),
-                      ('RFC', 'Royal Flying Corps (RFC)'), ('RNAS', 'Royal Naval Air Service (RNAS)'),
-                      ('RAF', 'Royal Air Force (RAF)'), ('', 'Unknown'),
-                      ('Atlantis', 'Not available — unsupported')):
+for raw, expected in (('Germany', 'Country: Germany'), ('France', 'Country: France'),
+                      ('RFC', 'Service: Royal Flying Corps (RFC)'),
+                      ('RNAS', 'Service: Royal Naval Air Service (RNAS)'),
+                      ('RAF', 'Service: Royal Air Force (RAF)'), ('', 'Service: Unknown'),
+                      ('Atlantis', 'Service: Not available — unsupported')):
     def change(value, raw=raw):
         return replace(value, pilot=replace(value.pilot,
             affiliation=FieldValue.known(NationService(raw).presentation())))
     w = P0Window(Altered(change)); w.show(); w.navigate('DOS-01'); settle()
-    assert any(text.endswith(expected) for text in labels(w)), (raw, labels(w))
-    assert not any('None' in text for text in labels(w))
+    spoken = [label.accessibleName() for label in w.page.findChildren(QLabel)]
+    assert expected in spoken, (raw, spoken)
+    assert not any('None' in text or 'service unknown' in text for text in labels(w) + spoken)
     w.close()
 ''')
 
@@ -633,6 +635,55 @@ w = P0Window(fixtures)
 assert [w.career.itemText(index) for index in range(2)] == [
     'Synthetic Pilot Aster (WoFF Pilot 2)',
     'Synthetic Pilot Aster, RAF, Synthetic Squadron Cedar (career synthetic-career-03)']
+''')
+
+
+@needs_qt
+def test_offscreen_selector_names_the_simulator_slot_only_for_namesakes() -> None:
+    _run_offscreen('''
+fixtures = FixturePresentation()
+unknown = FieldValue.unavailable(UnavailableReason.UNKNOWN)
+first, second = fixtures.careers
+def shown(*careers):
+    fixtures.careers = careers
+    w = P0Window(fixtures); w.show(); settle()
+    texts = [w.career.itemText(index) for index in range(w.career.count())]
+    assert w.career.toolTip() == texts[0]
+    w.close()
+    return texts
+other = replace(second, display_name=FieldValue.known('Synthetic Pilot Birch'))
+assert shown(first, replace(other, source_slot=unknown)) == [
+    'Synthetic Pilot Aster, RFC, Synthetic Squadron Cedar',
+    'Synthetic Pilot Birch, RAF, Synthetic Squadron Cedar']
+third = replace(other, display_name=FieldValue.known('synthetic pilot aster'))
+assert shown(first, third) == [
+    'Synthetic Pilot Aster, RFC, Synthetic Squadron Cedar (WoFF Pilot 2)',
+    'synthetic pilot aster, RAF, Synthetic Squadron Cedar (WoFF Pilot 3)']
+''')
+
+
+@needs_qt
+def test_offscreen_selector_keeps_names_with_the_same_start_apart() -> None:
+    _run_offscreen('''
+from PySide6.QtWidgets import QStylePainter
+painted = []
+class Recorder(QStylePainter):
+    def drawControl(self, element, option):
+        painted.append(option.currentText); super().drawControl(element, option)
+module.QStylePainter = Recorder
+fixtures = FixturePresentation()
+names = ('Fictional Friedrich von Altmann', 'Fictional Friedrich von Altdorf')
+fixtures.careers = tuple(replace(career, display_name=FieldValue.known(name), service=FieldValue.known('RFC'),
+                                 squadron=FieldValue.known('Synthetic Royal Prussian Squadron Cedar 11'))
+                         for career, name in zip(fixtures.careers, names))
+w = P0Window(fixtures); w.show()
+for width in range(1000, 1200, 40):
+    w.resize(width, 520); settle()
+    for index, name in enumerate(names):
+        w.career.setCurrentIndex(index); settle()
+        painted.clear(); w.career.grab()
+        assert painted[-1].startswith(name + ', RFC'), (width, painted[-1])
+w.close()
 ''')
 
 
@@ -1122,8 +1173,9 @@ def test_offscreen_dossier_identity_and_namesake_isolation() -> None:
 w = P0Window(); w.show(); w.resize(1440, 900); w.navigate('DOS-01'); settle()
 def spoken(): return [l.accessibleName() for l in w.page.findChildren(QLabel)]
 for phrase in ('Service: Royal Flying Corps (RFC)', 'Squadron: Synthetic Squadron Cedar', 'Status: Active',
-               'Simulator slot: WoFF Pilot 2', 'Portrait of Synthetic Pilot Aster'):
+               'Portrait of Synthetic Pilot Aster'):
     assert spoken().count(phrase) == 1, phrase
+assert not any('Simulator slot' in t or 'WoFF Pilot' in t for t in spoken() + labels(w))
 assert any(t.endswith('record. Observed 1 Jan 2026, 11:59 UTC.') for t in labels(w))
 portrait = next(l for l in w.page.findChildren(QLabel) if l.accessibleName().startswith('Portrait'))
 assert portrait.size().toTuple() == (200, 250) and portrait.focusPolicy() == Qt.FocusPolicy.NoFocus
@@ -1580,9 +1632,16 @@ for size in ((1440, 900), (680, 520)):
                     reason='Optional P0 toolkit unavailable')
 def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Path) -> None:
     sys.path.insert(0, str(ROOT / 'tests'))
-    from career_database_support import career_database
+    from career_database_support import OWNER, career_database, change
     from squadron_files_support import ace_file, period, picture_file, squadron_file
     path = career_database(tmp_path)
+    change(path, "UPDATE pilots SET photo = '3' WHERE id = ?", OWNER)
+    change(path, "INSERT INTO decorations (id, pilotId, name, date) VALUES ('d-2', ?, 'Fictional Star', '1917-04-03')",
+           OWNER)
+    picture_file(tmp_path, 'PilotPhotos/Britain/Pilot3.bmp', 247, 303)
+    picture_file(tmp_path, 'Medals/(Britain) Fictional Cross.bmp', 82, 137)
+    picture_file(tmp_path, 'line.bmp', 2000, 1)
+    picture_file(tmp_path, 'strip.bmp', 2000, 15)
     ace_file(tmp_path)
     picture_file(tmp_path, 'Squadrons/Cedar Squadron.bmp')
     picture_file(tmp_path, 'Aces/Alder.bmp')
@@ -1595,12 +1654,14 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from woff.career_queries import CareerQueries
 from pathlib import Path
 from woff.p0_desktop.window import P0Window
+from woff.pilot_pictures import PilotPictures
 from woff.squadron_history import SquadronHistory
 from woff_desktop import DatabasePresentation
 from woff_query import connect_db
 app = QApplication([])
 w = P0Window(live=DatabasePresentation(CareerQueries(lambda: connect_db(sys.argv[1])),
-                                       SquadronHistory(Path(sys.argv[1]).parent)))
+                                       SquadronHistory(Path(sys.argv[1]).parent),
+                                       PilotPictures(Path(sys.argv[1]).parent)))
 w.show(); app.processEvents()
 def said():
     app.processEvents()
@@ -1608,7 +1669,7 @@ def said():
 assert 'ynthetic' not in w.windowTitle() + w.career.accessibleName() and not w.state_picker.isVisible()
 wanted = {
     'OPR-01': ('Balloon Busting', '1 h 44 min'),
-    'DOS-01': ('Fictional Aster', 'Portrait unavailable', 'Fictional Cross, 2 Apr 1917'),
+    'DOS-01': ('Fictional Aster', 'Fictional Cross, 2 Apr 1917', 'Fictional Star, 3 Apr 1917'),
     'MIS-01': ('The balloon came down.',),
     'SQD-01': ('Squadron members', 'Your pilot. Active. 3 missions.', 'Fictional Birch', 'Captain',
                'Companion in your career. In Service. Born 1 Jan 1890.',
@@ -1645,11 +1706,27 @@ for career in range(2):
                 assert about.x() > name.x() and (about.y() >= name.geometry().bottom()) == (width == 640)
                 assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
             w.resize(size); said()
-# A historical pilot opens in place of the list, and closing returns to the same name.
-from woff.p0_desktop.squadron import GamePicture, SquadronRoster
-w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
+from woff.p0_desktop.squadron import SquadronRoster
+from woff.p0_desktop.widgets import GamePicture
 def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture)
                         if not p.pixmap().isNull() and p.isVisibleTo(w)]
+# The dossier shows the photo chosen in the game and the medals it has a picture for.
+w.career.setCurrentIndex(0); w.navigate('DOS-01')
+assert 'Portrait unavailable' not in said() and pictures() == ['Portrait of Fictional Aster', 'Fictional Cross']
+photo = w.page.findChildren(GamePicture)[0]
+size = w.size()
+for width in (640, 1400):
+    w.resize(width, 900); said(); said()  # The page settles after the scroll area.
+    assert (photo.width() < 200) == (width == 640) and w.scroll_area.horizontalScrollBar().maximum() == 0, width
+w.resize(size); said()
+w.career.setCurrentIndex(1); assert 'Portrait unavailable' in said() and pictures() == []
+from PySide6.QtCore import QSize
+from woff.p0_desktop.widgets import game_picture
+for name in ('line.bmp', 'strip.bmp'):  # Too thin to be seen, the second only in the small box.
+    line = Path(sys.argv[1]).with_name(name).read_bytes()
+    assert game_picture(line, QSize(200, 250), 'Line', lambda draw: None) is None, name
+# A historical pilot opens in place of the list, and closing returns to the same name.
+w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
 assert pictures() == ['Emblem of Cedar Squadron']
 [name] = w.page.findChild(SquadronRoster).names.values()
 name.click(); shown = said()

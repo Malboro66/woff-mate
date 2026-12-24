@@ -400,6 +400,17 @@ class CareerQueries:
 
         return self._fact(read)
 
+    def picture_keys(self, owner: PilotId) -> tuple[str, str, tuple[str, ...]] | None:
+        """What names the pictures of this pilot in the game: nation, photo number and medals."""
+        def read(reader: CareerReader) -> tuple[str, str, tuple[str, ...]] | None:
+            pilot = reader.pilot(owner.value)
+            if pilot is None:
+                return None
+            medals = tuple(str(row["name"]) for row in reader.decorations(owner.value) if row["name"])
+            return str(pilot["nation"] or ""), str(pilot["photo"] or ""), medals
+
+        return self._fact(read)
+
     def _fact(self, read: Read[Result]) -> Result | None:
         try:
             return self._read(read)

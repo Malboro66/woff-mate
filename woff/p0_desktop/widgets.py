@@ -10,6 +10,7 @@ from PySide6.QtGui import (
     QIcon,
     QPainter,
     QPaintEvent,
+    QPixmap,
     QTextDocument,
     QTextOption,
 )
@@ -124,6 +125,43 @@ def link(caption: str, action: Callable[[], None]) -> QPushButton:
     button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
     button.clicked.connect(lambda: action())
     return button
+
+
+_THINNEST = 20  # A longer side beyond this many times the other leaves nothing to see in a box.
+
+
+class GamePicture(QLabel):
+    """A picture read from the installed game, never enlarged beyond its own size."""
+
+    def __init__(self, pixmap: QPixmap, box: QSize, name: str) -> None:
+        super().__init__()
+        self._picture, self._ratio = pixmap, 1.0
+        self.setAccessibleName(name)
+        self.fit(box)
+
+    def fit(self, box: QSize) -> None:
+        size = self._picture.size()
+        self._size = size.scaled(box.boundedTo(size), Qt.AspectRatioMode.KeepAspectRatio)
+        self.setFixedSize(self._size)
+        self.draw(self._ratio)
+
+    def draw(self, ratio: float) -> None:
+        self._ratio = ratio
+        shown = self._picture.scaled(self._size * ratio, Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation)
+        shown.setDevicePixelRatio(ratio)
+        self.setPixmap(shown)
+
+
+def game_picture(data: bytes | None, box: QSize, name: str, image: ImageHook) -> GamePicture | None:
+    pixmap = QPixmap()
+    if data is None or not pixmap.loadFromData(data):
+        return None
+    if max(pixmap.width(), pixmap.height()) > _THINNEST * min(pixmap.width(), pixmap.height()):
+        return None
+    picture = GamePicture(pixmap, box, name)
+    image(picture.draw)
+    return picture
 
 
 def restyle(widget: QWidget, name: str, value: object) -> None:

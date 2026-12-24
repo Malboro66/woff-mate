@@ -58,7 +58,7 @@ def picture_file(folder: Path, name: str, width: int = 6, height: int = 8) -> by
     pixels = (b"\x40\x60\x80" * width).ljust((3 * width + 3) // 4 * 4, b"\0") * height
     data = (b"BM" + struct.pack("<IHHI", 54 + len(pixels), 0, 0, 54)
             + struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(pixels), 2835, 2835, 0, 0) + pixels)
-    (folder / name).parent.mkdir(exist_ok=True)
+    (folder / name).parent.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(data)
     return data
 

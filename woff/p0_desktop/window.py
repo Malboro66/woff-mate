@@ -1,7 +1,7 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Protocol
 
 from PySide6.QtCore import (
@@ -40,7 +40,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..career_views import CareerNotes, HistoricalPilot, SquadronGap, SquadronPeriod
+from ..career_views import (
+    CareerNotes,
+    DossierPictures,
+    HistoricalPilot,
+    SquadronGap,
+    SquadronPeriod,
+)
 from ..ui_contracts import (
     DiaryEntryId,
     DiaryEntryView,
@@ -73,6 +79,7 @@ from .notices import Action, mission_not_found, notice_for
 from .overview import (
     IdentityCard,
     OperationsCard,
+    decoration,
     dossier_footer,
     dossier_statistics,
     operations_statistics,
@@ -121,27 +128,31 @@ class LivePresentation(Presentation, Protocol):
 
     def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap: ...
 
+    def pictures(self, career_id: PilotId) -> DossierPictures: ...
 
-def _career_parts(option: CareerOption) -> list[str]:
-    """Name, details and slot; joined, they are the full identity of a career."""
+
+def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
+    """Name, details and, only when another career has the same name, what tells them apart."""
     details = "".join(f", {field.value}" for field in (option.service, option.squadron)
                       if field.value is not None)
-    slot = (f" ({slot_text(option.source_slot)})" if option.source_slot.value is not None
+    slot = ("" if not namesake
+            else f" ({slot_text(option.source_slot)})" if option.source_slot.value is not None
             else f" (career {option.pilot_id.value})")
     return [_field_text(option.display_name), details, slot]
 
 
 def _fit_career(parts: list[str], metrics: QFontMetrics, room: int) -> str:
-    """Shorten the name first, then the details; the slot tells homonyms apart and stays whole."""
+    """Shorten until it fits. What tells careers apart stays whole: the slot, or else the name."""
     name, details, slot = parts
     width = metrics.horizontalAdvance
     if width(name + details + slot) <= room:
         return name + details + slot
-    # Details give way only once the name is down to a recognizable start.
-    short = name if len(name) <= _SHORT_NAME else f"{name[:_SHORT_NAME]}…"
+    # Beside a slot, details give way only once the name is down to a recognizable start.
+    short = name if not slot or len(name) <= _SHORT_NAME else f"{name[:_SHORT_NAME]}…"
     free = room - width(slot)
-    name = metrics.elidedText(name, Qt.TextElideMode.ElideRight,
-                              max(0, min(free, max(free - width(details), width(short)))))
+    allowed = max(0, min(free, max(free - width(details), width(short))))
+    if allowed < width(name):  # Qt can elide even at the exact width, because it rounds.
+        name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, allowed)
     details = metrics.elidedText(details, Qt.TextElideMode.ElideRight, max(0, free - width(name)))
     return name + details + slot
 
@@ -479,8 +490,9 @@ class P0Window(QMainWindow):
     def _describe_careers(self) -> None:
         """Show full identities; the persistent career ID stays the item value."""
         selector = self.career
+        names = [_field_text(option.display_name).casefold() for option in self.fixtures.careers]
         for index, option in enumerate(self.fixtures.careers):
-            parts = _career_parts(option)
+            parts = _career_parts(option, names.count(names[index]) > 1)
             selector.setItemText(index, "".join(parts))
             selector.setItemData(index, parts, _CAREER_PARTS)
         # Long names shorten inside the field instead of widening the window.
@@ -828,15 +840,16 @@ class P0Window(QMainWindow):
               and any(warning.code is WarningCode.PARTIAL_RECORD for warning in envelope.warnings)):
             self._place(text("Some recorded missions cannot be listed."))
 
-    def _decorations(self) -> list[str] | None:
-        """Stored awards with their dates, or None when this source has no such record."""
+    def _decorations(self, medals: Mapping[str, bytes]) -> list[QWidget] | None:
+        """Stored awards with their dates and pictures, or None when this source has no such record."""
         notes = self._notes()
         if notes is None:
             return None
         if notes.decorations is None:
-            return ["Could not be read. Your records were not changed."]
-        return [f"{award.name}, {date_text(award.awarded_on)}" if award.awarded_on.value is not None
-                else award.name for award in notes.decorations]
+            return [text("Could not be read. Your records were not changed.")]
+        return [decoration(award.name, f"{award.name}, {date_text(award.awarded_on)}"
+                           if award.awarded_on.value is not None else award.name,
+                           medals.get(award.name), self._page_image) for award in notes.decorations]
 
     def _mission_titles(self) -> dict[MissionId, str]:
         """Titles for the diary of a stored career, whose mission IDs mean nothing to a reader."""
@@ -891,15 +904,17 @@ class P0Window(QMainWindow):
             if snapshot.statistics is not None and not empty:
                 self._place(operations_statistics(snapshot.statistics))
         elif isinstance(snapshot, PilotDossierSnapshot):
+            pictures = (self._live.pictures(self.active_career_id)
+                        if self._live is not None and self.active_career_id is not None else DossierPictures(None, {}))
             if snapshot.pilot is not None:
                 self._place(IdentityCard(snapshot, snapshot.pilot,
                                          self.current_case_id == "pilot-ready", self._page_image,
-                                         coverage=self._live is None))
+                                         coverage=self._live is None, photo=pictures.photo))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
                 self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission,
-                                           self._decorations()))
+                                           self._decorations(pictures.medals)))
         elif isinstance(snapshot, MissionsSnapshot):
             if isinstance(requested, MissionId):
                 self._mission_id = None if lost else requested

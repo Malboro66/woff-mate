@@ -78,8 +78,13 @@ def test_an_unsupported_file_gives_no_period(game: Path, data: bytes) -> None:
     assert SquadronHistory(game).period("Cedar 9", IN_APRIL) is SquadronGap.UNREADABLE
 
 
-@pytest.mark.parametrize("count", ["3", "9999999999"])
-def test_a_truncated_file_gives_no_period(tmp_path: Path, count: str) -> None:
+def test_a_date_with_impossible_length_is_not_converted(tmp_path: Path) -> None:
+    squadron_file(tmp_path, "Cedar 9.txt", [period(("0" * 20 + "1", "04", "1917"), ("02", "04", "1917"))])
+    assert not isinstance(SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL), SquadronPeriod)
+
+
+@pytest.mark.parametrize("count", ["3", "9999999999", "0" * 20 + "2"])
+def test_a_file_with_an_impossible_count_gives_no_period(tmp_path: Path, count: str) -> None:
     squadron_file(tmp_path, "Cedar 9.txt", [FIRST, SECOND], count=count)
     assert SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL) is SquadronGap.UNREADABLE
 
@@ -164,10 +169,10 @@ def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not
 def test_the_folder_comes_from_the_watched_paths_of_the_config(game: Path, tmp_path: Path) -> None:
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"watch_paths": [str(game / "Pilots")]}))
-    history = woff_desktop._squadron_history(str(config), None)
-    assert history is not None and _found(history).base == "Cedar Field"
+    folder = woff_desktop._campaign_data(str(config), None)
+    assert folder is not None and _found(SquadronHistory(folder)).base == "Cedar Field"
     config.write_text(json.dumps({"watch_paths": [str(tmp_path / "elsewhere" / "Pilots"), "x" * 300]}))
-    assert woff_desktop._squadron_history(str(config), None) is None
+    assert woff_desktop._campaign_data(str(config), None) is None
 
 
 def test_an_unusable_game_folder_name_is_explained(
