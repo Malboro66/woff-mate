@@ -139,7 +139,16 @@ class Evidence:
             )
             if mission not in same:
                 same.append(mission)
-        self.missions.update({key: tuple(records) for key, records in read.items()})
+        for key, records in read.items():
+            known = self.missions.get(key, ())
+            if len(records) == len(known) == 1:
+                # What a reading does not state denies nothing.
+                records = [replace(
+                    records[0],
+                    raw_type=records[0].raw_type or known[0].raw_type,
+                    result=records[0].result or known[0].result,
+                )]
+            self.missions[key] = tuple(records)
 
         groups: dict[ClaimGroup, list[ConfirmationRecord]] = {}
         for item in confirmations:
@@ -156,6 +165,12 @@ class Evidence:
             groups.setdefault((*key, _text(claim.enemy)), []).append(claim)
         for group, items in groups.items():
             known = self.claims.get(group, [])
+            # A claim that states no decision does not deny the one already read.
+            items = [
+                replace(item, confirmed=known[index].confirmed)
+                if item.confirmed is None and index < len(known) else item
+                for index, item in enumerate(items)
+            ]
             self.claims[group] = items + known[len(items):]
         today = self.latest_date()
         for group in groups:
@@ -442,11 +457,13 @@ def _missions_and_claims(
 def _changes(start: str, person: str, event_type: str, values: dict[str, str]) -> list[Draft]:
     """The first known value, then each change between two known values."""
     earlier = [day for day in values if day <= start]
-    timeline = [(start, values[max(earlier)])] if earlier else []
-    timeline += [(day, value) for day, value in values.items() if day > start]
+    # The date of the event, and that of the Dossier that states the value.
+    timeline = [(start, max(earlier))] if earlier else []
+    timeline += [(day, day) for day in values if day > start]
     drafts = []
     before = UNKNOWN
-    for day, after in timeline:
+    for day, stated in timeline:
+        after = values[stated]
         if after == before:
             continue
         payload: dict[str, Any] = {"before": before, "after": after}
@@ -454,7 +471,7 @@ def _changes(start: str, person: str, event_type: str, values: dict[str, str]) -
             payload["promotion"] = is_promotion(before, after)
         drafts.append(Draft(
             event_type, (person, day), day, payload, ("character", person), "WoFF",
-            (("Dossier", day),),
+            (("Dossier", stated),),
         ))
         before = after
     return drafts
@@ -473,7 +490,8 @@ def _days_together(
     }
     # Ground crew are always in service, on every date that somebody else has a
     # status. Between themselves, the dates are activation and every Dossier.
-    dates = {start, *(dossier.date for dossier in evidence.dossiers)}
+    dossiers = {dossier.date for dossier in evidence.dossiers}
+    dates = {start, *dossiers}
     drafts = []
     for pair in combinations(sorted([*people, *GROUND_CREW]), 2):
         known = [statuses[person] for person in pair if person in statuses]
@@ -487,7 +505,7 @@ def _days_together(
             drafts.append(Draft(
                 "days_together", (*pair, begin, last), last,
                 {"days": _elapsed(begin, last)}, ("relationship", "|".join(pair)), "Rule",
-                (("Dossier", first), ("Dossier", last)),
+                tuple(("Dossier", day) for day in (first, last) if day in dossiers),
             ))
     return drafts
 
@@ -584,8 +602,9 @@ def reconcile(
                 payload["draws"] = numbers
         text = _json(payload)
         if previous is not None and not previous.withdrawn and (
-            previous.effective_at, previous.effective_time, previous.payload
-        ) == (draft.date, draft.time, text):
+            previous.effective_at, previous.effective_time, previous.payload,
+            previous.event_origin,
+        ) == (draft.date, draft.time, text, draft.origin):
             continue
         revision = 1 if previous is None else previous.revision + 1
         added.append(Event(

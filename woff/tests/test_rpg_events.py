@@ -241,6 +241,41 @@ def test_evt_15_29_a_record_that_disappears_withdraws_nothing():
     assert not any(event.withdrawn for event in career.ledger)
 
 
+def test_a_reading_that_states_less_denies_nothing():
+    career = Career()
+    career.log(mission(3))
+    career.claims(claim(3, True))
+    career.claims(claim(3, None))
+    assert career.decisions() == [(1, "confirmed", day(3))]
+    assert career.log(mission(3, raw_type="", result="")) == []
+    career.claims(claim(3, False))
+    assert career.decisions() == [(1, "rejected", day(3))]
+
+
+def test_a_direct_date_replaces_the_deduced_one_even_when_equal():
+    career = Career()
+    career.log(mission(3), mission(5))
+    career.claims(claim(3, True))
+    [added] = career.log(mission(3), replace(confirmation(3, 5), time=""))
+    assert (added.revision, added.event_origin) == (2, "WoFF")
+
+
+def test_the_source_evidence_names_only_dossiers_that_exist():
+    career = Career(activation=5)
+    career.dossiers(dossier(2, companion(), rank="Captain"), dossier(9, companion()))
+    named = {
+        source[1] for event in career.ledger for source in event.source_evidence
+        if source[0] == "Dossier"
+    }
+    assert named == {day(2), day(9)}
+    [baseline] = career.current("rank_changed")
+    assert (baseline.effective_at, baseline.source_evidence) == (day(5), (("Dossier", day(2)),))
+    assert career.together(PILOT, rpg_events.GROUND_CREW[0]) == [(day(5), day(9), 4)]
+    crew = [event for event in career.current("days_together")
+            if set(event.key_parts[:2]) == set(rpg_events.GROUND_CREW)]
+    assert [event.source_evidence for event in crew] == [(("Dossier", day(9)),)]
+
+
 def test_evt_16_a_mission_without_time_needs_to_be_the_only_one():
     career = Career()
     career.log(mission(3, ""))
@@ -254,7 +289,8 @@ def test_evt_17_two_worlds_share_no_event():
     careers = Career("world-1"), Career("world-2")
     for career in careers:
         career.dossiers(dossier(0, companion()), dossier(5, companion()))
-        career.log(mission(3))
+        career.log(mission(3), confirmation(3, 4))
+        career.claims(claim(3, True))
     first, second = ({event.event_id for event in career.ledger} for career in careers)
     assert first and first.isdisjoint(second)
     with pytest.raises(ValueError, match="another Campaign World"):

@@ -41,7 +41,8 @@ def is_promotion(before: str, after: str) -> bool:
     """Whether some service lists both ranks, with the second one higher.
 
     The service itself is not needed: no two lists disagree about a pair of ranks.
-    A change between services, such as RNAS to RAF, is never a promotion.
+    Ranks that no single list holds together, such as RNAS and RAF ones, cannot be
+    compared, so a change between them is not a promotion.
     """
     old, new = before.strip().casefold(), after.strip().casefold()
     return any(

@@ -54,7 +54,8 @@ This inventory describes `main` at `dea23a6`.
   the same complete key in one reading of a file are ambiguous. Ambiguous evidence is
   kept, and it produces no event until the doubt ends.
 - **Changed records:** when a later reading of the file states other values for a key, the
-  later reading replaces the values, and a revision follows.
+  later reading replaces the values, and a revision follows. A value that the later reading
+  does not state, such as a claim without its decision, denies nothing: the known one stays.
 - **Matching confirmations:** PilotLog does not say which of several equal claims it
   confirms. In each group of equal claims, the confirmations go first to those that
   PilotClaims states as confirmed, then to those without a decision, in the order of the
@@ -145,13 +146,15 @@ events that should exist, and compare it with the latest revision of each key.
 | Comparison | What is added |
 |---|---|
 | The key is new | Revision 1, with new draws if the type has them |
-| Same date and payload | Nothing |
-| Different date or payload | The next revision, with the original draws |
+| Same date, payload and origin | Nothing |
+| Different date, payload or origin, such as a deduced date that a record then confirms | The next revision, with the original draws |
 | The evidence no longer supports the event | The next revision, marked as withdrawn |
 | A withdrawn event is supported again | The next revision, with the original draws |
 
 - A revision above 1 is the correction event that RPG-CORRECT-001 requires. Its
   `causal_parent_ids` contain the previous revision.
+- Each revision keeps the evidence known when it was added. More evidence for the same
+  content adds nothing.
 - Projections read only the latest revision of each key and ignore withdrawn ones.
 - Draws belong to the key, not to the revision. They are never drawn again.
 - `encounter_resolved` does not come from evidence. A correction of an earlier event never
@@ -249,9 +252,9 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
 - Migration of the claim identity in use today is a separate decision.
 - The size of the ledger must be measured again when its tables exist. See
   [Estimated size](#estimated-size).
-- If one of several equal claims disappears from PilotClaims, the numbers of the ones after
-  it change, and a decision can move from one to another. The totals stay right only if the
-  claims are equal in everything. No file examined shows a claim disappearing.
+- If one of several equal claims or confirmations disappears from a file, the numbers of the
+  ones after it change. A decision or its date can then pass from one to another, and one of
+  them may be counted twice in place of the missing one. No file examined shows this.
 
 ## Estimated size
 

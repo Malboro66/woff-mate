@@ -33,9 +33,10 @@ From the lowest to the highest:
 
 - A change is a promotion only if one list holds both ranks and the second is higher.
 - A rank outside the lists is never a promotion. The change is still recorded.
-- A change from one service to another is not a promotion, such as an RNAS rank to an RAF
-  rank. Two names that several lists share, such as Lieutenant and Captain, have the same
-  order in all of them, so the service does not need to be known.
+- Ranks that no single list holds together cannot be compared, so a change from an RNAS
+  rank to an RAF rank is not a promotion.
+- Names that several lists share, such as Lieutenant and Captain, have the same order in
+  all of them, so the rule does not ask for the service.
 
 ## Sources
 
