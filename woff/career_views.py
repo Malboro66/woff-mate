@@ -63,7 +63,7 @@ class CareerFigures:
     aircraft: tuple[FlightGroup, ...]
     mission_types: tuple[FlightGroup, ...]
     results: tuple[tuple[str, int], ...]
-    claims: ClaimOutcomes | None  # None while the claim records do not cover the Dossier counters.
+    claims: ClaimOutcomes | None  # None while a counter reports claims that have no record.
 
 
 @dataclass(frozen=True)

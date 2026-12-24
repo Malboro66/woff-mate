@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -62,6 +63,9 @@ def test_claim_outcomes_need_records_that_cover_the_dossier(database: Path) -> N
     assert outcomes() == ClaimOutcomes(confirmed=1, rejected=0, undecided=1)
     change(database, "UPDATE victories SET confirmed = 0 WHERE id = 'v-2'")
     assert outcomes() == ClaimOutcomes(confirmed=1, rejected=1, undecided=0)
+    change(database, "UPDATE missions SET claimsCount = 3 WHERE id = 'm-3'")
+    assert outcomes() is None
+    change(database, "UPDATE missions SET claimsCount = 0 WHERE id = 'm-3'")
     change(database, "UPDATE pilots SET killsCount = 5 WHERE id = ?", OWNER)
     assert outcomes() is None
 
@@ -85,6 +89,49 @@ def test_memorial_exists_only_for_a_pilot_who_died(database: Path) -> None:
     assert [f"{day:%Y-%m-%d}" for day in (first, last, born)] == ["1917-04-01", "1917-04-03", "1895-04-04"]
     assert (memorial.missions.value, memorial.flight_minutes.value, memorial.confirmed_victories.value) == (3, 104, 1)
     assert memorial.decorations == ("Fictional Cross",)
+
+
+def test_memorial_names_no_first_or_last_flight_while_one_is_missing(database: Path) -> None:
+    def flights() -> tuple[bool, bool]:
+        memorial = _queries(database).memorial(FIRST)
+        assert memorial is not None
+        return memorial.first_flight.value is not None, memorial.last_flight.value is not None
+
+    change(database, "UPDATE pilots SET status = 'Deceased', missions = 8 WHERE id = ?", OWNER)
+    assert flights() == (False, False)
+    change(database, "UPDATE missions SET result = 'Shot Down — KIA' WHERE id = 'm-3'")
+    assert flights() == (False, True)  # The flight that reports the death is the last one.
+    change(database, "UPDATE pilots SET missions = 3 WHERE id = ?", OWNER)
+    assert flights() == (True, True)
+
+
+def test_report_wording_keeps_unknown_none_and_all_apart(database: Path) -> None:
+    pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from woff.p0_desktop.reports import statistics_report
+
+    application = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+    assert application is not None
+    figures = _queries(database).figures(FIRST)
+    assert figures is not None
+
+    def said(claims: ClaimOutcomes | None) -> list[str]:
+        parts = statistics_report(replace(figures, claims=claims))
+        return [label.text() for part in parts for label in (part, *part.findChildren(QLabel))
+                if isinstance(label, QLabel)]
+
+    assert "No claims recorded." in said(ClaimOutcomes(0, 0, 0))
+    assert any("some claims are missing" in line for line in said(None))
+    assert "99%" in said(ClaimOutcomes(299, 1, 0)) and "1%" in said(ClaimOutcomes(1, 299, 0))
+    assert "100%" in said(ClaimOutcomes(3, 0, 1)) and "0%" in said(ClaimOutcomes(0, 2, 0))
+
+
+def test_an_unreadable_report_is_not_called_missing(database: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    queries = _queries(database)
+    presentation = woff_desktop.DatabasePresentation(queries)
+    monkeypatch.setattr(queries, "figures", lambda owner: None)
+    assert presentation.snapshot("RPT-01", FIRST)[1].envelope.state is ScreenState.READY
 
 
 def test_epitaph_states_only_what_the_record_holds(database: Path) -> None:

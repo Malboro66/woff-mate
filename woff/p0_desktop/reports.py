@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QVBoxLayout, QWidget
 
-from ..career_views import CareerFigures, FlightGroup, Memorial
+from ..career_views import CareerFigures, ClaimOutcomes, FlightGroup, Memorial
 from ..ui_contracts import FieldValue
 from ..ui_theme import SIZES
 from .formatting import date_text, day_text, duration_text
@@ -52,14 +52,18 @@ def statistics_report(figures: CareerFigures) -> list[QWidget]:
         parts.append(text(f"These statistics cover {figures.recorded} of {flown} missions."))
     if figures.claims is None:
         parts.append(text("Claim results are not available yet, because some claims are missing."))
+    elif figures.claims == ClaimOutcomes(0, 0, 0):
+        parts.append(text("No claims recorded."))
     else:
         claims = figures.claims
         decided = claims.confirmed + claims.rejected
         items = [(caption, FieldValue.known(count), str(count)) for caption, count in (
             ("Claims confirmed", claims.confirmed), ("Claims rejected", claims.rejected),
-            ("Awaiting a decision", claims.undecided))]
+            ("Without a decision", claims.undecided))]
         if decided:
             rate = round(100 * claims.confirmed / decided)
+            if claims.confirmed and claims.rejected:
+                rate = min(max(rate, 1), 99)  # 0% and 100% mean none and all.
             items.append(("Confirmation rate", FieldValue.known(rate), f"{rate}%"))
         parts.append(StatPanel(items))
     parts.append(_flights("Missions by aircraft", "Aircraft", figures.aircraft))

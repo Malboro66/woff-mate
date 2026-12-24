@@ -1677,7 +1677,7 @@ wanted = {
                'Historical pilot.', '2', 'Cedar Squadron in full, on 3 Apr 1917.'),
     'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
     'RPT-01': ('Missions by aircraft', 'Fictional Scout', '1 h 44 min', 'Missions by type', 'Balloon Busting',
-               'How the missions ended', 'Completed', 'Claims confirmed', 'Awaiting a decision', '100%'),
+               'How the missions ended', 'Completed', 'Claims confirmed', 'Without a decision', '100%'),
     'SYS-01': ('2 careers stored.',),
 }
 for career in range(2):

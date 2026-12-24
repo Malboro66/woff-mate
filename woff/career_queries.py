@@ -253,7 +253,11 @@ def _flight_groups(missions: Sequence[Row], column: str) -> tuple[FlightGroup, .
                         key=lambda group: (-group.missions, group.name)))
 
 
-def _outcomes(claims: Sequence[Row]) -> ClaimOutcomes:
+def _outcomes(pilot: Row, missions: Sequence[Row], claims: Sequence[Row]) -> ClaimOutcomes | None:
+    """The claims by decision, or None while a counter reports claims that have no record."""
+    reported = sum(row["claimsCount"] for row in missions if isinstance(row["claimsCount"], int))
+    if not _claims_are_complete(pilot, claims) or reported > len(claims):
+        return None
     decided = Counter(row["confirmed"] for row in claims)
     return ClaimOutcomes(decided[1], decided[0], len(claims) - decided[1] - decided[0])
 
@@ -422,7 +426,7 @@ class CareerQueries:
                 len(missions), _number(pilot["missions"]),
                 _flight_groups(missions, "aircraft"), _flight_groups(missions, "missionType"),
                 tuple(sorted(results.items(), key=lambda result: (-result[1], result[0]))),
-                _outcomes(claims) if _claims_are_complete(pilot, claims) else None)
+                _outcomes(pilot, missions, claims))
 
         return self._fact(read)
 
@@ -439,12 +443,13 @@ class CareerQueries:
             last = flights[-1] if flights else None
             result = (_text(last["result"]).value or "").casefold() if last is not None else ""
             fell = result.endswith(_DEATH_RESULTS)
-            if len(flights) < len(missions) and not fell:
-                last = None  # A flight without a date may be the last one.
+            complete = len(flights) == len(missions) == pilot["missions"]
+            if not complete and not fell:
+                last = None  # A flight that is missing, or has no date, may be the last one.
             nothing: FieldValue[datetime] = FieldValue.unavailable(_UNKNOWN)
             return Memorial(
                 _text(pilot["name"]).value or "", _text(pilot["squadron"]).value or "",
-                _day(pilot["birthDate"]), _day(flights[0]["date"]) if len(flights) == len(missions) and flights else nothing,
+                _day(pilot["birthDate"]), _day(flights[0]["date"]) if complete and flights else nothing,
                 _day(last["date"]) if last is not None else nothing,
                 fell,
                 (_text(last["aircraft"]).value or "") if last is not None else "",

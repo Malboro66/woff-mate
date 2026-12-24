@@ -95,7 +95,7 @@ class DatabasePresentation:
         if envelope.state is not ScreenState.READY or career_id is None:
             return ReportsView(envelope, career_id, ())
         figures = self._queries.figures(career_id)
-        if figures is None or not figures.recorded:
+        if figures is not None and not figures.recorded:
             return _no_reports(career_id)
         return ReportsView(envelope, career_id, (ReportSummary(
             "career-statistics", career_id, FieldValue.known("Career statistics"),
