@@ -267,6 +267,9 @@ This is a **direction of work, not a delivery schedule or permission to implemen
 - [Fatigue, morale, stress and recovery (draft)](docs/architecture/rpg-psychological-state.md)
 - [Personality, values, memory, relationship and pilot traits (draft)](docs/architecture/rpg-character-social-state.md)
 - [RPG event types and identity keys (draft)](docs/architecture/rpg-events.md)
+- [RPG domain glossary (draft)](docs/architecture/rpg-glossary.md)
+- [RPG legacy inventory (draft)](docs/architecture/rpg-legacy-inventory.md)
+- [RPG evaluation catalogue (draft)](docs/architecture/rpg-evaluation-catalog.md)
 - [Threat model](docs/security/threat-model.md)
 
 **Interface**

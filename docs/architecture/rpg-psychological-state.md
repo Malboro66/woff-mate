@@ -11,7 +11,8 @@ All numbers are proposed game balance, not medical or historical claims.
 
 ## Current behavior
 
-This inventory describes `main` at `bb5899d`.
+This summary describes `main` at `89159fc`. The [legacy inventory](rpg-legacy-inventory.md)
+has the details.
 
 | Value | Current formula in `woff/rpg_system.py` | Random part, not stored |
 |---|---|---|
@@ -35,7 +36,7 @@ current formulas read.
 | Campaign date | Yes, from the Dossier and missions | Direct |
 | Pilot status | Only when the Dossier states it | Direct, may be unknown |
 | Companion death | Only for companions detailed in the Dossier | Direct, never deduced from absence |
-| Aircraft damage | Sometimes, as a sentence in the mission report | Direct when present. Reading it is tracked in issue #262. |
+| Aircraft damage | Sometimes, as a sentence in the mission report | Direct when present |
 | Date of a confirmed claim | Sometimes, as a confirmation record in PilotLog | Direct when present. The application skips that record today. |
 | Enemy contact | No field, always stored as 0 | Deduced |
 | Machines of the formation that did not return | Sometimes, as counts in the report | Deduced |
@@ -43,9 +44,8 @@ current formulas read.
 | Minor injuries | No | Simulated, never presented as a game record |
 
 `Completed` is also the result of a report that matches no known wording. It is
-never treated as proof that a mission was uneventful. In particular, a report that
-says the pilot was forced to land was stored as `Completed` when this draft was
-written. The rules below need the report itself; reading it is tracked in issue #262.
+never treated as proof that a mission was uneventful. The rules below need the wording of
+the report itself.
 
 These report sentences were observed in one real career. Other wording stays
 unknown until it is observed.
@@ -188,7 +188,7 @@ its date is known.
 1. Events follow campaign date, then time. Without a time, they come after the timed
    events of that date.
 2. On one date, the order is mission, its claims, its aftermath, then Dossier events.
-   The stable sequence number breaks any remaining tie. Within a mission, the order
+   The [order of events](rpg-events.md#order-of-events) breaks any remaining tie. Within a mission, the order
    is task, result, damage, claims, deductions, injury, then aftermath.
 3. Recovery for elapsed days runs before the events of the new date. Events on the
    same date have no recovery between them.
@@ -277,8 +277,8 @@ limits at ordinary paces.
 
 ## Open points
 
-- The parser must read forced landings and damage (issue #262) and formation counts
-  from the report before these rules can run. More real reports are needed to list their wording.
+- The parser must read formation counts from the report before those deductions can run.
+  More real reports are needed to list the wording of all sentences.
 - Several numeric Dossier fields have no verified meaning and are not used.
 - Mission duration may later replace the fixed fatigue value.
 - Personality may later change these effects, once it is defined.
