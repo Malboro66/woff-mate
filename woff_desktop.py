@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import sqlite3
 import sys
+from collections.abc import Mapping
 from dataclasses import fields
 from pathlib import Path
 
@@ -86,6 +87,9 @@ class DatabasePresentation:
 
     def memorial(self, career_id: PilotId) -> Memorial | None:
         return self._queries.memorial(career_id)
+
+    def flights(self) -> Mapping[MissionId, PilotId] | None:
+        return self._queries.flights()
 
     def mission_report(self, career_id: PilotId, mission_id: MissionId) -> MissionReport | None:
         return self._queries.mission_report(career_id, mission_id)

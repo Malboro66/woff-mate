@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- With `WoFF Mate.cmd` open while you play, the report of the mission you have just flown opens by itself, in the career that flew it. It never moves a window that you are using.
 - The mission report of the experimental window lists the airmen who flew in your formation and their aircraft. The game keeps these names only until the next flight, so they appear from now on, starting with the last flight, when the game's `Logs` folder is in `watch_paths`.
 - In the experimental window, "Open mission report" shows one mission in full: target, airfield, flight time, claims, the game's whole report and the diary. The target, the airfield and the end of long reports are stored from now on, and are added to earlier missions when the game's log is read again.
 - In the experimental window, Reports shows the missions by aircraft, type and result, with flight times and claim results, and the Pilot Dossier shows a memorial for a pilot who died.

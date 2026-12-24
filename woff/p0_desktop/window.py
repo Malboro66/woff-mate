@@ -1,7 +1,7 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Protocol
 
@@ -157,6 +157,8 @@ class LivePresentation(Presentation, Protocol):
 
     def facts(self, career_id: PilotId) -> object: ...
 
+    def flights(self) -> Mapping[MissionId, PilotId] | None: ...
+
     def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap: ...
 
     def pictures(self, career_id: PilotId) -> DossierPictures: ...
@@ -252,6 +254,8 @@ class P0Window(QMainWindow):
         self.fixtures: Presentation = live or fixtures or FixturePresentation()
         self.active_career_id: PilotId | None = self.fixtures.careers[0].pilot_id
         self._feed = CampaignFeed.CLOSED
+        # The missions stored when the first reading ended; a later one was flown with this window open.
+        self._flights: Mapping[MissionId, PilotId] | None = None
         self._facts: object = None  # What the last refresh found, whatever career it was.
         self.destination = "OPR-01"
         self.fixture_state = "ready"
@@ -535,6 +539,8 @@ class P0Window(QMainWindow):
         if feed is self._feed:
             return
         told, self._feed = self._feed, feed
+        if feed is CampaignFeed.WATCHING and self._flights is None and self._live is not None:
+            self._flights = self._live.flights()
         self._data_class.setText("Reading your campaign…" if feed is CampaignFeed.READING
                                  else "Your campaign data, read-only")
         if feed in _NOT_READING or told in _NOT_READING or self.destination == "SYS-01":
@@ -555,7 +561,28 @@ class P0Window(QMainWindow):
         elif self.destination == "SYS-01":
             self._redraw(speak=False)  # Only this view tells when a record was updated.
         self._facts = facts
+        self._welcome_back()
         return True
+
+    def _welcome_back(self) -> None:
+        """Open the report of the flight that has just landed, unless the reader is using the window."""
+        flights = self._live.flights() if self._live is not None and self._flights is not None else None
+        if self._live is None or self._flights is None or flights is None:
+            return
+        landed = [mission for mission in flights if mission not in self._flights]
+        self._flights = flights
+        if len(landed) != 1 or self.isActiveWindow():
+            return  # Several at once come from an import, not from one flight.
+        [mission] = landed
+        owner = flights[mission]
+        _, log = self._live.snapshot("MIS-01", owner)
+        place = self.career.findData(owner.value)
+        if (place < 0 or not isinstance(log, MissionsSnapshot) or not log.missions
+                or log.missions[0].mission_id != mission):
+            return  # Not the newest flight of a career that the window lists.
+        self.career.setCurrentIndex(place)
+        self.navigate("MIS-01")
+        self._open_report(mission)
 
     def _redraw(self, speak: bool) -> None:
         """Read the page again without moving the reader: same place, same control."""
