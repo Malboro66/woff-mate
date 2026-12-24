@@ -12,8 +12,8 @@ one is identified, and how late evidence and corrections work. It follows the
 It authorizes no production code or schema migration.
 
 The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
-only. Nothing in the application uses them yet. The deductions in `mission_flown`, the names
-of the ground crew, `trait_changed` and `encounter_resolved` belong to later steps of the
+only. Nothing in the application uses them yet. The names of the ground crew,
+`trait_changed` and `encounter_resolved` belong to later steps of the
 [first version plan](rpg-first-version-plan.md).
 
 ## Current identities
@@ -88,6 +88,8 @@ This inventory describes `main` at `dea23a6`.
 - The career pilot is one of the people in `status_changed` and `rank_changed`.
 - `mission_flown` always stores both draws, for the minor injury and the aftermath, even
   when the result does not use them. A later correction then needs no new draw.
+- In `mission_flown`, enemy contact is certain, probable or unknown. The number of machines
+  that did not return is always probable, or unknown when a count is missing.
 - The 12 draws of `character_created` are two for each of the four Personality dimensions
   and the two Values.
 - **First known value:** when a status or rank is known for the first time, the event has
@@ -249,6 +251,9 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
 - The confirmation record in PilotLog was observed in one real career. The parser
   reads its dates and the claim it repeats, but nothing stores them yet.
 - No dated record of a rejection is known.
+- The parser gives `Completed` also to a report whose wording it does not recognize. The
+  import must then leave the result of the mission record empty, or a report read in part
+  would correct a known result.
 - Migration of the claim identity in use today is a separate decision.
 - The size of the ledger must be measured again when its tables exist. See
   [Estimated size](#estimated-size).
@@ -265,14 +270,14 @@ saved in a temporary SQLite database in memory, with an index on the event key.
 
 | Companions in the Dossier | Events | Size | Time to calculate and compare all events |
 |---:|---:|---:|---:|
-| 0 | 2,389 | 1.5 MB | 0.04 s |
+| 0 | 2,389 | 1.6 MB | 0.04 s |
 | 1, as in the one real career | 4,388 | 3.0 MB | 0.10 s |
 | 5 | 17,374 | 13.3 MB | 0.47 s |
 | 10 | 44,834 | 36.6 MB | 1.16 s |
 
 - Most of it is `days_together`: 68% of the events with one companion and 87% with ten,
   because the pairs grow with the square of the people.
-- Corrections, deductions and Traits are not in these numbers. Neither are the evidence
+- Corrections and Traits are not in these numbers. Neither are the evidence
   records and the projections.
 - With one companion the size is not a problem. If a career with many companions appears,
   joining consecutive intervals of the same pair is the first thing to consider. It would
