@@ -111,6 +111,8 @@ Write each backslash twice:
 
 These are two lines of the file; keep its other settings. If `config.json` does not exist, WoFF Mate looks for the installed game in the Windows registry and creates the file with the folders of your **live** campaign.
 
+To see who flew with you on each mission, add the game's `Logs` folder, which holds `mission.log`, to `watch_paths` as well. The game keeps these names only until the next flight.
+
 ### 3. Import your campaign
 
 ```powershell

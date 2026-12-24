@@ -23,11 +23,13 @@ Schema **3.9** adds the table `mission_companions` and changes no existing one.
 The game overwrites `mission.log` at each flight, so the names and aircraft of
 the other airmen in the player's formation are kept from it.
 
-- The key is the date, the start time and the player's aircraft, plus the place
-  in the formation. `mission.log` names no career and may be read before the
+- The key is the date, the start time, the player's aircraft and squadron, plus
+  the place in the formation. `mission.log` names no career and may be read before the
   pilot's log, so a row has no career or mission ID.
 - A reader matches the key with the stored missions, and gives nothing when more
-  than one mission matches.
+  than one mission, or the file of more than one squadron, matches. If two careers
+  flew the same aircraft at the same minute and only one of the two files and the
+  other's mission were read, the match can still be wrong.
 - `NULL` means that the file did not state the value. A flight without a start
   time is not kept. Reading the same flight again replaces its rows.
 - The file creates no pilot, mission or diary entry.

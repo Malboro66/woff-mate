@@ -102,12 +102,17 @@ def test_mission_report_names_the_companions_of_that_flight_only(database: Path)
         assert report is not None
         return [(airman.name.value, airman.aircraft.value) for airman in report.companions]
 
-    row = "INSERT INTO mission_companions VALUES ('1917-04-01', ?, 'Fictional scout', ?, ?, 'Fictional Two-Seater')"
+    row = "INSERT INTO mission_companions VALUES ('1917-04-01', ?, 'Fictional scout', 'Cedar', ?, ?, 'Fictional Two-Seater')"
     change(database, row, "06:30", 1, None)
     change(database, row, "06:30", 0, "Fictional Cedar")
     change(database, row, "06:31", 0, "Fictional Stranger")
     assert companions("m-1") == [("Fictional Cedar", "Fictional Two-Seater"), (None, "Fictional Two-Seater")]
     assert companions("m-2") == []
+    # Another squadron at the same moment, in a career whose own log was not read yet.
+    change(database, row.replace("'Cedar'", "'Birch'"), "06:30", 0, "Fictional Rival")
+    assert companions("m-1") == []
+    change(database, "DELETE FROM mission_companions WHERE squadron = 'Birch'")
+    assert len(companions("m-1")) == 2
     # Another career with the same flight: nothing tells whose companions these are.
     change(database, "INSERT INTO missions (id, pilotId, date, time, aircraft) "
            "VALUES ('m-9', ?, '1917-04-01', '06:30', 'Fictional Scout')", SECOND.value)

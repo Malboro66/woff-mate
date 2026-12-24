@@ -9,6 +9,7 @@ import pytest
 
 from ..config import WatchdogConfig
 from ..database import DatabaseManager
+from ..handler import WoFFEventHandler
 from ..parsers.mission_log_parser import WoFFMissionLogParser
 from ..version import SCHEMA_VERSION
 from ..woff_watchdog import WoFFWatchdog
@@ -70,6 +71,24 @@ def test_a_known_flight_needs_no_write_and_a_new_statement_replaces_it(path: Pat
     db.close()
 
 
+def test_accents_survive_and_the_case_of_the_aircraft_makes_no_new_flight(path: Path) -> None:
+    db = DatabaseManager(str(path))
+    unit = '<Unit Type="Scout B" PilotFirstName="Jürgen" PilotLastName="Probe"/>'
+    text = _file(units=unit).decode()
+    assert _record(db, text.encode("cp1252"))
+    assert _record(db, text.replace("Scout A", "SCOUT A").encode("utf-8"))
+    assert _rows(path) == [("Jürgen Probe", "Scout B")]
+    db.close()
+
+
+def test_the_file_of_another_squadron_does_not_replace_the_flight(path: Path) -> None:
+    db = DatabaseManager(str(path))
+    assert _record(db, _file())
+    assert _record(db, _file().replace(b"Sample Squadron", b"Other Squadron"))
+    assert len(_rows(path)) == 6
+    db.close()
+
+
 def test_a_flight_without_a_start_time_is_not_kept(path: Path) -> None:
     db = DatabaseManager(str(path))
     assert not _record(db, _file(time=""))
@@ -77,13 +96,16 @@ def test_a_flight_without_a_start_time_is_not_kept(path: Path) -> None:
     db.close()
 
 
-@pytest.mark.parametrize("extensions", [[".txt", ".log"], [".log"], [".txt"]])
-def test_the_last_flight_is_read_when_the_program_starts(tmp_path: Path, extensions: list[str]) -> None:
-    logs = tmp_path / "Logs"
-    logs.mkdir()
+@pytest.mark.parametrize(("extensions", "watched"), [
+    ([".txt", ".log"], "Logs"), ([".txt", ".log"], ""), ([".log"], "Logs"), ([".txt"], "Logs")])
+def test_the_last_flight_is_read_when_the_program_starts(
+    tmp_path: Path, extensions: list[str], watched: str
+) -> None:
+    logs = tmp_path / "game" / "Logs"
+    logs.mkdir(parents=True)
     (logs / "mission.log").write_bytes(_file())
     config = WatchdogConfig(
-        watch_paths=[str(logs)], export_path=str(tmp_path / "export" / "careers.db"),
+        watch_paths=[str(tmp_path / "game" / watched)], export_path=str(tmp_path / "export" / "careers.db"),
         watched_extensions=extensions, stability_timeout_sec=2, stability_check_interval_sec=0.01)
     watchdog = WoFFWatchdog(config)
     try:
@@ -96,13 +118,20 @@ def test_the_last_flight_is_read_when_the_program_starts(tmp_path: Path, extensi
         watchdog._cleanup(suppress_errors=True)
 
 
-def test_an_unreadable_last_flight_does_not_stop_the_start(tmp_path: Path) -> None:
+@pytest.mark.parametrize("queue_fails", [False, True])
+def test_an_unreadable_last_flight_does_not_stop_the_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, queue_fails: bool
+) -> None:
     logs = tmp_path / "Logs"
     logs.mkdir()
     (logs / "mission.log").write_bytes(b"not a mission")
     watchdog = WoFFWatchdog(WatchdogConfig(
         watch_paths=[str(logs)], export_path=str(tmp_path / "export" / "careers.db"),
         stability_timeout_sec=2, stability_check_interval_sec=0.01))
+    if queue_fails:
+        def fail(*_args: object) -> bool:
+            raise RuntimeError("can't start new thread")
+        monkeypatch.setattr(WoFFEventHandler, "submit_initial", fail)
     try:
         assert watchdog.start() and watchdog.reconciliation_complete
     finally:

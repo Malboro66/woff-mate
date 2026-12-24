@@ -1840,7 +1840,7 @@ w.resize(size); said()
 assert 'Flew with you' not in shown  # The game's file of this flight was not read.
 import sqlite3
 db = sqlite3.connect(sys.argv[1])
-db.execute("INSERT INTO mission_companions VALUES ('1917-04-01', '06:30', 'Fictional Scout', 0, 'Fictional Cedar', NULL)")
+db.execute("INSERT INTO mission_companions VALUES ('1917-04-01', '06:30', 'Fictional Scout', '', 0, 'Fictional Cedar', NULL)")
 db.commit()
 w._open_report(MissionId('m-1')); shown = said()
 assert {'Flew with you', 'Fictional Cedar'} <= set(shown)

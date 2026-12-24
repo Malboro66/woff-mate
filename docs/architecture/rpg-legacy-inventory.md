@@ -32,7 +32,8 @@ stored mission, not from the campaign date.
 ### Inputs that the game files fill
 
 Stored missions come from PilotLog. The XML and `mission.log` parsers can fill more fields,
-but those files are rejected today because they do not prove which career they belong to.
+but neither feeds missions today, because they do not prove which career they belong to.
+From `mission.log`, only the airmen of the player's formation are kept, by flight.
 
 | Input | From PilotLog | Consequence |
 |---|---|---|

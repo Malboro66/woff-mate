@@ -454,9 +454,13 @@ class WoFFWatchdog:
         if self._handler is None or ".log" not in self.config.watched_extensions:
             return
         for root in roots:
-            path = os.path.join(root, "mission.log")
-            if os.path.isfile(path) and not self._handler.submit_initial(path):
-                log.warning("The last mission.log could not be queued.")
+            for path in (os.path.join(root, "mission.log"), os.path.join(root, "Logs", "mission.log")):
+                try:
+                    queued = not os.path.isfile(path) or self._handler.submit_initial(path)
+                except RuntimeError:  # The scheduler could not start its worker.
+                    queued = False
+                if not queued:
+                    log.warning("The last mission.log could not be queued.")
 
     def _submit_source_phases(self, sources: list[dict[str, list[str]]]) -> None:
         """Import a verified inventory, Dossiers before their dependents."""

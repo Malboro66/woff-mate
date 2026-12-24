@@ -178,7 +178,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "squadrons": {"id": "TEXT", "name": "TEXT", "raw_data": "BLOB", "source_file": "TEXT"},
     "dossier_records": {"id": "TEXT", "pilotId": "TEXT", "campaign_date": "TEXT", "content_digest": "TEXT", "missions": "INTEGER", "status": "TEXT", "rank": "TEXT"},
     "dossier_record_members": {"recordId": "TEXT", "wingmanId": "TEXT", "rank": "TEXT", "status": "TEXT", "missions": "INTEGER"},
-    "mission_companions": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "position": "INTEGER", "name": "TEXT", "companionAircraft": "TEXT"},
+    "mission_companions": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "squadron": "TEXT", "position": "INTEGER", "name": "TEXT", "companionAircraft": "TEXT"},
     "pilot_rpg_stats": {"pilotId": "TEXT", "fatigue": "INTEGER", "morale": "INTEGER", "stress": "INTEGER", "last_updated": "TEXT"},
     "diary_entries": {"id": "TEXT", "pilotId": "TEXT", "missionId": "TEXT", "entry_date": "TEXT", "narrative": "TEXT"},
     "wingmen_personalities": {"wingmanId": "TEXT", "pilotId": "TEXT", "aerial_skill": "INTEGER", "aggression": "INTEGER", "charisma": "INTEGER", "intelligence": "INTEGER", "physicality": "INTEGER", "professionalism": "INTEGER", "personality_trait": "TEXT"},
@@ -193,7 +193,7 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "diary_entries": ("pilotId",),
     "dossier_records": ("pilotId", "campaign_date", "content_digest"),
     "dossier_record_members": ("recordId", "wingmanId"),
-    "mission_companions": ("date", "time", "aircraft", "position"),
+    "mission_companions": ("date", "time", "aircraft", "squadron", "position"),
 }
 
 # An unknown status is represented by SQL NULL in repository write paths.
@@ -268,7 +268,7 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         if table == "victory_source_records"
         else ("recordId", "wingmanId")
         if table == "dossier_record_members"
-        else ("date", "time", "aircraft", "position")
+        else ("date", "time", "aircraft", "squadron", "position")
         if table == "mission_companions"
         else ("id",)
     )
@@ -679,11 +679,12 @@ class DatabaseManager:
                 CREATE TABLE IF NOT EXISTS mission_companions (
                     date TEXT NOT NULL,
                     time TEXT NOT NULL,
-                    aircraft TEXT NOT NULL,
+                    aircraft TEXT NOT NULL COLLATE NOCASE,
+                    squadron TEXT NOT NULL COLLATE NOCASE,
                     position INTEGER NOT NULL,
                     name TEXT,
                     companionAircraft TEXT,
-                    PRIMARY KEY(date, time, aircraft, position)
+                    PRIMARY KEY(date, time, aircraft, squadron, position)
                 )
             """)
 

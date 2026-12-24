@@ -155,7 +155,10 @@ class WoFFMissionLogParser:
         self.squad_members = []
         self.companions = []
         self.flight_plan = []
-        content = data.decode("utf-8", errors="replace")
+        try:
+            content = data.decode("utf-8")
+        except UnicodeDecodeError:  # The game's other text files use cp1252.
+            content = data.decode("cp1252", errors="replace")
 
         # 1. Extract the validated root boundary, not a textual closing-tag
         # match that may appear inside a comment or CDATA section.
