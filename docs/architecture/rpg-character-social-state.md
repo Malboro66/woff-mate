@@ -63,15 +63,19 @@ first version that follows this evidence alone may have a single companion; see
 - Every record belongs to one stable Character identity in one Campaign World.
 - Every change records its event, rule and `ruleset_version`.
 - All stored values are integers. A change is applied, then limited to its range.
-- One event reads the state that existed before it, so its effects do not influence
-  each other. All Dossier events of one campaign date read the same state. Their
-  changes are added up, applied once, and only then limited.
+- All events of one campaign date read the state from before that date. Their changes
+  are added up, applied once, and only then limited. The order of the events within a
+  date therefore never matters.
+- If several Dossiers have the same campaign date, the one with the highest mission
+  count of the pilot gives the values for that date. If they tie and disagree about a
+  value, that value is unknown for the date.
 - **Status and rank events** need a change between two known values, both observed at
   or after activation. The first known value is a baseline and causes no event.
   Unknown values between them are ignored. The same rule applies to these events in
   the [other four states](rpg-psychological-state.md).
-- "Killed" means that the known status changes to `Deceased`, `Dead` or `KIA`.
-  "Wounded" means that it changes to one that contains `wounded` or `hospital`.
+- "Killed" means that the known status changes from outside the group `Deceased`,
+  `Dead` and `KIA` to inside it. "Wounded" means the same for the group of statuses
+  that contain `wounded` or `hospital`. A change inside one group is not a new event.
 - **Learning of an event:** a companion is affected by an event about someone else only
   when his latest known status up to that date is in service. That he heard of it is a
   probable deduction. This applies to Values, Regard and Memory. His own wound and
@@ -174,6 +178,9 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 - "Consecutive" counts only Dossiers in which both people have a known status. One
   that does not list the companion, or gives no status, is skipped.
 - If either known status is not in service, the interval adds nothing.
+- For shared missions, Dossiers that do not state the companion's mission count are
+  also skipped. Every known status between the two that are compared must be in service.
+- Only days and missions from activation onward count.
 - Dividing an interval never changes the days. It can lower the shared missions,
   because the evidence is then more exact.
 - Shared missions name no specific mission.
@@ -202,7 +209,9 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
   contact between two people makes them Close or Hostile.
 - **Return to the start:** for every 10 whole campaign days since the last event that
   changed this regard, it moves 1 point toward its start value and stops there. It is
-  calculated from the date of that event, so no daily record is needed.
+  calculated from the date of that event, so no daily record is needed. A date whose
+  events leave regard unchanged, because they cancel out or a limit stops them, does
+  not restart the count.
 
 | Regard | Shown as |
 |---|---|
@@ -245,7 +254,8 @@ and the initial strength. It stores no text. Text belongs to the narrative.
   initial strength.
 - **Forgetting:** at 0, a memory is kept as history but is never recalled.
 - **Recall:** an encounter receives at most the three strongest memories that concern
-  its participants. A tie goes to the later event, then to the higher sequence number.
+  its participants. A tie goes to the later event, then to the higher event identity, which comes from the evidence
+  and never from the order of arrival.
 - A memory never states more than its evidence. It does not say how someone was shot
   down, or that the owner saw it.
 
@@ -264,8 +274,8 @@ The order of the [other four states](rpg-psychological-state.md#order-late-evide
 applies, with these additions:
 
 1. On one date, a companion's creation comes before every other event.
-2. For one event, the memory and the changes of Values and Regard are calculated from
-   the state before it, then applied together.
+2. The memories and the changes of Values and Regard of one date are calculated from the
+   state before it, then applied together.
 3. Late evidence and corrections rebuild these states from that date, with the stored
    draws. A memory or change whose event was corrected away disappears from the
    current state, and the correction stays in the event history.
@@ -317,6 +327,12 @@ pilot and B is another companion. These results were calculated from the rules a
 | 33 | The first known status of B after activation is `Deceased` | No event, no memory, no change |
 | 34 | The status of A is wounded, then unknown, then wounded | One wound event |
 | 35 | Case 7, then a late Dossier of day 3 lists A | Same draws, creation on day 3 |
+| 36 | The status of A is `Wounded`, then `In Hospital` | One wound event |
+| 37 | Case 9, then a late Dossier of day 5 states A in service without a mission count | Familiarity 33 |
+| 38 | Regard of A for P is 74. One claim is confirmed and one rejected on the same date. | Regard 74, and the count of days does not restart |
+| 39 | Regard is 75 since day 1, and P is shot down and survives on day 5 | Regard 75 on day 5, 74 on day 11 |
+| 40 | Case 8, then a late Dossier from 5 days before activation | Familiarity 30 |
+| 41 | Two Dossiers of day 5 with the same mission count say A is in service and wounded | Status unknown on day 5, no event |
 
 These properties must also hold:
 
@@ -329,7 +345,7 @@ These properties must also hold:
 - Changing only nationality, service or rank at creation changes no draw and no value.
 - A squadron member with incomplete identity owns none of these states.
 - No memory names a person, date or fact that its evidence does not contain.
-- An absent row, an unknown status or an unknown date changes nothing.
+- An absent row, an unknown status, mission count or date changes nothing.
 
 ## Balance check
 

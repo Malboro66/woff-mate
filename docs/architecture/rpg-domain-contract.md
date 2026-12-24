@@ -114,7 +114,7 @@ Each event contains at minimum:
 | `recorded_at` | Audit metadata only |
 | `event_origin`, `source_evidence` | Origin and supporting evidence |
 | `causal_parent_ids` | Events that caused this one, or the event being corrected |
-| `deterministic_sequence_or_tie_break` | Stable order within one campaign date |
+| `deterministic_sequence_or_tie_break` | Stable order within one campaign date, taken from the evidence and never from the order of arrival |
 | `event_schema_version` | How the event is serialized |
 | `ruleset_version` | Which rules produced the consequence |
 
