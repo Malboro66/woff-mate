@@ -43,13 +43,16 @@ def _row(path: Path) -> tuple[object, ...]:
     return row
 
 
-def _as_schema_36(path: Path) -> None:
-    """What version 3.6 stored about the same flight."""
+def _as_earlier_schema(path: Path, version: str = "3.6") -> None:
+    """What an earlier version stored about the same flight."""
     with closing(sqlite3.connect(path)) as connection, connection:
         for column in NEW_COLUMNS:
             connection.execute(f"ALTER TABLE missions DROP COLUMN {column}")
         connection.execute("UPDATE missions SET notes = substr(notes, 1, 500)")
-        connection.execute("UPDATE meta SET value = '3.6' WHERE key = 'schema_version'")
+        if version == "3.6":
+            connection.execute("DROP TABLE dossier_record_members")
+            connection.execute("DROP TABLE dossier_records")
+        connection.execute("UPDATE meta SET value = ? WHERE key = 'schema_version'", (version,))
 
 
 def test_the_log_gives_target_airfield_and_the_whole_report() -> None:
@@ -68,7 +71,7 @@ def test_reading_an_earlier_mission_again_completes_it_and_keeps_the_diary(tmp_p
         [(mission,)] = connection.execute("SELECT id FROM missions").fetchall()
     assert CampaignEngine(db).process_mission_end(pilot, mission)
     db.close()
-    _as_schema_36(path)
+    _as_earlier_schema(path)
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("UPDATE diary_entries SET narrative = 'My own words.'")
 
@@ -107,14 +110,15 @@ def test_the_log_completes_a_mission_that_an_export_took_over(tmp_path: Path, no
     assert "The crash was elsewhere." in str(_row(path)[3]) and _row(path)[2] == "Sample Junction"
 
 
+@pytest.mark.parametrize("version", ["3.6", "3.7"])
 def test_migration_keeps_the_missions_and_a_failure_changes_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str
 ) -> None:
     path = tmp_path / "careers.db"
     db = DatabaseManager(str(path))
     _import(db)
     db.close()
-    _as_schema_36(path)
+    _as_earlier_schema(path, version)
     with closing(sqlite3.connect(path)) as connection:
         before = list(connection.iterdump())
 

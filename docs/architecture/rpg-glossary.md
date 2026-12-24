@@ -1,6 +1,6 @@
 # RPG Domain Glossary
 
-Status: Draft, awaiting maintainer approval
+Status: Approved by the maintainer on 2026-12-24. Specification only
 
 Owner: maintainer
 

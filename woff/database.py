@@ -42,6 +42,7 @@ from .identity import (
 from .models import WoFFDecoration, WoFFMission, WoFFPilot, WoFFVictory, WoFFWingman
 from .nation import NationService
 from .repositories import (
+    DossierRecordRepository,
     MissionRepository,
     PilotRepository,
     RpgRepository,
@@ -167,6 +168,8 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "squad_members": {"id": "TEXT", "pilotId": "TEXT", "rank": "TEXT", "fName": "TEXT", "sName": "TEXT", "skill": "INTEGER", "morale": "INTEGER", "status": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "bio": "TEXT", "birthDate": "TEXT", "evidenceDate": "TEXT", "evidenceLocation": "TEXT"},
     "medals_catalog": {"id": "TEXT", "country": "TEXT", "name": "TEXT", "filename": "TEXT"},
     "squadrons": {"id": "TEXT", "name": "TEXT", "raw_data": "BLOB", "source_file": "TEXT"},
+    "dossier_records": {"id": "TEXT", "pilotId": "TEXT", "campaign_date": "TEXT", "content_digest": "TEXT", "missions": "INTEGER", "status": "TEXT", "rank": "TEXT"},
+    "dossier_record_members": {"recordId": "TEXT", "wingmanId": "TEXT", "rank": "TEXT", "status": "TEXT", "missions": "INTEGER"},
     "pilot_rpg_stats": {"pilotId": "TEXT", "fatigue": "INTEGER", "morale": "INTEGER", "stress": "INTEGER", "last_updated": "TEXT"},
     "diary_entries": {"id": "TEXT", "pilotId": "TEXT", "missionId": "TEXT", "entry_date": "TEXT", "narrative": "TEXT"},
     "wingmen_personalities": {"wingmanId": "TEXT", "pilotId": "TEXT", "aerial_skill": "INTEGER", "aggression": "INTEGER", "charisma": "INTEGER", "intelligence": "INTEGER", "physicality": "INTEGER", "professionalism": "INTEGER", "personality_trait": "TEXT"},
@@ -179,6 +182,8 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "pilot_slot_bindings": ("campaign_namespace", "slot", "pilotId", "last_updated"),
     "victory_source_records": ("pilotId", "source_record_key", "victoryId"),
     "diary_entries": ("pilotId",),
+    "dossier_records": ("pilotId", "campaign_date", "content_digest"),
+    "dossier_record_members": ("recordId", "wingmanId"),
 }
 
 # An unknown status is represented by SQL NULL in repository write paths.
@@ -187,6 +192,8 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
 SCHEMA_REQUIRED_NULLABLE: dict[str, tuple[str, ...]] = {
     "pilots": ("status",),
     "squad_members": ("status",),
+    "dossier_records": ("missions", "status", "rank"),
+    "dossier_record_members": ("missions", "status", "rank"),
 }
 
 # A None expected default means the source must leave the value unknown.
@@ -248,6 +255,8 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         if table == "pilot_slot_bindings"
         else ("pilotId", "source_record_key")
         if table == "victory_source_records"
+        else ("recordId", "wingmanId")
+        if table == "dossier_record_members"
         else ("id",)
     )
     for table in SCHEMA_TABLES
@@ -256,6 +265,7 @@ SCHEMA_UNIQUES = {
     "missions": [("pilotId", "date", "time", "missionType", "aircraft")],
     "decorations": [("pilotId", "name")],
     "medals_catalog": [("country", "name")],
+    "dossier_records": [("pilotId", "campaign_date", "content_digest")],
 }
 _SQUAD_PILOT_FOREIGN_KEY = ("pilotId", "pilots", "id")
 SCHEMA_FOREIGN_KEYS = {
@@ -268,6 +278,11 @@ SCHEMA_FOREIGN_KEYS = {
     },
     "decorations": {("pilotId", "pilots", "id")},
     "squad_members": {_SQUAD_PILOT_FOREIGN_KEY},
+    "dossier_records": {("pilotId", "pilots", "id")},
+    "dossier_record_members": {
+        ("recordId", "dossier_records", "id"),
+        ("wingmanId", "squad_members", "id"),
+    },
     "pilot_rpg_stats": {("pilotId", "pilots", "id")},
     "diary_entries": {("pilotId", "pilots", "id"), ("missionId", "missions", "id")},
     "wingmen_personalities": {("wingmanId", "squad_members", "id")},
@@ -329,6 +344,7 @@ class DatabaseManager:
         self._missions = MissionRepository(self)
         self._rpg = RpgRepository(self)
         self._wingmen = WingmanRepository(self)
+        self._dossiers = DossierRecordRepository(self)
 
     def _read_schema_version(self) -> str | None:
         """Read schema metadata without creating or changing the database."""
@@ -616,6 +632,33 @@ class DatabaseManager:
             """)
 
             cursor.execute(_SQUAD_INDEX_SQL)
+
+            # What each Dossier stated, by campaign date. Rows are only added.
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS dossier_records (
+                    id TEXT PRIMARY KEY,
+                    pilotId TEXT NOT NULL,
+                    campaign_date TEXT NOT NULL,
+                    content_digest TEXT NOT NULL,
+                    missions INTEGER,
+                    status TEXT,
+                    rank TEXT,
+                    UNIQUE(pilotId, campaign_date, content_digest),
+                    FOREIGN KEY(pilotId) REFERENCES pilots(id)
+                )
+            """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS dossier_record_members (
+                    recordId TEXT NOT NULL,
+                    wingmanId TEXT NOT NULL,
+                    rank TEXT,
+                    status TEXT,
+                    missions INTEGER,
+                    PRIMARY KEY(recordId, wingmanId),
+                    FOREIGN KEY(recordId) REFERENCES dossier_records(id),
+                    FOREIGN KEY(wingmanId) REFERENCES squad_members(id)
+                )
+            """)
 
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS medals_catalog (
@@ -3102,6 +3145,15 @@ class DatabaseManager:
                     )
                 )
             return tuple(members)
+
+    def record_dossier(
+        self, pilot_id: str, pilot: WoFFPilot, wingmen: Sequence[WoFFWingman]
+    ) -> bool:
+        """Keep what this Dossier stated, once per campaign date and content."""
+        with self.transaction():
+            return self._dossiers.record(
+                pilot_id, pilot, wingmen, self._wingmen.active_wingmen(pilot_id)
+            )
 
     def _encode_dossier_roster_members(
         self, pilot_id: str, wingmen: Sequence[DossierWingmanState]

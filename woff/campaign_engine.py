@@ -540,6 +540,10 @@ class CampaignEngine:
                             narrative=narrative,
                         ):
                             raise _DossierWriteRejected("diary-write")
+                # Also for a generation already applied: a career stored before
+                # this history existed gets the record of its current Dossier.
+                if real_pilot_id is not None:
+                    self.db_manager.record_dossier(real_pilot_id, pilot, wingmen)
         except _DossierWriteRejected as error:
             log.warning("Dossier import rejected: category=%s", error)
             return None
