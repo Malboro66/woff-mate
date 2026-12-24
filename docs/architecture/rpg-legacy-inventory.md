@@ -98,7 +98,7 @@ the limits. `woff/tests/test_pilot_death_evidence.py` covers the results crash a
 - the window of five missions in stress, and the edge of four dates in fatigue;
 - the statuses `hospital`, `leave` and `invalided`, and `In Hospital`, which has no effect;
 - damage and a wound in the same mission;
-- new draws when the latest mission changes, and no new values when only a claim or a
-  status changes, through the import of files.
+- new draws when the latest mission changes, and no new values when only an earlier
+  mission, a claim or a status changes, through the import of files.
 
-If one of these tests fails, the values that players see today have changed.
+If one of these tests fails, a current formula, or the moment when it runs, has changed.

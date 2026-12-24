@@ -1,7 +1,7 @@
 """Current fatigue, morale and stress, before the social RPG replaces them.
 
 These tests describe what the application does, not what it should do. The cases
-are those that docs/architecture/rpg-legacy-inventory.md lists as missing.
+are those that docs/architecture/rpg-legacy-inventory.md assigns to this file.
 Every career and name is fictional.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ from ..rpg_system import RPGSystem, rpg_system
 from .dossier_support import verified_dossier_lines
 from .test_dossier_parser import _encode_dossier
 from .test_issue43_mission_victories import ClaimCampaign, _claim
+from .test_live_ingestion_completeness import _log_record
 
 SHOT_DOWN = {"result": "Shot Down"}
 QUIET = {"result": "Completed"}
@@ -119,6 +120,20 @@ def test_a_correction_of_the_latest_mission_draws_again(career, draws) -> None:
     # Without draws these reports give 30, 75 and 40.
     assert career.values() == (45, 66, 55)
     assert draws.random.call_count == 3
+
+
+def test_a_correction_of_an_earlier_mission_draws_nothing(career, draws) -> None:
+    career.log.write_text(
+        "2\n" + _log_record(6, "Final Status: You were shot down by direct enemy action.")
+        + _log_record(7),
+        encoding="cp1252",
+    )
+    outcome = career.processor.process(str(career.log), "modified")
+    assert outcome.status is ProcessingStatus.SUCCESS
+    assert career.rows("SELECT result FROM missions ORDER BY date") == [
+        ("Shot Down",), ("Completed",)]
+    assert career.values() == (30, 75, 0)
+    draws.random.assert_not_called()
 
 
 def test_a_new_mission_draws_again(career, draws) -> None:
