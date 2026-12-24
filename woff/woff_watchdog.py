@@ -588,6 +588,10 @@ class WoFFWatchdog:
         finally:
             self.stop()
 
+    def request_stop(self) -> None:
+        """Let ``run_forever`` end and clean up; safe from any thread."""
+        self._stop_event.set()
+
     def stop(self):
         """Encerra todos os observers e threads de forma graciosa."""
         log.info("A parar watchdog...")

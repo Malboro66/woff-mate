@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..career_views import (
+    CampaignFeed,
     CareerNotes,
     Decoration,
     DossierPictures,
@@ -112,6 +113,18 @@ _PURPOSES = {
 }
 _ON_DARK, _BRASS = COLORS["color.text.on-dark"], COLORS["color.accent.brass"]
 _CAREER_PARTS = Qt.ItemDataRole.UserRole + 1
+_NOT_READING = {
+    CampaignFeed.RETRYING: "New flights cannot be read right now. WoFF Mate tries again by itself.",
+    CampaignFeed.FAILED: "New flights are not being read. Close WoFF Mate and open it again.",
+}
+_FEED_STATUS = {
+    CampaignFeed.CLOSED: "This window only reads the local database. The watchdog imports new flights; "
+                         "open a view again to see them.",
+    CampaignFeed.READING: "WoFF Mate is reading your campaign files. It never changes them.",
+    CampaignFeed.WATCHING: "New flights appear here by themselves. WoFF Mate only reads your campaign "
+                           "files and never changes them.",
+    **_NOT_READING,
+}
 _DIARY_PAGE = 50  # Entries built at once; hundreds of cards take seconds to lay out.
 _SHORT_NAME = 12  # Approximate characters of a name kept before the details shorten.
 
@@ -225,6 +238,7 @@ class P0Window(QMainWindow):
         self._live = live
         self.fixtures: Presentation = live or fixtures or FixturePresentation()
         self.active_career_id: PilotId | None = self.fixtures.careers[0].pilot_id
+        self._feed = CampaignFeed.CLOSED
         self.destination = "OPR-01"
         self.fixture_state = "ready"
         self.current_snapshot: Snapshot | None = None
@@ -500,7 +514,53 @@ class P0Window(QMainWindow):
         draw(self.devicePixelRatioF())
         self._page_images.append(draw)
 
-    def _describe_careers(self) -> None:
+    def show_feed(self, feed: CampaignFeed) -> None:
+        """Say whether new flights reach this window; only a problem shows on every page."""
+        if feed is self._feed:
+            return
+        told, self._feed = self._feed, feed
+        self._data_class.setText("Reading your campaign…" if feed is CampaignFeed.READING
+                                 else "Your campaign data, read-only")
+        if feed in _NOT_READING or told in _NOT_READING or self.destination == "SYS-01":
+            self._redraw()
+        if feed in _NOT_READING:
+            self._announce(_NOT_READING[feed], urgent=False)
+
+    def refresh(self) -> bool:
+        """Show what was stored since, in the same place; False while the career list is open."""
+        if self.career.view().isVisible():
+            return False
+        self._list_careers()
+        self._redraw()
+        return True
+
+    def _redraw(self) -> None:
+        if self._rendered is not None and self._rendered[0] == "detail":
+            return  # A medal or a historical pilot; the way back reads the page again.
+        reading_log = isinstance(self.focusWidget(), MissionTable)
+        self._render(focus=False)
+        table = self._mission_table()
+        if reading_log and table is not None:
+            table.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _list_careers(self) -> None:
+        """Offer the careers known now and keep the one on screen."""
+        selector = self.career
+        known = [option.pilot_id for option in self.fixtures.careers]
+        selector.blockSignals(True)
+        selector.clear()
+        for owner in known:
+            selector.addItem("", owner.value)
+        self._name_careers()
+        if self.active_career_id in known:
+            selector.setCurrentIndex(known.index(self.active_career_id))
+        selector.blockSignals(False)
+        selector.setToolTip(selector.currentText())
+        self._fit_career_list()
+        if self.active_career_id not in known:
+            self._career_changed(selector.currentIndex())
+
+    def _name_careers(self) -> None:
         """Show full identities; the persistent career ID stays the item value."""
         selector = self.career
         names = [_field_text(option.display_name).casefold() for option in self.fixtures.careers]
@@ -508,6 +568,10 @@ class P0Window(QMainWindow):
             parts = _career_parts(option, names.count(names[index]) > 1)
             selector.setItemText(index, "".join(parts))
             selector.setItemData(index, parts, _CAREER_PARTS)
+
+    def _describe_careers(self) -> None:
+        self._name_careers()
+        selector = self.career
         # Long names shorten inside the field instead of widening the window.
         # The list and the tooltip keep the full text.
         selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
@@ -719,6 +783,8 @@ class P0Window(QMainWindow):
             notice = None  # It speaks of the career's record, not of this pilot or medal.
         if notice is not None:
             self._place(NoticeFrame(notice, self._page_image))
+        if self._feed in _NOT_READING:
+            self._place(text(_NOT_READING[self._feed]))
         if self.destination in ("OPR-01", "MIS-01"):
             self._undated_line(envelope)
         if detail is not None:
@@ -997,7 +1063,6 @@ class P0Window(QMainWindow):
                     if self._live is None else
                     [_field_text(snapshot.profile),
                      f"Newest career update. {observed_text(snapshot.envelope)}",
-                     "This window only reads the local database. The watchdog imports new flights; "
-                     "open a view again to see them."])
+                     _FEED_STATUS[self._feed]])
             for diagnostic in snapshot.diagnostics:
                 self._card("Diagnostic", [diagnostic.message])

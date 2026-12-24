@@ -39,10 +39,22 @@ class DatabasePresentation:
         self._queries = queries
         self._history = history
         self._pictures = pictures
-        self.careers = tuple(
+        self.careers = self._stored_careers()
+
+    def _stored_careers(self) -> tuple[CareerOption, ...]:
+        return tuple(
             CareerOption(career.pilot_id, career.display_name, career.source_slot, career.service,
                          career.squadron)
-            for career in queries.careers())
+            for career in self._queries.careers())
+
+    def read_careers(self) -> bool:
+        """Read the list again; False, with the earlier list kept, when it has no answer now."""
+        try:
+            careers = self._stored_careers()
+        except (OSError, sqlite3.Error, ValueError):
+            return False
+        self.careers = careers or self.careers
+        return True
 
     def notes(self, career_id: PilotId) -> CareerNotes:
         return self._queries.notes(career_id)
@@ -75,6 +87,13 @@ class DatabasePresentation:
             "JRN-01": self._queries.diary,
         }[screen]
         return "live", query(career_id)
+
+
+def database_presentation(path: str, game: Path | None) -> DatabasePresentation:
+    """The careers of one database, with what the installed game adds to them."""
+    return DatabasePresentation(
+        CareerQueries(lambda: connect_db(path)), SquadronHistory(game) if game is not None else None,
+        PilotPictures(game) if game is not None else None)
 
 
 def _no_reports(career_id: PilotId | None) -> ReportsView:
@@ -112,10 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         path = get_db_path(args.config, args.db)
-        game = _campaign_data(args.config, args.game_data)
-        presentation = DatabasePresentation(
-            CareerQueries(lambda: connect_db(path)), SquadronHistory(game) if game is not None else None,
-            PilotPictures(game) if game is not None else None)
+        presentation = database_presentation(path, _campaign_data(args.config, args.game_data))
     except (QueryConfigurationError, OSError) as error:
         emit_diagnostic(f"[ERROR] {error}")
         return int(ExitCode.USAGE_ERROR)

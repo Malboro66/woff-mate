@@ -4,7 +4,19 @@
 
 **Status:** experimental. The maintainer asked on 2026-12-23 to start connecting the new window to real data. That request approves no Product Gate, does not complete P1 and authorizes no release, launcher or installer. The P0 command (`python -m woff.p0_desktop`) and its bundle stay synthetic.
 
-## Run it
+## Run everything with a double click
+
+`WoFF Mate.cmd`, in the source folder, starts `woff_mate.py` without a terminal, once the project is installed in `.venv`. The maintainer asked for it on 2026-12-24. It is not an installer and approves no gate.
+
+- It uses `config.json` of the same folder. Without that file, it looks for the installed game and creates one, as `woff-watchdog` does.
+- One watchdog runs in a background thread and reads the campaign files; it never writes to them. The window opens as soon as one career is stored, and follows every later change within a few seconds.
+- A refresh keeps the career, the selected mission, the diary page and the scroll position. A medal card or a historical profile stays open until the reader goes back.
+- When the campaign cannot be read, every page says so and the import tries again by itself. When the database cannot be opened, nothing is tried again, because that could repeat a failed migration.
+- Closing the window stops the import. Flights made meanwhile are read at the next start.
+- A second copy over the same database is refused. A separate `woff-watchdog` over that database is not detected; run only one of them.
+- Messages go to `woff_mate.log` beside the database, with at most two files of 1 MB.
+
+## Run it from a terminal
 
 From the source folder, in the project's virtual environment:
 
@@ -26,7 +38,7 @@ python woff_desktop.py --config config.json
 - `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and their victories, ranks, photos and biographies in `CampaignData\Aces`. It only reads; nothing is stored or copied.
 - `woff/pilot_pictures.py` reads the photo and the medal pictures when the Pilot Dossier opens, and the card of a medal when its caption is clicked. It lists the game folders and compares names, so stored text never becomes a path. The other views never read game files.
 
-Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
+With `woff_desktop.py`, opening a view again shows what the watchdog imported since, and the list of careers is read once, when the window opens. `woff_mate.py` refreshes both. The War Diary shows 50 entries at a time.
 
 SQLite may create its own `-shm` and `-wal` files beside the database while it is read. The database file is not changed.
 
@@ -60,8 +72,8 @@ A squadron file is used only when its own record repeats the squadron name of th
 
 ## Not included
 
-Reports have no stored source, so that view says "No reports yet." Mission detail, automatic refresh, editing and any control of the game or the watchdog are outside this window.
+Reports have no stored source, so that view says "No reports yet." Mission detail, editing and any control of the game are outside this window.
 
 ## Checks
 
-`tests/test_career_queries.py` covers the queries with a fictional database: homonyms, unknown values, failures, and an unchanged database file. `tests/test_p0_desktop.py` opens the window over the same database.
+`tests/test_career_queries.py` covers the queries with a fictional database: homonyms, unknown values, failures, and an unchanged database file. `tests/test_p0_desktop.py` opens the window over the same database. `tests/test_woff_mate.py` covers the background import, the refresh and the double-click file.
