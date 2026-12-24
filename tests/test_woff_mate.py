@@ -348,3 +348,22 @@ def test_double_click_file_says_what_to_do_before_the_installation(tmp_path: Pat
     result = subprocess.run(["cmd", "/d", "/c", "WoFF Mate.cmd"], cwd=folder, capture_output=True, text=True,
                             stdin=subprocess.DEVNULL, timeout=60)
     assert result.returncode == 2 and "not installed yet" in result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32" or importlib.util.find_spec("PySide6") is None,
+                    reason="Windows command file and optional toolkit")
+def test_double_click_file_starts_the_program_of_its_own_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "with a space (1)"
+    folder.mkdir()
+    shutil.copy(ROOT / "WoFF Mate.cmd", folder)
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", "--system-site-packages", str(folder / ".venv")],
+                   check=True, timeout=120)
+    (folder / "woff_mate.py").write_text(
+        "import os, pathlib, sys\n"
+        "pathlib.Path('part').write_text(repr((sys.argv[1:], sys.stderr is None)))\n"
+        "os.replace('part', 'started')\n", encoding="utf-8")
+    result = subprocess.run('cmd /d /c ""WoFF Mate.cmd" --config "a b.json""', cwd=folder, capture_output=True,
+                            text=True, stdin=subprocess.DEVNULL, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _until((folder / "started").exists)
+    assert (folder / "started").read_text() == repr((["--config", "a b.json"], True))
