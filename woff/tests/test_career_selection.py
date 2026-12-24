@@ -9,7 +9,6 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Optional
 from unittest.mock import Mock
 
 import pytest
@@ -144,7 +143,7 @@ def test_flight_minutes_add_up_the_missions_and_ignore_the_stored_clock(
     same_name_database: Path,
     capsys: pytest.CaptureFixture[str],
     flown: int,
-    duration: Optional[str],
+    duration: str | None,
     expected: str,
 ) -> None:
     with closing(sqlite3.connect(same_name_database)) as connection, connection:

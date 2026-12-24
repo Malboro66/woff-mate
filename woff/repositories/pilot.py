@@ -8,7 +8,7 @@ import ntpath
 import re
 import sqlite3
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from ..campaign_namespace import campaign_namespace_label, is_campaign_namespace
 from ..identity import (
@@ -36,7 +36,7 @@ _VACANCY_EPOCH_PREFIX = "pilot_slot_vacancy:"
 class PilotRepository(BaseRepository):
     """Repository specialized in one persistent WoFF career at a time."""
 
-    def get_nation_service(self, pilot_id: str) -> Optional[NationService]:
+    def get_nation_service(self, pilot_id: str) -> NationService | None:
         """Interpret current or legacy evidence without rewriting stored rows."""
         with self._lock:
             row = self._fetch_one("SELECT nation FROM pilots WHERE id=?", (pilot_id,))
@@ -44,11 +44,11 @@ class PilotRepository(BaseRepository):
 
     def upsert_pilot(
         self,
-        pilot: Optional[WoFFPilot],
-        missions: List[WoFFMission],
-        victories: List[WoFFVictory],
-        identity: Optional[PilotIdentityEvidence] = None,
-        related_pilot_ids: Optional[List[Optional[str]]] = None,
+        pilot: WoFFPilot | None,
+        missions: list[WoFFMission],
+        victories: list[WoFFVictory],
+        identity: PilotIdentityEvidence | None = None,
+        related_pilot_ids: list[str | None] | None = None,
     ) -> str:
         """Persist a pilot only when its career identity is verified."""
 
@@ -68,7 +68,7 @@ class PilotRepository(BaseRepository):
         return self._upsert_slot_dependent_pilot(pilot, identity)
 
     def _resolve_explicit_related_pilot(
-        self, pilot_ids: List[Optional[str]]
+        self, pilot_ids: list[str | None]
     ) -> str:
         if not pilot_ids or any(
             not value or not value.strip() for value in pilot_ids
@@ -182,7 +182,7 @@ class PilotRepository(BaseRepository):
 
     def get_slot_binding(
         self, campaign_namespace: str, slot: int
-    ) -> Optional[PilotSlotBinding]:
+    ) -> PilotSlotBinding | None:
         self._slot_epoch_key(campaign_namespace, slot)
         with self._lock:
             row = self._conn.execute(
@@ -266,7 +266,7 @@ class PilotRepository(BaseRepository):
     @staticmethod
     def _status_value(
         pilot: WoFFPilot, identity_kind: PilotIdentityKind
-    ) -> Optional[str]:
+    ) -> str | None:
         """Return status only for a source authorized to replace stored state."""
         if identity_kind not in _STATUS_WRITABLE_BY or pilot.status is None:
             return None
@@ -275,8 +275,8 @@ class PilotRepository(BaseRepository):
 
     @staticmethod
     def _authoritative_timestamp(
-        stored: Optional[str], observed: Optional[str]
-    ) -> Optional[str]:
+        stored: str | None, observed: str | None
+    ) -> str | None:
         """Keep the latest comparable, valid Dossier observation timestamp.
 
         No timestamp from a slot-dependent or identityless source is admitted.
@@ -430,7 +430,7 @@ class PilotRepository(BaseRepository):
             ),
         )
 
-    def get_pilot_state(self, pilot_name: str) -> Tuple[Optional[str], Optional[str]]:
+    def get_pilot_state(self, pilot_name: str) -> tuple[str | None, str | None]:
         """Return state only when a display name identifies one career."""
         pilot_id = self.resolve_pilot_id(pilot_name)
         if pilot_id is None:
@@ -439,7 +439,7 @@ class PilotRepository(BaseRepository):
 
     def get_pilot_state_by_id(
         self, pilot_id: str
-    ) -> Tuple[Optional[str], Optional[str]]:
+    ) -> tuple[str | None, str | None]:
         """Return status and rank for one explicit persistent career ID."""
         with self._lock:
             try:
@@ -453,7 +453,7 @@ class PilotRepository(BaseRepository):
 
     def resolve_bound_dossier_id(
         self, name: str, campaign_namespace: str, slot: int
-    ) -> Optional[str]:
+    ) -> str | None:
         """Resolve a Dossier only when the current slot binding has that name."""
         with self._lock:
             row = self._fetch_one(
@@ -471,9 +471,9 @@ class PilotRepository(BaseRepository):
     def resolve_pilot_id(
         self,
         name: str,
-        source_file: Optional[str] = None,
-        campaign_namespace: Optional[str] = None,
-    ) -> Optional[str]:
+        source_file: str | None = None,
+        campaign_namespace: str | None = None,
+    ) -> str | None:
         """Resolve a unique name or a placeholder through the current binding."""
         with self._lock:
             try:
@@ -496,11 +496,11 @@ class PilotRepository(BaseRepository):
                 log.exception("Could not resolve pilot_id")
                 return None
 
-    def get_pilot_id_by_name(self, pilot_name: str) -> Optional[str]:
+    def get_pilot_id_by_name(self, pilot_name: str) -> str | None:
         """Return an ID only when the display name is unambiguous."""
         return self.resolve_pilot_id(pilot_name)
 
-    def get_pilot_game_date(self, pilot_id: str) -> Optional[str]:
+    def get_pilot_game_date(self, pilot_id: str) -> str | None:
         """Return the latest real game date, or ``None`` when none is known."""
         with self._lock:
             try:
@@ -529,10 +529,10 @@ class PilotRepository(BaseRepository):
 
     def get_mission_and_history(
         self, pilot_identifier: str, mission_id: str
-    ) -> Tuple[
-        Optional[Dict[str, Any]],
-        Optional[Dict[str, Any]],
-        List[Dict[str, Any]],
+    ) -> tuple[
+        dict[str, Any] | None,
+        dict[str, Any] | None,
+        list[dict[str, Any]],
     ]:
         """Return one career, one exact mission, and its recent history."""
         with self._lock:

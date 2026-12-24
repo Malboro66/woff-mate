@@ -18,7 +18,7 @@ Measured with Ruff 0.17.8 on 2026-12-23, before any correction:
 | `E4`, `E7`, `E9` | Import and statement form | 117 | Required |
 | `BLE` | Broad `except Exception` | 30 | Required |
 | `I` | Import order | 136 | Required |
-| `UP` | Older `typing` forms | 678 | Next batches |
+| `UP` | Older `typing` forms | 678 | Required |
 | `W` | Trailing and missing white space | 289 | Required |
 
 `E501` (line length) and `ruff format` are not used: they would rewrite most of

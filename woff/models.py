@@ -8,7 +8,6 @@ import hashlib
 import ntpath
 import uuid
 from dataclasses import dataclass, field
-from typing import Optional
 
 from .nation import NationCode, NationService, NationState, ServiceCode
 
@@ -33,7 +32,7 @@ def stable_source_record_key(
         or source_position < 1
     ):
         raise ValueError("source position must be a positive integer")
-    source_payload = f"{kind}\0{filename}".encode("utf-8")
+    source_payload = f"{kind}\0{filename}".encode()
     source_digest = hashlib.sha256(source_payload).hexdigest()
     record_payload = source_payload + f"\0{source_position}".encode("ascii")
     record_digest = hashlib.sha256(record_payload).hexdigest()
@@ -59,7 +58,7 @@ class WoFFPilot:
     # ``None`` means that this source did not provide pilot status.  A real
     # ``Active`` value remains distinct and writable when supplied by an
     # authoritative source.
-    status:       Optional[str] = None
+    status:       str | None = None
     notes:        str = ""
     photo:        str = ""
 
@@ -68,27 +67,27 @@ class WoFFPilot:
     birthPlace:   str = ""
     # ``None`` means that a partial source did not provide the statistic.
     # Integer zero remains an authoritative value supplied by the Dossier.
-    missions:     Optional[int] = None
-    flminutes:    Optional[int] = None
-    claimsCount:  Optional[int] = None
-    killsCount:   Optional[int] = None
-    skill:        Optional[int] = None
-    reputation:   Optional[int] = None
+    missions:     int | None = None
+    flminutes:    int | None = None
+    claimsCount:  int | None = None
+    killsCount:   int | None = None
+    skill:        int | None = None
+    reputation:   int | None = None
 
     # Source metadata may be absent; missing is not a writable empty string.
-    source_file:  Optional[str] = None
-    last_updated: Optional[str] = None
+    source_file:  str | None = None
+    last_updated: str | None = None
 
     @property
     def affiliation(self) -> NationService:
         return NationService(self.nation)
 
     @property
-    def nation_code(self) -> Optional[NationCode]:
+    def nation_code(self) -> NationCode | None:
         return self.affiliation.nation_code
 
     @property
-    def service_code(self) -> Optional[ServiceCode]:
+    def service_code(self) -> ServiceCode | None:
         return self.affiliation.service_code
 
     @property
@@ -135,7 +134,7 @@ class WoFFVictory:
     location:    str  = ""
     # ``None`` means the source supplied no authoritative confirmation value.
     # Explicit negative evidence remains distinct as ``False``.
-    confirmed:   Optional[bool] = None
+    confirmed:   bool | None = None
     witnesses:   str  = ""
     notes:       str  = ""
     sector:      str  = ""
@@ -174,4 +173,4 @@ class WoFFWingman:
     # ``None`` keeps backwards-compatible programmatic objects authoritative.
     # Parsed Dossier records carry an explicit set so absent fields can preserve
     # richer stored values while explicit zero/empty values remain writable.
-    present_fields: Optional[frozenset[str]] = None
+    present_fields: frozenset[str] | None = None

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Optional, Sequence
 
 
 @dataclass(frozen=True)
@@ -13,7 +13,7 @@ class CareerSelection:
 
     pilot_id: str
     name: str
-    slot: Optional[int]
+    slot: int | None
 
 
 class CareerResolutionError(ValueError):
@@ -53,8 +53,8 @@ def _has_slot_bindings(conn: sqlite3.Connection) -> bool:
 def _career_rows(
     conn: sqlite3.Connection,
     *,
-    pilot_id: Optional[str] = None,
-    pilot_name: Optional[str] = None,
+    pilot_id: str | None = None,
+    pilot_name: str | None = None,
 ) -> list[CareerSelection]:
     if pilot_id is not None and pilot_name is not None:
         raise ValueError("career lookup accepts only one selector")
@@ -110,8 +110,8 @@ def list_careers(conn: sqlite3.Connection) -> list[CareerSelection]:
 def resolve_career(
     conn: sqlite3.Connection,
     *,
-    pilot_id: Optional[str] = None,
-    pilot_name: Optional[str] = None,
+    pilot_id: str | None = None,
+    pilot_name: str | None = None,
 ) -> CareerSelection:
     """Resolve one explicit ID or one unambiguous compatibility name."""
 

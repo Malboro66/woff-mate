@@ -1,7 +1,8 @@
 """Mission log: one native table over a read-only model, and the selected mission."""
 from __future__ import annotations
 
-from typing import Any, Callable, Mapping, Optional, Union
+from collections.abc import Callable, Mapping
+from typing import Any
 
 from PySide6.QtCore import (
     QAbstractTableModel,
@@ -48,7 +49,7 @@ from .formatting import (
 from .painting import PaperCard, theme_font
 from .widgets import MEDIUM, NARROW, Field, link, pad, restyle, text
 
-Index = Union[QModelIndex, QPersistentModelIndex]
+Index = QModelIndex | QPersistentModelIndex
 Diary = Mapping[MissionId, DiaryEntryView]
 
 HEADERS = ("Date", "Time", "Mission", "Result", "Claims", "Confirmed")
@@ -83,7 +84,7 @@ def _full_text(mission: MissionSummary, column: int) -> str:
                        mission.confirmed_victories)[column - TITLE])
 
 
-def _optional(mission: MissionSummary, column: int) -> Optional[FieldValue]:
+def _optional(mission: MissionSummary, column: int) -> FieldValue | None:
     """The field of a column that shortens when its value is unavailable."""
     return {RESULT: mission.result, CLAIMS: mission.claims,
             CONFIRMED: mission.confirmed_victories}.get(column)
@@ -97,7 +98,7 @@ class MissionModel(QAbstractTableModel):
         self.missions = missions
         self._rows = {mission.mission_id: row for row, mission in enumerate(missions)}
 
-    def row_of(self, mission_id: Optional[MissionId]) -> Optional[int]:
+    def row_of(self, mission_id: MissionId | None) -> int | None:
         return self._rows.get(mission_id) if mission_id is not None else None
 
     def rowCount(self, parent: Index = QModelIndex()) -> int:
@@ -140,7 +141,7 @@ class MissionModel(QAbstractTableModel):
 class _RowPainter(QStyledItemDelegate):
     """Fixed cells: no widget, no measuring, one marker on the selected row."""
 
-    def __init__(self, table: "MissionTable") -> None:
+    def __init__(self, table: MissionTable) -> None:
         super().__init__(table)
         self._table = table
         self._title = theme_font("type.heading-2", heading=True)
@@ -231,14 +232,14 @@ class MissionTable(QTableView):
         rows = min(self._model.rowCount(), _VISIBLE_ROWS)
         return SIZES["size.control"] + rows * SIZES["size.row"] + 2 * SIZES["border.focus"]
 
-    def select(self, mission_id: Optional[MissionId]) -> bool:
+    def select(self, mission_id: MissionId | None) -> bool:
         row = self._model.row_of(mission_id)
         if row is None:
             return False
         self.setCurrentIndex(self._model.index(row, DATE))
         return True
 
-    def selected_row(self) -> Optional[int]:
+    def selected_row(self) -> int | None:
         rows = self.selectionModel().selectedRows()
         return rows[0].row() if rows else None
 
@@ -271,7 +272,7 @@ class MissionTable(QTableView):
             return self._model.index(0, DATE)  # Nothing selected yet: start at the first row.
         return super().moveCursor(action, modifiers)
 
-    def selectionCommand(self, index: Index, event: Optional[QEvent] = None
+    def selectionCommand(self, index: Index, event: QEvent | None = None
                          ) -> QItemSelectionModel.SelectionFlag:
         flags = QItemSelectionModel.SelectionFlag
         # Empty space and Ctrl+click never leave the panel without its mission.
@@ -287,10 +288,10 @@ class MissionTable(QTableView):
 class MissionPanel(PaperCard):
     """The selected mission and what the war diary says about it."""
 
-    def __init__(self, diary: Optional[Diary], open_entry: Callable[[DiaryEntryId], None]) -> None:
+    def __init__(self, diary: Diary | None, open_entry: Callable[[DiaryEntryId], None]) -> None:
         super().__init__()
         self._diary = diary
-        self._entry: Optional[DiaryEntryView] = None
+        self._entry: DiaryEntryView | None = None
         layout = QVBoxLayout(self)
         pad(layout)
         layout.setSpacing(SIZES["space.3"])
@@ -317,7 +318,7 @@ class MissionPanel(PaperCard):
         if self._entry is not None:
             open_entry(self._entry.diary_entry_id)
 
-    def show_mission(self, mission: Optional[MissionSummary]) -> None:
+    def show_mission(self, mission: MissionSummary | None) -> None:
         # Empty first and compose before showing: a failure on the way leaves an
         # empty panel, never one mission's title over another's narrative.
         self._show(("",) * len(self._values), "none", None)
@@ -336,7 +337,7 @@ class MissionPanel(PaperCard):
         self._show((title, when, field_text(mission.result), field_text(mission.claims),
                     field_text(mission.confirmed_victories), said), f"{title}, {when}", entry, chosen=True)
 
-    def _show(self, values: tuple[str, ...], name: str, entry: Optional[DiaryEntryView],
+    def _show(self, values: tuple[str, ...], name: str, entry: DiaryEntryView | None,
               chosen: bool = False) -> None:
         self._entry = entry
         self.setAccessibleName(f"Selected mission: {name}")
@@ -351,8 +352,8 @@ class MissionPanel(PaperCard):
 class MissionLog(QWidget):
     """Table and panel; the caller keeps the selected MissionId."""
 
-    def __init__(self, missions: tuple[MissionSummary, ...], diary: Optional[Diary],
-                 selected: Callable[[Optional[MissionId]], None],
+    def __init__(self, missions: tuple[MissionSummary, ...], diary: Diary | None,
+                 selected: Callable[[MissionId | None], None],
                  open_entry: Callable[[DiaryEntryId], None]) -> None:
         super().__init__()
         self._selected = selected

@@ -140,7 +140,7 @@ def test_xml_declaration_does_not_reinterpret_normalized_unicode() -> None:
         '<Mission><Params Date="9/20/1915" Time="9:30"/>'
         '<Overview>Équipage décollé</Overview></Mission>'
         '\nMissionEnded'
-    ).encode("utf-8")
+    ).encode()
     assert parser.parse_bytes(document, "Mission.log")
     assert parser.briefing == "Équipage décollé"
     assert parser.debriefing == "Simulation ended"

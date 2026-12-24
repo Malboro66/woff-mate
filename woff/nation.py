@@ -7,7 +7,7 @@ writable authority is needed. Display labels must not be used for rules.
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Literal, Optional
+from typing import Literal
 
 from .maps import NATION_MAP
 
@@ -30,7 +30,7 @@ NationState = Literal["known", "missing", "unsupported"]
 ServiceState = Literal["known", "missing_or_unknown"]
 
 
-def normalize_nation_evidence(raw: Optional[str]) -> str:
+def normalize_nation_evidence(raw: str | None) -> str:
     """Normalize whitespace only; domain recognition is a separate operation."""
     return raw.strip() if raw else ""
 
@@ -45,12 +45,12 @@ class NationService:
         object.__setattr__(self, "nation_raw", normalize_nation_evidence(self.nation_raw))
 
     @property
-    def nation_code(self) -> Optional[NationCode]:
+    def nation_code(self) -> NationCode | None:
         alias = NATION_MAP.get(self.nation_raw.casefold())
         return NationCode(alias[0]) if alias else None
 
     @property
-    def service_code(self) -> Optional[ServiceCode]:
+    def service_code(self) -> ServiceCode | None:
         alias = NATION_MAP.get(self.nation_raw.casefold())
         return ServiceCode(alias[1]) if alias and alias[1] else None
 
@@ -84,9 +84,9 @@ class NationService:
 class NationServicePresentation:
     """Small #136 value contract for #81; no source paths or live UI binding."""
 
-    nation_code: Optional[NationCode]
-    service_code: Optional[ServiceCode]
+    nation_code: NationCode | None
+    service_code: ServiceCode | None
     nation_state: NationState
     service_state: ServiceState
-    nation_label: Optional[str]
-    service_label: Optional[str]
+    nation_label: str | None
+    service_label: str | None

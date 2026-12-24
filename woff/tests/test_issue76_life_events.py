@@ -5,7 +5,6 @@ Every career, name and place is fictional.
 from __future__ import annotations
 
 from itertools import product
-from typing import Optional
 from unittest.mock import Mock, patch
 
 import pytest
@@ -143,7 +142,7 @@ def test_unchanged_promotion_and_status_changes_stay_distinct(runtime):
 
 
 @pytest.mark.parametrize("stored_rank", [None, ""])
-def test_rank_learned_later_is_not_a_promotion(runtime, stored_rank: Optional[str]):
+def test_rank_learned_later_is_not_a_promotion(runtime, stored_rank: str | None):
     database, processor, path = runtime
     _import(processor, path, _dossier())
     before = len(_diary(database))

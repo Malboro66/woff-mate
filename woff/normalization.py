@@ -16,9 +16,10 @@ from __future__ import annotations
 import logging
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable
 from datetime import date, time
 from enum import Enum
-from typing import Iterable, Literal, Optional, Tuple
+from typing import Literal
 
 # Importar as tabelas estáticas e regex do maps.py
 from .maps import (
@@ -43,7 +44,7 @@ class ConfirmationState(Enum):
     UNKNOWN = "unknown"
 
     @property
-    def authoritative_value(self) -> Optional[bool]:
+    def authoritative_value(self) -> bool | None:
         if self is ConfirmationState.POSITIVE:
             return True
         if self is ConfirmationState.NEGATIVE:
@@ -52,7 +53,7 @@ class ConfirmationState(Enum):
 
 
 def parse_confirmation(
-    raw: Optional[str], *, embedded_marker: bool = False
+    raw: str | None, *, embedded_marker: bool = False
 ) -> ConfirmationState:
     """Classify exact structured values or a verified trailing Claims marker.
 
@@ -96,7 +97,7 @@ def parse_confirmation(
     return ConfirmationState.UNKNOWN
 
 
-def _match_token_alias(raw: str, mapping: dict) -> Optional[str]:
+def _match_token_alias(raw: str, mapping: dict) -> str | None:
     """Return a mapped value only for an explicit token or phrase alias."""
     normalized = raw.casefold()
     for keys, value in mapping.items():
@@ -108,7 +109,7 @@ def _match_token_alias(raw: str, mapping: dict) -> Optional[str]:
     return None
 
 
-def resolve_nation_alias(raw: str) -> Optional[str]:
+def resolve_nation_alias(raw: str) -> str | None:
     """Return only a playable code; use NationService to retain service/raw."""
     code = NationService(raw).nation_code
     return code.value if code else None
@@ -125,7 +126,7 @@ def normalize_mission_type(raw: str) -> str:
     return _match_token_alias(value, MISSION_TYPE_MAP) or value
 
 
-def resolve_legacy_mission_substring_alias(raw: str) -> Optional[str]:
+def resolve_legacy_mission_substring_alias(raw: str) -> str | None:
     """Return the category produced by the pre-boundary mission matcher."""
     normalized = raw.strip().lower() if raw else ""
     if not normalized:
@@ -138,8 +139,8 @@ def resolve_legacy_mission_substring_alias(raw: str) -> Optional[str]:
 
 
 def normalize_status(
-    raw: Optional[str], root: Optional[ET.Element] = None
-) -> Optional[str]:
+    raw: str | None, root: ET.Element | None = None
+) -> str | None:
     """Normalize an explicit status or preserve its absence as ``None``."""
     if not raw or not raw.strip():
         return None
@@ -165,7 +166,7 @@ def normalize_status(
     return None
 
 
-def resolve_victory_alias(raw: str) -> Optional[str]:
+def resolve_victory_alias(raw: str) -> str | None:
     """Return the canonical victory type for an explicit known alias."""
     value = raw.strip() if raw else ""
     if not value:
@@ -257,14 +258,14 @@ def normalize_time(raw: str | None) -> str:
     return parsed.strftime("%H:%M")
 
 
-MissionOrderKey = Tuple[str, int, str, Tuple[str, ...]]
+MissionOrderKey = tuple[str, int, str, tuple[str, ...]]
 
 
 def canonical_mission_order_key(
     raw_date: object,
     raw_time: object = "",
     tie_breaker: Iterable[object] = (),
-) -> Optional[MissionOrderKey]:
+) -> MissionOrderKey | None:
     """Return a comparable key for a mission or ``None`` for an invalid date.
 
     Known canonical times sort after missing or malformed legacy times on the
@@ -282,7 +283,7 @@ def canonical_mission_order_key(
 # CONVERSÃO DE COORDENADAS (Para mapas na Fase 3)
 # ──────────────────────────────────────────────────────────────
 
-def normalize_coordinates(raw: str) -> Optional[float]:
+def normalize_coordinates(raw: str) -> float | None:
     """
     Converte o formato de coordenadas do WoFF (ex: N50*23'34.6102")
     para graus decimais (ex: 50.3928339), ideal para APIs de mapas.

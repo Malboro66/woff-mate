@@ -8,7 +8,7 @@ de personalidades únicas para os Wingmen (Sistema 3P).
 """
 import random
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from .normalization import normalize_date
 
@@ -34,7 +34,7 @@ class RPGSystem:
         self.MAX_MORALE = 100
         self.MAX_STRESS = 100
 
-    def calculate_fatigue(self, missions: List[Dict[str, Any]]) -> int:
+    def calculate_fatigue(self, missions: list[dict[str, Any]]) -> int:
         """Calcula a fadiga atual (0-100) com base no histórico recente."""
         if not missions:
             return 0
@@ -77,7 +77,7 @@ class RPGSystem:
         return max(0, min(fatigue, self.MAX_FATIGUE))
 
     def calculate_morale(
-        self, missions: List[Dict[str, Any]], pilot_status: Optional[str]
+        self, missions: list[dict[str, Any]], pilot_status: str | None
     ) -> int:
         """Calcula a moral (0-100) com base em vitórias e baixas recentes.
 
@@ -106,7 +106,7 @@ class RPGSystem:
 
         return max(0, min(morale, self.MAX_MORALE))
 
-    def calculate_stress(self, missions: List[Dict[str, Any]]) -> int:
+    def calculate_stress(self, missions: list[dict[str, Any]]) -> int:
         """Calcula o stress de combate (0-100).
 
         Pré-condição: ``missions`` deve estar ordenada da mais recente para a
@@ -133,7 +133,7 @@ class RPGSystem:
 
         return max(0, min(stress, self.MAX_STRESS))
 
-    def generate_personality(self) -> Dict[str, Any]:
+    def generate_personality(self) -> dict[str, Any]:
         """Gera uma personalidade única para um Wingman AI baseada no modelo 3P."""
         attributes = {
             "aerial_skill": self.rng.randint(20, 95),

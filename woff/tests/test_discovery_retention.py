@@ -468,7 +468,7 @@ def test_interrupted_header_is_recovered_at_the_next_start(
 
 
 @pytest.mark.parametrize(
-    "content", ["═══ my notes ═══\n".encode("utf-8"), b"\nnotes\n", b"DISCOVERY"]
+    "content", ["═══ my notes ═══\n".encode(), b"\nnotes\n", b"DISCOVERY"]
 )
 def test_unrelated_temporary_is_not_mistaken_for_an_interrupted_header(
     tmp_path: Path, log_path: Path, content: bytes

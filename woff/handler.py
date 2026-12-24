@@ -17,8 +17,9 @@ import stat
 import threading
 import time
 import weakref
-from contextlib import contextmanager, nullcontext
-from typing import Any, Callable, ContextManager, Iterable, Iterator, Optional, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager, nullcontext
+from typing import Any
 
 from watchdog.events import FileSystemEventHandler
 
@@ -164,7 +165,7 @@ class FileProcessor:
         discovery=None,
         stability_timeout: float = 3.0,
         stability_interval: float = 0.15,
-        watch_roots: Optional[Sequence[str]] = None,
+        watch_roots: Sequence[str] | None = None,
     ):
         self.db_manager = db_manager
         self.campaign_engine = campaign_engine
@@ -186,9 +187,9 @@ class FileProcessor:
         self._storage_failures: dict[str, object] = {}
         # Optional handler-owned filesystem safety fence for production observers.
         # Direct FileProcessor users retain the previous standalone contract.
-        self._source_commit_guard: Optional[Callable[..., None]] = None
-        self._source_commit_fence: Optional[Callable[..., ContextManager[None]]] = None
-        self._source_unsettled: Optional[Callable[[], None]] = None
+        self._source_commit_guard: Callable[..., None] | None = None
+        self._source_commit_fence: Callable[..., AbstractContextManager[None]] | None = None
+        self._source_unsettled: Callable[[], None] | None = None
 
     def _until_settled(
         self, path: str, attempt: Callable[[], ProcessingOutcome]
@@ -236,14 +237,14 @@ class FileProcessor:
         )
 
     def _transaction_commit_fence(
-        self, snapshot: Optional[StableFileSnapshot], verify_generation: bool
-    ) -> Optional[Callable[[], ContextManager[None]]]:
+        self, snapshot: StableFileSnapshot | None, verify_generation: bool
+    ) -> Callable[[], AbstractContextManager[None]] | None:
         """Bind one source's proof to its actual outer SQLite COMMIT."""
         fence = self._source_commit_fence
         if fence is None or snapshot is None:
             return None
 
-        def apply() -> ContextManager[None]:
+        def apply() -> AbstractContextManager[None]:
             return fence(snapshot.path, snapshot, verify_generation=verify_generation)
 
         return apply
@@ -272,7 +273,7 @@ class FileProcessor:
         self,
         path: str,
         event_type: str,
-        previous_generation: Optional[FileGeneration] | ProcessingOutcome = None,
+        previous_generation: FileGeneration | None | ProcessingOutcome = None,
     ) -> ProcessingOutcome:
         # Serialize one logical slot, not every root or all workers. This also
         # covers Dossier aliases in different subdirectories of the same root.
@@ -285,7 +286,7 @@ class FileProcessor:
         self,
         path: str,
         event_type: str,
-        previous_generation: Optional[FileGeneration] | ProcessingOutcome = None,
+        previous_generation: FileGeneration | None | ProcessingOutcome = None,
     ) -> ProcessingOutcome:
         """Process one path and return an explicit acknowledgement contract."""
         try:
@@ -396,8 +397,8 @@ class FileProcessor:
             )
 
     def _reconcile_vacancy(
-        self, path: str, confirmed: Optional[PilotSlotBinding] = None
-    ) -> Optional[ProcessingOutcome]:
+        self, path: str, confirmed: PilotSlotBinding | None = None
+    ) -> ProcessingOutcome | None:
         namespace, slot = self._dependent_binding_key(path, _safe_filename(path))
         root = self._campaign_namespaces.root_for(path)
         if confirmed is not None and (confirmed.campaign_namespace, confirmed.slot) != (
@@ -459,7 +460,7 @@ class FileProcessor:
 
     @staticmethod
     def _vacancy_deferred(
-        namespace: str, slot: int, confirmed: Optional[PilotSlotBinding] = None
+        namespace: str, slot: int, confirmed: PilotSlotBinding | None = None
     ) -> ProcessingOutcome:
         log.warning(
             "Dossier vacancy deferred: namespace=%s slot=%d "
@@ -524,7 +525,7 @@ class FileProcessor:
         )
 
     def _verified_processing_input(
-        self, path: str, snapshot: StableFileSnapshot, slot_epoch: Optional[int] = None
+        self, path: str, snapshot: StableFileSnapshot, slot_epoch: int | None = None
     ) -> VerifiedProcessingInput:
         source_name = snapshot.name
         dependent_identity = None
@@ -656,7 +657,7 @@ class FileProcessor:
         return ProcessingOutcome.permanent(ProcessingReason.IDENTITY_REJECTED)
 
     @staticmethod
-    def _parser_input(path: str, snapshot: Optional[StableFileSnapshot]) -> tuple[bytes, str]:
+    def _parser_input(path: str, snapshot: StableFileSnapshot | None) -> tuple[bytes, str]:
         if snapshot is not None:
             return snapshot.data, snapshot.name
         with open(path, "rb") as source:
@@ -664,8 +665,8 @@ class FileProcessor:
 
     def _dossier_identity(
         self,
-        snapshot: Optional[StableFileSnapshot],
-        slot_epoch: Optional[int] = None,
+        snapshot: StableFileSnapshot | None,
+        slot_epoch: int | None = None,
     ) -> PilotIdentityEvidence:
         if snapshot is None:
             raise PilotIdentityRejected("missing-stable-snapshot")
@@ -688,7 +689,7 @@ class FileProcessor:
 
     def _resolved_dependency(
         self, snapshot: StableFileSnapshot
-    ) -> Optional[tuple[str, int]]:
+    ) -> tuple[str, int] | None:
         slot = pilot_slot(snapshot.name)
         if (
             slot is None
@@ -702,9 +703,9 @@ class FileProcessor:
         parser: Any,
         identity: PilotIdentityEvidence,
         *,
-        source_snapshot: Optional[StableFileSnapshot] = None,
+        source_snapshot: StableFileSnapshot | None = None,
         verify_generation: bool = True,
-    ) -> Optional[str]:
+    ) -> str | None:
         """Commit one source's missions together with their derived state.
 
         Every newly stored mission gets its diary entry, and the latest one
@@ -804,7 +805,7 @@ class FileProcessor:
             raise _MissionDerivedWriteRejected
 
     def _dependent_identity(
-        self, path: str, source_name: str, slot_epoch: Optional[int] = None
+        self, path: str, source_name: str, slot_epoch: int | None = None
     ) -> PilotIdentityEvidence:
         campaign_namespace, slot = self._dependent_binding_key(
             path, source_name
@@ -835,7 +836,7 @@ class FileProcessor:
 
     def dependency_key_for_path(
         self, path: str
-    ) -> Optional[tuple[str, int]]:
+    ) -> tuple[str, int] | None:
         """Return a logical slot key without reading mutable source bytes."""
         source_name = _safe_filename(path)
         if pilot_slot(source_name) is None:
@@ -858,8 +859,8 @@ class FileProcessor:
         ]
 
     def _process_xml(
-        self, path: str, snapshot: Optional[StableFileSnapshot] = None
-    ) -> Optional[ProcessingReason]:
+        self, path: str, snapshot: StableFileSnapshot | None = None
+    ) -> ProcessingReason | None:
         parser = WoFFXMLParser()
         data, name = self._parser_input(path, snapshot)
         if parser.parse_bytes(data, name):
@@ -878,12 +879,12 @@ class FileProcessor:
         self,
         path: str,
         fname: str,
-        snapshot: Optional[StableFileSnapshot] = None,
+        snapshot: StableFileSnapshot | None = None,
         *,
-        dependent_identity: Optional[PilotIdentityEvidence] = None,
-        slot_epoch: Optional[int] = None,
+        dependent_identity: PilotIdentityEvidence | None = None,
+        slot_epoch: int | None = None,
         verify_generation: bool = True,
-    ) -> Optional[ProcessingReason]:
+    ) -> ProcessingReason | None:
         data, name = self._parser_input(path, snapshot)
         if "dossier" in fname:
             parser = WoFFDossierParser()
@@ -1557,7 +1558,7 @@ class WoFFEventHandler(FileSystemEventHandler):
 
     def _dependency_key_for_event(
         self, path: str, _event_type: str
-    ) -> Optional[tuple[str, int]]:
+    ) -> tuple[str, int] | None:
         """Resolve a dependent source binding before its worker starts."""
         return self.processor.dependency_key_for_path(path)
 

@@ -35,7 +35,7 @@ import time
 from contextlib import nullcontext
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Any, List, Optional, TextIO
+from typing import Any, TextIO
 
 # ──────────────────────────────────────────────────────────────
 # VERIFICAÇÃO DE DEPENDÊNCIAS E MÓDULOS
@@ -259,7 +259,7 @@ def _startup_source_generations(
     return tuple(sorted(evidence))
 
 
-def _find_game_folder(watch_paths: list[str], *names: str) -> Optional[str]:
+def _find_game_folder(watch_paths: list[str], *names: str) -> str | None:
     """Return the first named folder inside or beside a watched path.
 
     Every watched path is checked for one name before the next name is tried.
@@ -298,9 +298,9 @@ class WoFFWatchdog:
             DiscoveryLogger(config.discovery_log_path) if discovery else None
         )
         self.pilot_id = pilot_id
-        self.observers: List[Any] = []
-        self._watched_roots: List[str] = []
-        self._handler: Optional[WoFFEventHandler] = None
+        self.observers: list[Any] = []
+        self._watched_roots: list[str] = []
+        self._handler: WoFFEventHandler | None = None
         self._stop_event = threading.Event()
 
     def start(self) -> bool:
@@ -541,7 +541,7 @@ class WoFFWatchdog:
                 raise RuntimeError("startup observer callbacks remain unsettled")
             time.sleep(interval)
 
-    def _reconcile_vacant_slots(self, roots: List[str]) -> list[str]:
+    def _reconcile_vacant_slots(self, roots: list[str]) -> list[str]:
         """Submit negative inventory through the same bounded Dossier path."""
         submitted: list[str] = []
         handler = self._handler
@@ -765,15 +765,15 @@ def run_parse_file(file_path: str) -> int:
 # PONTO DE ENTRADA
 # ──────────────────────────────────────────────────────────────
 
-BANNER = r"""
+BANNER = rf"""
 ╔════════════════════════════════════════════════════════════╗
-║      ✈  WoFF BHaH II — Watchdog  v{version:<19}✈     ║
+║      ✈  WoFF BHaH II — Watchdog  v{__version__:<19}✈     ║
 ║   Wings over Flanders Fields · SQLite Companion Sync       ║
 ╚════════════════════════════════════════════════════════════╝
-""".format(version=__version__)
+"""
 
 
-def _print_banner(stream: Optional[TextIO] = None) -> None:
+def _print_banner(stream: TextIO | None = None) -> None:
     """Write the banner without failing on legacy Windows console encodings."""
     destination = stream if stream is not None else sys.stdout
     encoding = getattr(destination, "encoding", None) or "utf-8"
@@ -784,7 +784,7 @@ def _print_banner(stream: Optional[TextIO] = None) -> None:
     print(printable_banner, file=destination)
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Ponto de entrada da aplicação."""
     ap = argparse.ArgumentParser(
         description="WoFF BHaH II Watchdog — synchronizes the campaign with WoFFBase",

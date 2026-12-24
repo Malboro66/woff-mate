@@ -5,10 +5,11 @@ from __future__ import annotations
 import hashlib
 import os
 import time
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Callable, Iterable, Iterator, Optional, Protocol
+from typing import Protocol
 
 # One ceiling for every watched source. The largest real file measured so far is
 # a 62 KB squadron file, so this only stops input that cannot be a WoFF source.
@@ -98,7 +99,7 @@ class StableSnapshotReader:
         interval: float = 0.15,
         *,
         stat: Callable[[str], StatMetadata] = os.stat,
-        read: Optional[Callable[[str], bytes]] = None,
+        read: Callable[[str], bytes] | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.timeout = timeout
@@ -186,7 +187,7 @@ class StableSnapshotReader:
         grow with the number of files. Paths can be yielded out of order.
         ``SnapshotFailure`` is raised if any path never settles or is oversized.
         """
-        pending: dict[str, Optional[FileGeneration]] = dict.fromkeys(paths)
+        pending: dict[str, FileGeneration | None] = dict.fromkeys(paths)
         final_kind = SnapshotFailureKind.TIMEOUT
         delays = self.retry_delays
         attempts = len(delays) + 1
@@ -228,7 +229,7 @@ class StableSnapshotReader:
         raise SnapshotFailure(final_kind, attempts)
 
     def acquire(self, path: str) -> StableFileSnapshot:
-        previous: Optional[FileGeneration] = None
+        previous: FileGeneration | None = None
         final_kind = SnapshotFailureKind.TIMEOUT
         delays = self.retry_delays
         attempts = len(delays) + 1

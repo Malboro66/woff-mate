@@ -24,7 +24,7 @@ import stat
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, List, Tuple
+from typing import Any
 
 from .campaign_namespace import (
     CampaignNamespaceConflict,
@@ -109,7 +109,7 @@ def _is_same_or_descendant(root: str, candidate: str) -> bool:
         return False
 
 
-def _validate_output_isolation(watch_paths: List[str], field: str, output: str) -> None:
+def _validate_output_isolation(watch_paths: list[str], field: str, output: str) -> None:
     try:
         output_identity = _filesystem_identity(output)
     except InvalidConfigurationError as error:
@@ -130,9 +130,9 @@ def _validate_output_isolation(watch_paths: List[str], field: str, output: str) 
 @dataclass
 class WatchdogConfig:
     """Estrutura de configuração rigorosa do WoFF Watchdog."""
-    watch_paths: List[str] = field(default_factory=list)
+    watch_paths: list[str] = field(default_factory=list)
     export_path: str = "C:\\Users\\Public\\WoFFBase\\woff_data.db"
-    watched_extensions: List[str] = field(default_factory=lambda: [".txt", ".xml", ".log"])
+    watched_extensions: list[str] = field(default_factory=lambda: [".txt", ".xml", ".log"])
     stability_timeout_sec: float = 3.0
     stability_check_interval_sec: float = 0.15
     backup_export: bool = True
@@ -196,12 +196,12 @@ class WatchdogConfig:
             raise UnsupportedConfigVersion(f"Configuration version {self.config_version!r} is invalid or unsupported; this application requires {CONFIG_VERSION!r}.")
 
     @staticmethod
-    def _validate_strings(values: List[str], name: str) -> None:
+    def _validate_strings(values: list[str], name: str) -> None:
         if any(not isinstance(value, str) or not value.strip() for value in values):
             raise InvalidConfigurationError(f"{name} entries must be nonblank strings")
 
     @classmethod
-    def from_dict(cls, d: Any) -> "WatchdogConfig":
+    def from_dict(cls, d: Any) -> WatchdogConfig:
         """Cria a configuração a partir de um dicionário, avisando sobre chaves inválidas."""
         if not isinstance(d, dict):
             raise InvalidConfigurationError("configuration root must be a JSON object")
@@ -232,7 +232,7 @@ class WatchdogConfig:
         return asdict(self)
 
     @property
-    def campaign_namespaces(self) -> Tuple[str, ...]:
+    def campaign_namespaces(self) -> tuple[str, ...]:
         """Return sanitized stable identities for configured watch roots."""
 
         return campaign_namespaces_for_roots(self.watch_paths)
@@ -280,7 +280,7 @@ def load_config(path: str) -> WatchdogConfig:
 
     if p.exists():
         try:
-            with open(p, "r", encoding="utf-8") as f:
+            with open(p, encoding="utf-8") as f:
                 data = json.load(f)
             cfg = WatchdogConfig.from_dict(data)
             log.info(f"Configuration loaded: {path}")

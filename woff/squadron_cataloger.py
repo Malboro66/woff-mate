@@ -10,8 +10,9 @@ import logging
 import os
 import sqlite3
 import stat
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Iterable, Optional
+from typing import TYPE_CHECKING
 
 from .decode.common import HEX_DIGITS, unscramble
 from .ingestion.snapshot import SnapshotFailure, StableSnapshotReader
@@ -63,7 +64,7 @@ def _listing_digest(folder: str, files: dict[str, tuple[int, int]]) -> str:
     digest = hashlib.sha256()
     digest.update(os.path.normcase(os.path.abspath(folder)).encode("utf-8", "surrogatepass"))
     for filename, (size, modified_ns) in sorted(files.items()):
-        digest.update(f"\0{filename}\0{size}\0{modified_ns}".encode("utf-8"))
+        digest.update(f"\0{filename}\0{size}\0{modified_ns}".encode())
     return digest.hexdigest()
 
 
@@ -107,7 +108,7 @@ def catalog_squadrons(
     scratchpad_dir: str,
     db_manager: DatabaseManager,
     *,
-    reader: Optional[StableSnapshotReader] = None,
+    reader: StableSnapshotReader | None = None,
 ) -> None:
     """All-or-nothing per selected .txt batch; rejected input retains every row.
 

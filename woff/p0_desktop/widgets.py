@@ -1,7 +1,8 @@
 """Small read-only building blocks shared by the screens."""
 from __future__ import annotations
 
-from typing import Callable, Optional, Protocol, Sequence, runtime_checkable
+from collections.abc import Callable, Sequence
+from typing import Protocol, runtime_checkable
 
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
 from PySide6.QtGui import (
@@ -60,7 +61,7 @@ class Prose(QLabel):
     never changes, so reading, selecting and copying stay exact.
     """
 
-    _laid_out: Optional[tuple[str, int, str, float]] = None
+    _laid_out: tuple[str, int, str, float] | None = None
 
     def _break_words(self) -> bool:
         """Set the break rule on the label's own document; True when it was not yet set.
@@ -292,9 +293,9 @@ class Page(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.drawing: Optional[str] = None
+        self.drawing: str | None = None
 
-    def drawing_area(self) -> Optional[QRectF]:
+    def drawing_area(self) -> QRectF | None:
         """The free rectangle below the content, or None when the drawing must go."""
         layout = self.layout()
         if self.drawing is None or layout is None:

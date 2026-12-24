@@ -10,8 +10,8 @@ import logging
 import re
 import threading
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
 from datetime import datetime, timezone
-from typing import Iterator
 
 from .parsers.dossier_parser import WoFFDossierParser
 from .parsers.mission_log_parser import WoFFMissionLogParser, split_mission_document
