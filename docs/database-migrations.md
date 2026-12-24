@@ -30,7 +30,8 @@ same key and the same limits as in schema 3.9.
   in the installed game, which the game rewrites before each flight. WoFF Mate reads
   it only when it is not newer than `mission.log`, and keeps one short text for the
   place where the formation lands. `NULL` means that it could not be read for certain.
-- Reading the same flight again never erases a weather that is already stored.
+- Reading the same flight again never erases a stored weather. Another plan with the same
+  key is another flight, and does not inherit it.
 
 A validated backup is made before the change. A binary that supports only an
 earlier schema rejects a 3.10 database before any write.

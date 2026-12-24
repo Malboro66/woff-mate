@@ -23,8 +23,10 @@ class FlightPlanRepository(BaseRepository):
             points = self._fetch_all(
                 "SELECT kind, altitude, minutes, latitude, longitude FROM mission_route_points "
                 "WHERE date = ? AND time = ? AND aircraft = ? AND squadron = ? ORDER BY position", flight)
-            # The weather file is gone once the next flight is prepared; what was read of it stays.
-            told = (plan.orders or None, plan.weather or (known[0][1] if known else None))
+            # The weather file is gone once the next flight is prepared. What was read of it stays
+            # for the same plan only: the same moment with another plan is another flight.
+            same = bool(known) and known[0][0] == (plan.orders or None) and [tuple(row) for row in points] == route
+            told = (plan.orders or None, plan.weather or (known[0][1] if same else None))
             if [tuple(row) for row in known] != [told]:
                 self._query(
                     "INSERT OR REPLACE INTO mission_plans (date, time, aircraft, squadron, orders, weather) "

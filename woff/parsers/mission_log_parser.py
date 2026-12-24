@@ -131,10 +131,12 @@ def split_mission_document(content: str) -> tuple[str, str]:
 
 
 def _metres(raw: str) -> int | None:
+    """No height beyond any aircraft: a damaged value must not cost the rest of the flight."""
     try:
-        return round(float(raw))
-    except (ValueError, OverflowError):
+        height = float(raw)
+    except ValueError:
         return None
+    return round(height) if -1_000 <= height <= 30_000 else None
 
 
 def _stay(kind: str, raw: str) -> int | None:

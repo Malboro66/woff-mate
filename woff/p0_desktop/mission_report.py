@@ -150,7 +150,7 @@ def _planned(route: Iterable[PlannedPoint]) -> list[tuple[str, str]]:
             continue
         if point.minutes:
             what += f" for {duration_text(FieldValue.known(point.minutes))}"
-        height = "" if point.altitude is None or point.kind in _ON_THE_GROUND else (
+        height = "" if point.kind in _ON_THE_GROUND or not point.altitude or point.altitude < 0 else (
             f"{round(point.altitude / 0.3048, -1):,.0f} ft ({point.altitude:,} m)")
         lines.append((what, height))
     return lines

@@ -145,11 +145,23 @@ def test_the_plan_is_kept_by_flight_and_its_weather_is_not_forgotten(tmp_path: P
     stored = "SELECT kind, altitude, minutes, latitude, longitude FROM mission_route_points ORDER BY position"
     assert [RoutePoint(*row) for row in _query(path, stored)] == list(POINTS)
     assert _record(db, _file(route="").replace(b"Hold", b"Leave"))
+    # Another plan at the same moment is another flight, so the old weather is not its own.
     assert _query(path, "SELECT orders, weather FROM mission_plans") == [
-        ("Fictional orders. Leave the line.", "Sleet")]
+        ("Fictional orders. Leave the line.", None)]
     assert _query(path, stored) == []
     assert not _record(db, _file().replace(b' Time="9:05"', b""))
     assert _query(path, "SELECT (SELECT COUNT(*) FROM pilots) + (SELECT COUNT(*) FROM missions)") == [(0,)]
+    db.close()
+
+
+@pytest.mark.parametrize("height", ["1e300", "1e19", "nan", "-inf", "low"])
+def test_a_damaged_height_does_not_cost_the_flight(tmp_path: Path, height: str) -> None:
+    path = tmp_path / "careers.db"
+    db = DatabaseManager(str(path))
+    unit = b'<Unit Type="Scout B" PilotFirstName="Fictional" PilotLastName="Birch"/></AirFormation>'
+    assert _record(db, _file(f'<Waypoint Type="Turn" Alt="{height}"/>').replace(b"</AirFormation>", unit))
+    assert _query(path, "SELECT kind, altitude FROM mission_route_points") == [("Turn", None)]
+    assert _query(path, "SELECT name FROM mission_companions") == [("Fictional Birch",)]
     db.close()
 
 

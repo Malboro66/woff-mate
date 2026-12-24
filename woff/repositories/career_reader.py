@@ -77,6 +77,12 @@ class CareerReader:
         """Nothing while two stored missions, or two squadrons, could be the flight of mission.log."""
         if not self._has_table(table):
             return []
+        # Every flight has a plan, also one without companions or route.
+        rivals = [name for name in {table, "mission_plans"} if self._has_table(name)]
+        unrivalled = " ".join(f"""AND NOT EXISTS (
+                SELECT 1 FROM {name} AS rival
+                WHERE rival.date = kept.date AND rival.time = kept.time
+                  AND rival.aircraft = kept.aircraft AND rival.squadron <> kept.squadron)""" for name in rivals)
         return self._rows(
             f"""
             SELECT kept.*
@@ -87,10 +93,7 @@ class CareerReader:
                 SELECT 1 FROM missions AS other
                 WHERE other.id <> flown.id AND other.date = flown.date AND other.time = flown.time
                   AND other.aircraft = flown.aircraft COLLATE NOCASE)
-              AND NOT EXISTS (
-                SELECT 1 FROM {table} AS rival
-                WHERE rival.date = kept.date AND rival.time = kept.time
-                  AND rival.aircraft = kept.aircraft AND rival.squadron <> kept.squadron)
+              {unrivalled}
             ORDER BY kept.{order}
             """, mission_id)
 

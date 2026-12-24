@@ -136,7 +136,11 @@ def test_mission_report_tells_the_plan_of_that_flight_only(database: Path) -> No
     assert plan("m-2") == ("", "", ())
     change(database, "INSERT INTO mission_plans VALUES "
            "('1917-04-01', '06:30', 'Fictional Scout', 'Birch', 'Other orders.', 'Rain')")
-    assert plan("m-1")[:2] == ("", "")
+    # The rival has no route and flew alone, but the flight may still be his.
+    change(database, f"INSERT INTO mission_companions VALUES ({flight}, 0, 'Fictional Cedar', NULL)")
+    assert plan("m-1") == ("", "", ())
+    report = _queries(database).mission_report(FIRST, MissionId("m-1"))
+    assert report is not None and report.companions == ()
     change(database, "DROP TABLE mission_plans")
     change(database, "DROP TABLE mission_route_points")
     assert plan("m-1") == ("", "", ())
