@@ -33,8 +33,8 @@ narrative and UI make domain decisions.
 
 ## Decisions
 
-The maintainer accepted the first six decisions on 2026-12-23 and added the other two
-on the same day.
+The maintainer accepted the first six decisions on 2026-12-23 and added the other
+three on the same day.
 
 | Topic | Decision |
 |---|---|
@@ -45,6 +45,7 @@ on the same day.
 | Days without missions | Recovery uses the days between known campaign dates. |
 | Missing data | Aspects that the game does not record are deduced from what it supplies. |
 | Career pilot | The pilot has no simulated personality or opinions, but earns Traits during the campaign, and they influence the companions. |
+| Companions | Besides the members that the Dossier details, the first version adds fictional ground crew, always identified as created by WoFF Mate. |
 | First version | Eight states and the pilot's Traits are fully defined. The other concepts stay listed. |
 
 ## Principles
@@ -139,6 +140,7 @@ The schema version and the ruleset version remain separate.
 | RPG-TRACE-001 | Every persistent state transition identifies its causal events and rule version. |
 | RPG-IDENTITY-001 | Personality, Memory, Relationships and consequences attach to stable Character identity, never to display name or roster position. |
 | RPG-IDENTITY-002 | A squadron member without complete identity evidence may be displayed, but owns no Personality, Memory or Relationship. Display name alone never completes identity. |
+| RPG-FICTION-001 | A fictional person receives a stable identity at creation, is always identified as created by WoFF Mate, and never enters the roster, missions, claims, losses or statistics taken from the game. Only ground crew may be fictional in the first version. |
 | RPG-RANDOM-001 | Every random outcome that affects persistent state is drawn once and stored with its event. Replay, correction and reopening reuse it. |
 | RPG-START-001 | For a Career that predates the social RPG, persistent social state begins at activation. Earlier missions remain source history and never generate retroactive Memories, Relationships or Personality changes. |
 
@@ -214,7 +216,8 @@ At minimum, deterministic evaluations prove that:
 12. stored draws remain unchanged on replay and correction;
 13. a correction leaves the same state as if the corrected fact had arrived first;
 14. missions that predate activation generate no social state;
-15. a deduction never changes a source record, and direct evidence replaces it.
+15. a deduction never changes a source record, and direct evidence replaces it;
+16. a fictional person never appears as game data.
 
 Counterfactual evaluations are added where useful. For example, with the same
 Character and history and only Stress changed, only behavior that explicitly

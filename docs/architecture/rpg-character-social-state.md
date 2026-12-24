@@ -32,8 +32,9 @@ which the first version does not define.
 
 ## Who owns these states
 
-- A **companion** is a squadron member that the Dossier details with complete identity
-  evidence. Each companion owns Personality, Values, Memories and Relationships.
+- A **companion** owns Personality, Values, Memories and Relationships. There are two
+  kinds: a squadron member that the Dossier details with complete identity evidence, and
+  a member of the [ground crew](#ground-crew), who is fictional.
 - The **career pilot** owns none of them. The player decides what the pilot thinks and
   feels about others. Fatigue, morale and stress still belong to the pilot.
 - The career pilot also earns **Traits** during the campaign. They describe what the
@@ -54,9 +55,30 @@ which the first version does not define.
 | Skill, morale, opinions, friendships | No verified field | Never read as WoFF data |
 | Departure or transfer | No. A missing row is not proof. | Nothing is deduced |
 
-The Dossier details few members. In the one real career examined, it details one. A
-first version that follows this evidence alone may have a single companion; see
-[Open points](#open-points).
+The Dossier details few members. In the one real career examined, it details one. For
+this reason the maintainer decided on 2026-12-23 to add fictional ground crew.
+
+### Ground crew
+
+The game does not record ground crew, so these people contradict none of its data.
+
+- **Who:** two people in the first version, the pilot's mechanic and the squadron
+  adjutant. The titles shown depend on the service and need historical sources.
+- **Creation:** once, on the activation date. They receive a stable identity, a name from
+  an authored list for the service, and their draws. All are stored. A name already used
+  by a person in the Dossier or the squadron files at that time is not chosen.
+- **Origin:** Rule and Random draw. Wherever they appear, they are identified as created
+  by WoFF Mate. They never enter the roster, missions, claims, losses or any statistic
+  taken from the game.
+- **Status:** they have no Dossier status. The rules treat them as always in service. In
+  the first version they are not wounded, killed or promoted, and they stay with the
+  pilot when the squadron changes.
+- **Same rules:** Personality, Values, Memory, Regard and the influence of Traits work as
+  for any companion. They have relationships with the pilot, with each other and with the
+  Dossier companions, in both directions. Their familiarity with everyone at activation
+  starts at 20. They fly no missions, so they have no shared missions.
+- **Later evidence:** if the Dossier later details someone with the same name, that is
+  another person.
 
 ## Common rules
 
@@ -83,8 +105,11 @@ first version that follows this evidence alone may have a single companion; see
   when his latest known status is in service, including the status stated on that date.
   That he heard of it is a probable deduction. This applies to Values, Regard and
   Memory. His own wound and promotion always affect him.
+- A claim or mission from before activation never counts, even when the claim is decided
+  later.
 - The player sees words, never numbers.
-- "In service" means that the Dossier states `In Service` or `Active`.
+- "In service" means that the Dossier states `In Service` or `Active`. Ground crew are
+  always in service.
 - Nationality, service, rank, age and squadron never set or change these values.
 - In the first version, these states do not change fatigue, morale or stress, and
   those do not change them. Encounters may read all of them.
@@ -103,7 +128,8 @@ Meaning: how a companion usually behaves. It is not ability, mood or opinion.
 A dimension stays only while an encounter needs it. Emotional reactivity, curiosity
 and intelligence are left out, because no first-version encounter needs them.
 
-- **Creation:** once, dated by the earliest Dossier at or after activation that gives
+- **Creation:** once. For ground crew, see above. For the others, dated by the earliest
+  Dossier at or after activation that gives
   the companion complete identity. If an earlier Dossier arrives late, the creation
   moves to its date and keeps its draws. Each dimension is the sum of two stored draws
   from 0 to 50. Middle values are more common than extremes.
@@ -160,7 +186,7 @@ Meaning: how one companion sees one other person. It has two independent dimensi
 
 | Dimension | Meaning | Scale | Start |
 |---|---|---|---:|
-| Familiarity | How well he knows the other person | 0 to 100 | 20 if the latest Dossier at activation lists both, otherwise 0 |
+| Familiarity | How well he knows the other person | 0 to 100 | 20 if the latest Dossier at activation lists both, or lists one and the other is ground crew, or both are ground crew. Otherwise 0. |
 | Regard | How much he likes and trusts the other person | 0 to 100 | The resting value |
 
 A relationship is created with the companion, for the career pilot and for each other
@@ -181,6 +207,8 @@ Familiarity is the start value plus three separate totals, limited to 100 at the
 
 - "Consecutive" counts only Dossiers in which both people have a known status. One
   that does not list the companion, or gives no status, is skipped.
+- Ground crew need no Dossier status: only the known status of the other person counts.
+  Between two ground crew, every day from activation counts.
 - If either known status is not in service, the interval adds nothing.
 - For shared missions, Dossiers that do not state the companion's mission count are
   also skipped. Every known status between the two that are compared must be in service.
@@ -286,8 +314,9 @@ for the player.
 - **Start:** none. Only events from activation onward count.
 - **Boundary:** Traits are evaluated after all other events of a campaign date, and take
   effect then. Each Trait is held or not held. It has no level.
-- **Unknown data:** a mission without a recognized type, a claim without a decision and an
-  unknown date are not counted. No Trait is earned from silence, so there is none for
+- **Unknown data:** a claim without a decision and an unknown date are not counted. A
+  mission without a recognized type does not count for Hardened, but counts for Veteran
+  and Survivor. No Trait is earned from silence, so there is none for
   avoiding damage.
 - **Shown to the player:** the name and what caused it.
 
@@ -324,15 +353,18 @@ knows the pilot's reputation.
 | Good Comrade | +5 | +8 if his Priority is low (comrades first) |
 | Aloof | -5 | -8 if his Priority is low (comrades first) |
 
+- The exceptions use the companion's current Credit, Boldness and Priority, after the
+  other events of the date. If one of them changes later, the resting value changes too.
 - The changes are added, and the resting value stays between 35 and 65. Reputation alone
   makes no one Close or Hostile.
-- A companion learns of a gained or lost Trait only while in service. If he is not, he
-  learns on the first date when he is in service again.
+- A new companion knows the Traits that the pilot holds on the date of his creation,
+  whatever his status. After that, he learns of a gained or lost Trait only while in
+  service. If he is not, he learns on the first date when he is in service again.
 - An encounter may require a Trait, exclude it or choose its lines by it. It never
   removes a choice from the player without saying why.
 - Traits do not change the pilot's fatigue, morale or stress, and they change nothing in
   the regard between two companions.
-- Regard may change once for a claim and later through the Trait that the claim completed.
+- Regard may change once for an event and later through the Trait that the event completed.
   The first is the reaction to one event, the second is lasting reputation.
 
 ## Order, late evidence and corrections
@@ -421,13 +453,23 @@ from the rules above.
 | 55 | P becomes a Survivor on day 30 while A is wounded, and A is in service again on day 45 | Resting value 53 from day 45 |
 | 56 | P had 4 claims confirmed before activation, and 1 after | Not an Ace |
 | 57 | Case 47, then one of the five confirmations is corrected to a rejection | Not an Ace, and the resting value is 50 for the whole history |
+| 58 | 50 missions of unknown type | Veteran, not Hardened |
+| 59 | P is an Ace and A has Credit 71. A is wounded, so Credit becomes 68. | Resting value 47, then 55 from that date |
+| 60 | A is first listed as wounded when P is already an Ace | Regard starts at 55 |
+| 61 | A claim from before activation is confirmed after it | No change, and it does not count for Ace |
+| 62 | The mechanic and P, Dossiers on days 0 and 10, P in service | Familiarity 30 |
+| 63 | B is killed, and the mechanic's regard for B is 50 | His memory 90, his regard for P 54 |
+| 64 | The career is rebuilt from its evidence | The same mechanic and adjutant, with the same names and draws |
+| 65 | The Dossier later details a man with the name of the mechanic | Two separate people |
 
 These properties must also hold:
 
 - Reopening, replaying or importing the same evidence again changes nothing.
 - Rebuilding gives the same state, whatever the import order.
 - No event changes Personality.
-- Traits never change a source record, the pilot's status or a choice of the player.
+- A fictional person never appears as game data or changes it.
+- Traits never change a source record, the pilot's status or a choice that the player
+  already made.
 - Changing only A's stress, fatigue or morale changes none of these states.
 - Changing the regard of A for B does not change the regard of B for A.
 - Two companions with the same name stay separate, and so do two Campaign Worlds.
@@ -475,9 +517,7 @@ The regard table above does not include Traits, because it was made without them
 
 ## Open points
 
-- The number of companions depends on how many the Dossier details. The maintainer
-  must decide whether the first version uses only them or adds fictional people who
-  are clearly presented as creations of WoFF Mate.
+- The titles and name lists of the ground crew need historical sources for each service.
 - No real Dossier with a killed or wounded companion was examined. The status words
   above come from the pilot's own record and from the current code, so they must be
   confirmed with real files.
