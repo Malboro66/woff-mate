@@ -452,7 +452,9 @@ implementation merged through PR #164. No aggregate tracker is declared for 3.4.
    new context, on the final commit, and its conclusion goes in the pull request
    description, together with the sentence "Codex Review unavailable".
 3. An open P1 blocks the merge. A P2 or P3 that is not corrected is listed in the
-   description with the reason, and the maintainer accepts it by merging.
+   description with the reason, and the maintainer accepts it by merging or in
+   writing. Claude does not accept it when it merges a
+   [reviewed issue fix](autonomy.md#reviewed-issue-fixes).
 4. A correction made after the last review is itself reviewed, or the description
    says that it was not.
 

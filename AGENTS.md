@@ -21,7 +21,7 @@ WoFF_Mate é uma aplicação Python para Windows que processa dados do WoFF e ma
 
 A fase de implementação termina quando os critérios da issue foram atendidos, os testes passaram, o diff foi revisado e uma PR draft foi aberta.
 
-A entrega integrada termina somente após os controles aplicáveis ao escopo — como revisão independente, CI, Codex Review e gates de governança — e uma decisão humana explícita de merge. A abertura da PR draft não conclui, por si só, a entrega integrada.
+A entrega integrada termina somente após os controles aplicáveis ao escopo — como revisão independente, CI, Codex Review e gates de governança — e uma decisão humana explícita de merge. A exceção são as [correções de issues já revisadas](docs/engineering/autonomy.md#reviewed-issue-fixes), que o mantenedor autorizou o Claude a integrar. A abertura da PR draft não conclui, por si só, a entrega integrada.
 
 Se o Codex Review estiver sem cota, siga a regra de [revisão antes do merge](docs/engineering/quality-gates.md#review-before-merge). Os agentes do Claude Code e o registro das tarefas estão em [agent-team.md](docs/engineering/agent-team.md).
 
@@ -31,4 +31,4 @@ Se o Codex Review estiver sem cota, siga a regra de [revisão antes do merge](do
 - Não amplie critérios de aceite para campanhas de infraestrutura, plataformas secundárias, máquinas virtuais, testes especializados de acessibilidade, certificações ou revisões repetidas sem demonstrar que respondem a um requisito aprovado e modificam uma decisão concreta. Registre limitações ou evidência ausente e peça decisão do mantenedor para expansão material de custo ou escopo. Isso não dispensa gates aplicáveis.
 - Spikes encerram quando há evidência suficiente para a decisão delimitada. Um review independente da PR não substitui um Full Application Review da `main` integrada.
 - Nunca interprete CI verde, PR Draft, fixture/protótipo, suporte declarado pelo fornecedor ou toolkit ADR aceita como aprovação de Product Gates A–D, P1 com dados reais, launcher, RPG social ou release.
-- Documentação/governança, parser, watchdog, repositórios, schema e migração podem chegar até PR Draft sob L2, conforme [autonomy.md](docs/engineering/autonomy.md); merge, mudanças de portão ou aceitação de risco permanecem decisões humanas.
+- Documentação/governança, parser, watchdog, repositórios, schema e migração podem chegar até PR Draft sob L2, conforme [autonomy.md](docs/engineering/autonomy.md); merge (salvo a exceção das issues revisadas), mudanças de portão ou aceitação de risco permanecem decisões humanas.
