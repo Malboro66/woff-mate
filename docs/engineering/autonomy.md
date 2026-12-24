@@ -63,13 +63,16 @@ asking each time. It holds only when all of these are true:
   maintainer;
 - CI is green on the final commit.
 
+A later commit that changes only the task record in `.claude/agent-runs/` needs no
+new review, but CI must be green on it.
+
 The permission includes marking the pull request ready for review. It belongs to
 the session that talks with the maintainer. The agents in `.claude/agents/` keep
 their own limits and do not merge.
 
-It never covers an SDD issue, a change to governance, gates, autonomy or agent definitions, a
-Product Gate, a public release, a destructive operation, or another decision
-listed below. A critical doubt goes to the maintainer before the merge. The
+It never covers an SDD issue, a change to governance, gates, autonomy or agent
+definitions, a Product Gate, a public release, a destructive operation, or another
+decision listed below. A critical doubt goes to the maintainer before the merge. The
 maintainer may withdraw the permission at any time, and the
 [immediate reduction](#immediate-reduction) rules suspend it.
 
