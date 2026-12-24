@@ -130,8 +130,8 @@ Each invariant of the contract also has a case:
 
 ## Before the current formulas are replaced
 
-Characterization tests must first cover the gaps listed in the
-[legacy inventory](rpg-legacy-inventory.md#tests-that-preserve-this-behavior). They prove that
+The characterization tests named in the
+[legacy inventory](rpg-legacy-inventory.md#tests-that-preserve-this-behavior) must pass. They prove that
 adding the ledger does not change current behavior by accident.
 
 ## What tests cannot prove
