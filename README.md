@@ -251,6 +251,7 @@ revision-bound historical evidence.
 - [Dependency and CI action policy](docs/engineering/dependency-policy.md)
 - [RPG and social simulation domain contract (draft)](docs/architecture/rpg-domain-contract.md)
 - [Fatigue, morale, stress and recovery (draft)](docs/architecture/rpg-psychological-state.md)
+- [Personality, values, memory, relationship and pilot traits (draft)](docs/architecture/rpg-character-social-state.md)
 - [Threat model](docs/security/threat-model.md)
 
 ## Development

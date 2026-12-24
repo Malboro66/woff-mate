@@ -97,7 +97,8 @@ the current formulas are not converted, because they have no recorded cause.
 
 Effects of the result, damage and claims are added to those of the mission.
 A claim without a decision produces only the submission event. A companion missing
-from a partial roster produces no event.
+from a partial roster produces no event. Dossier status events follow the transition
+rule in [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md#common-rules).
 
 ## Deductions
 
@@ -248,7 +249,8 @@ These properties must also hold:
 - A deduction never changes status, identity, claims, victories or any source record.
 - Replacing a deduction with direct evidence equals having that evidence from the start.
 - Leaving the application open changes nothing.
-- Missions before activation change nothing.
+- Missions before activation change nothing, and neither do their claims, even when
+  decided later.
 
 ## Balance check
 

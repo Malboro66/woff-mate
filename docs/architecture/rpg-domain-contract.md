@@ -33,8 +33,8 @@ narrative and UI make domain decisions.
 
 ## Decisions
 
-The maintainer accepted the first six decisions on 2026-12-23 and added the seventh
-on the same day.
+The maintainer accepted the first six decisions on 2026-12-23 and added the other
+three on the same day.
 
 | Topic | Decision |
 |---|---|
@@ -44,7 +44,9 @@ on the same day.
 | Incomplete identity | The squadron member is shown, but owns no personality or memory. |
 | Days without missions | Recovery uses the days between known campaign dates. |
 | Missing data | Aspects that the game does not record are deduced from what it supplies. |
-| First version | Eight states are fully defined. The other concepts stay listed. |
+| Career pilot | The pilot has no simulated personality or opinions, but earns Traits during the campaign, and they influence the companions. |
+| Companions | Besides the members that the Dossier details, the first version adds fictional ground crew, always identified as created by WoFF Mate. |
+| First version | Eight states and the pilot's Traits are fully defined. The other concepts stay listed. |
 
 ## Principles
 
@@ -114,7 +116,7 @@ Each event contains at minimum:
 | `recorded_at` | Audit metadata only |
 | `event_origin`, `source_evidence` | Origin and supporting evidence |
 | `causal_parent_ids` | Events that caused this one, or the event being corrected |
-| `deterministic_sequence_or_tie_break` | Stable order within one campaign date |
+| `deterministic_sequence_or_tie_break` | Stable order within one campaign date, taken from the evidence and never from the order of arrival |
 | `event_schema_version` | How the event is serialized |
 | `ruleset_version` | Which rules produced the consequence |
 
@@ -138,6 +140,7 @@ The schema version and the ruleset version remain separate.
 | RPG-TRACE-001 | Every persistent state transition identifies its causal events and rule version. |
 | RPG-IDENTITY-001 | Personality, Memory, Relationships and consequences attach to stable Character identity, never to display name or roster position. |
 | RPG-IDENTITY-002 | A squadron member without complete identity evidence may be displayed, but owns no Personality, Memory or Relationship. Display name alone never completes identity. |
+| RPG-FICTION-001 | A fictional person receives a stable identity at creation, is always identified as created by WoFF Mate, and never enters the roster, missions, claims, losses or statistics taken from the game. Only ground crew may be fictional in the first version. |
 | RPG-RANDOM-001 | Every random outcome that affects persistent state is drawn once and stored with its event. Replay, correction and reopening reuse it. |
 | RPG-START-001 | For a Career that predates the social RPG, persistent social state begins at activation. Earlier missions remain source history and never generate retroactive Memories, Relationships or Personality changes. |
 
@@ -162,7 +165,7 @@ The schema version and the ruleset version remain separate.
 ## First version
 
 Full definitions are required only for Fatigue, Morale, Stress, Recovery,
-Personality, Values, Memory and Relationship.
+Personality, Values, Memory and Relationship, and for the Traits of the career pilot.
 
 Each definition covers meaning, class and origin, stored or derived status, scale,
 initial state, causes, recovery and decay, update boundary, bounds, interactions,
@@ -170,7 +173,7 @@ unknown-data behavior, provenance, explainability, evaluation and version behavi
 
 Squadron morale is defined before the stage that introduces it. These concepts stay
 listed and undefined: grief, confidence, competence, interests, motivations, goals,
-learned behavior, reputation, social effects, encounters and NPC behavior.
+learned behavior, reputation beyond Pilot Traits, social effects, encounters and NPC behavior.
 
 ## Explainability
 
@@ -213,7 +216,8 @@ At minimum, deterministic evaluations prove that:
 12. stored draws remain unchanged on replay and correction;
 13. a correction leaves the same state as if the corrected fact had arrived first;
 14. missions that predate activation generate no social state;
-15. a deduction never changes a source record, and direct evidence replaces it.
+15. a deduction never changes a source record, and direct evidence replaces it;
+16. a fictional person never appears as game data.
 
 Counterfactual evaluations are added where useful. For example, with the same
 Character and history and only Stress changed, only behavior that explicitly
@@ -248,7 +252,7 @@ Three kinds of evidence answer different questions and are never conflated:
 
 - [ ] Domain glossary
 - [ ] Approval of [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md)
-- [ ] Definitions of Personality, Values, Memory and Relationship
+- [ ] Approval of [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md)
 - [ ] Event types and identity keys for the first version
 - [ ] Inventory of current formulas and stored fields
 - [ ] Evaluation catalogue with Given, Event and Expected State cases
