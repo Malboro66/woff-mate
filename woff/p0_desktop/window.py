@@ -144,6 +144,8 @@ class LivePresentation(Presentation, Protocol):
 
     def notes(self, career_id: PilotId) -> CareerNotes: ...
 
+    def facts(self, career_id: PilotId) -> object: ...
+
     def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap: ...
 
     def pictures(self, career_id: PilotId) -> DossierPictures: ...
@@ -239,6 +241,7 @@ class P0Window(QMainWindow):
         self.fixtures: Presentation = live or fixtures or FixturePresentation()
         self.active_career_id: PilotId | None = self.fixtures.careers[0].pilot_id
         self._feed = CampaignFeed.CLOSED
+        self._facts: object = None  # What the last refresh found, whatever career it was.
         self.destination = "OPR-01"
         self.fixture_state = "ready"
         self.current_snapshot: Snapshot | None = None
@@ -522,7 +525,7 @@ class P0Window(QMainWindow):
         self._data_class.setText("Reading your campaign…" if feed is CampaignFeed.READING
                                  else "Your campaign data, read-only")
         if feed in _NOT_READING or told in _NOT_READING or self.destination == "SYS-01":
-            self._redraw()
+            self._redraw(speak=False)
         if feed in _NOT_READING:
             self._announce(_NOT_READING[feed], urgent=False)
 
@@ -530,18 +533,48 @@ class P0Window(QMainWindow):
         """Show what was stored since, in the same place; False while the career list is open."""
         if self.career.view().isVisible():
             return False
-        self._list_careers()
-        self._redraw()
+        if self._live is None or self.active_career_id is None:
+            return True
+        facts = (self.active_career_id, self._live.facts(self.active_career_id))
+        if facts != self._facts:
+            self._list_careers()
+            self._redraw(speak=True)
+        elif self.destination == "SYS-01":
+            self._redraw(speak=False)  # Only this view tells when a record was updated.
+        self._facts = facts
         return True
 
-    def _redraw(self) -> None:
+    def _redraw(self, speak: bool) -> None:
+        """Read the page again without moving the reader: same place, same control."""
         if self._rendered is not None and self._rendered[0] == "detail":
             return  # A medal or a historical pilot; the way back reads the page again.
-        reading_log = isinstance(self.focusWidget(), MissionTable)
-        self._render(focus=False)
+        focused = self.focusWidget() if self._page_has_focus() else None
+        control = self._control(focused) if focused is not None else None
+        if focused is not None:
+            focused.clearFocus()  # Or the heading would take it, and a screen reader would say so.
         table = self._mission_table()
-        if reading_log and table is not None:
-            table.setFocus(Qt.FocusReason.OtherFocusReason)
+        top = table.first_shown() if table is not None else None
+        self._render(focus=False, speak=speak)
+        table = self._mission_table()
+        if table is not None:
+            table.show_first(top)
+        if control is not None:
+            same = [widget for widget in self.page.findChildren(control[0])
+                    if widget.isVisibleTo(self) and self._control(widget) == control]
+            if same:
+                same[0].setFocus(Qt.FocusReason.OtherFocusReason)
+            else:
+                self._focus_heading()
+
+    def _control(self, widget: QWidget) -> tuple[type[QWidget], str, int]:
+        """What makes a control of the page the same one after the page is built again."""
+        def name(one: QWidget) -> str:
+            if isinstance(one, MissionTable):
+                return ""  # Its name counts the missions.
+            return one.accessibleName() or (one.text() if isinstance(one, QPushButton) else "")
+
+        alike = [one for one in self.page.findChildren(type(widget)) if name(one) == name(widget)]
+        return type(widget), name(widget), alike.index(widget) if widget in alike else -1
 
     def _list_careers(self) -> None:
         """Offer the careers known now and keep the one on screen."""
@@ -750,7 +783,7 @@ class P0Window(QMainWindow):
         else:
             self.career.setFocus(Qt.FocusReason.OtherFocusReason)
 
-    def _render(self, focus: bool) -> None:
+    def _render(self, focus: bool, speak: bool = True) -> None:
         self._remember_scroll()
         restore_focus = self._page_has_focus()
         self._clear_page()
@@ -816,7 +849,7 @@ class P0Window(QMainWindow):
         if restore_focus and not focus:
             self._focus_heading()
         self._note_row()
-        if notice is not None and (lost or envelope.state is not ScreenState.READY):
+        if speak and notice is not None and (lost or envelope.state is not ScreenState.READY):
             # After any focus change, which would otherwise interrupt the speech.
             self._announce(notice.spoken, urgent=envelope.state is ScreenState.ERROR)
 

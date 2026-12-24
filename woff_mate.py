@@ -132,7 +132,7 @@ def _keep_log(config: WatchdogConfig) -> logging.Handler:
     return handler
 
 
-def _run(app: QApplication, config: WatchdogConfig, smoke: bool) -> int:
+def _run(app: QApplication, config: WatchdogConfig, lock: QLockFile, smoke: bool) -> int:
     importing = CampaignImport(config)
     program = Program(importing, config.export_path, find_campaign_data(config.watch_paths))
     importing.start()
@@ -151,7 +151,8 @@ def _run(app: QApplication, config: WatchdogConfig, smoke: bool) -> int:
         for widget in app.topLevelWidgets():
             widget.hide()  # The last file in progress may still take a moment.
         app.processEvents()
-        importing.stop()
+        if importing.stop():
+            lock.unlock()  # Otherwise the end of the process frees it.
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -168,8 +169,10 @@ def main(argv: list[str] | None = None) -> int:
         _tell(f"The configuration cannot be used: {error}\n\n{Path(args.config).resolve()}", args.smoke)
         return int(ExitCode.USAGE_ERROR)
     if not any(os.path.isdir(path) for path in config.watch_paths):
-        _tell("The campaign folder was not found. Write the path of the Pilots folder under "
-              f"watch_paths in this file:\n\n{Path(args.config).resolve()}", args.smoke)
+        file = Path(args.config).resolve()
+        _tell("The campaign folder was not found. "
+              + ("" if file.exists() else "Copy config.example.json to the file below. ")
+              + f"Write the path of the Pilots folder under watch_paths in this file:\n\n{file}", args.smoke)
         return int(ExitCode.USAGE_ERROR)
     try:
         handler = _keep_log(config)
@@ -181,9 +184,8 @@ def main(argv: list[str] | None = None) -> int:
         if not lock.tryLock(0):
             _tell("WoFF Mate is already open.", args.smoke)
             return int(ExitCode.USAGE_ERROR)
-        return _run(app, config, args.smoke)
+        return _run(app, config, lock, args.smoke)
     finally:
-        lock.unlock()
         logging.getLogger().removeHandler(handler)
         handler.close()
 

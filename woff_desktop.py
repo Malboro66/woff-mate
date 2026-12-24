@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import sqlite3
 import sys
+from dataclasses import fields
 from pathlib import Path
 
 from woff.career_queries import CONTRACT, CareerQueries
@@ -55,6 +56,17 @@ class DatabasePresentation:
             return False
         self.careers = careers or self.careers
         return True
+
+    def facts(self, career_id: PilotId) -> object:
+        """All that the views of one career tell, to compare; not when the record was updated."""
+        views = [query(career_id) for query in (
+            self._queries.operations, self._queries.dossier, self._queries.missions,
+            self._queries.squadron, self._queries.diary)]
+        return (self.careers, self.notes(career_id), self._queries.picture_keys(career_id),
+                self._queries.squadron_day(career_id),
+                [(view.envelope.state, view.envelope.reason, view.envelope.warnings,
+                  [getattr(view, field.name) for field in fields(view) if field.name != "envelope"])
+                 for view in views])
 
     def notes(self, career_id: PilotId) -> CareerNotes:
         return self._queries.notes(career_id)

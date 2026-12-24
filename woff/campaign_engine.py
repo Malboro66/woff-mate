@@ -611,5 +611,5 @@ class CampaignEngine:
             narrative = narrative_generator.generate_wingman_event(name, event_type)
             if narrative:
                 self.db_manager.save_diary_entry(pilot_id, None, today, narrative)
-                log.info(f"  📝 Wingman event recorded: {name} ({event_type})")
+                log.info(f"  📝 Wingman event recorded: {event_type}")
         return True

@@ -17,7 +17,7 @@ import pytest
 from tests.career_database_support import OWNER, career_database, change
 from woff.campaign_import import CampaignImport, StoredChanges
 from woff.career_views import CampaignFeed
-from woff.config import WatchdogConfig
+from woff.config import InvalidConfigurationError, WatchdogConfig
 from woff.tests.test_handler_integration import _encoded_dossier
 from woff_query import connect_db
 
@@ -47,6 +47,7 @@ class FakeWatchdog:
         self.outcome = outcome
         self.asked = threading.Event()
         self.ended = False
+        self.reconciliation_complete = True
 
     def start(self) -> bool:
         if isinstance(self.outcome, Exception):
@@ -56,27 +57,54 @@ class FakeWatchdog:
     def request_stop(self) -> None:
         self.asked.set()
 
-    def run_forever(self) -> None:
-        self.asked.wait(20)
+    def run_forever(self, keep_going: Callable[[], bool]) -> None:
+        while not self.asked.wait(0.005) and keep_going():
+            pass
         self.ended = True
 
 
 def test_import_tries_again_and_backs_the_database_up_only_once(tmp_path: Path) -> None:
     made: list[tuple[bool, FakeWatchdog]] = []
-    outcomes: list[bool | Exception] = [RuntimeError("startup recursive inventory changed"), False, True]
+    outcomes: list[bool | Exception] = [
+        InvalidConfigurationError("no answer"), RuntimeError("startup recursive inventory changed"), False, True]
     feeds: list[CampaignFeed] = []
 
     def build(config: WatchdogConfig) -> FakeWatchdog:
         feeds.append(importing.feed)
-        made.append((config.backup_export, FakeWatchdog(outcomes[len(made)])))
+        outcome = outcomes[len(made)]
+        made.append((config.backup_export, FakeWatchdog(outcome)))
+        if isinstance(outcome, InvalidConfigurationError):
+            raise outcome  # Before the database is opened, so its backup is still due.
         return made[-1][1]
 
     importing = CampaignImport(_config(tmp_path), build, pause=0.01)  # type: ignore[arg-type]
     importing.start()
     assert _until(lambda: importing.feed is CampaignFeed.WATCHING)
-    assert feeds == [CampaignFeed.READING, CampaignFeed.RETRYING, CampaignFeed.RETRYING]
-    assert [backup for backup, _ in made] == [True, False, False]
-    assert importing.stop() and made[-1][1].ended and len(made) == 3
+    assert feeds == [CampaignFeed.READING] + 3 * [CampaignFeed.RETRYING]
+    assert [backup for backup, _ in made] == [True, True, False, False]
+    assert importing.stop() and made[-1][1].ended and len(made) == 4
+
+
+def test_refused_files_and_folders_that_come_or_go_are_noticed(tmp_path: Path) -> None:
+    made: list[FakeWatchdog] = []
+
+    def build(config: WatchdogConfig) -> FakeWatchdog:
+        made.append(FakeWatchdog(True))
+        return made[-1]
+
+    config = _config(tmp_path)
+    later = tmp_path / "Logs"
+    config.watch_paths.append(str(later))
+    importing = CampaignImport(config, build, pause=0.01)  # type: ignore[arg-type]
+    importing.start()
+    assert _until(lambda: importing.feed is CampaignFeed.WATCHING)
+    made[0].reconciliation_complete = False
+    assert _until(lambda: importing.feed is CampaignFeed.RETRYING)
+    made[0].reconciliation_complete = True
+    assert _until(lambda: importing.feed is CampaignFeed.WATCHING) and len(made) == 1
+    later.mkdir()
+    assert _until(lambda: len(made) == 2) and made[0].ended
+    assert _until(lambda: importing.feed is CampaignFeed.WATCHING) and importing.stop()
 
 
 def test_database_that_cannot_be_opened_is_not_tried_again(tmp_path: Path) -> None:
@@ -105,7 +133,7 @@ def test_stop_during_the_first_reading_ends_the_watchdog(tmp_path: Path) -> None
     importing.start()
     assert reading.wait(20) and not importing.stop(timeout=0.01)
     release.set()
-    assert importing.stop() and slow.ended
+    assert _until(lambda: not importing._thread.is_alive()) and slow.ended
 
 
 def test_real_import_reads_the_campaign_without_changing_it(tmp_path: Path) -> None:
@@ -148,12 +176,12 @@ def test_open_window_shows_what_was_stored_and_keeps_the_place(tmp_path: Path) -
     _python('''
 import sys
 from pathlib import Path
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from tests.career_database_support import OWNER, change
 from woff.career_views import CampaignFeed, Decoration
 from woff.p0_desktop.missions import MissionTable
 from woff.p0_desktop.window import P0Window
-from woff.ui_contracts import FieldValue, UnavailableReason
+from woff.ui_contracts import FieldValue, MissionId, UnavailableReason
 from woff_desktop import database_presentation
 path = Path(sys.argv[1])
 app = QApplication([])
@@ -176,7 +204,32 @@ assert refresh(); said(); table = w.page.findChild(MissionTable)
 assert table.model().rowCount() == 4 and w._mission_id == chosen and table.selected_row() == 2 and table.hasFocus()
 w.resize(800, 520); w.navigate('DOS-01'); said()
 bar = w.scroll_area.verticalScrollBar(); bar.setValue(150); assert bar.value() == 150
-assert refresh(); said(); assert bar.value() == 150
+store(2, '1917-04-06'); assert refresh(); said(); assert bar.value() == 150
+w.resize(1440, 900)
+def focused(): one = app.focusWidget(); return type(one).__name__, one.accessibleName() or one.text()
+def button(screen, caption):
+    w.navigate(screen); said()
+    next(b for b in w.page.findChildren(QPushButton) if caption in b.text()).setFocus(); return focused()
+for number, (screen, caption) in enumerate((('OPR-01', 'Open mission'), ('DOS-01', 'Open mission'),
+                                            ('MIS-01', 'Open diary entry')), start=3):
+    if screen == 'MIS-01': w._open_mission(MissionId('m-3'))
+    place = button(screen, caption); store(number, f'1917-05-0{number}'); assert refresh(); said()
+    assert focused() == place, (screen, place, focused())
+# In a long log, the first mission shown stays at the top; at its start, new flights appear.
+for number in range(10, 70): store(number, f'1917-{6 + number // 28:02}-{number % 28 + 1:02}')
+assert refresh(); w.navigate('MIS-01'); said(); table = w.page.findChild(MissionTable)
+table.scrollToTop(); said(); assert table.first_shown() is None
+table.verticalScrollBar().setValue(30); said(); top = table.first_shown(); assert top is not None
+store(80, '1917-12-01'); assert refresh(); said(); table = w.page.findChild(MissionTable)
+assert table.first_shown() == top and table.verticalScrollBar().value() == 31
+table.scrollToTop(); store(81, '1917-12-02'); assert refresh(); said()
+assert w.page.findChild(MissionTable).verticalScrollBar().value() == 0
+# Storing the same record again does not rebuild the page, except where its date is told.
+page = w.heading; change(path, "UPDATE pilots SET last_updated = '2026-02-02T10:00:00' WHERE id = ?", OWNER)
+assert refresh() and w.heading is page
+w.navigate('SYS-01'); change(path, "UPDATE pilots SET last_updated = '2026-03-04T10:00:00' WHERE id = ?", OWNER)
+assert refresh() and any('4 Mar 2026' in line for line in said()), said()
+w.navigate('DOS-01')
 
 # A new career joins the list; the one on screen stays, and an open list is left alone.
 w.career.setCurrentIndex(1); active = w.active_career_id
@@ -196,7 +249,7 @@ assert w.active_career_id.value == 'career-new' and w.career.toolTip() == w.care
 w.career.setCurrentIndex(names.index(next(n for n in names if 'Cedar' in n))); w.navigate('DOS-01')
 w._open_card(Decoration('Fictional Cross', FieldValue.unavailable(UnavailableReason.UNKNOWN)))
 assert 'Back to the dossier' in [b.text() for b in w.page.findChildren(type(w.skip))]
-assert refresh(); assert 'Decorations' not in said()
+store(90, '1917-12-03'); assert refresh(); assert 'Decorations' not in said()
 w.navigate('DOS-01'); assert 'Decorations' in said()
 
 # Only a problem shows on every page; Data & System Status always tells where flights come from.
@@ -266,6 +319,9 @@ def test_command_opens_once_and_explains_what_is_missing(tmp_path: Path) -> None
     assert "Fictional" not in (tmp_path / "out" / "woff_mate.log").read_text(encoding="utf-8")
     code, said = run(lost)
     assert code == 2 and "campaign folder was not found" in said and "lost.json" in said
+    assert "config.example.json" not in said
+    code, said = run(tmp_path / "absent.json")
+    assert code == 2 and "Copy config.example.json" in said and "absent.json" in said
     code, said = run(broken)
     assert code == 2 and "configuration cannot be used" in said
     from PySide6.QtCore import QLockFile
