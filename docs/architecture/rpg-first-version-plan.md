@@ -149,7 +149,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
    in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
-2. **Authorization of code: step 1 only, on 2026-12-24.** The other steps still need the
+2. **Authorization of code: steps 1 to 3, on 2026-12-24.** The other steps still need the
    maintainer's authorization before they start. Every step is a draft pull request, and
    merging it needs approval too.
 3. **Building before Gate C: authorized on 2026-12-24.** The
