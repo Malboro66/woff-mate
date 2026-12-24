@@ -80,7 +80,7 @@ Front view, line only, drawn by the toolkit; no caption, marking, nationality or
 ```
 
 - **Rail:** 256 wide, graphite, items `size.nav` high with 20-pixel icon and text. The current item has a brass marker, felt fill, filled icon and weight 600.
-- **Context bar:** felt, padding `space.3` by `space.8`. The selector shows `{display_name}, {service}, {squadron} (WoFF Pilot {source_slot})` from `CareerOption`; its value is `pilot_id`. If the slot is unavailable, end with `(career {pilot_id})` so that namesakes stay distinct. Omit an unavailable service or squadron here; the Dossier explains it.
+- **Context bar:** felt, padding `space.3` by `space.8`. The selector shows `{display_name}, {service}, {squadron} (WoFF Pilot {source_slot})` from `CareerOption`; its value is `pilot_id`. The part in parentheses appears only when another career has the same name; if the slot is then unavailable, end with `(career {pilot_id})` so that namesakes stay distinct. Omit an unavailable service or squadron here; the Dossier explains it.
 - **Page header:** `type.display` title, then `type.small` purpose. On Operations and Missions the coverage line sits at the right of the purpose.
 - **Demonstration strip:** full width under rail and content, graphite, `type.small`, 32-pixel selector. Text: `{screen ID} · Synthetic · {case ID} · {state} · {freshness}`. It keeps the selector labelled `P0 FIXTURE STATE` and replaces the line under the title and the second row of the context bar. It is visible in every state.
 - **Page spacing:** margins `space.8`, gaps `space.6`, card padding `space.6`, radius `radius.card`. Opening size 1440 x 900, limited to the available screen.
@@ -105,7 +105,7 @@ Widths are logical. "Content" is the window minus rail and margins.
 
 | Condition | Change |
 |---|---|
-| Window under 1000 | Rail 184 or the brand width if larger; margins `space.6`; the system item wraps to two lines; the closed selector shows only `{display_name} (WoFF Pilot {slot})`, its list shows everything; the bar drops `Synthetic data, read-only`, which the strip still states; the strip may take two rows. |
+| Window under 1000 | Rail 184 or the brand width if larger; margins `space.6`; the system item wraps to two lines; the closed selector shows only `{display_name}`, with `(WoFF Pilot {slot})` for namesakes, its list shows everything; the bar drops `Synthetic data, read-only`, which the strip still states; the strip may take two rows. |
 | Content under 1056 | Dossier statistics in 3 columns; mission panel below the table. |
 | Content under 720 | One column; statistics in 2 columns; portrait 104 x 130; `Claims` and `Confirmed` columns hidden. |
 
@@ -129,7 +129,7 @@ A shortened cell carries the full text as accessible text and tooltip. The panel
 - **Dates:** `17 Apr 1917` and `06:10`, English month names regardless of system language. Mission times are shown as supplied, never converted to local time.
 - **Flight time:** 0 is `0 min`, 45 is `45 min`, 65 is `1 h 5 min`, 90 is `1 h 30 min`.
 - **Claims phrase:** `1 claim, 0 confirmed`; plural `2 claims`. If either count is unavailable: `Claims: {text}. Confirmed: {text}.`
-- **Service** (`affiliation`): `RFC` is `Royal Flying Corps (RFC)`, `RNAS` is `Royal Naval Air Service (RNAS)`, `RAF` is `Royal Air Force (RAF)`. With a nation but no service: `Germany, service unknown`. With neither: `Unknown`. An unsupported nation: `Not available — unsupported`. Never print `None`.
+- **Service** (`affiliation`): `RFC` is `Royal Flying Corps (RFC)`, `RNAS` is `Royal Naval Air Service (RNAS)`, `RAF` is `Royal Air Force (RAF)`. With a nation but no service, the caption is **Country** and the value `Germany`. With neither: `Unknown`. An unsupported nation: `Not available — unsupported`. Never print `None`.
 
 ## 5. State notices
 
@@ -207,7 +207,7 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 [ portrait | Career identity                               ]
 [ 200x250  | Synthetic Pilot Aster                         ]
 [          | Service            | Squadron                 ]
-[          | Status             | Simulator slot           ]
+[          | Status             |                          ]
 [          | Complete record. Observed ...                 ]
 [ Missions | Flight time | Claims | Confirmed | Skill | Reputation ]
 [ Latest mission                        | Decorations      ]
@@ -215,7 +215,7 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 
 | Order | Content | Source |
 |---|---|---|
-| 1 | Name `type.display`; Service, Squadron, Status, Simulator slot (`WoFF Pilot 2`) | `PilotDossierSnapshot.pilot`: `display_name`, `affiliation`, `squadron_label`, `status`, `source_slot` |
+| 1 | Name `type.display`; Service, Squadron, Status | `PilotDossierSnapshot.pilot`: `display_name`, `affiliation`, `squadron_label`, `status` |
 | 2 | Portrait, 4:5, sharp at the screen's pixel ratio | Asset mapping only: the exemplar for `pilot-ready`, otherwise the neutral tile with `Portrait unavailable` |
 | 3 | Six statistics, in the order drawn | `PilotDossierSnapshot.statistics` |
 | 4 | Latest mission and `Open mission` | `OperationsSnapshot.recent_missions[0]` |

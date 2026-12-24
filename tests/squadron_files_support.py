@@ -1,9 +1,9 @@
 """Fictional simulator files in the layout and cipher of the installed game."""
 from __future__ import annotations
 
-from pathlib import Path
 import struct
-from typing import Optional, Sequence
+from collections.abc import Sequence
+from pathlib import Path
 
 from woff.tests.test_dossier_parser import _encode_dossier
 
@@ -25,7 +25,7 @@ def period(start: Day, end: Day, *, base: str = "Cedar Field", short: str = "Ced
 
 
 def squadron_file(folder: Path, name: str, periods: Sequence[Sequence[str]],
-                  *, count: Optional[str] = None) -> Path:
+                  *, count: str | None = None) -> Path:
     header = ["Fictional header", count or str(len(periods)), "70"]
     body = [line for record in periods for line in record]
     path = folder / "Squadrons" / name
@@ -43,7 +43,7 @@ def ace_record(identifier: str, surname: str, *, victories: str = "xxKill.txt", 
     return record
 
 
-def victory_file(folder: Path, name: str, days: Sequence[Day], *, count: Optional[str] = None) -> Path:
+def victory_file(folder: Path, name: str, days: Sequence[Day], *, count: str | None = None) -> Path:
     lines = [count or f"{len(days):02}", "9"]
     for number, day in enumerate(days):
         lines += [f"Kill{number}", *day, "Fictional Type", "NA", "Fictional place", "", "EOR"]
@@ -58,7 +58,7 @@ def picture_file(folder: Path, name: str, width: int = 6, height: int = 8) -> by
     pixels = (b"\x40\x60\x80" * width).ljust((3 * width + 3) // 4 * 4, b"\0") * height
     data = (b"BM" + struct.pack("<IHHI", 54 + len(pixels), 0, 0, 54)
             + struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(pixels), 2835, 2835, 0, 0) + pixels)
-    (folder / name).parent.mkdir(exist_ok=True)
+    (folder / name).parent.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(data)
     return data
 

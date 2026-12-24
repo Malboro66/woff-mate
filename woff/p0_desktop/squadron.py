@@ -1,14 +1,13 @@
 """The Squadron view: its emblem, one list of people, and the profile of a historical pilot."""
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from textwrap import fill
-from typing import Callable, Optional, Sequence
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QFontMetrics, QPixmap
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QGridLayout,
-    QLabel,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -19,7 +18,17 @@ from ..career_views import HistoricalPilot, SquadronPeriod
 from ..ui_theme import SIZES
 from .formatting import RosterRow, day_text, victories_text
 from .painting import PaperCard
-from .widgets import NARROW, Columns, Field, ImageHook, link, pad, text
+from .widgets import (
+    NARROW,
+    Columns,
+    Field,
+    GamePicture,
+    ImageHook,
+    game_picture,
+    link,
+    pad,
+    text,
+)
 
 _HEADERS = ("Name", "Rank", "Victories", "About")
 _STRETCHES = (4, 3, 2, 7)
@@ -29,33 +38,7 @@ _WIDE = ((0, 0, 1), (0, 1, 1), (0, 2, 1), (0, 3, 1))
 _STACKED = ((0, 0, 2), (1, 0, 1), (0, 2, 1), (1, 1, 2))
 
 
-class GamePicture(QLabel):
-    """A picture read from the installed game, never enlarged beyond its own size."""
-
-    def __init__(self, pixmap: QPixmap, box: QSize, name: str) -> None:
-        super().__init__()
-        self._pixmap = pixmap
-        self._size = pixmap.size().scaled(box.boundedTo(pixmap.size()), Qt.AspectRatioMode.KeepAspectRatio)
-        self.setAccessibleName(name)
-        self.setFixedSize(self._size)
-
-    def draw(self, ratio: float) -> None:
-        shown = self._pixmap.scaled(self._size * ratio, Qt.AspectRatioMode.KeepAspectRatio,
-                                    Qt.TransformationMode.SmoothTransformation)
-        shown.setDevicePixelRatio(ratio)
-        self.setPixmap(shown)
-
-
-def _picture(data: Optional[bytes], box: QSize, name: str, image: ImageHook) -> Optional[GamePicture]:
-    pixmap = QPixmap()
-    if data is None or not pixmap.loadFromData(data):
-        return None
-    picture = GamePicture(pixmap, box, name)
-    image(picture.draw)
-    return picture
-
-
-def _beside(picture: Optional[GamePicture], body: QWidget) -> QWidget:
+def _beside(picture: GamePicture | None, body: QWidget) -> QWidget:
     if picture is None:
         return body
     frame = QWidget()
@@ -80,14 +63,14 @@ def _column(*parts: QWidget) -> QWidget:
 class SquadronBanner(PaperCard):
     """The squadron of the career below the emblem that the simulator uses on that day."""
 
-    def __init__(self, name: str, period: Optional[SquadronPeriod], image: ImageHook) -> None:
+    def __init__(self, name: str, period: SquadronPeriod | None, image: ImageHook) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
         pad(layout)
         body = [text("Squadron", "paperMuted"), text(name, "paperDisplay")]
         if period is not None:
             body.append(text(f"{period.name}, on {day_text(period.seen_on)}.", "paper"))
-        layout.addWidget(_beside(_picture(period.emblem if period else None, QSize(200, 230),
+        layout.addWidget(_beside(game_picture(period.emblem if period else None, QSize(200, 230),
                                           f"Emblem of {name}", image), _column(*body)))
 
 
@@ -104,7 +87,7 @@ class PilotProfile(PaperCard):
         pad(layout)
         layout.setSpacing(SIZES["space.3"])
         layout.addWidget(link("Back to the squadron", close))
-        photo = _picture(pilot.photo, QSize(200, 250), f"Photo of {pilot.name}", image)
+        photo = game_picture(pilot.photo, QSize(200, 250), f"Photo of {pilot.name}", image)
         body = [text("Historical pilot", "paperMuted"), text(pilot.name, "paperDisplay"),
                 Field("Rank", pilot.rank or "Not available"),
                 Field(f"Victories up to {day_text(period.seen_on)}", victories_text(pilot)),

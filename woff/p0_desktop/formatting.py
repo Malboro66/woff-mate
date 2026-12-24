@@ -1,14 +1,19 @@
 """One wording for every value: zero, unknown and unavailable stay different."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
 import re
-from typing import NamedTuple, Optional, Sequence, Union
+from collections.abc import Sequence
+from datetime import date, datetime, timezone
+from typing import NamedTuple
 
 from ..career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
 from ..nation import NationServicePresentation
 from ..ui_contracts import (
-    Completeness, FieldValue, MissionSummary, SnapshotEnvelope, UnavailableReason,
+    Completeness,
+    FieldValue,
+    MissionSummary,
+    SnapshotEnvelope,
+    UnavailableReason,
 )
 
 _UNAVAILABLE = {
@@ -85,17 +90,17 @@ def mission_text(mission: MissionSummary) -> str:
     return f"{moment_text(mission.occurred_at)}. {result}. {claims_text(mission)}"
 
 
-def service_text(affiliation: FieldValue[NationServicePresentation]) -> str:
-    """A nation never stands in for a missing service."""
+def service_field(affiliation: FieldValue[NationServicePresentation]) -> tuple[str, str]:
+    """Caption and value; a nation never stands in for a missing service."""
     value = affiliation.value
     if value is None:
-        return field_text(affiliation)
+        return "Service", field_text(affiliation)
     if value.service_label:
         name = _SERVICES.get(value.service_label)
-        return f"{name} ({value.service_label})" if name else value.service_label
+        return "Service", f"{name} ({value.service_label})" if name else value.service_label
     if value.nation_state == "unsupported":
-        return _UNAVAILABLE[UnavailableReason.UNSUPPORTED]
-    return f"{value.nation_label}, service unknown" if value.nation_label else "Unknown"
+        return "Service", _UNAVAILABLE[UnavailableReason.UNSUPPORTED]
+    return ("Country", value.nation_label) if value.nation_label else ("Service", "Unknown")
 
 
 def slot_text(slot: FieldValue[int]) -> str:
@@ -146,7 +151,7 @@ def _situation(note: str) -> str:
     return re.sub(r"^(HS|Hisso)\b", "Hispano-Suiza", note) or "Not available"
 
 
-def squadron_history_card(period: Union[SquadronPeriod, SquadronGap]) -> tuple[str, list[str]]:
+def squadron_history_card(period: SquadronPeriod | SquadronGap) -> tuple[str, list[str]]:
     """Title and lines of the card for the simulator's own squadron record."""
     if isinstance(period, SquadronGap):
         return "Squadron history", [_SQUADRON_GAPS[period]]
@@ -170,7 +175,7 @@ class RosterRow(NamedTuple):
     rank: str
     victories: str
     about: str
-    pilot_id: Optional[str] = None  # Only a historical pilot has a profile to open.
+    pilot_id: str | None = None  # Only a historical pilot has a profile to open.
 
 
 def _career_row(member: CareerMember) -> RosterRow:
@@ -196,7 +201,7 @@ def _historical_row(pilot: HistoricalPilot) -> RosterRow:
                      "Historical pilot.", pilot.identifier)
 
 
-def squadron_roster(members: Optional[Sequence[CareerMember]], period: Union[SquadronPeriod, SquadronGap]
+def squadron_roster(members: Sequence[CareerMember] | None, period: SquadronPeriod | SquadronGap
                     ) -> tuple[list[RosterRow], list[str]]:
     """Everyone known in the squadron, the career first, and what the list cannot say."""
     rows = [_career_row(member) for member in members or ()]

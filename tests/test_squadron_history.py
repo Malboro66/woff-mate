@@ -1,17 +1,22 @@
 """The simulator's squadron record: exact squadron, exact day, and nothing guessed."""
 from __future__ import annotations
 
-from datetime import date
 import json
+from datetime import date
 from pathlib import Path
-from typing import Optional
 
 import pytest
-
 from career_database_support import career_database, change
 from squadron_files_support import (
-    ace_file, ace_record, period, picture_file, rank_file, squadron_file, victory_file,
+    ace_file,
+    ace_record,
+    period,
+    picture_file,
+    rank_file,
+    squadron_file,
+    victory_file,
 )
+
 import woff_desktop
 from woff.career_queries import CareerQueries
 from woff.career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
@@ -32,7 +37,7 @@ def game(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _alder(victories: Optional[int]) -> HistoricalPilot:
+def _alder(victories: int | None) -> HistoricalPilot:
     return HistoricalPilot("TestAce1", "Fictional Alder", "Lieutenant", victories, None, ())
 
 
@@ -73,8 +78,13 @@ def test_an_unsupported_file_gives_no_period(game: Path, data: bytes) -> None:
     assert SquadronHistory(game).period("Cedar 9", IN_APRIL) is SquadronGap.UNREADABLE
 
 
-@pytest.mark.parametrize("count", ["3", "9999999999"])
-def test_a_truncated_file_gives_no_period(tmp_path: Path, count: str) -> None:
+def test_a_date_with_impossible_length_is_not_converted(tmp_path: Path) -> None:
+    squadron_file(tmp_path, "Cedar 9.txt", [period(("0" * 20 + "1", "04", "1917"), ("02", "04", "1917"))])
+    assert not isinstance(SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL), SquadronPeriod)
+
+
+@pytest.mark.parametrize("count", ["3", "9999999999", "0" * 20 + "2"])
+def test_a_file_with_an_impossible_count_gives_no_period(tmp_path: Path, count: str) -> None:
     squadron_file(tmp_path, "Cedar 9.txt", [FIRST, SECOND], count=count)
     assert SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL) is SquadronGap.UNREADABLE
 
@@ -159,10 +169,10 @@ def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not
 def test_the_folder_comes_from_the_watched_paths_of_the_config(game: Path, tmp_path: Path) -> None:
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"watch_paths": [str(game / "Pilots")]}))
-    history = woff_desktop._squadron_history(str(config), None)
-    assert history is not None and _found(history).base == "Cedar Field"
+    folder = woff_desktop._campaign_data(str(config), None)
+    assert folder is not None and _found(SquadronHistory(folder)).base == "Cedar Field"
     config.write_text(json.dumps({"watch_paths": [str(tmp_path / "elsewhere" / "Pilots"), "x" * 300]}))
-    assert woff_desktop._squadron_history(str(config), None) is None
+    assert woff_desktop._campaign_data(str(config), None) is None
 
 
 def test_an_unusable_game_folder_name_is_explained(
@@ -190,7 +200,7 @@ def test_victories_need_every_stated_record_and_a_real_date(game: Path) -> None:
 
 @pytest.mark.parametrize("total, known", [("00", 0), ("05", None), ("9" * 5000, None), ("x", None)])
 def test_an_undated_total_is_never_shown_unless_it_is_zero(
-        tmp_path: Path, total: str, known: Optional[int]) -> None:
+        tmp_path: Path, total: str, known: int | None) -> None:
     squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
                                                    aces=("TestAce1", "TestAce1"))])
     ace_file(tmp_path).write_text("\n".join(["1", "20", *ace_record("TestAce1", "Alder", total=total)]))

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import Optional
 
 from .wingman import WingmanRepository
 
@@ -23,11 +22,11 @@ class CareerReader:
     def pilots(self) -> list[Row]:
         return self._rows("SELECT id, name, nation, squadron, last_updated FROM pilots ORDER BY id")
 
-    def pilot(self, pilot_id: str) -> Optional[Row]:
+    def pilot(self, pilot_id: str) -> Row | None:
         rows = self._rows(
             """
             SELECT id, name, rank, nation, squadron, birthDate, startDate, status, missions, claimsCount,
-                   killsCount, skill, reputation, last_updated
+                   killsCount, skill, reputation, photo, last_updated
             FROM pilots WHERE id = ?
             """, pilot_id)
         return rows[0] if rows else None
@@ -37,7 +36,7 @@ class CareerReader:
         return bool(self._rows(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pilot_slot_bindings'"))
 
-    def slot(self, pilot_id: str) -> Optional[int]:
+    def slot(self, pilot_id: str) -> int | None:
         if not self._has_bindings():
             return None
         value = self._rows(

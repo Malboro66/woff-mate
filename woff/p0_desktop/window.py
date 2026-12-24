@@ -1,38 +1,104 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from typing import Callable, Optional, Protocol, Union
+from collections.abc import Callable, Mapping
+from typing import Protocol
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
+    QObject,
+    QPoint,
+    QPointF,
+    QRect,
+    QSize,
+    Qt,
+    QTimer,
+)
 from PySide6.QtGui import (
-    QAccessible, QAccessibleAnnouncementEvent, QColor, QFontMetrics, QIcon, QPainter, QPen, QResizeEvent,
+    QAccessible,
+    QAccessibleAnnouncementEvent,
+    QColor,
+    QFontMetrics,
+    QIcon,
+    QPainter,
+    QPen,
+    QResizeEvent,
 )
 from PySide6.QtWidgets import (
-    QBoxLayout, QComboBox, QHBoxLayout, QLabel, QMainWindow, QPushButton, QScrollArea, QStyle,
-    QStyleOptionComboBox, QStylePainter, QVBoxLayout, QWidget,
+    QBoxLayout,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QScrollArea,
+    QStyle,
+    QStyleOptionComboBox,
+    QStylePainter,
+    QVBoxLayout,
+    QWidget,
 )
 
+from ..career_views import (
+    CareerNotes,
+    DossierPictures,
+    HistoricalPilot,
+    SquadronGap,
+    SquadronPeriod,
+)
 from ..ui_contracts import (
-    DiaryEntryId, DiaryEntryView, MissionId, MissionSummary, MissionsSnapshot, OperationsSnapshot, PilotDossierSnapshot,
-    PilotId, ScreenState, SnapshotEnvelope, SquadronSnapshot, SystemStatusSnapshot, WarDiarySnapshot, WarningCode,
+    DiaryEntryId,
+    DiaryEntryView,
+    MissionId,
+    MissionsSnapshot,
+    MissionSummary,
+    OperationsSnapshot,
+    PilotDossierSnapshot,
+    PilotId,
+    ScreenState,
+    SnapshotEnvelope,
+    SquadronSnapshot,
+    SystemStatusSnapshot,
+    WarDiarySnapshot,
+    WarningCode,
 )
-from ..career_views import CareerNotes, HistoricalPilot, SquadronGap, SquadronPeriod
 from ..ui_theme import COLORS, SIZES, stylesheet
-from .fixtures import CareerOption, FixturePresentation, SCREENS, Snapshot, ReportsView
+from .fixtures import SCREENS, CareerOption, FixturePresentation, ReportsView, Snapshot
 from .formatting import (
-    coverage_text, date_text, field_text as _field_text, observed_text, slot_text,
-    squadron_history_card, squadron_roster,
+    coverage_text,
+    date_text,
+    observed_text,
+    slot_text,
+    squadron_history_card,
+    squadron_roster,
 )
+from .formatting import field_text as _field_text
 from .missions import Diary, MissionLog, MissionTable, index_diary
 from .notices import Action, mission_not_found, notice_for
-from .overview import IdentityCard, OperationsCard, dossier_footer, dossier_statistics, operations_statistics
+from .overview import (
+    IdentityCard,
+    OperationsCard,
+    decoration,
+    dossier_footer,
+    dossier_statistics,
+    operations_statistics,
+)
 from .painting import ASSETS, heading_families, svg_pixmap
 from .squadron import PilotProfile, SquadronBanner, SquadronRoster
 from .widgets import (
-    Adaptive, Columns, FocusReveal, NoticeFrame, Page, action_row, card, restyle, text,
+    Adaptive,
+    Columns,
+    FocusReveal,
+    NoticeFrame,
+    Page,
+    action_row,
+    card,
+    restyle,
+    text,
 )
 
-_Record = Union[MissionId, DiaryEntryId]
+_Record = MissionId | DiaryEntryId
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
 _PURPOSES = {
     "OPR-01": "Where this career stands.",
@@ -51,7 +117,7 @@ class Presentation(Protocol):
     @property
     def careers(self) -> tuple[CareerOption, ...]: ...
 
-    def snapshot(self, screen: str, career_id: Optional[PilotId],
+    def snapshot(self, screen: str, career_id: PilotId | None,
                  state: str = "ready") -> tuple[str, Snapshot]: ...
 
 
@@ -60,29 +126,33 @@ class LivePresentation(Presentation, Protocol):
 
     def notes(self, career_id: PilotId) -> CareerNotes: ...
 
-    def squadron_period(self, career_id: PilotId) -> Union[SquadronPeriod, SquadronGap]: ...
+    def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap: ...
+
+    def pictures(self, career_id: PilotId) -> DossierPictures: ...
 
 
-def _career_parts(option: CareerOption) -> list[str]:
-    """Name, details and slot; joined, they are the full identity of a career."""
+def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
+    """Name, details and, only when another career has the same name, what tells them apart."""
     details = "".join(f", {field.value}" for field in (option.service, option.squadron)
                       if field.value is not None)
-    slot = (f" ({slot_text(option.source_slot)})" if option.source_slot.value is not None
+    slot = ("" if not namesake
+            else f" ({slot_text(option.source_slot)})" if option.source_slot.value is not None
             else f" (career {option.pilot_id.value})")
     return [_field_text(option.display_name), details, slot]
 
 
 def _fit_career(parts: list[str], metrics: QFontMetrics, room: int) -> str:
-    """Shorten the name first, then the details; the slot tells homonyms apart and stays whole."""
+    """Shorten until it fits. What tells careers apart stays whole: the slot, or else the name."""
     name, details, slot = parts
     width = metrics.horizontalAdvance
     if width(name + details + slot) <= room:
         return name + details + slot
-    # Details give way only once the name is down to a recognizable start.
-    short = name if len(name) <= _SHORT_NAME else f"{name[:_SHORT_NAME]}…"
+    # Beside a slot, details give way only once the name is down to a recognizable start.
+    short = name if not slot or len(name) <= _SHORT_NAME else f"{name[:_SHORT_NAME]}…"
     free = room - width(slot)
-    name = metrics.elidedText(name, Qt.TextElideMode.ElideRight,
-                              max(0, min(free, max(free - width(details), width(short)))))
+    allowed = max(0, min(free, max(free - width(details), width(short))))
+    if allowed < width(name):  # Qt can elide even at the exact width, because it rounds.
+        name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, allowed)
     details = metrics.elidedText(details, Qt.TextElideMode.ElideRight, max(0, free - width(name)))
     return name + details + slot
 
@@ -138,33 +208,33 @@ class _ResizeWatch(QObject):
 
 
 class P0Window(QMainWindow):
-    def __init__(self, fixtures: Optional[Presentation] = None,
-                 live: Optional[LivePresentation] = None) -> None:
+    def __init__(self, fixtures: Presentation | None = None,
+                 live: LivePresentation | None = None) -> None:
         super().__init__()
         self._live = live
         self.fixtures: Presentation = live or fixtures or FixturePresentation()
-        self.active_career_id: Optional[PilotId] = self.fixtures.careers[0].pilot_id
+        self.active_career_id: PilotId | None = self.fixtures.careers[0].pilot_id
         self.destination = "OPR-01"
         self.fixture_state = "ready"
-        self.current_snapshot: Optional[Snapshot] = None
+        self.current_snapshot: Snapshot | None = None
         self.current_case_id = ""
         # Scroll offsets of the active career only, by destination and state.
         self._scroll_offsets: dict[tuple[str, ScreenState], int] = {}
-        self._rendered: Optional[tuple[str, ScreenState]] = None
+        self._rendered: tuple[str, ScreenState] | None = None
         # Page images redrawn in place when the device pixel ratio changes.
         self._page_images: list[Callable[[float], None]] = []
         self._image_ratio = 0.0
         # Page parts that change their layout with the content width.
         self._page_parts: list[Adaptive] = []
         # The selected mission belongs to the active career, not to one page.
-        self._mission_id: Optional[MissionId] = None
+        self._mission_id: MissionId | None = None
         self._diary_page = 0
         # The next page shows the profile of this historical pilot; every later one, the list.
-        self._profile_id: Optional[str] = None
-        self._period: Union[SquadronPeriod, SquadronGap] = SquadronGap.NO_GAME_FOLDER
+        self._profile_id: str | None = None
+        self._period: SquadronPeriod | SquadronGap = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
-        self._requested: Optional[_Record] = None
-        self._arrival: Optional[QWidget] = None
+        self._requested: _Record | None = None
+        self._arrival: QWidget | None = None
         # Whether the selected mission is on screen, noted at the last settled window size.
         self._row_shown = False
         self._settled_size = QSize()
@@ -349,7 +419,7 @@ class P0Window(QMainWindow):
         super().resizeEvent(event)
         self._keep_row_on_screen()
 
-    def _mission_table(self) -> Optional[MissionTable]:
+    def _mission_table(self) -> MissionTable | None:
         return self.page.findChild(MissionTable)
 
     def _note_row(self) -> None:
@@ -420,8 +490,9 @@ class P0Window(QMainWindow):
     def _describe_careers(self) -> None:
         """Show full identities; the persistent career ID stays the item value."""
         selector = self.career
+        names = [_field_text(option.display_name).casefold() for option in self.fixtures.careers]
         for index, option in enumerate(self.fixtures.careers):
-            parts = _career_parts(option)
+            parts = _career_parts(option, names.count(names[index]) > 1)
             selector.setItemText(index, "".join(parts))
             selector.setItemData(index, parts, _CAREER_PARTS)
         # Long names shorten inside the field instead of widening the window.
@@ -679,7 +750,7 @@ class P0Window(QMainWindow):
         self._requested = entry_id
         self.navigate("JRN-01")
 
-    def _select_mission(self, mission_id: Optional[MissionId]) -> None:
+    def _select_mission(self, mission_id: MissionId | None) -> None:
         self._mission_id = mission_id
         self._note_row()
 
@@ -697,7 +768,7 @@ class P0Window(QMainWindow):
             self.scroll_area.ensureWidgetVisible(target, 0, SIZES["space.6"])
         target.setFocus(Qt.FocusReason.OtherFocusReason)
 
-    def _diary(self, log: MissionsSnapshot) -> Optional[Diary]:
+    def _diary(self, log: MissionsSnapshot) -> Diary | None:
         """Linked entries of this career only, or None when the diary cannot be used."""
         if log.envelope.state is not ScreenState.READY:
             return None
@@ -718,7 +789,7 @@ class P0Window(QMainWindow):
         if requested and not lost:
             self._arrival = log.table
 
-    def _latest_mission(self, dossier: PilotDossierSnapshot) -> Optional[MissionSummary]:
+    def _latest_mission(self, dossier: PilotDossierSnapshot) -> MissionSummary | None:
         """The dossier has no missions; use the overview only when both describe this career."""
         if dossier.envelope.state is not ScreenState.READY:
             return None
@@ -729,12 +800,12 @@ class P0Window(QMainWindow):
             return None
         return overview.recent_missions[0] if overview.recent_missions else None
 
-    def _notes(self) -> Optional[CareerNotes]:
+    def _notes(self) -> CareerNotes | None:
         if self._live is None or self.active_career_id is None:
             return None
         return self._live.notes(self.active_career_id)
 
-    def _squadron_profile(self, snapshot: Snapshot) -> Optional[HistoricalPilot]:
+    def _squadron_profile(self, snapshot: Snapshot) -> HistoricalPilot | None:
         """Read the squadron period for this page, and the pilot of it whose profile was asked for."""
         requested, self._profile_id = self._profile_id, None
         if (self._live is None or self.active_career_id is None or not isinstance(snapshot, SquadronSnapshot)
@@ -769,15 +840,16 @@ class P0Window(QMainWindow):
               and any(warning.code is WarningCode.PARTIAL_RECORD for warning in envelope.warnings)):
             self._place(text("Some recorded missions cannot be listed."))
 
-    def _decorations(self) -> Optional[list[str]]:
-        """Stored awards with their dates, or None when this source has no such record."""
+    def _decorations(self, medals: Mapping[str, bytes]) -> list[QWidget] | None:
+        """Stored awards with their dates and pictures, or None when this source has no such record."""
         notes = self._notes()
         if notes is None:
             return None
         if notes.decorations is None:
-            return ["Could not be read. Your records were not changed."]
-        return [f"{award.name}, {date_text(award.awarded_on)}" if award.awarded_on.value is not None
-                else award.name for award in notes.decorations]
+            return [text("Could not be read. Your records were not changed.")]
+        return [decoration(award.name, f"{award.name}, {date_text(award.awarded_on)}"
+                           if award.awarded_on.value is not None else award.name,
+                           medals.get(award.name), self._page_image) for award in notes.decorations]
 
     def _mission_titles(self) -> dict[MissionId, str]:
         """Titles for the diary of a stored career, whose mission IDs mean nothing to a reader."""
@@ -786,7 +858,7 @@ class P0Window(QMainWindow):
             return {}
         return {mission.mission_id: _field_text(mission.title) for mission in log.missions}
 
-    def _diary_line(self, entry: DiaryEntryView, titles: Optional[dict[MissionId, str]]) -> str:
+    def _diary_line(self, entry: DiaryEntryView, titles: dict[MissionId, str] | None) -> str:
         if titles is None:
             return f"{date_text(entry.occurred_at)} · Mission {_field_text(entry.mission_id)}"
         if entry.mission_id.value is None:
@@ -794,7 +866,7 @@ class P0Window(QMainWindow):
         return f"{date_text(entry.occurred_at)} · {titles.get(entry.mission_id.value, 'Mission not in the log')}"
 
     def _diary_entries(self, diary: WarDiarySnapshot,
-                       requested: Optional[_Record]) -> tuple[DiaryEntryView, ...]:
+                       requested: _Record | None) -> tuple[DiaryEntryView, ...]:
         """One page of the diary: the one with the requested entry, or the one last read."""
         for index, entry in enumerate(diary.entries):
             if entry.diary_entry_id == requested:
@@ -822,7 +894,7 @@ class P0Window(QMainWindow):
         self._focus_heading()
 
     def _content(self, snapshot: Snapshot,
-                 requested: Optional[_Record], lost: bool) -> None:
+                 requested: _Record | None, lost: bool) -> None:
         # An empty view shows only the supplied identity, whatever else the contract holds.
         empty = snapshot.envelope.state is ScreenState.EMPTY
         if isinstance(snapshot, OperationsSnapshot):
@@ -832,15 +904,17 @@ class P0Window(QMainWindow):
             if snapshot.statistics is not None and not empty:
                 self._place(operations_statistics(snapshot.statistics))
         elif isinstance(snapshot, PilotDossierSnapshot):
+            pictures = (self._live.pictures(self.active_career_id)
+                        if self._live is not None and self.active_career_id is not None else DossierPictures(None, {}))
             if snapshot.pilot is not None:
                 self._place(IdentityCard(snapshot, snapshot.pilot,
                                          self.current_case_id == "pilot-ready", self._page_image,
-                                         coverage=self._live is None))
+                                         coverage=self._live is None, photo=pictures.photo))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
                 self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission,
-                                           self._decorations()))
+                                           self._decorations(pictures.medals)))
         elif isinstance(snapshot, MissionsSnapshot):
             if isinstance(requested, MissionId):
                 self._mission_id = None if lost else requested

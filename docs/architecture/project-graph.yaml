@@ -185,6 +185,20 @@ modules:
       - platform
       - p0_desktop
 
+  pilot_pictures:
+    responsibility: Read the pilot photo and medal pictures from the installed game, on request and by exact name; no storage, copy or write.
+    paths:
+      - woff/pilot_pictures.py
+    may_depend_on:
+      - domain
+      - presentation
+      - squadron_history
+    forbidden_dependencies:
+      - persistence
+      - application
+      - platform
+      - p0_desktop
+
   career_desktop:
     responsibility: Explicit command that opens the experimental window over the local database; approves no Product Gate and does not complete P1.
     paths:
@@ -194,6 +208,7 @@ modules:
       - presentation
       - career_queries
       - squadron_history
+      - pilot_pictures
       - p0_desktop
     forbidden_dependencies:
       - persistence
@@ -850,8 +865,9 @@ evals:
     enforced_by: [woff/tests/test_privacy_contracts.py]
   EVAL-LINT-001:
     work_items: [issue-30]
-    status: planned
+    status: implemented
     evidence: The pinned Ruff baseline passes for Python 3.10 without hidden functional changes.
+    enforced_by: [woff/tests/test_lint_policy.py, .github/workflows/ci.yml, ruff.toml, docs/engineering/lint-policy.md]
   EVAL-UI-FOUNDATION-001:
     work_items: [issue-56]
     status: implemented
@@ -1113,7 +1129,7 @@ work_items:
   issue-30:
     title: Define a Ruff baseline and eliminate lint debt
     module: governance
-    state: backlog
+    state: done
     evals: [EVAL-LINT-001]
     gates: [Q0, Q1]
     depends_on: []
