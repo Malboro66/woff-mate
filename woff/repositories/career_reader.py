@@ -59,6 +59,10 @@ class CareerReader:
             "SELECT enemyType, confirmed FROM victories WHERE pilotId = ? AND missionId = ? ORDER BY time, id",
             pilot_id, mission_id)
 
+    def mission_records(self, pilot_id: str) -> list[Row]:
+        return (self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
+                + self._rows("SELECT * FROM victories WHERE pilotId = ? ORDER BY id", pilot_id))
+
     def claims(self, pilot_id: str) -> list[Row]:
         return self._rows("SELECT missionId, date, confirmed FROM victories WHERE pilotId = ?", pilot_id)
 

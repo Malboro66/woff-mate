@@ -146,6 +146,7 @@ class MissionReportPage(QWidget):
                  open_entry: Callable[[DiaryEntryId], None],
                  earlier: MissionId | None, later: MissionId | None) -> None:
         super().__init__()
+        self.mission_id = mission.mission_id
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SIZES["space.6"])

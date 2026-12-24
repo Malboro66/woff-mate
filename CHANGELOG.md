@@ -14,6 +14,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - In the experimental window, Reports shows the missions by aircraft, type and result, with flight times and claim results, and the Pilot Dossier shows a memorial for a pilot who died.
 - The Squadron view of the experimental window lists the squadron members in one table: the career's pilot, the companions detailed by the Dossier and the simulator's historical pilots, with rank and the victories of that day. A historical pilot's name opens a profile with photo and biography. It also shows the emblem, base, aircraft and condition that the simulator records for the squadron on the pilot's date.
 - The Pilot Dossier of the experimental window shows the photo chosen in the game and the picture of each medal, read from the installed game (#235). A medal with a bar or palms shows the picture of the medal itself. The medal's caption opens the information card of the game.
+- `WoFF Mate.cmd` opens everything with a double click: one program imports the campaign, shows the career window and refreshes it when new flights are stored. The same from a terminal: `python woff_mate.py`.
 - An experimental, read-only window shows the careers stored in the local database: `python woff_desktop.py --config config.json`.
 - Stable snapshot ingestion and bounded retry foundations.
 - Open-source project documentation, including contribution and security guidance.
@@ -35,6 +36,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- Careers in the numbered RFC squadrons are imported, also after they become RAF in April 1918. Only 2, 13 and 16 RFC were recognized, and the Dossier of any other one was refused.
 - A mission that the game describes as "you never really got going" is no longer stored as completed, and its damage is recorded. The diary no longer says that the pilot landed safely. Reading the log again corrects the stored mission.
 - The journal editor keeps the diary entries that were stored or completed while the text file was open. They were deleted or replaced by the older text. When the player edits the same entry, the player's text still wins (#272).
 - `woff-report` stops at once, with the reason, when the current folder refuses new files. On Windows it could stay stuck. An interruption no longer leaves a temporary file (#259).
