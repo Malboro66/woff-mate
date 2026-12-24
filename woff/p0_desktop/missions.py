@@ -243,6 +243,18 @@ class MissionTable(QTableView):
         rows = self.selectionModel().selectedRows()
         return rows[0].row() if rows else None
 
+    def first_shown(self) -> MissionId | None:
+        """The mission at the top, or None at the start of the log, where new flights appear."""
+        row = self.rowAt(0) if self.verticalScrollBar().value() else -1
+        return self.mission(row).mission_id if row >= 0 else None
+
+    def show_first(self, mission_id: MissionId | None) -> None:
+        row = self._model.row_of(mission_id)
+        if row is None:
+            self.scrollToTop()
+        else:
+            self.scrollTo(self._model.index(row, DATE), QAbstractItemView.ScrollHint.PositionAtTop)
+
     def show_selected(self) -> None:
         self.scrollTo(self.currentIndex(), QAbstractItemView.ScrollHint.EnsureVisible)
 

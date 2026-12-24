@@ -218,6 +218,23 @@ modules:
       - application
       - platform
 
+  single_program:
+    responsibility: Explicit command that runs the watchdog in the background of the experimental window and refreshes it; approves no Product Gate, release or installer.
+    paths:
+      - woff_mate.py
+      - woff/campaign_import.py
+    may_depend_on:
+      - foundation
+      - presentation
+      - application
+      - platform
+      - squadron_history
+      - career_desktop
+      - p0_desktop
+    forbidden_dependencies:
+      - persistence
+      - ingestion
+
   source_preview_contracts:
     responsibility: Deeply immutable experimental copy identities, provenance, fields and diagnostic values; no career identity.
     paths:
