@@ -13,9 +13,10 @@ import sys
 from typing import Optional, Union
 
 from woff.career_queries import CONTRACT, CareerQueries
-from woff.career_views import CareerNotes, SquadronGap, SquadronPeriod
+from woff.career_views import CareerNotes, DossierPictures, SquadronGap, SquadronPeriod
 from woff.command_contract import ExitCode, emit_diagnostic
 from woff.p0_desktop.fixtures import CareerOption, ReportsView, Snapshot
+from woff.pilot_pictures import PilotPictures
 from woff.squadron_history import SquadronHistory, find_campaign_data
 from woff.ui_contracts import (
     Completeness, FieldValue, Freshness, PilotId, ScreenState, SnapshotEnvelope, SnapshotReason,
@@ -27,9 +28,11 @@ from woff_query import QueryConfigurationError, connect_db, get_db_path, get_wat
 class DatabasePresentation:
     """What the window asks for, answered by the application queries on every request."""
 
-    def __init__(self, queries: CareerQueries, history: Optional[SquadronHistory] = None) -> None:
+    def __init__(self, queries: CareerQueries, history: Optional[SquadronHistory] = None,
+                 pictures: Optional[PilotPictures] = None) -> None:
         self._queries = queries
         self._history = history
+        self._pictures = pictures
         self.careers = tuple(
             CareerOption(career.pilot_id, career.display_name, career.source_slot, career.service,
                          career.squadron)
@@ -43,6 +46,12 @@ class DatabasePresentation:
             return SquadronGap.NO_GAME_FOLDER
         seen = self._queries.squadron_day(career_id)
         return self._history.period(*seen) if seen else SquadronGap.NO_SQUADRON_OR_DATE
+
+    def pictures(self, career_id: PilotId) -> DossierPictures:
+        keys = self._queries.picture_keys(career_id) if self._pictures is not None else None
+        if self._pictures is None or keys is None:
+            return DossierPictures(None, {})
+        return self._pictures.read(*keys)
 
     def snapshot(self, screen: str, career_id: Optional[PilotId],
                  state: str = "ready") -> tuple[str, Snapshot]:
@@ -69,18 +78,17 @@ def _no_reports(career_id: Optional[PilotId]) -> ReportsView:
     ), career_id, ())
 
 
-def _squadron_history(config: str, game_data: Optional[str]) -> Optional[SquadronHistory]:
+def _campaign_data(config: str, game_data: Optional[str]) -> Optional[Path]:
     """The named CampaignData folder, or the one beside the folders watched in config.json."""
     if game_data is not None:
         if not (Path(game_data) / "Squadrons").is_dir():
             raise FileNotFoundError(f"No Squadrons folder in {game_data}")
-        return SquadronHistory(Path(game_data))
+        return Path(game_data)
     try:
         watched = get_watch_paths(config)
     except (QueryConfigurationError, OSError):
         return None  # get_db_path already reported a config it needed.
-    folder = find_campaign_data(watched)
-    return SquadronHistory(folder) if folder is not None else None
+    return find_campaign_data(watched)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -89,13 +97,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--config", default="config.json", help="Path to config.json")
     parser.add_argument("--db", default=None, help="Direct path to the SQLite database")
     parser.add_argument("--game-data", default=None,
-                        help="Path to the simulator's CampaignData folder, only read, for the squadron history")
+                        help="Path to the simulator's CampaignData folder, only read, for the squadron history and the pictures")
     parser.add_argument("--smoke", action="store_true", help="Open and close the window, then exit")
     args = parser.parse_args(argv)
     try:
         path = get_db_path(args.config, args.db)
+        game = _campaign_data(args.config, args.game_data)
         presentation = DatabasePresentation(
-            CareerQueries(lambda: connect_db(path)), _squadron_history(args.config, args.game_data))
+            CareerQueries(lambda: connect_db(path)), SquadronHistory(game) if game is not None else None,
+            PilotPictures(game) if game is not None else None)
     except (QueryConfigurationError, OSError) as error:
         emit_diagnostic(f"[ERROR] {error}")
         return int(ExitCode.USAGE_ERROR)

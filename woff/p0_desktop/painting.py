@@ -20,7 +20,7 @@ from PySide6.QtGui import (
     QPixmap,
 )
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QFrame
+from PySide6.QtWidgets import QFrame, QWidget
 
 from ..ui_theme import (
     COLORS,
@@ -235,3 +235,22 @@ def draw_biplane(painter: QPainter, area: QRectF, color: str, fill: str) -> None
     painter.setPen(QPen(faint, 0.8, Qt.PenStyle.DashDotLine))
     painter.drawLine(QPointF(0, -130), QPointF(0, 132))
     painter.restore()
+
+
+class MedalOutline(QWidget):
+    """A generic medal, line only, where the game has no picture for the one received."""
+
+    def __init__(self, size: QSize) -> None:
+        super().__init__()
+        self.setFixedSize(size)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(COLORS["color.text.muted-dark"]), 1.5))
+        middle, radius = self.width() / 2, self.width() / 4
+        painter.drawPolygon([QPointF(middle - radius, 10), QPointF(middle + radius, 10),
+                             QPointF(middle + radius, 40), QPointF(middle, 52), QPointF(middle - radius, 40)])
+        center = QPointF(middle, 54 + radius)
+        painter.drawEllipse(center, radius, radius)
+        painter.drawEllipse(center, radius / 2, radius / 2)

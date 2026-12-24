@@ -23,7 +23,10 @@ python woff_desktop.py --config config.json
 - `woff/repositories/career_reader.py` holds the SQL. It only reads.
 - `woff/career_queries.py` turns rows into the snapshots of `woff/ui_contracts.py`. Each request opens the database, reads one consistent generation and closes it.
 - `woff/career_views.py` carries decorations and squadron members, which the closed contracts have no field for.
-- `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and their victories, ranks, photos and biographies in `CampaignData\Aces`. It only reads; nothing is stored or copied. The other views never read game files. Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
+- `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and their victories, ranks, photos and biographies in `CampaignData\Aces`. It only reads; nothing is stored or copied.
+- `woff/pilot_pictures.py` reads the photo and the medal pictures when the Pilot Dossier opens. It lists the game folders and compares names, so stored text never becomes a path. The other views never read game files.
+
+Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
 
 SQLite may create its own `-shm` and `-wal` files beside the database while it is read. The database file is not changed.
 
@@ -40,7 +43,8 @@ The maintainer decided on 2026-12-23 that the window shows nothing that does not
 | Claims | Number of stored claim records. Unknown while the Dossier counts more claims or victories than the records hold. |
 | Claims and confirmed, per mission | Claim records linked to the mission. Zero needs evidence: both are unknown when the records do not cover the Dossier counters, the mission reports more claims, or a claim without a mission may belong to it. An undecided claim leaves the confirmations unknown. |
 | Missions without a complete date and time | Not listed, because the closed contract orders by time. Operations and Missions say how many. No latest mission is named while one of them may be newer. |
-| Decorations | Awards imported from the Dossier. |
+| Decorations | Awards imported from the Dossier, each with the picture `CampaignData\Medals\(<Country>) <Name>.bmp`. Only the exact name in the pilot's own country counts. A medal with a bar or palms has no such file in the installation examined, so it shows a neutral outline. |
+| Pilot photo | `CampaignData\PilotPhotos\<Country>\Pilot<number>.bmp`, with the number that the Dossier records. The maintainer confirmed on 2026-12-23 that this is the photo shown by the game. Without an exact match the view says "Portrait unavailable". |
 | Squadron members | One list: the career's pilot, the companions that the Dossier details and are not retired, then the simulator's historical pilots of the period. The order gives no one a role in the squadron. The Dossier may list only part of the squadron, and the view does not say so. |
 | Companion | Rank, status, missions, birth date and biography from the Dossier. Victories are not available, because that count is not stored, and `squad_members.flminutes` is not shown, because its meaning is not confirmed. |
 | Historical victories | Victories dated up to the day used for the squadron history. Not available when `CampaignData\Aces` has no readable dated list, unless the total of the war is zero. |
@@ -55,7 +59,7 @@ A squadron file is used only when its own record repeats the squadron name of th
 
 ## Not included
 
-Reports have no stored source, so that view says "No reports yet." The pilot photo and medal pictures belong to #235. Mission detail, automatic refresh, editing and any control of the game or the watchdog are outside this window.
+Reports have no stored source, so that view says "No reports yet." Mission detail, automatic refresh, editing and any control of the game or the watchdog are outside this window.
 
 ## Checks
 

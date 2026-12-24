@@ -106,9 +106,13 @@ terminology, portraits/uniforms, NPC names, historical rules, narratives and
 transfers. Current RPG/narrative/transfer code has no nation/service lookup.
 Dossier ranks are a source-layout lexicon; portraits retain source photo IDs.
 Medal catalog `country` is a raw filename category used for catalog identity,
-not a playable-nation identity; no rule joins it to pilot nationality. Future
-rules must use canonical codes rather than independently guessing from those
-filename categories or display labels.
+not a playable-nation identity. One rule joins game folders to pilot
+nationality: `woff/pilot_pictures.py` maps each `NationCode` to the country that
+names the files (`Belgium`, `Britain`, `France`, `Germany`, `USA`), for the photo
+and for the medals of a pilot. The country is needed because one medal name
+exists in several countries. A nation without a canonical code gets no picture.
+Other rules must use canonical codes too, rather than guess from those filename
+categories or display labels.
 
 ## Evidence
 
