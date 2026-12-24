@@ -130,9 +130,9 @@ def read_bitmap(path: Path) -> bytes:
 
 
 def read_photograph(path: Path) -> bytes:
-    """A whole JPEG, from its first marker to its last one."""
+    """A JPEG that was not cut short: it still ends in its last marker, whatever padding follows."""
     data = _read(path)
-    if not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
+    if not data.startswith(b"\xff\xd8") or not data.rstrip(b"\0\r\n").endswith(b"\xff\xd9"):
         raise ValueError("unsupported picture")
     return data
 

@@ -1753,7 +1753,12 @@ w.resize(size); said()
 def back(): return next(b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the dossier')
 back().click(); assert 'Decorations' in said() and app.focusWidget() is medals()['Fictional Star, 3 Apr 1917']
 app.focusWidget().click(); w.navigate('DOS-01'); assert 'Decorations' in said()  # Navigation closes it too.
-star = medals()['Fictional Star, 3 Apr 1917']
+medals()['Fictional Star, 3 Apr 1917'].click()
+w.career.setCurrentIndex(1); assert 'No decorations.' in said() and 'Fictional Star' not in said()
+w.career.setCurrentIndex(0); star = medals()['Fictional Star, 3 Apr 1917']
+stored, sys.argv[1] = sys.argv[1], str(folder / 'missing.db')  # The record cannot be read at this moment.
+star.click(); assert 'Pilot dossier not available' in said() and 'Fictional Star' not in said()
+sys.argv[1] = stored; w.navigate('DOS-01'); star = medals()['Fictional Star, 3 Apr 1917']
 (folder / '(Britain) Fictional Star and Info.jpg').unlink()
 star.click(); assert 'No information card available.' in said() and pictures() == []
 back().click(); assert 'Decorations' in said() and medals() == {} and w.heading.hasFocus()

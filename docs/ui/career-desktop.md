@@ -24,7 +24,7 @@ python woff_desktop.py --config config.json
 - `woff/career_queries.py` turns rows into the snapshots of `woff/ui_contracts.py`. Each request opens the database, reads one consistent generation and closes it.
 - `woff/career_views.py` carries decorations and squadron members, which the closed contracts have no field for.
 - `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and their victories, ranks, photos and biographies in `CampaignData\Aces`. It only reads; nothing is stored or copied.
-- `woff/pilot_pictures.py` reads the photo and the medal pictures when the Pilot Dossier opens. It lists the game folders and compares names, so stored text never becomes a path. The other views never read game files.
+- `woff/pilot_pictures.py` reads the photo and the medal pictures when the Pilot Dossier opens, and the card of a medal when its caption is clicked. It lists the game folders and compares names, so stored text never becomes a path. The other views never read game files.
 
 Opening a view again shows what the watchdog imported since. The list of careers is read once, when the window opens. The War Diary shows 50 entries at a time.
 

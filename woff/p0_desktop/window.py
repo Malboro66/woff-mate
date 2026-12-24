@@ -825,7 +825,8 @@ class P0Window(QMainWindow):
             return PilotProfile(
                 profile, self._period, self._page_image, lambda: self._close_profile(profile.identifier))
         if (award is None or self._live is None or self.active_career_id is None
-                or not isinstance(snapshot, PilotDossierSnapshot)):
+                or not isinstance(snapshot, PilotDossierSnapshot)
+                or snapshot.envelope.state is not ScreenState.READY):
             return None
         return MedalCard(award.name, date_text(award.awarded_on) if award.awarded_on.value is not None else "",
                          self._live.medal_card(self.active_career_id, award.name), self._page_image,

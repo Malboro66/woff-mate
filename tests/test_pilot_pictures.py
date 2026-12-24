@@ -116,6 +116,8 @@ def test_a_doubtful_or_damaged_card_is_not_shown(game: Path) -> None:
     assert pictures.card("RFC", "Fictional Cross") is None
     (game / "Medals" / "(Britain)  Fictional Cross and Info.jpg").unlink()
     assert pictures.card("RFC", "Fictional Cross") == data
+    (game / "Medals" / "(Britain) Fictional Cross and Info.jpg").write_bytes(data + b"\0\r\n")
+    assert pictures.card("RFC", "Fictional Cross") == data + b"\0\r\n"
     for damaged in (data[:-2], b"BM" + data):
         (game / "Medals" / "(Britain) Fictional Cross and Info.jpg").write_bytes(damaged)
         assert pictures.card("RFC", "Fictional Cross") is None
