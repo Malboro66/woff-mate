@@ -53,8 +53,10 @@ def companion(
 class Career:
     """One career whose ledger is updated by hand after each reading."""
 
-    def __init__(self, world_id: str = "world-1", activation: int = 0, seed: int = 1) -> None:
-        self.world = World(world_id, PILOT, day(activation))
+    def __init__(
+        self, world_id: str = "world-1", activation: int = 0, seed: int = 1, **world
+    ) -> None:
+        self.world = World(world_id, PILOT, day(activation), **world)
         self.evidence = Evidence()
         self.ledger: list[Event] = []
         self.random = random.Random(seed)

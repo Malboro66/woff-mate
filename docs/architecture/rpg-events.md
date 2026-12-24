@@ -12,8 +12,7 @@ one is identified, and how late evidence and corrections work. It follows the
 It authorizes no production code or schema migration.
 
 The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
-only. Nothing in the application uses them yet. The names of the ground crew,
-`trait_changed` and `encounter_resolved` belong to later steps of the
+only. Nothing in the application uses them yet. `trait_changed` and `encounter_resolved` belong to later steps of the
 [first version plan](rpg-first-version-plan.md).
 
 ## Current identities
@@ -74,7 +73,7 @@ This inventory describes `main` at `dea23a6`.
 | Type | Key after the world and type | Produced from | Payload |
 |---|---|---|---|
 | `world_started` | None, one for each world | Activation by the player | Activation date, career |
-| `character_created` | Character identity, or the role for ground crew | A Dossier record, or activation | Kind of companion, 12 draws, and the name for ground crew |
+| `character_created` | Character identity, or the role for ground crew | A Dossier record, or activation | Kind of companion, whether he was known at activation, 12 draws, and the name and title for ground crew |
 | `mission_flown` | Mission key | Mission record and the claims linked to it | Task, result, damage, deductions with their certainty, and 2 draws |
 | `claim_submitted` | Claim key | Claim record | Event key of the mission |
 | `claim_decided` | Claim key | Claim and confirmation records | Confirmed or rejected |
@@ -92,6 +91,8 @@ This inventory describes `main` at `dea23a6`.
   that did not return is always probable, or unknown when a count is missing.
 - The 12 draws of `character_created` are two for each of the four Personality dimensions
   and the two Values.
+- **Known at activation:** the ground crew, and a companion listed by a Dossier of the latest
+  date up to activation. It gives the start of Familiarity.
 - **First known value:** when a status or rank is known for the first time, the event has
   `unknown` as the value before. It sets the value and has no other effect.
 - Changes inside one status group, such as `Wounded` to `In Hospital`, normalize to the

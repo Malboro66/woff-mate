@@ -275,6 +275,7 @@ This is a **direction of work, not a delivery schedule or permission to implemen
 - [Personality, values, memory, relationship and pilot traits](docs/architecture/rpg-character-social-state.md)
 - [RPG event types and identity keys](docs/architecture/rpg-events.md)
 - [RPG rank order](docs/architecture/rpg-rank-order.md)
+- [RPG ground crew titles and names](docs/architecture/rpg-ground-crew.md)
 - [RPG domain glossary](docs/architecture/rpg-glossary.md)
 - [RPG legacy inventory](docs/architecture/rpg-legacy-inventory.md)
 - [RPG evaluation catalogue](docs/architecture/rpg-evaluation-catalog.md)

@@ -43,7 +43,7 @@ class Pilot(Career):
         self.dossiers(dossier(0, status=status))
 
     def draw(self, key: str, count: int, highest: int) -> list[int]:
-        return list(self.mission_draws) if count == 2 else [25] * count
+        return list(self.mission_draws) if count == 2 else [0] * count
 
     def state(self, until: int | None = None) -> tuple[int, int, int]:
         found = project_condition(self.ledger, "" if until is None else day(until)).condition

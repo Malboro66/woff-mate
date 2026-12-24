@@ -63,7 +63,8 @@ this reason the maintainer decided on 2026-12-23 to add fictional ground crew.
 The game does not record ground crew, so these people contradict none of its data.
 
 - **Who:** two people in the first version, the pilot's mechanic and the squadron
-  adjutant. The titles shown depend on the service and need historical sources.
+  adjutant. The titles shown depend on the service, as listed in
+  [RPG Ground Crew](rpg-ground-crew.md).
 - **Creation:** once, on the activation date. They receive a stable identity, a name from
   an authored list for the service, and their draws. All are stored. A name already used
   by a person in the Dossier or the squadron files at that time is not chosen.
@@ -114,6 +115,9 @@ The game does not record ground crew, so these people contradict none of its dat
 - Nationality, service, rank, age and squadron never set or change these values.
 - In the first version, these states do not change fatigue, morale or stress, and
   those do not change them. Encounters may read all of them.
+
+Companions, Personality and Familiarity are in `woff/rpg_companions.py`, in memory only.
+Nothing in the application uses them yet.
 
 ## Personality
 
