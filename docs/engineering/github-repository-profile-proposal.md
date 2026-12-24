@@ -8,7 +8,7 @@
 
 > Local-first companion for Wings Over Flanders Fields: pilot careers, missions, squadrons and desktop UI development.
 
-**Website/homepage:** **Leave empty for now.** The [published UI V2 site](https://woff-mate-ui-v2.pilotohans.chatgpt.site/) is a *design reference*, not an official released product website. It is linked prominently in the README instead. Do not silently use a design prototype as the product homepage.
+**Website/homepage:** **Leave empty for now.** The [published UI V2 site](https://woff-mate-ui-v2.pilotohans.chatgpt.site/) is a *design reference*, not an official released product website. It is linked in the README instead. Do not silently use a design prototype as the product homepage.
 
 **Suggested GitHub topics:**
 
@@ -23,7 +23,7 @@ Do not claim publicly that WoFF Mate has a finished native desktop, live-data P1
 ## Visual assets and public screenshots
 
 - Use only the approved source-controlled WM branding under `woff/assets/ui/branding/` for the project's public identity. Do not treat the older root `icon.png` as the approved master.
-- The two README screenshots in `docs/ui/evidence/issue-140-p0/` must remain explicitly labeled **synthetic, fixture-only P0**.
+- The README screenshots in `docs/ui/images/` show the experimental career window over a fictional database and must remain labeled as a **fictional career**. The captures in `docs/ui/evidence/issue-140-p0/` are historical **synthetic, fixture-only P0** evidence.
 - The published UI V2 site is a **visual reference**; any future site capture must be verified, labeled, and reviewed before embedding. No new binary asset is proposed by #213.
 
 ## Maintainer review checklist
@@ -31,6 +31,6 @@ Do not claim publicly that WoFF Mate has a finished native desktop, live-data P1
 - [ ] README introductory claims align with the current integrated `main` and accepted governance decisions.
 - [ ] All displayed images come from existing verified repository assets and are not presented as live WoFF data.
 - [ ] Quick Start, compatibility, source-data safety, privacy, license and disclaimer remain unchanged in substance.
-- [ ] Documentation links and the two fixture-only screenshot paths resolve.
+- [ ] Documentation links and the screenshot paths resolve.
 - [ ] No source code, schema, dependency, CI, release, gate, or asset changes.
 - [ ] Maintainer explicitly decides whether to merge Draft PR and whether to apply the suggested About metadata.
