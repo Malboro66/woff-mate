@@ -289,6 +289,17 @@ def test_no_dossier_revives_a_pilot_who_died_in_a_mission(later):
     assert project_condition(pilot.ledger).status == "in service"
 
 
+@pytest.mark.parametrize("ended", ["Prisoner", "Retired", "Killed"])
+@pytest.mark.parametrize("later", [5, 7])
+def test_a_death_is_final_even_if_the_career_had_already_ended(ended, later):
+    pilot = Pilot()
+    pilot.dossiers(dossier(3, status=ended))
+    pilot.log(mission(5, result="Shot Down — KIA"), mission(8))
+    pilot.dossiers(dossier(later))
+    assert pilot.state(9) == (0, 75, 0)
+    assert project_condition(pilot.ledger).status == "killed"
+
+
 def test_nothing_is_simulated_on_the_date_of_a_stated_death():
     pilot = flown(mission(1, result=SHOT_DOWN), injury=0, aftermath=0)
     pilot.dossiers(dossier(1, status="Killed"))

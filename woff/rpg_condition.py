@@ -181,14 +181,21 @@ def project_condition(
         state.advance(event.effective_at)
         if event.event_type == "status_changed":
             _apply_status(state, event, character, pilot)
-        elif character != pilot or state.status in CAREER_ENDED:
+        elif character != pilot:
             continue
         elif event.event_type == "mission_flown":
-            _apply_mission(
-                state, event, claims.get(event.event_key, []),
-                wounded=(event.effective_at, "wounded") in stated,
-                killed=(event.effective_at, "killed") in stated,
-            )
+            if state.status not in CAREER_ENDED:
+                _apply_mission(
+                    state, event, claims.get(event.event_key, []),
+                    wounded=(event.effective_at, "wounded") in stated,
+                    killed=(event.effective_at, "killed") in stated,
+                )
+            if _died(event):
+                # Final even when an earlier Dossier had already ended the career.
+                state.status = "killed"
+                state.died_in_mission = True
+        elif state.status in CAREER_ENDED:
+            continue
         elif event.event_type == "claim_decided":
             state.apply(
                 f"claim {event.facts['decision']}", event,
@@ -226,6 +233,11 @@ def _landing(result: str) -> str:
     return ""
 
 
+def _died(event: Event) -> bool:
+    words = event.facts["result"].casefold()
+    return "died" in words or "kia" in words
+
+
 def _apply_mission(
     state: _Projection, event: Event, claims: list[Event], *, wounded: bool, killed: bool
 ) -> None:
@@ -259,13 +271,8 @@ def _apply_mission(
             min(facts["not_returned"], MAX_NOT_RETURNED),
         )
 
-    words = facts["result"].casefold()
-    if "died" in words or "kia" in words:
-        state.status = "killed"
-        state.died_in_mission = True
-        return
-    if killed:
-        # The Dossier states his death on this date, so nothing is simulated.
+    if killed or _died(event):
+        # Nothing is simulated for a pilot who may not have survived.
         return
     injury, aftermath = facts["draws"]
     # A wound stated for the same date replaces the simulated injury.

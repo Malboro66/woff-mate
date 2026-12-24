@@ -251,6 +251,9 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
 - The confirmation record in PilotLog was observed in one real career. The parser
   reads its dates and the claim it repeats, but nothing stores them yet.
 - No dated record of a rejection is known.
+- The parser gives `Completed` also to a report whose wording it does not recognize. The
+  import must then leave the result of the mission record empty, or a report read in part
+  would correct a known result.
 - Migration of the claim identity in use today is a separate decision.
 - The size of the ledger must be measured again when its tables exist. See
   [Estimated size](#estimated-size).
