@@ -419,7 +419,7 @@ def _missions_and_claims(
             "mission_flown", key, key[0],
             {
                 "task": task if recognized else UNKNOWN,
-                "result": record.result or UNKNOWN,
+                "result": record.result if _is_stated(record.result) else UNKNOWN,
                 "damaged": record.damaged,
             },
             career, "WoFF", (("PilotLog", *key),), key[1],

@@ -253,6 +253,13 @@ def test_a_reading_that_states_less_denies_nothing():
     assert career.decisions() == [(1, "rejected", day(3))]
 
 
+@pytest.mark.parametrize("result", ["", " ", "Unknown"])
+def test_a_result_that_is_not_stated_is_unknown(result):
+    career = Career()
+    career.log(mission(3, result=result))
+    assert career.current("mission_flown")[0].facts["result"] == "unknown"
+
+
 def test_a_direct_date_replaces_the_deduced_one_even_when_equal():
     career = Career()
     career.log(mission(3), mission(5))
