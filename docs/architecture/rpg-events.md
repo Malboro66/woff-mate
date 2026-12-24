@@ -20,7 +20,7 @@ This inventory describes `main` at `dea23a6`.
 | Career | `pilots.id`, kept stable by the campaign folder, slot and Dossier evidence | Yes |
 | Squadron member | `squad_members.id`, given only with complete identity evidence | Yes |
 | Mission | Date, start time, normalized mission type and aircraft | Not as it is. A better type table changes the key of an old mission. |
-| Claim | A digest of the source path and the line number | No. It changes when the campaign folder moves. |
+| Claim | A digest of the file name and the line number | No. It changes with the pilot slot or the position of the line. |
 | Claim confirmation in PilotLog | None. The record is recognized and ignored. | A key is defined below |
 | Dossier | Only the latest values are stored | A dated record is defined below |
 
@@ -37,7 +37,7 @@ This inventory describes `main` at `dea23a6`.
 |---|---|---|
 | Mission record | The mission key | Raw type, result, damage, wording recognized in the report, formation counts |
 | Claim record | The claim key | Decision, when stated, and the campaign date when that decision was first observed |
-| Confirmation record | The claim key | Date and time of the confirmation in PilotLog |
+| Confirmation record | The mission key, the enemy aircraft and a number that separates equal confirmations | Date and time of the confirmation in PilotLog |
 | Dossier record | Campaign date and a digest of the kept values | The pilot's mission count, status and rank, and for each detailed companion the identity, status, rank and mission count |
 
 - **Mission key:** date, start minute and aircraft, as the source writes them. PilotClaims
@@ -45,12 +45,18 @@ This inventory describes `main` at `dea23a6`.
 - **Claim key:** the mission key, the enemy aircraft, and a number that separates equal
   claims of one mission, in the order of the file. It uses no path or line number.
 - A mission without a start time gets a key only if no other mission has the same date and
-  aircraft. Two missions with the same key are ambiguous. In both cases the evidence is
-  kept, and no event is produced until the doubt ends.
+  aircraft. A mission with a start time is not affected by it. Two different records with
+  the same complete key are ambiguous. Ambiguous evidence is kept, and it produces no event
+  until the doubt ends.
+- **Matching confirmations:** PilotLog does not say which of several equal claims it
+  confirms. In each group of equal claims, the confirmations go first to those that
+  PilotClaims states as confirmed, then to those without a decision, in the order of the
+  file. If one is still left, the sources disagree, and every decision in the group is
+  unknown.
 - **First observed:** PilotClaims has no date for a rejection. The date used is the latest
-  campaign date known in the career when the decision was first read. It is stored once
-  and never calculated again. It is a probable deduction.
-- If PilotClaims and PilotLog disagree about a decision, the decision is unknown.
+  campaign date known in the career when the decision was first read, and never earlier
+  than the mission. It is a probable deduction. Like a draw, it is stored once and never
+  calculated again.
 - A value that a Dossier does not state is kept as unknown. The digest never replaces the
   date, so the same content on two dates gives two records.
 - Records keep no campaign path and no text of the reports.
@@ -61,13 +67,14 @@ This inventory describes `main` at `dea23a6`.
 |---|---|---|---|
 | `world_started` | None, one for each world | Activation by the player | Activation date, career |
 | `character_created` | Character identity, or the role for ground crew | A Dossier record, or activation | Kind of companion, 12 draws, and the name for ground crew |
-| `mission_flown` | Mission key | Mission record | Task, result, damage, deductions with their certainty, and 2 draws |
-| `claim_submitted` | Claim key | Claim record | Mission event |
+| `mission_flown` | Mission key | Mission record and the claims linked to it | Task, result, damage, deductions with their certainty, and 2 draws |
+| `claim_submitted` | Claim key | Claim record | Event key of the mission |
 | `claim_decided` | Claim key | Claim and confirmation records | Confirmed or rejected |
-| `status_changed` | Person, date | Two Dossier records | Group before and after: in service, wounded, killed, or other |
-| `rank_changed` | Person, date | Two Dossier records | Rank before and after, and whether it is a promotion |
-| `together_interval` | The two people, start date, end date | Two Dossier records | Days, and shared missions when they can be deduced |
-| `trait_changed` | Trait, date | The Trait rules | Gained or lost, and the events that caused it |
+| `status_changed` | Person, date | Dossier records | Normalized status before and after: in service, leave, wounded, killed, prisoner, retired or another stated value |
+| `rank_changed` | Person, date | Dossier records | Rank before and after, and whether it is a promotion |
+| `days_together` | The two people, start date, end date | Two Dossier records that state both statuses | Number of days |
+| `shared_missions` | Companion, start date, end date | Two Dossier records that also state his mission count, and the missions of the pilot | Number of missions |
+| `trait_changed` | Trait, date | The Trait rules | Gained or lost, and the event keys that caused it |
 | `encounter_resolved` | Encounter instance | An encounter | Defined with the encounters |
 
 - The career pilot is one of the people in `status_changed` and `rank_changed`.
@@ -75,6 +82,17 @@ This inventory describes `main` at `dea23a6`.
   when the result does not use them. A later correction then needs no new draw.
 - The 12 draws of `character_created` are two for each of the four Personality dimensions
   and the two Values.
+- **First known value:** when a status or rank is known for the first time, the event has
+  `unknown` as the value before. It sets the value and has no other effect.
+- Changes inside one status group, such as `Wounded` to `In Hospital`, normalize to the
+  same status and produce no event.
+- Certain enemy contact comes from a linked claim, but it is part of `mission_flown`. Its
+  effect is applied once there, and never by `claim_submitted`.
+- `days_together` and `shared_missions` are separate because a Dossier may state a status
+  and not a mission count.
+- Two ground crew have no Dossier status. Their `days_together` runs between consecutive
+  Dossier dates of the career. With one ground crew member, only the status of the other
+  person is needed.
 - Memories, regard changes and recovery are not events. They are effects of these events
   in the projections.
 - A single incident may support events of different types, such as a mission in which the
@@ -85,22 +103,31 @@ This inventory describes `main` at `dea23a6`.
 - Missions, claims for them and their decisions count when the mission date is after the
   activation date. A mission on the activation date itself does not count, because nothing
   tells whether it came first.
-- The latest Dossier record up to the activation date is the baseline for statuses, ranks
-  and intervals. It causes no change by itself.
+- The latest known value up to the activation date is the baseline of each status, rank and
+  mission count. It produces a first known value, dated on the activation date.
+- An interval that begins before activation is counted from the activation date. Shared
+  missions need a mission count stated on the activation date or later at both ends.
 - The two ground crew are created on the activation date. So are the companions that the
   baseline lists with complete identity.
 
 ## Event identity
 
-`event_id` is `evt-v1:` followed by the SHA-256 digest of a JSON array with the world, the
-type, the parts of the key and the revision. The array uses UTF-8, no spaces, dates as
-`YYYY-MM-DD` and times as `HH:MM`. Text is trimmed, normalized to NFC and case-folded.
+Each event has two identities, both SHA-256 digests of a JSON array:
 
-- The same evidence always gives the same `event_id`, whatever the import order.
+- `event_key` is `evk-v1:` and the digest of the world, the type and the parts of the key.
+  It is the same for every revision.
+- `event_id` is `evt-v1:` and the digest of the `event_key` and the revision number.
+
+The arrays use UTF-8, no spaces, dates as `YYYY-MM-DD` and times as `HH:MM`. Text is
+trimmed, normalized to NFC and case-folded.
+
+- References inside payloads and ties between events use `event_key`. Only
+  `causal_parent_ids` of a correction names an `event_id`, that of the previous revision.
+- The same evidence always gives the same `event_key`, whatever the import order.
 - `campaign_world_id` is a random opaque value created once at activation. It is stored,
   never derived from a name, folder or slot. Two worlds therefore never share an event.
 - Display names, roster positions and `recorded_at` are never part of a key.
-- For `together_interval`, the two people are sorted, so A with B equals B with A.
+- For `days_together`, the two people are sorted, so A with B equals B with A.
 
 ## Revisions and corrections
 
@@ -133,17 +160,19 @@ Events are sorted by these four parts, all taken from the evidence:
 1. `effective_at`, the campaign date;
 2. time of day, with events without a time after the others;
 3. type, in this order: `world_started`, `character_created`, `mission_flown`,
-   `claim_submitted`, `claim_decided`, `encounter_resolved`, `together_interval`,
-   `rank_changed`, `status_changed`, `trait_changed`;
+   `claim_submitted`, `claim_decided`, `encounter_resolved`, `days_together`,
+   `shared_missions`, `rank_changed`, `status_changed`, `trait_changed`;
 4. the parts of the key.
 
 | Type | Date | Time |
 |---|---|---|
+| `world_started` | Activation | None, but always first |
 | `mission_flown`, `claim_submitted` | The mission | Start of the mission |
 | `claim_decided` | The confirmation record. Without one, the date when it was first observed. | That of the confirmation record, or none |
 | `status_changed`, `rank_changed` | The Dossier that first states the new value | None |
-| `together_interval` | Its end date | None |
-| `character_created` | The earliest Dossier with complete identity, or activation | None, but always first on its date |
+| `days_together`, `shared_missions` | The end date | None |
+| `encounter_resolved` | The campaign date when the player had it | None |
+| `character_created` | The earliest Dossier with complete identity, or activation | None, but before all others on its date except `world_started` |
 | `trait_changed` | The date of the event that completed the condition | None, and always last |
 
 `claim_submitted` is applied together with its mission, at the place that the
@@ -173,17 +202,26 @@ gives to claims.
 | 7 | A rejection is first read when the latest known date is day 12 | `claim_decided` on day 12, and still on day 12 after later imports |
 | 8 | Case 7, then PilotLog confirms the claim | The decision is unknown, and `claim_decided` is withdrawn |
 | 9 | Confirmed in PilotClaims, confirmation record on day 5 | `claim_decided` on day 5 |
-| 10 | Dossiers of days 0 and 10, both people in service | One interval of 10 days |
-| 11 | Case 10, then a late Dossier of day 4, both in service | The interval 0 to 10 is withdrawn, 0 to 4 and 4 to 10 are added, and the days are still 10 |
+| 10 | Dossiers of days 0 and 10, both people in service | One `days_together` of 10 days |
+| 11 | Case 10, then a late Dossier of day 4, both in service | `days_together` 0 to 10 is withdrawn, 0 to 4 and 4 to 10 are added, and the days are still 10 |
 | 12 | Wounded is first stated on day 10, then a late Dossier states it on day 6 | The event of day 10 is withdrawn, and one is added on day 6 |
 | 13 | A companion created on day 10 is found in a late Dossier of day 4 | `character_created` revision 2 on day 4, same draws |
 | 14 | A mission on the activation date | No event |
 | 15 | A mission disappears from PilotLog | Nothing is withdrawn |
-| 16 | A mission has no start time, and another has the same date and aircraft | Both are kept as evidence, with no event |
+| 16 | A mission has no start time, and another has the same date and aircraft | Both are kept as evidence. Only the one with a start time has an event. |
 | 17 | Two careers with the same name, squadron, dates and missions | No `event_id` in common |
 | 18 | The projections are deleted and rebuilt | Equal states, and no new event |
-| 19 | The same evidence in any order, with the same draws for each key | The same latest revisions and equal states |
+| 19 | The same evidence in any order, with the same draws and first observed dates for each key | The same latest revisions and equal states |
 | 20 | The import fails while saving a projection | No evidence, event or projection of that import is saved |
+| 21 | Case 5, and one confirmation in PilotLog on day 5 | The confirmed claim is decided on day 5, and the other stays rejected |
+| 22 | The pilot is on leave at activation | A first known value of leave, and two recovery steps a day from activation |
+| 23 | A mission with two claims | One `mission_flown` with certain contact, two `claim_submitted`. Stress rises by 6. |
+| 24 | Dossiers of days 0, 5 and 10, all in service, with no mission count on day 5 | Two `days_together` of 5 days, one `shared_missions` from 0 to 10 |
+| 25 | A mission gets revision 2 | The payload of its `claim_submitted` does not change, and it gets no revision |
+| 26 | B is in service in the latest Dossier up to activation, and killed on day 3 | A first known value, then `status_changed` on day 3 |
+
+The first observed date is the only evidence that depends on when a file was read. It is
+the exception to every rule that says "whatever the import order".
 
 In case 19 the number of revisions may differ, because it records how the evidence
 arrived. Only the latest revision of each key must be equal, apart from its number.
