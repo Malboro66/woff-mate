@@ -2,8 +2,9 @@
 
 ## Principle
 
-Autonomy depends on risk. Documentation and sanitized tests permit more agent
-action than database migrations, destructive operations, merges, and releases.
+Autonomy depends on risk. Work that can be reviewed before it takes effect may
+reach a draft pull request. Destructive operations, merges and releases stay
+with a human. Riskier areas need more gates, not only a lower level.
 
 ## Levels
 
@@ -23,10 +24,10 @@ action than database migrations, destructive operations, merges, and releases.
 | Sanitized tests and fixtures | L2 | Low risk without personal data |
 | Documentation and governance | L2 | Low runtime risk and simple review |
 | Isolated CLI correction | L2 | Limited data impact |
-| Parser and normalization | L1 | Changes campaign interpretation |
-| Concurrency and watchdog | L1 | Failures may lose events |
-| Transactions and repositories | L1 | Partial-state risk |
-| Schema and migration | L0 or L1 | Direct database risk |
+| Parser and normalization | L2 | Changes campaign interpretation; the maintainer decides the merge |
+| Concurrency and watchdog | L2 | Failures may lose events; the maintainer decides the merge |
+| Transactions and repositories | L2 | Partial-state risk; the maintainer decides the merge |
+| Schema and migration | L2 | Direct database risk; needs Q2 and the migration and reopen test |
 | Retained/production read-only interface | L2 only after R2, applicable ADR adoption gates, and applicable Product Gates | Maximum execution level after every prerequisite is satisfied |
 | Merge to `main` | Human only | Official integration point |
 | Release and distribution | Human only | Affects real users |
@@ -89,6 +90,7 @@ Autonomy drops when:
 | 2026-08-14 | Issue #34 transactions and repositories | L1 | Structural data work remains under human publication and merge control |
 | 2026-08-14 | Merge and release | Human only | Approved Master Plan and repository policy |
 | 2026-10-18 | Governance reconciliation (#209) | L2 maximum, unchanged | Documentation and checkpoint Draft PR permitted; no autonomy promotion, gate approval or merge |
+| 2026-12-23 | Parser, watchdog, repositories, schema and migration | L2, before L1 (schema: L0 or L1) | The maintainer decided it in the project thread, which settles the conflict with `AGENTS.md`. The five comparable changes that the promotion rule asks for were not counted. The immediate reduction rules still apply |
 
 See [the dated integrated checkpoint](governance-checkpoint-2026-12-23.md) for
 current-state qualification and the proportional-evidence rule. Historical

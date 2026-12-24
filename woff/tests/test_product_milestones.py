@@ -134,9 +134,13 @@ def test_p0_prototype_packaging_gate_is_bounded_and_does_not_replace_q4() -> Non
     graph = _graph()
     gates = graph["gates"]
     assert gates["Q4"]["description"] == (
-        "Windows and packaging changes pass supported Python, smoke, build, "
-        "install, upgrade, and rollback checks."
+        "Each Windows or packaging change passes supported Python, smoke, build, "
+        "executable start, path and read-only registry checks."
     )
+    release = gates["Q4-RELEASE"]["description"]
+    for phrase in ("clean-machine", "installation, upgrade, rollback", "checksum"):
+        assert phrase in release
+    assert "Q4-RELEASE" in graph["work_items"]["issue-155"]["gates"]
     bounded = gates["Q4-P0-PROTOTYPE"]["description"]
     for phrase in (
         "approved Windows development/test environment",
@@ -167,6 +171,27 @@ def test_p0_prototype_packaging_gate_is_bounded_and_does_not_replace_q4() -> Non
         "approves no Product Gate",
     ):
         assert phrase in bounded_quality
+
+
+def test_autonomy_keeps_merge_and_release_human_while_data_work_reaches_a_draft() -> None:
+    lines = (ROOT / "docs/engineering/autonomy.md").read_text(encoding="utf-8").splitlines()
+    table = lines[lines.index("| Area | Maximum | Reason |") + 2 :]
+    levels = {}
+    for line in table:
+        if not line.startswith("|"):
+            break
+        area, level = [cell.strip() for cell in line.split("|")[1:3]]
+        levels[area] = level
+
+    for area in ("Merge to `main`", "Release and distribution", "Destructive operation"):
+        assert levels[area] == "Human only"
+    for area in (
+        "Parser and normalization",
+        "Concurrency and watchdog",
+        "Transactions and repositories",
+        "Schema and migration",
+    ):
+        assert levels[area] == "L2"
 
 
 def test_nation_contract_is_integrated_before_ui_contract_completion() -> None:
@@ -381,7 +406,7 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
         ),
         "issue-155": (
             "governance",
-            {"Q0", "Q1", "Q4", "Q5"},
+            {"Q0", "Q1", "Q4", "Q4-RELEASE", "Q5"},
             "EVAL-RELEASE-PROVENANCE-001",
             {
                 ("issue-152", "satisfied"),

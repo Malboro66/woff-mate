@@ -161,18 +161,27 @@ Apply Q3 to watchdog, scheduling, snapshots, and parsers:
 
 ## Q4: Windows and packaging
 
-Apply Q4 to registry, launcher, build, installation, and release work:
+Q4 has two parts. "Full Q4" in any document means both.
+
+**Q4, for each change** to registry, launcher, schema, build or installation work:
 
 - supported Python checks pass
 - Windows smoke passes
 - PyInstaller build passes
 - the executable starts and exposes help when applicable
 - paths with spaces and non-ASCII characters are covered
+- WoFF registry access remains read-only and limited to explicitly approved keys and the `CFS3Path` value
+- no activation, serial, product-key, or license credential is queried, enumerated, stored, logged, exported, or transmitted
+
+**Q4-RELEASE, before a public release**, in addition to Q4 on the released build:
+
 - a machine without the development environment is tested
 - installation, upgrade, and rollback are exercised
 - release checksums and notes are prepared
-- WoFF registry access remains read-only and limited to explicitly approved keys and the `CFS3Path` value
-- no activation, serial, product-key, or license credential is queried, enumerated, stored, logged, exported, or transmitted
+
+A change to the installer or to the update path meets the Q4-RELEASE items it
+affects. Any other change does not wait for Q4-RELEASE, and passing Q4 does not
+show that a release is ready.
 
 ### Q4-P0-PROTOTYPE: experimental P0 demonstrability
 
@@ -186,7 +195,7 @@ requires:
 - preservation of the synthetic fixture-only boundary; and
 - truthful **prototype, not installer** labeling.
 
-`Q4-P0-PROTOTYPE` does not satisfy, replace or weaken Q4. In particular it
+`Q4-P0-PROTOTYPE` does not satisfy, replace or weaken Q4 or Q4-RELEASE. In particular it
 does not establish clean-machine production validation, a supported installer,
 installation/update/rollback behavior, release checksums/signing/provenance or
 production distribution. Passing it approves no Product Gate and accepts no
@@ -432,7 +441,7 @@ implementation merged through PR #164. No aggregate tracker is declared for 3.4.
 | Registry or launcher | Q0, Q1, Q4 |
 | Privacy/security boundary | Q0, Q1, applicable Q3/Q4, and Q5 public-release evidence |
 | Schema | Q0, Q1, Q2, Q4 |
-| Release | Q1, applicable Q2, Q3, Q4, privacy/security release evidence, and the product gate |
+| Release | Q1, applicable Q2, Q3, Q4, Q4-RELEASE, privacy/security release evidence, and the product gate |
 
 ## Review before merge
 
