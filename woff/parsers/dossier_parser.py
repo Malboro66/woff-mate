@@ -608,6 +608,14 @@ class WoFFDossierParser:
                     self.pilot.notes = s_clean
                     continue
 
+            # The one real Dossier examined states the status at index 34. Its
+            # own words win over a match found anywhere else in the file.
+            stated = safe_get(34) if observed_layout else ""
+            if stated.casefold() != "n/a" and any(map(str.isalpha, stated)):
+                self.pilot.statedStatus = stated
+            else:
+                self.pilot.statedStatus = self.pilot.status
+
             self.raw_strings = player_data
 
             # 3. Extrair Membros do Esquadrão (AI Wingmen)

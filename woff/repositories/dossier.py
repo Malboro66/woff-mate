@@ -50,8 +50,8 @@ class DossierRecordRepository(BaseRepository):
 
         ``stored`` holds the career's current members, used to find the stable
         ID of each companion. Without a campaign date, or when a companion with
-        complete evidence has no stable ID, nothing is stored: a partial record
-        would state something that the Dossier did not.
+        complete evidence has no stable ID of his own, nothing is stored: a
+        partial record would state something that the Dossier did not.
         """
         campaign_date = normalize_date(pilot.startDate)
         if not campaign_date:
@@ -68,23 +68,30 @@ class DossierRecordRepository(BaseRepository):
                 return False
             members.append(self._member(resolution.wingman_id, wingman))
         members.sort(key=lambda member: member[0])
+        if len({member[0] for member in members}) != len(members):
+            return False
 
-        values = (pilot.missions, pilot.status or None, pilot.rank or None)
+        rank = pilot.rank if pilot.rank and pilot.rank.casefold() != "n/a" else None
+        values = (pilot.missions, pilot.statedStatus or None, rank)
         payload = json.dumps([*values, members], ensure_ascii=False, separators=(",", ":"))
         digest = "dossier-record-v1:" + hashlib.sha256(payload.encode()).hexdigest()
         with self._db.transaction():
+            # Reading first keeps a known Dossier free of the write lock.
+            if self._fetch_one(
+                "SELECT 1 FROM dossier_records "
+                "WHERE pilotId = ? AND campaign_date = ? AND content_digest = ?",
+                (pilot_id, campaign_date, digest),
+            ):
+                return False
             record_id = _uid()
-            inserted = self._query(
+            self._query(
                 """
                 INSERT INTO dossier_records (
                     id, pilotId, campaign_date, content_digest, missions, status, rank
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(pilotId, campaign_date, content_digest) DO NOTHING
                 """,
                 (record_id, pilot_id, campaign_date, digest, *values),
             )
-            if not inserted.rowcount:
-                return False
             self._conn.executemany(
                 "INSERT INTO dossier_record_members "
                 "(recordId, wingmanId, rank, status, missions) VALUES (?, ?, ?, ?, ?)",

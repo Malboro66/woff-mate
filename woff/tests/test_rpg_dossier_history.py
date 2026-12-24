@@ -156,6 +156,37 @@ def test_a_failure_while_recording_saves_nothing_of_the_dossier(
     assert len(_records(db)) == 2
 
 
+@pytest.mark.parametrize("words", ["In Hospital", "Captured", "Leave"])
+def test_the_status_field_keeps_its_own_words(dossier_runtime, words) -> None:
+    db, processor, path = dossier_runtime
+    # Another line that happens to hold a status word does not replace it.
+    _import(processor, path, _lines({34: words, 60: "0", 95: "Retired"}, day=10))
+    assert [row[2] for row in _records(db)] == [words]
+
+
+@pytest.mark.parametrize("empty", ["Null", "N/A", "0"])
+def test_an_empty_status_field_falls_back_to_the_recognized_word(
+    dossier_runtime, empty
+) -> None:
+    db, processor, path = dossier_runtime
+    _import(processor, path, _lines({34: empty, 3: "N/A"}, day=10))
+    assert [row[2:] for row in _records(db)] == [("In Service", None)]
+
+
+def test_a_known_dossier_is_read_again_while_another_program_writes(
+    dossier_runtime, tmp_path
+) -> None:
+    db, processor, path = dossier_runtime
+    _import(processor, path, _bytes(day=10))
+    other = sqlite3.connect(tmp_path / "dossier.sqlite")
+    try:
+        other.execute("BEGIN IMMEDIATE")
+        assert processor.process(str(path), "modified").acknowledged_generation is not None
+    finally:
+        other.close()
+    assert len(_records(db)) == 1
+
+
 def _to_schema_36(path: Path) -> None:
     connection = sqlite3.connect(path)
     try:
@@ -252,4 +283,8 @@ def test_a_companion_without_a_stable_id_leaves_no_partial_record(dossier_runtim
         present_fields=frozenset({"rank"}),
     )
     assert not db.record_dossier(pilot_id, WoFFPilot(startDate="1915-11-20"), [unknown])
+    known = db._wingmen.active_wingmen(pilot_id)[0]
+    assert not db.record_dossier(
+        pilot_id, WoFFPilot(startDate="1915-11-20"), [known, known]
+    )
     assert len(_records(db)) == 1

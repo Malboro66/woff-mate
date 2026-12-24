@@ -29,7 +29,10 @@ Dossier, so each import now keeps what it stated, in the same transaction:
 
 - Rows are only added, never changed. The same values on the same campaign date
   give no second row; the same values on another date do.
-- `NULL` means that the Dossier did not state the value. The tables hold no file
+- `NULL` means that the Dossier did not state the value, or that the parser did
+  not recognize it. The pilot's status keeps the words of its own field, at
+  index 34 of the one real Dossier examined, even when `pilots.status` does not
+  accept them. The tables hold no file
   path and no text of the Dossier. Companions are named by their stable ID.
 - A Dossier without a campaign date is imported as before, without a record.
 - Earlier Dossiers cannot be recovered. A career that already exists gets its

@@ -59,6 +59,9 @@ class WoFFPilot:
     # ``Active`` value remains distinct and writable when supplied by an
     # authoritative source.
     status:       str | None = None
+    # Transient: the words of the Dossier's own status field, also when they
+    # are not in the list that ``status`` accepts. Kept only in its history.
+    statedStatus: str | None = None
     notes:        str = ""
     photo:        str = ""
 
