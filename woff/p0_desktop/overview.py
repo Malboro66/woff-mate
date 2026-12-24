@@ -36,6 +36,7 @@ from .widgets import (
     Columns,
     Field,
     ImageHook,
+    NameButton,
     StatPanel,
     game_picture,
     link,
@@ -45,6 +46,7 @@ from .widgets import (
 
 OpenMission = Callable[[MissionId], None]
 MEDAL_SIZE = QSize(60, 100)
+_CARD_SIZE = QSize(922, 768)  # The game's own size.
 
 
 def _column(*parts: QWidget) -> QWidget:
@@ -221,16 +223,50 @@ def dossier_footer(latest: MissionSummary | None, open_mission: OpenMission,
     return Columns(parts)
 
 
-def decoration(name: str, caption: str, picture: bytes | None, image: ImageHook) -> QWidget:
-    """A received medal beside its game picture; without a picture the name keeps its place."""
+def decoration(name: str, caption: str, picture: bytes | None, image: ImageHook,
+               open_card: Callable[[], None] | None = None) -> QWidget:
+    """A received medal beside its game picture; its caption opens the information card, if it has one."""
     row = QWidget()
     layout = QHBoxLayout(row)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(SIZES["space.4"])
     medal: QWidget = game_picture(picture, MEDAL_SIZE, name, image) or MedalOutline(MEDAL_SIZE)
     layout.addWidget(medal)
-    layout.addWidget(text(caption), 1)
+    if open_card is None:
+        layout.addWidget(text(caption), 1)
+    else:
+        layout.addWidget(NameButton(caption, card_name(caption), open_card))
+        layout.addStretch(1)
     return row
+
+
+def card_name(caption: str) -> str:
+    return f"Information card of {caption}"
+
+
+class MedalCard(PaperCard):
+    """The card that the game itself shows about a medal, as wide as the page allows."""
+
+    def __init__(self, name: str, awarded: str, card: bytes | None, image: ImageHook,
+                 close: Callable[[], None]) -> None:
+        super().__init__()
+        self.setAccessibleName(name)
+        # A one-time target when the card opens; Tab goes on to the link below.
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        layout = QVBoxLayout(self)
+        pad(layout)
+        layout.setSpacing(SIZES["space.3"])
+        layout.addWidget(link("Back to the dossier", close))
+        layout.addWidget(text(name, "paperDisplay"))
+        if awarded:
+            layout.addWidget(text(f"Awarded on {awarded}.", "paper"))
+        self._card = game_picture(card, _CARD_SIZE, card_name(name), image)
+        layout.addWidget(self._card or text("No information card available.", "paperMuted"))
+
+    def adapt(self, width: int) -> None:
+        if self._card is not None:
+            # Two margins, and as much again as one for the vertical scroll bar, which the width includes.
+            self._card.fit(QSize(min(_CARD_SIZE.width(), width - 3 * SIZES["space.6"]), _CARD_SIZE.height()))
 
 
 def _sheet(frame: QFrame, parts: Sequence[QWidget]) -> QFrame:

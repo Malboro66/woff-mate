@@ -186,7 +186,7 @@ modules:
       - p0_desktop
 
   pilot_pictures:
-    responsibility: Read the pilot photo and medal pictures from the installed game, on request, by exact name or without the bar or palms of a medal; no storage, copy or write.
+    responsibility: Read the pilot photo, medal pictures and medal cards from the installed game, on request, by exact name or without the bar or palms of a medal; no storage, copy or write.
     paths:
       - woff/pilot_pictures.py
     may_depend_on:

@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from textwrap import fill
 from typing import Protocol, runtime_checkable
 
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
+    QFontMetrics,
     QIcon,
     QPainter,
     QPaintEvent,
@@ -35,6 +37,7 @@ from .painting import ASSETS, DRAWING_MINIMUM, PaperCard, draw_biplane, svg_pixm
 # Content widths, in logical pixels, where a layout changes.
 MEDIUM = 1056
 NARROW = 720
+_NAME_WIDTH = 30  # Characters in a line of a name button, which does not wrap by itself.
 _WORD_LIMIT = 4 * SIZES["space.8"]  # Longer words may break instead of widening a column.
 
 # Registers an image that is redrawn when the device pixel ratio changes.
@@ -125,6 +128,26 @@ def link(caption: str, action: Callable[[], None]) -> QPushButton:
     button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
     button.clicked.connect(lambda: action())
     return button
+
+
+class NameButton(QPushButton):
+    """A name that opens a record; it looks like text and turns bold under the pointer."""
+
+    def __init__(self, name: str, spoken: str, action: Callable[[], None]) -> None:
+        super().__init__(fill(name.replace("&", "&&"), _NAME_WIDTH))
+        self.setObjectName("name")
+        self.setAccessibleName(spoken)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.clicked.connect(lambda: action())
+
+    def sizeHint(self) -> QSize:
+        """Leave room for the bold name, so that nothing moves under the pointer."""
+        bold = self.font()
+        bold.setBold(True)
+        regular, wide = (QFontMetrics(font).size(Qt.TextFlag.TextShowMnemonic, self.text()).width()
+                         for font in (self.font(), bold))
+        return super().sizeHint() + QSize(max(0, wide - regular), 0)
 
 
 _THINNEST = 20  # A longer side beyond this many times the other leaves nothing to see in a box.

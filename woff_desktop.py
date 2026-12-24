@@ -59,6 +59,10 @@ class DatabasePresentation:
             return DossierPictures(None, {})
         return self._pictures.read(*keys)
 
+    def medal_card(self, career_id: PilotId, medal: str) -> bytes | None:
+        keys = self._queries.picture_keys(career_id) if self._pictures is not None else None
+        return self._pictures.card(keys[0], medal) if self._pictures is not None and keys is not None else None
+
     def snapshot(self, screen: str, career_id: PilotId | None,
                  state: str = "ready") -> tuple[str, Snapshot]:
         if screen == "SYS-01":

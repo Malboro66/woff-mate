@@ -1719,6 +1719,49 @@ for width in (640, 1400):
     w.resize(width, 900); said(); said()  # The page settles after the scroll area.
     assert (photo.width() < 200) == (width == 640) and w.scroll_area.horizontalScrollBar().maximum() == 0, width
 w.resize(size); said()
+# A medal opens the information card of the game, and closing returns to the same medal.
+from PySide6.QtGui import QColor, QImage
+from woff.p0_desktop.widgets import NameButton
+def medals(): return {' '.join(b.text().split()): b for b in w.page.findChildren(NameButton) if b.isVisibleTo(w)}
+assert medals() == {}  # Without a card, a medal is plain text.
+folder = Path(sys.argv[1]).parent / 'Medals'
+paper = QImage(922, 768, QImage.Format.Format_RGB32); paper.fill(QColor('navy'))
+assert paper.save(str(folder / '(Britain) Fictional Star and Info.jpg'))
+w.navigate('DOS-01'); shown = said()
+assert list(medals()) == ['Fictional Star, 3 Apr 1917'] and 'Fictional Cross, 2 Apr 1917' in shown
+star = medals()['Fictional Star, 3 Apr 1917']
+assert star.accessibleName() == 'Information card of Fictional Star, 3 Apr 1917'
+from PySide6.QtCore import QPoint
+from PySide6.QtTest import QTest
+def light(): image = star.grab().toImage(); return sum(
+    image.pixelColor(x, y).lightness() > 150 for x in range(image.width()) for y in range(image.height()))
+QTest.mouseMove(w.heading, QPoint(1, 1)); said(); rest, place = light(), star.geometry()
+QTest.mouseMove(star, star.rect().center()); said()
+assert star.underMouse() and light() > rest * 1.15 and star.geometry() == place  # Bold, in the same place.
+QTest.mouseMove(w.heading, QPoint(1, 1)); said(); assert light() == rest
+star.click(); shown = said()
+assert {'Fictional Star', 'Awarded on 3 Apr 1917.'} <= set(shown) and 'Decorations' not in shown
+assert 'Career identity' not in shown and pictures() == ['Information card of Fictional Star']
+assert app.focusWidget().accessibleName() == 'Fictional Star'
+[card] = w.page.findChildren(GamePicture)
+for width in (640, 1000, 1440):
+    w.resize(width, 900); said(); said()
+    edge = card.mapTo(w.page, card.rect().topRight()).x()
+    assert (card.width() == 922) == (width == 1440) and edge < w.scroll_area.viewport().width(), width
+    assert abs(card.width() / card.height() - 922 / 768) < 0.01 and w.scroll_area.horizontalScrollBar().maximum() == 0
+w.resize(size); said()
+def back(): return next(b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the dossier')
+back().click(); assert 'Decorations' in said() and app.focusWidget() is medals()['Fictional Star, 3 Apr 1917']
+app.focusWidget().click(); w.navigate('DOS-01'); assert 'Decorations' in said()  # Navigation closes it too.
+medals()['Fictional Star, 3 Apr 1917'].click()
+w.career.setCurrentIndex(1); assert 'No decorations.' in said() and 'Fictional Star' not in said()
+w.career.setCurrentIndex(0); star = medals()['Fictional Star, 3 Apr 1917']
+stored, sys.argv[1] = sys.argv[1], str(folder / 'missing.db')  # The record cannot be read at this moment.
+star.click(); assert 'Pilot dossier not available' in said() and 'Fictional Star' not in said()
+sys.argv[1] = stored; w.navigate('DOS-01'); star = medals()['Fictional Star, 3 Apr 1917']
+(folder / '(Britain) Fictional Star and Info.jpg').unlink()
+star.click(); assert 'No information card available.' in said() and pictures() == []
+back().click(); assert 'Decorations' in said() and medals() == {} and w.heading.hasFocus()
 w.career.setCurrentIndex(1); assert 'Portrait unavailable' in said() and pictures() == []
 from PySide6.QtCore import QSize
 from woff.p0_desktop.widgets import game_picture

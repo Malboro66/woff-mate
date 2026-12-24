@@ -44,6 +44,7 @@ class DossierPictures:
 
     photo: bytes | None
     medals: Mapping[str, bytes]  # By the name of the decoration.
+    cards: frozenset[str] = frozenset()  # Names of the decorations that have an information card.
 
 
 class SquadronGap(Enum):
