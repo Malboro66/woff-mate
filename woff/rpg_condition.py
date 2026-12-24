@@ -118,6 +118,7 @@ def recover(condition: Condition, status: str, days: int) -> Condition:
 class _Projection:
     condition: Condition = field(default_factory=Condition)
     status: str = UNKNOWN
+    died_in_mission: bool = False
     date: str = ""
     changes: list[Change] = field(default_factory=list)
 
@@ -173,9 +174,7 @@ def project_condition(
         event for event in events
         if event.event_type == "status_changed" and event.aggregate_id == character
     ]
-    wound_dates = {
-        event.effective_at for event in statuses if event.facts["after"] == "wounded"
-    }
+    stated = {(event.effective_at, event.facts["after"]) for event in statuses}
 
     state = _Projection()
     for event in events:
@@ -187,10 +186,14 @@ def project_condition(
         elif event.event_type == "mission_flown":
             _apply_mission(
                 state, event, claims.get(event.event_key, []),
-                event.effective_at in wound_dates,
+                wounded=(event.effective_at, "wounded") in stated,
+                killed=(event.effective_at, "killed") in stated,
             )
         elif event.event_type == "claim_decided":
-            state.apply(f"claim {event.facts['decision']}", event)
+            state.apply(
+                f"claim {event.facts['decision']}", event,
+                "probable" if event.event_origin == "Deduction" else "",
+            )
     if until:
         state.advance(until)
     return CharacterCondition(state.condition, state.status, tuple(state.changes))
@@ -198,6 +201,8 @@ def project_condition(
 
 def _apply_status(state: _Projection, event: Event, character: str, pilot: str) -> None:
     before, after = event.facts["before"], event.facts["after"]
+    if state.died_in_mission:
+        return
     if event.aggregate_id == character:
         state.status = after
         if after == "wounded" and before != UNKNOWN:
@@ -222,18 +227,20 @@ def _landing(result: str) -> str:
 
 
 def _apply_mission(
-    state: _Projection, event: Event, claims: list[Event], wounded: bool
+    state: _Projection, event: Event, claims: list[Event], *, wounded: bool, killed: bool
 ) -> None:
     """One mission, in the order of the specification."""
     facts = event.facts
     task = facts["task"]
     state.apply("mission flown", event)
     if task == UNKNOWN:
-        state.apply("unknown task", event)
+        state.apply("unknown task", event, UNKNOWN)
     elif task in QUIET_TASKS:
-        state.apply("quiet task", event)
+        state.apply("quiet task", event, "certain")
     else:
-        state.apply("dangerous task" if task in DANGEROUS_TASKS else "usual task", event)
+        state.apply(
+            "dangerous task" if task in DANGEROUS_TASKS else "usual task", event, "certain"
+        )
 
     landing = _landing(facts["result"])
     if landing:
@@ -255,6 +262,10 @@ def _apply_mission(
     words = facts["result"].casefold()
     if "died" in words or "kia" in words:
         state.status = "killed"
+        state.died_in_mission = True
+        return
+    if killed:
+        # The Dossier states his death on this date, so nothing is simulated.
         return
     injury, aftermath = facts["draws"]
     # A wound stated for the same date replaces the simulated injury.

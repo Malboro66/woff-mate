@@ -88,6 +88,8 @@ This inventory describes `main` at `dea23a6`.
 - The career pilot is one of the people in `status_changed` and `rank_changed`.
 - `mission_flown` always stores both draws, for the minor injury and the aftermath, even
   when the result does not use them. A later correction then needs no new draw.
+- In `mission_flown`, enemy contact is certain, probable or unknown. The number of machines
+  that did not return is always probable, or unknown when a count is missing.
 - The 12 draws of `character_created` are two for each of the four Personality dimensions
   and the two Values.
 - **First known value:** when a status or rank is known for the first time, the event has
@@ -265,7 +267,7 @@ saved in a temporary SQLite database in memory, with an index on the event key.
 
 | Companions in the Dossier | Events | Size | Time to calculate and compare all events |
 |---:|---:|---:|---:|
-| 0 | 2,389 | 1.5 MB | 0.04 s |
+| 0 | 2,389 | 1.6 MB | 0.04 s |
 | 1, as in the one real career | 4,388 | 3.0 MB | 0.10 s |
 | 5 | 17,374 | 13.3 MB | 0.47 s |
 | 10 | 44,834 | 36.6 MB | 1.16 s |

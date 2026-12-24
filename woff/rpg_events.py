@@ -9,7 +9,7 @@ import hashlib
 import json
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from itertools import combinations, pairwise
 from typing import Any, TypeGuard
@@ -46,19 +46,22 @@ Draw = Callable[[str, int, int], Sequence[int]]
 
 @dataclass(frozen=True)
 class MissionRecord:
-    """One PilotLog mission. Dates are ``YYYY-MM-DD`` and times ``HH:MM``."""
+    """One PilotLog mission. Dates are ``YYYY-MM-DD`` and times ``HH:MM``.
+
+    ``None`` or an empty text means that the report does not say it.
+    """
 
     date: str
     time: str
     aircraft: str
     raw_type: str = ""
     result: str = ""
-    damaged: bool = False
-    landed_home: bool = False
+    damaged: bool | None = None
+    landed_home: bool | None = None
     """The report says that the pilot landed at the home field."""
     took_off: int | None = None
     landed: int | None = None
-    shot_down_enemy: bool = False
+    shot_down_enemy: bool | None = None
     """The report says that the formation shot down enemy aircraft."""
 
 
@@ -153,14 +156,11 @@ class Evidence:
             known = self.missions.get(key, ())
             if len(records) == len(known) == 1:
                 # What a reading does not state denies nothing.
-                new, old = records[0], known[0]
-                records = [replace(
-                    new,
-                    raw_type=new.raw_type if _is_stated(new.raw_type) else old.raw_type,
-                    result=new.result if _is_stated(new.result) else old.result,
-                    took_off=old.took_off if new.took_off is None else new.took_off,
-                    landed=old.landed if new.landed is None else new.landed,
-                )]
+                stated = {
+                    name: value for name, value in asdict(records[0]).items()
+                    if (_is_stated(value) if isinstance(value, str) else value is not None)
+                }
+                records = [replace(known[0], **stated)]
             self.missions[key] = tuple(records)
 
         groups: dict[ClaimGroup, list[ConfirmationRecord]] = {}
@@ -333,7 +333,7 @@ def normalize_service_status(raw: str) -> str:
         return "leave"
     if words & {"pow", "prisoner", "captured"}:
         return "prisoner"
-    if words & {"retired", "invalided", "discharged"}:
+    if words & {"retired", "invalided", "discharged", "survived"} or "end of war" in value:
         return "retired"
     return value
 
@@ -444,7 +444,7 @@ def _missions_and_claims(
             {
                 "task": task if recognized else UNKNOWN,
                 "result": record.result if _is_stated(record.result) else UNKNOWN,
-                "damaged": record.damaged,
+                "damaged": bool(record.damaged),
                 "contact": (
                     "certain" if linked else "probable" if record.shot_down_enemy else UNKNOWN
                 ),

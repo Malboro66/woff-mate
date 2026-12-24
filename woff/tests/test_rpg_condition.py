@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -34,7 +35,9 @@ FORCED = "Force-Landed"
 class Pilot(Career):
     """A pilot in service from day 0 whose missions have chosen draws."""
 
-    def __init__(self, injury: int = 99, aftermath: int = 99, status: str = "In Service") -> None:
+    def __init__(
+        self, injury: int = 99, aftermath: int = 99, status: str | None = "In Service"
+    ) -> None:
         super().__init__()
         self.mission_draws = [injury, aftermath]
         self.dossiers(dossier(0, status=status))
@@ -157,7 +160,7 @@ def test_psy_19_20_late_evidence_takes_its_place():
 def test_psy_21_values_stay_inside_the_scale():
     state = rpg_condition._Projection(Condition(95, 3, 90))
     [event] = flown(mission(1, result=SHOT_DOWN)).current("mission_flown")
-    rpg_condition._apply_mission(state, event, [], wounded=False)
+    rpg_condition._apply_mission(state, event, [], wounded=False, killed=False)
     assert state.condition == Condition(100, 0, 100)
 
 
@@ -227,9 +230,11 @@ def test_evt_22_leave_at_activation_recovers_twice_a_day():
     pilot.dossiers(dossier(0, status="On Leave"))
     found = project_condition(pilot.ledger)
     assert (found.status, found.changes) == ("leave", ())
-    assert recover(Condition(50, 55, 50), "leave", 1) == recover(
-        Condition(50, 55, 50), "in service", 2
-    )
+    pilot.draw = lambda key, count, highest: [99] * count if count == 2 else [0] * count
+    pilot.log(mission(3))
+    found = project_condition(pilot.ledger, day(4))
+    # Two steps in one day: 12 to 8 to 5, and 2 to 1 to 0.
+    assert found.condition == Condition(5, 75, 0)
 
 
 def test_con_09_a_recorded_wound_replaces_the_simulated_injury():
@@ -271,6 +276,81 @@ def test_a_mission_that_the_pilot_does_not_survive_ends_the_changes():
     )
     assert pilot.state(9) == (17, 65, 27)
     assert project_condition(pilot.ledger).status == "killed"
+
+
+@pytest.mark.parametrize("later", ["In Service", "Wounded", "Killed"])
+def test_no_dossier_revives_a_pilot_who_died_in_a_mission(later):
+    pilot = Pilot(status="On Leave")
+    pilot.log(mission(3, result="Shot Down — KIA"), mission(5))
+    pilot.dossiers(dossier(3, status=later), dossier(6, status="In Service"))
+    assert pilot.state(8) == (17, 65, 27)
+    assert project_condition(pilot.ledger).status == "killed"
+    pilot.log(mission(3))
+    assert project_condition(pilot.ledger).status == "in service"
+
+
+def test_nothing_is_simulated_on_the_date_of_a_stated_death():
+    pilot = flown(mission(1, result=SHOT_DOWN), injury=0, aftermath=0)
+    pilot.dossiers(dossier(1, status="Killed"))
+    assert pilot.state() == (17, 65, 27)
+
+
+def test_a_companion_lost_after_the_end_of_the_career_changes_nothing():
+    pilot = Pilot()
+    pilot.dossiers(dossier(0, companion()), dossier(2, status="Prisoner"))
+    pilot.dossiers(dossier(4, companion(status="Killed"), status="Prisoner"))
+    assert pilot.state() == (0, 75, 0)
+
+
+def test_a_reading_that_states_less_keeps_the_deductions():
+    pilot = flown(mission(
+        1, took_off=3, landed=1, landed_home=True, shot_down_enemy=True, damaged=True
+    ))
+    assert pilot.state() == (12, 68, 17)
+    assert pilot.log(mission(1, result="")) == []
+
+
+def test_what_a_result_already_includes_is_not_added_again():
+    pilot = flown(mission(1, result=SHOT_DOWN, damaged=True, shot_down_enemy=True))
+    assert pilot.state() == (17, 65, 27)
+    assert flown(mission(1, result=CRASH, damaged=True)).state() == (17, 70, 17)
+
+
+def test_the_danger_comes_back_from_a_stress_of_25():
+    assert flown(
+        mission(1, raw_type="Test Flight", result=SHOT_DOWN), aftermath=34
+    ).state() == (17, 65, 35)
+
+
+def test_the_trace_names_the_evidence_and_the_certainty():
+    pilot = flown(mission(1), status=None)
+    pilot.claims(claim(1, False))
+    found = project_condition(pilot.ledger, day(2))
+    [flight] = pilot.current("mission_flown")
+    [submitted] = pilot.current("claim_submitted")
+    trace = {change.rule: change for change in found.changes}
+    assert trace["claim submitted"].event_id == submitted.event_id
+    assert trace["enemy contact"].event_id == flight.event_id
+    assert [source[0] for source in flight.source_evidence] == ["PilotLog", "PilotClaims"]
+    assert trace["usual task"].basis == "certain"
+    assert trace["claim rejected"].basis == "probable"
+    assert trace["recovery"].basis == "unknown"
+
+
+def test_a_mission_without_a_date_changes_nothing_until_it_is_known():
+    pilot = flown(replace(mission(1), date=""))
+    assert pilot.state() == (0, 75, 0)
+    pilot.log(mission(1))
+    assert pilot.state() == flown().state()
+
+
+@pytest.mark.parametrize(
+    ("status", "recovers"), [("Survived War", False), ("Invalided Out", False), ("Missing", True)]
+)
+def test_other_words_for_a_status(status, recovers):
+    pilot = flown()
+    pilot.dossiers(dossier(1, status=status))
+    assert (pilot.state(5) != (12, 75, 2)) is recovers
 
 
 @pytest.mark.parametrize("status", STATUSES)

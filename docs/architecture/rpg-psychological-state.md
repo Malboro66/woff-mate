@@ -144,7 +144,9 @@ mission of these kinds has one stored draw from 0 to 99.
 
 This is simulated history, such as bruises or a sprain. It never changes the pilot's
 status and is never described as a wound recorded by the game. If the Dossier later
-states a wound for the same campaign date, that evidence replaces the simulated injury.
+states a wound for the same campaign date, that evidence replaces the simulated injury. A
+pilot who was already wounded before that date is the exception: the repeated status is no
+new evidence, and the simulated injury stays.
 
 ### Mission aftermath
 
@@ -184,9 +186,13 @@ For one day, with every fraction rounded up:
 | Unknown | One step per day, and the trace records that the status is unknown |
 | Dead, prisoner, retired or another end of career | No further changes |
 
-A mission result that states the pilot's death has the effect of that status from then on.
-Its own effects still count, without injury or aftermath. A status with other words is
-treated as unknown.
+- **Death in a mission:** when the result states the pilot's death, nothing changes from
+  then on, whatever a Dossier states. The effects of the mission itself still count, without
+  injury or aftermath. If the result is corrected, the state is rebuilt without the death.
+- **Death in a Dossier:** missions of that date have no injury or aftermath, because
+  nothing tells whether the pilot survived them.
+- **Other words:** `Survived War` counts as retired. Any other status, such as `Missing`,
+  recovers like an unknown one, and the trace keeps its words.
 
 The status in effect at the start of an interval applies to all its days. An unknown
 date changes nothing. A mission without a valid date produces no state event until
