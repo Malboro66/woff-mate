@@ -124,6 +124,27 @@ class WoFFMission:
     # Transient source text used to reconcile identities produced by older
     # normalizers. It is intentionally not part of the database schema.
     rawMissionType: str  = ""
+    # Transient evidence from the mission report, not stored yet. ``None`` means
+    # that the report does not state the count in the wording known so far.
+    formationTookOff: int | None = None
+    formationLanded: int | None = None
+    # ``False`` only means that the report does not say so.
+    formationShotDownEnemy: bool = False
+
+@dataclass
+class WoFFClaimConfirmation:
+    """A claim that PilotLog reports as confirmed; not stored yet.
+
+    The first four fields repeat the mission and the claimed aircraft as
+    PilotLog and PilotClaims write them. ``date`` and ``time`` are those of the
+    confirmation.
+    """
+    missionDate: str = ""
+    missionTime: str = ""
+    aircraft: str = ""
+    enemyType: str = ""
+    date: str = ""
+    time: str = ""
 
 @dataclass
 class WoFFVictory:
