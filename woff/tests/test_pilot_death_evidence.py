@@ -201,6 +201,7 @@ def test_being_shot_down_is_as_stressful_as_a_crash(result: str, stress: int) ->
         (FORCED_RESULT, "within our own lines"),
         ("Force-Landed (Enemy Lines)", "on the enemy side of the lines"),
         ("Force-Landed", ""),
+        ("Forced down", ""),
     ],
 )
 def test_forced_landing_is_told_without_invented_causes(result: str, side: str) -> None:
