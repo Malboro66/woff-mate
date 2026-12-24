@@ -2,9 +2,8 @@ import os
 import tempfile
 import unittest
 
-from ..models import WoFFDecoration, WoFFMission, WoFFPilot, WoFFVictory
-
 # O pytest (com a ajuda do conftest.py na pasta woff/) resolve os imports automaticamente.
+from ..models import WoFFDecoration, WoFFMission, WoFFPilot, WoFFVictory
 from ..parsers.xml_parser import WoFFXMLParser
 
 # ──────────────────────────────────────────────────────────────

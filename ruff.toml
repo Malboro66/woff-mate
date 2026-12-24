@@ -27,8 +27,10 @@ select = [
 # Another change is open in these files (#250). Remove these lines with the next batch.
 "tests/test_career_queries.py" = ["I001"]
 "tests/test_p0_desktop.py" = ["I001"]
+"tests/test_squadron_history.py" = ["I001"]
 "woff/career_queries.py" = ["I001"]
 "woff/p0_desktop/formatting.py" = ["I001"]
 "woff/p0_desktop/window.py" = ["I001"]
+"woff/squadron_history.py" = ["I001"]
 "woff_desktop.py" = ["I001"]
 "woff_query.py" = ["I001"]

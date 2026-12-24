@@ -73,11 +73,11 @@ try:
     from .ingestion.snapshot import MAX_SOURCE_BYTES, digest_expected_bytes
     from .ingestion.vacancy import UnsettledInventoryError, scan_dossiers
     from .medal_cataloger import catalog_medals
+
+    # Importar os Parsers para a ferramenta de debug e leitura inicial
     from .parsers.dossier_parser import WoFFDossierParser
     from .parsers.mission_log_parser import WoFFMissionLogParser
     from .parsers.pilot_data_parser import WoFFPilotDataParser
-
-    # Importar os Parsers para a ferramenta de debug e leitura inicial
     from .parsers.xml_parser import WoFFXMLParser
     from .squadron_cataloger import catalog_squadrons
     from .version import __version__
