@@ -1,14 +1,24 @@
-# WoFF Mate Spec-Driven Development Pilot
+# WoFF Mate Spec-Driven Development
 
-Status: Pilot governance
+Status: Optional process; the pilot ended on 2026-12-23
 Owner: maintainer
-Applies to: issues explicitly selected for the SDD pilot
+Applies to: issues for which the maintainer asks for SDD
 
 ## Purpose
 
 Spec-Driven Development (SDD) adds an approved behavioral specification between issue analysis and implementation. It complements, and does not replace, TDD, regression tests, evals, project-graph governance, quality gates, CI, independent review, or Codex Review.
 
-The pilot is intentionally small and reversible. Historical issues do not need to be retrofitted.
+Historical issues do not need to be retrofitted.
+
+## When it applies
+
+SDD is not the default. It is for work that is large or hard to undo, such as the
+social RPG, and an issue uses it only when the maintainer asks for it by name. An
+agent may suggest it for such work, but does not start it alone. Every other issue follows `AGENTS.md`:
+issue, tests, review and draft pull request.
+
+Once an issue uses SDD, all the rules below apply to it, including the approval
+contract. The issues already specified under `specs/` keep their records.
 
 ## Authority and precedence
 
@@ -126,7 +136,7 @@ normalization. Thus an LF/CRLF checkout difference does not invalidate approval,
 while any substantive payload change does.
 
 This canonical committed-content comparison and maintainer record are the
-pilot's minimal deterministic binding; they are not a signing or cryptographic
+process's minimal deterministic binding; they are not a signing or cryptographic
 approval system. The Implementation Agent must inspect the linked evidence and
 its author rather than trusting fields inside the mutable specification alone.
 
@@ -153,7 +163,7 @@ Missing WoFF evidence remains an evidence gap. Agents must not invent source sem
 
 ## Required artifacts
 
-Each pilot issue uses:
+Each SDD issue uses:
 
 ```text
 specs/<issue>-<slug>/
@@ -240,7 +250,7 @@ The maintainer retains authority for:
 - accepting risk or evidence gaps;
 - deciding whether a PR is ready for formal review;
 - deciding merge;
-- promoting SDD from pilot to project-wide policy.
+- choosing SDD for an issue, or making it mandatory project-wide.
 
 No custom agent can approve its own output or merge its own work.
 
@@ -296,33 +306,21 @@ Model selection is proportional to task complexity and does not change permissio
 
 Do not hard-code a model identifier into an agent profile when the active environment does not expose that exact identifier.
 
-## Pilot sequence
+## Pilot result
 
-1. Establish this SDD/custom-agent foundation under Issue #157.
-2. Use Issue #151 as the first implementation pilot.
-3. For #151, produce and approve the specification before changing production code.
-4. Evaluate a second, intentionally different pilot such as #81 only if its current dependencies permit it.
-5. Review pilot evidence before making SDD mandatory project-wide.
+The foundation came from Issue #157. Two issues used the process, and both are
+integrated: #151 (output path isolation) and #193 (SQLite worker connections,
+which needed a second specification revision).
 
-## Pilot measurements
+The planned measurements, such as human interventions, validation cycles and
+rework, were not collected in one place. The pilot therefore does not show
+whether SDD pays for its cost. On 2026-12-23 the maintainer ended it and kept SDD
+as an option. If an issue uses SDD again, record in its pull request the number of
+specification revisions, the maintainer's interventions and the rework caused by
+missing requirements.
 
-Record at minimum:
+## Out of scope
 
-- spec revision count after implementation begins;
-- human clarifications/interventions;
-- unauthorized scope expansion;
-- focused/full validation cycles;
-- Codex Review count;
-- valid P1/P2 findings after stabilization;
-- rework caused by implicit or missing requirements;
-- available model/tool usage information.
-
-## Out of scope for the pilot foundation
-
-- implementing Issue #151;
 - adopting Spec Kit or another SDD framework;
-- changing the project-graph schema solely for SDD;
 - adding complex spec validators or mandatory CI enforcement;
-- mass-migrating historical issues;
-- creating domain-specific database/UI/security/release agents;
-- changing production behavior, schema, runtime dependencies, release controls, or product gates.
+- mass-migrating historical issues.

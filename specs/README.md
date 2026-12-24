@@ -1,6 +1,7 @@
 # WoFF Mate SDD Specifications
 
-This directory contains specifications only for issues explicitly selected for the Spec-Driven Development pilot.
+This directory contains specifications only for issues for which the maintainer asks for
+Spec-Driven Development. It is optional since the pilot ended on 2026-12-23.
 
 Historical issues are not retrofitted automatically.
 
@@ -33,4 +34,4 @@ specs/<issue>-<slug>/
   the clean evidence bundle defined by the policy; they precede and do not
   replace any required Codex Review.
 
-See `docs/engineering/spec-driven-development.md` for the authoritative pilot process.
+See `docs/engineering/spec-driven-development.md` for the authoritative process.

@@ -64,12 +64,12 @@ The outcome controls implementation:
 
 The issue or draft pull request must record the historical references, current-main code path, and reproduction result so the Q0 decision is auditable.
 
-For an issue explicitly selected for the SDD pilot, Q0 additionally requires
+For an issue for which the maintainer asks for SDD, Q0 additionally requires
 the exact specification revision to satisfy the approval contract in
 [`spec-driven-development.md`](spec-driven-development.md#approval-contract).
 An `Approved` status without the complete, current, revision-bound maintainer
 approval record does not authorize implementation. The project graph may add a
-foundation dependency that must be satisfied before the pilot issue is ready.
+foundation dependency that must be satisfied before the SDD issue is ready.
 Historically, Issue #151 was blocked on Issue #157; #157 was completed first,
 and #151 was then implemented in merge commit
 `a585525caca2767fa373c2cbf185431c9fcea76c`.
