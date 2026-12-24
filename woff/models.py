@@ -134,6 +134,15 @@ class WoFFMission:
     # ``False`` only means that the report does not say so.
     formationShotDownEnemy: bool = False
 
+
+@dataclass(frozen=True)
+class MissionCompanion:
+    """One other airman of the player's formation, as mission.log names him."""
+
+    name: str
+    aircraft: str
+
+
 @dataclass
 class WoFFClaimConfirmation:
     """A claim that PilotLog reports as confirmed; not stored yet.

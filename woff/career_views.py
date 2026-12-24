@@ -90,6 +90,14 @@ class MissionClaim:
 
 
 @dataclass(frozen=True)
+class Companion:
+    """Another airman of the pilot's formation on one flight."""
+
+    name: FieldValue[str]
+    aircraft: FieldValue[str]
+
+
+@dataclass(frozen=True)
 class MissionReport:
     """What the record of one flight says beyond its line in the mission log."""
 
@@ -103,6 +111,7 @@ class MissionReport:
     aircraft_damaged: bool
     paragraphs: tuple[str, ...]  # The simulator's own text.
     claims: tuple[MissionClaim, ...]
+    companions: tuple[Companion, ...] = ()  # Empty also when the game's file of that flight was not read.
 
 
 @dataclass(frozen=True)

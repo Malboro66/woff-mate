@@ -136,7 +136,7 @@ def test_schema_34_migrates_victory_identity_without_row_or_relationship_loss(
 
     database = DatabaseManager(str(path))
     backup = database._migration_backup_path
-    assert SCHEMA_VERSION == "3.8"
+    assert SCHEMA_VERSION == "3.9"
     assert backup is not None and backup.exists()
     assert _stored_rows(path) == before
     connection = database._get_conn()

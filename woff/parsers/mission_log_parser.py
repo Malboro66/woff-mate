@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from typing import Any
 from xml.parsers import expat
 
-from ..models import WoFFMission, WoFFPilot
+from ..models import MissionCompanion, WoFFMission, WoFFPilot
 from ..nation import normalize_nation_evidence
 from ..normalization import (
     normalize_coordinates,
@@ -131,6 +131,7 @@ class WoFFMissionLogParser:
         self.briefing: str = ""
         self.debriefing: str = ""
         self.squad_members: list[str] = []
+        self.companions: list[MissionCompanion] = []
         # FIX: Atualizar a tipagem para aceitar dicionários (usado na Fase 3 para mapas)
         self.flight_plan: list[dict[str, Any]] = []
 
@@ -152,6 +153,7 @@ class WoFFMissionLogParser:
         self.briefing = ""
         self.debriefing = ""
         self.squad_members = []
+        self.companions = []
         self.flight_plan = []
         content = data.decode("utf-8", errors="replace")
 
@@ -229,6 +231,9 @@ class WoFFMissionLogParser:
                     fname = u.get("PilotFirstName", "")
                     lname = u.get("PilotLastName", "")
                     role = "Player" if u.get("IsPlayer") == "y" else "Wingman"
+                    companion = MissionCompanion(" ".join(f"{fname} {lname}".split()), ac_type.strip())
+                    if role == "Wingman" and (companion.name or companion.aircraft):
+                        self.companions.append(companion)
                     if fname:
                         self.squad_members.append(f"{role}: {fname} {lname} ({ac_type})")
                     else:

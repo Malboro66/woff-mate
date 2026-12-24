@@ -427,6 +427,7 @@ class WoFFWatchdog:
             finish = getattr(self._handler, "finish_startup_inventory", None)
             if callable(finish) and not finish(verified_epoch):
                 raise RuntimeError("startup live admission incomplete")
+            self._submit_last_flight(valid)
         except Exception:
             self._cleanup(suppress_errors=True)
             raise
@@ -444,6 +445,18 @@ class WoFFWatchdog:
         """False if cold startup or subsequent admission became incomplete."""
         handler = self._handler
         return bool(handler is not None and handler.reconciliation_complete)
+
+    def _submit_last_flight(self, roots: list[str]) -> None:
+        """Read the mission.log of the last flight, which the game keeps only until the next one.
+
+        It is not part of the pilot inventory, so nothing about it can fail startup.
+        """
+        if self._handler is None or ".log" not in self.config.watched_extensions:
+            return
+        for root in roots:
+            path = os.path.join(root, "mission.log")
+            if os.path.isfile(path) and not self._handler.submit_initial(path):
+                log.warning("The last mission.log could not be queued.")
 
     def _submit_source_phases(self, sources: list[dict[str, list[str]]]) -> None:
         """Import a verified inventory, Dossiers before their dependents."""

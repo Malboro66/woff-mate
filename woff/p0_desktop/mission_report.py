@@ -1,7 +1,7 @@
 """The full report of one mission of a stored career."""
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -120,20 +120,20 @@ def _decision(claim: MissionClaim) -> str:
     return "Confirmed" if claim.confirmed else "Rejected"
 
 
-def _claims(claims: Sequence[MissionClaim]) -> PaperCard:
-    sheet, layout = _sheet("Claims from this mission")
-    for claim in claims:
+def _pairs(title: str, pairs: Iterable[tuple[str, str]]) -> PaperCard:
+    """One line for each pair: what it is about, then what the record says."""
+    sheet, layout = _sheet(title)
+    for subject, detail in pairs:
         row = QFrame()
         row.setObjectName("field")
         line = QHBoxLayout(row)
         line.setContentsMargins(0, 0, 0, SIZES["space.2"])
         line.setSpacing(SIZES["space.4"])
-        enemy = text(_recorded(claim.enemy), "paper")
-        decision = text(_decision(claim), "paperStrong")
-        decision.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
-        decision.setAccessibleName(f"{enemy.text()}: {decision.text()}")
-        line.addWidget(enemy, 1)
-        line.addWidget(decision, 1)
+        said = text(detail, "paperStrong")
+        said.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        said.setAccessibleName(f"{subject}: {detail}")
+        line.addWidget(text(subject, "paper"), 1)
+        line.addWidget(said, 1)
         layout.addWidget(row)
     return sheet
 
@@ -171,8 +171,12 @@ class MissionReportPage(QWidget):
         column = QVBoxLayout(beside)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SIZES["space.6"])
+        if report.companions:
+            column.addWidget(_pairs("Flew with you", (
+                (_recorded(airman.name), _recorded(airman.aircraft)) for airman in report.companions)))
         if report.claims:
-            column.addWidget(_claims(report.claims))
+            column.addWidget(_pairs("Claims from this mission", (
+                (_recorded(claim.enemy), _decision(claim)) for claim in report.claims)))
         entry, said = diary_words(diary, mission.mission_id)
         sheet, inside = _sheet("From the war diary")
         inside.addWidget(text(said, "paper"))

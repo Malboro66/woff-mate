@@ -928,18 +928,11 @@ class FileProcessor:
         if fname == "mission.log":
             parser = WoFFMissionLogParser()
             if parser.parse_bytes(data, name):
-                real_pilot_id = self.db_manager.merge_and_write(
-                    pilot=parser.pilot,
-                    missions=[parser.mission] if parser.mission else [],
-                    victories=[],
-                    decorations=[],
-                    identity=PilotIdentityEvidence(PilotIdentityKind.UNRESOLVED),
+                # The file names no career, so it never creates a pilot or a mission.
+                recorded = parser.mission is not None and self.db_manager.record_companions(
+                    parser.mission, parser.companions
                 )
-                return (
-                    None
-                    if real_pilot_id
-                    else ProcessingReason.PERSISTENCE_REJECTED
-                )
+                return None if recorded else ProcessingReason.PERSISTENCE_REJECTED
             return ProcessingReason.PARSER_REJECTED
 
         # Ficheiros de piloto (Log, Claims, Squads)

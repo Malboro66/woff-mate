@@ -1837,6 +1837,18 @@ size = w.size()
 for width in (680, 1440):
     w.resize(width, 900); said(); said(); assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
 w.resize(size); said()
+assert 'Flew with you' not in shown  # The game's file of this flight was not read.
+import sqlite3
+db = sqlite3.connect(sys.argv[1])
+db.execute("INSERT INTO mission_companions VALUES ('1917-04-01', '06:30', 'Fictional Scout', 0, 'Fictional Cedar', NULL)")
+db.commit()
+w._open_report(MissionId('m-1')); shown = said()
+assert {'Flew with you', 'Fictional Cedar'} <= set(shown)
+assert any(label.accessibleName() == 'Fictional Cedar: Not recorded' for label in w.page.findChildren(QLabel))
+for width in (680, 1440):
+    w.resize(width, 900); said(); said(); assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
+w.resize(size); said()
+db.execute('DELETE FROM mission_companions'); db.commit(); db.close()
 buttons()['Later mission'].click(); shown = said()
 assert {'Escort', '1 claim', 'No decision yet', 'No diary entry is linked to this mission.'} <= set(shown)
 assert {'Later mission', 'Earlier mission'} <= set(buttons()) and 'Open diary entry' not in buttons()

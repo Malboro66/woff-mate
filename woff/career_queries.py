@@ -19,6 +19,7 @@ from .career_views import (
     CareerMember,
     CareerNotes,
     ClaimOutcomes,
+    Companion,
     Decoration,
     FlightGroup,
     Memorial,
@@ -448,7 +449,9 @@ class CareerQueries:
                 tuple(part.strip() for line in (_text(row["notes"]).value or "").splitlines()
                       for part in line.split(";") if part.strip()),
                 tuple(MissionClaim(_text(claim["enemyType"]), decisions.get(claim["confirmed"]))
-                      for claim in reader.mission_claims(owner.value, mission.value)))
+                      for claim in reader.mission_claims(owner.value, mission.value)),
+                tuple(Companion(_text(airman["name"]), _text(airman["companionAircraft"]))
+                      for airman in reader.mission_companions(mission.value)))
 
         return self._fact(read)
 
