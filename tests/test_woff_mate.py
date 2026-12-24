@@ -267,6 +267,9 @@ assert 'Fictional Bridge' not in said() and refresh() and 'Fictional Bridge' in 
 assert focused() == place and bar.value() == 60 and w._mission_table() is None
 change(path, "UPDATE diary_entries SET narrative = 'Written after the landing.' WHERE missionId = 'm-1'")
 assert refresh() and 'Written after the landing.' in said()
+away = path.rename(path.with_name('away.db')); w.show_feed(CampaignFeed.RETRYING)
+assert 'Written after the landing.' not in said()
+away.rename(path); w.show_feed(CampaignFeed.WATCHING); assert 'Written after the landing.' in said()
 change(path, "UPDATE missions SET pilotId = 'career-new' WHERE id = 'm-1'")
 assert refresh(); shown = said()
 assert any('Mission not found' in line for line in shown) and w._mission_table() is not None, shown
