@@ -13,8 +13,12 @@ from typing import Literal
 from .database import DatabaseManager, DossierState, DossierWingmanState
 from .identity import PilotIdentityEvidence, PilotIdentityKind
 from .models import WoFFDecoration, WoFFPilot, WoFFWingman
-from .narrative_generator import narrative_generator
-from .normalization import normalize_date
+from .narrative_generator import (
+    NO_CONTACT_TEXT,
+    OLD_NO_CONTACT_TEXT,
+    narrative_generator,
+)
+from .normalization import normalize_date, status_group
 from .rpg_system import rpg_system
 
 log = logging.getLogger("WoFFWatch")
@@ -163,9 +167,13 @@ class CampaignEngine:
                 for known in (earlier, victories)
             )
             if current and current != previous:
-                self.db_manager.replace_mission_diary_text(
-                    pilot_id, mission["id"], previous, current
-                )
+                for expected in dict.fromkeys(
+                    (previous, previous.replace(NO_CONTACT_TEXT, OLD_NO_CONTACT_TEXT))
+                ):
+                    if self.db_manager.replace_mission_diary_text(
+                        pilot_id, mission["id"], expected, current
+                    ):
+                        break
 
     @staticmethod
     def _roster_map(
@@ -188,11 +196,14 @@ class CampaignEngine:
             previous = old_map[member_id]
             current = new_map.get(member_id)
             if current is not None:
-                if previous.status != current.status:
-                    normalized = current.status.lower()
-                    if "wound" in normalized or "hospital" in normalized:
+                # A status known for the first time is not evidence of a change.
+                group = status_group(current.status)
+                before = status_group(previous.status)
+                known = previous.status.strip().lower() not in {"", "n/a", "null"}
+                if known and before not in {group, "killed"}:
+                    if group == "wounded":
                         events.append(("wounded", current))
-                    elif "kia" in normalized or "dead" in normalized:
+                    elif group == "killed":
                         events.append(("kia", current))
             else:
                 events.append(("missing", previous))
@@ -222,6 +233,7 @@ class CampaignEngine:
         *,
         roster_complete: bool = True,
         legacy_partial_upgrade: bool = False,
+        previous_members: Sequence[DossierWingmanState] = (),
     ) -> tuple[list[tuple[str, str]], bool, _RosterAction]:
         """Derive effects from resolved IDs before committing the Dossier transaction."""
         effects: list[tuple[str, str]] = []
@@ -233,12 +245,22 @@ class CampaignEngine:
         if not roster_complete:
             # Preserve trusted complete history and any existing candidate.
             # Only a first/legacy untrusted import establishes a pending
-            # baseline. Neither path derives events from partial rows.
+            # baseline. Partial rows prove no arrival or absence, but a changed
+            # status of the same resolved member is explicit evidence.
             roster_action = (
                 "pending-baseline"
                 if legacy_partial_upgrade or not stored.roster_metadata_present
                 else "keep"
             )
+            # A dead pilot's diary has ended, so nothing follows it.
+            if status_group(pilot.status or stored.status) != "killed":
+                roster_events = [
+                    event
+                    for event in self._wingman_events(
+                        self._roster_map(previous_members), self._roster_map(wingmen)
+                    )
+                    if event[0] in {"wounded", "kia"}
+                ]
         elif transfer:
             roster_action = "baseline" if wingmen else "pending-baseline"
         elif wingmen:
@@ -283,10 +305,15 @@ class CampaignEngine:
                     roster_events = all_events
 
         for event_type, member in roster_events:
+            # Restored files can state the same death again.
+            if event_type == "kia" and self.db_manager.companion_death_recorded(
+                member.wingman_id or ""
+            ):
+                continue
             name = f"{member.first_name} {member.last_name}".strip()
             narrative = narrative_generator.generate_wingman_event(name, event_type)
             if narrative:
-                effects.append((f"wingman:{event_type}", narrative))
+                effects.append((f"wingman:{event_type}:{member.wingman_id}", narrative))
 
         status_changed = (
             pilot.status is not None
@@ -418,6 +445,20 @@ class CampaignEngine:
                         retired_ids |= self.db_manager.identityless_wingman_ids(
                             stored.pilot_id
                         )
+                    # The merge overwrites the last known status of each member.
+                    previous_members = tuple(
+                        DossierWingmanState(
+                            str(row["fName"] or ""), str(row["sName"] or ""),
+                            str(row["status"] or ""), wingman_id=str(row["id"]),
+                        )
+                        for row in (
+                            self.db_manager.get_wingmen_with_identity_by_pilot(
+                                stored.pilot_id
+                            )
+                            if stored is not None and not roster_complete
+                            else ()
+                        )
+                    )
                     real_pilot_id = self.db_manager.merge_and_write(
                         pilot=pilot,
                         missions=[],
@@ -442,8 +483,18 @@ class CampaignEngine:
                                 stored, pilot, resolved_roster,
                                 roster_complete=roster_complete,
                                 legacy_partial_upgrade=legacy_partial_upgrade,
+                                previous_members=previous_members,
                             )
                         )
+                        if not roster_complete and not event_date:
+                            # An unknown date omits the companion entry, and
+                            # never the Dossier that reported it.
+                            dated = [e for e in effects if not e[0].startswith("wingman:")]
+                            if len(dated) != len(effects):
+                                log.warning(
+                                    "Companion events omitted: category=missing-game-date"
+                                )
+                            effects = dated
                         if effects and not event_date:
                             raise _DossierWriteRejected("missing-game-date")
                     else:
@@ -477,7 +528,11 @@ class CampaignEngine:
                             real_pilot_id, identity.dossier_digest or ""
                         )
 
-                    for _category, narrative in effects:
+                    for category, narrative in effects:
+                        if category.startswith("wingman:kia:"):
+                            self.db_manager.record_companion_death(
+                                category.removeprefix("wingman:kia:"), event_date or ""
+                            )
                         if not self.db_manager.save_diary_entry(
                             pilot_id=real_pilot_id,
                             mission_id=None,

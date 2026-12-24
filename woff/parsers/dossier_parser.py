@@ -746,7 +746,7 @@ class WoFFDossierParser:
                         if not observed_layout:
                             w.skill = wingman_numeric["skill"]
                             w.morale = wingman_numeric["morale"]
-                        if parts[5].casefold() not in _DOSSIER_MISSING_TOKENS:
+                        if parts[5].casefold() not in _DOSSIER_MISSING_TOKENS | {"n/a"}:
                             w.status = parts[5]
                             present_fields.add("status")
 
