@@ -21,6 +21,7 @@ import math
 import ntpath
 import os
 import stat
+import uuid
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 from typing import Any, List, Tuple
@@ -237,6 +238,37 @@ class WatchdogConfig:
         return campaign_namespaces_for_roots(self.watch_paths)
 
 
+def _save_detected_config(path: Path, config: WatchdogConfig) -> bool:
+    """Save a detected configuration whole or not at all; a failure is not fatal.
+
+    The temporary name is chosen here because, on Windows, ``tempfile`` before
+    Python 3.13 retries almost without end in a folder that refuses new files.
+    """
+    temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    created = False
+    try:
+        with open(temporary, "x", encoding="utf-8") as f:
+            created = True
+            json.dump(config.to_dict(), f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary, path)
+        created = False
+        return True
+    except (OSError, ValueError) as error:
+        log.warning(
+            f"⚠ The detected configuration could not be saved at {path}: {error}\n"
+            f"  Detected database path: {config.export_path}"
+        )
+        return False
+    finally:
+        if created:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                log.warning(f"Could not remove {temporary}: {cleanup_error}")
+
+
 def load_config(path: str) -> WatchdogConfig:
     """
     Carrega a configuração de um ficheiro JSON.
@@ -291,12 +323,14 @@ def load_config(path: str) -> WatchdogConfig:
             default_cfg.validate()
 
             # Guarda o config para o utilizador poder editar no futuro
-            with open(p, "w", encoding="utf-8") as f:
-                json.dump(default_cfg.to_dict(), f, indent=2, ensure_ascii=False)
+            saved = _save_detected_config(p, default_cfg)
 
             # Feedback inteligente ao utilizador
             if valid_pilots and valid_logs:
-                log.info(f"✓ Auto-detection succeeded! config.json created at: {p}")
+                if saved:
+                    log.info(f"✓ Auto-detection succeeded! config.json created at: {p}")
+                else:
+                    log.info("✓ Auto-detection succeeded! The detected paths are used in this run.")
             else:
                 log.warning("⚠ Auto-detection found the game in the Registry, but the default folders do not exist:")
                 if not valid_pilots:
@@ -310,7 +344,7 @@ def load_config(path: str) -> WatchdogConfig:
         log.warning("Registry module unavailable. Using default values.")
     except InvalidConfigurationError:
         raise
-    except Exception as e:  # noqa: BLE001 - a failure to detect or to save falls back to the defaults
+    except Exception as e:  # noqa: BLE001 - detection is optional; fall back to the defaults
         log.error(f"Auto-detection failed: {e}")
 
     # Fallback final se a auto-deteção falhar

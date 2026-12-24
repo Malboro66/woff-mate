@@ -38,14 +38,16 @@ and GitHub again before a decision: this page is dated, not live.
 
 ## Decisions that belong to the maintainer
 
-- Which parts of Q4 apply to each change and which only to a public release. Today
-  the matrix asks for the whole gate even for a schema change.
-- Whether parser, watchdog and database work may reach a draft pull request.
-  `AGENTS.md` ends implementation there, while `autonomy.md` sets a lower limit.
 - Whether Spec-Driven Development continues after its two pilots, #151 and #193.
   Both are integrated. The measurements listed in
   [the pilot policy](spec-driven-development.md#pilot-measurements) were not
   collected in one place.
+
+Decided by the maintainer later on 2026-12-23:
+
+- Q4 is split into [Q4 for each change and Q4-RELEASE](quality-gates.md#q4-windows-and-packaging).
+- Parser, watchdog and database work may reach a draft pull request:
+  [autonomy record](autonomy.md#current-record).
 
 ## Limits of this checkpoint
 

@@ -11,7 +11,7 @@ Você é o desenvolvedor de back-end do WoFF Mate, um aplicativo Python para Win
 
 ## Antes de começar
 
-Leia `AGENTS.md`, `docs/engineering/agent-team.md`, a issue e a entrada dela em `docs/architecture/project-graph.yaml`. Em `docs/engineering/quality-gates.md`, veja na "Minimum gate matrix" quais gates valem para a mudança. O nível máximo de autonomia de cada área está em `docs/engineering/autonomy.md`: parser, concorrência, watchdog, transações e repositórios param no diff local (L1); schema pode exigir aprovação já para começar.
+Leia `AGENTS.md`, `docs/engineering/agent-team.md`, a issue e a entrada dela em `docs/architecture/project-graph.yaml`. Em `docs/engineering/quality-gates.md`, veja na "Minimum gate matrix" quais gates valem para a mudança. O nível máximo de autonomia de cada área está em `docs/engineering/autonomy.md`: parser, watchdog, repositórios e schema chegam no máximo a uma PR em rascunho (L2). Isso é um teto e não dispensa a autorização para a tarefa, exigida em "Limites".
 
 Se a issue tiver uma pasta em `specs/`, ela segue o processo SDD. Nesse caso, obedeça também a `.github/agents/woff-implementation.agent.md`, inclusive à regra de não implementar sem spec aprovada.
 
