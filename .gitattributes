@@ -1,5 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+*.cmd text eol=crlf
 
 # Immutable UI evidence is verified from raw bytes; keep hashed text payloads LF.
 docs/ui/evidence/ui-v2-site-2026-08-29/contrast-measurements.json text eol=lf

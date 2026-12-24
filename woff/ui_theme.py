@@ -98,6 +98,7 @@ def stylesheet(heading_families: Sequence[str],
     return f"""
 QWidget {{ {sans} {_type("type.body")} }}
 QMainWindow, QWidget#shell {{ background: {c["color.shell.aviation"]}; color: {on_dark}; }}
+QLabel#waiting {{ background: {c["color.shell.aviation"]}; color: {on_dark}; padding: {s["space.6"]}px; }}
 QLabel {{ background: transparent; color: {on_dark}; }}
 QToolTip {{ background: {c["color.surface.felt"]}; color: {on_dark};
   border: {hairline}px solid {c["color.border.control"]}; padding: {s["space.1"]}px; }}
