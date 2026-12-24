@@ -1584,6 +1584,7 @@ def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Pa
            OWNER)
     picture_file(tmp_path, 'PilotPhotos/Britain/Pilot3.bmp', 247, 303)
     picture_file(tmp_path, 'Medals/(Britain) Fictional Cross.bmp', 82, 137)
+    picture_file(tmp_path, 'line.bmp', 2000, 1)
     ace_file(tmp_path)
     picture_file(tmp_path, 'Squadrons/Cedar Squadron.bmp')
     picture_file(tmp_path, 'Aces/Alder.bmp')
@@ -1662,6 +1663,10 @@ for width in (640, 1400):
     assert (photo.width() < 200) == (width == 640) and w.scroll_area.horizontalScrollBar().maximum() == 0, width
 w.resize(size); said()
 w.career.setCurrentIndex(1); assert 'Portrait unavailable' in said() and pictures() == []
+from PySide6.QtCore import QSize
+from woff.p0_desktop.widgets import game_picture
+line = Path(sys.argv[1]).with_name('line.bmp').read_bytes()  # Too thin to be seen in the box.
+assert game_picture(line, QSize(200, 250), 'Line', lambda draw: None) is None
 # A historical pilot opens in place of the list, and closing returns to the same name.
 w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
 assert pictures() == ['Emblem of Cedar Squadron']

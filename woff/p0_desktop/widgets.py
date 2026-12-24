@@ -155,6 +155,8 @@ def game_picture(data: bytes | None, box: QSize, name: str, image: ImageHook) ->
     if data is None or not pixmap.loadFromData(data):
         return None
     picture = GamePicture(pixmap, box, name)
+    if picture.size().isEmpty():
+        return None  # So thin that nothing is left of it in the box.
     image(picture.draw)
     return picture
 
