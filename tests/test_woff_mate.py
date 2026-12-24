@@ -229,7 +229,13 @@ page = w.heading; change(path, "UPDATE pilots SET last_updated = '2026-02-02T10:
 assert refresh() and w.heading is page
 w.navigate('SYS-01'); change(path, "UPDATE pilots SET last_updated = '2026-03-04T10:00:00' WHERE id = ?", OWNER)
 assert refresh() and any('4 Mar 2026' in line for line in said()), said()
-w.navigate('DOS-01')
+# Reports and the memorial follow what only they tell.
+w.navigate('RPT-01'); change(path, "UPDATE missions SET aircraft = 'Fictional Bomber' WHERE id = 'm-1'")
+assert 'Fictional Bomber' not in said() and refresh() and 'Fictional Bomber' in said(), said()
+w.navigate('DOS-01'); change(path, "UPDATE pilots SET status = 'Deceased' WHERE id = ?", OWNER)
+assert refresh() and 'In memoriam' in said(), said()
+change(path, "UPDATE pilots SET status = 'Active' WHERE id = ?", OWNER)
+assert refresh() and 'In memoriam' not in said()
 
 # A new career joins the list; the one on screen stays, and an open list is left alone.
 w.career.setCurrentIndex(1); active = w.active_career_id
