@@ -78,7 +78,7 @@ for. Names are indicative.
 
 - **Causes** come from `top_contributors` of the [trace](../architecture/rpg-domain-contract.md#explainability),
   already in order. Each one holds its kind, whether it raised or lowered the value, a date, the
-  people of its event, the Trait when it is one, and, for missions, how many and since when. The
+  people of its event, the Trait when it is one and whether it is still held, and, for missions, how many and since when. The
   rules steps must supply this. The window only chooses the sentence for the kind.
 - In `PilotCondition` and `CompanionStory`, the causes supplied for a band are only those that explain it: the ones that raised regard for
   `Friendly` and `Close`, that lowered it for `Cold` and `Hostile`, and none for `Neutral`. In the
@@ -238,7 +238,7 @@ after it began. Below the list, one line says
 | Companion with complete identity | The regard band |
 | Career pilot, historical pilot | Empty, and nothing is read |
 | Member without complete identity | Empty. He has no page. No text explains it. |
-| Dead companion | Empty in the list. His page says `Toward you, until {date}` above the last band, with the date when his death became known. If his first known status was already dead, that block is absent. |
+| Dead companion | Empty in the list. His page says `Toward you, until {date}` above the last band, with the date when his death became known. If his first known status was already dead, his page shows only name and rank. |
 
 **Ground crew** has its own card, on ruled paper, below the members. Each row has the name, then
 `Your mechanic, created by WoFF Mate` or `Squadron adjutant, created by WoFF Mate`. They never enter the members list or a count.
