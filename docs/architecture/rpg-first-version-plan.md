@@ -162,7 +162,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 4. **Text of the encounters: decided on 2026-12-24.** Claude writes it and the maintainer
    reviews it before it enters the application. The application does not generate it.
 5. **Historical sources.** Those for the order of ranks are in [RPG Rank Order](rpg-rank-order.md),
-   which the maintainer still has to check. Those for the titles and names of the ground crew
+   checked by the maintainer on 2026-12-24. Those for the titles and names of the ground crew
    are needed for step 6.
 
 ## Not in the first version

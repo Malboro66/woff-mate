@@ -1,6 +1,6 @@
 # RPG Rank Order
 
-Status: Draft, awaiting the maintainer's check of the lists
+Status: Lists checked by the maintainer on 2026-12-24
 
 Owner: maintainer
 
