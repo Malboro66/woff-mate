@@ -109,7 +109,7 @@ Each event contains at minimum:
 | Field | Purpose |
 |---|---|
 | `event_id` | Stable identity used to reject duplicates, defined in [Event identity](rpg-events.md#event-identity) |
-| `event_key` | Identity shared by all revisions of one event, used by references and ties |
+| `event_key` | Identity shared by all revisions of one event, used by references and by ties between memories |
 | `revision`, `withdrawn` | Position among the corrections of one event, and whether it still counts |
 | `campaign_world_id` | World that owns the consequence |
 | `aggregate_type`, `aggregate_id` | Entity that the event belongs to |

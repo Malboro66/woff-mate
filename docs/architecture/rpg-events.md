@@ -92,8 +92,8 @@ This inventory describes `main` at `dea23a6`.
   effect is applied once there, and never by `claim_submitted`.
 - `days_together` and `shared_missions` are separate because a Dossier may state a status
   and not a mission count.
-- Two ground crew have no Dossier status. Their `days_together` runs between consecutive
-  Dossier dates of the career. With one ground crew member, only the status of the other
+- Two ground crew have no Dossier status. Their `days_together` runs from activation to the
+  first Dossier date after it, and then between consecutive Dossier dates of the career. With one ground crew member, only the status of the other
   person is needed.
 - Memories, regard changes and recovery are not events. They are effects of these events
   in the projections.
@@ -123,7 +123,8 @@ Each event has two identities, both SHA-256 digests of a JSON array:
 The arrays use UTF-8, no spaces, dates as `YYYY-MM-DD` and times as `HH:MM`. Text is
 trimmed, normalized to NFC and case-folded.
 
-- References inside payloads and ties between events use `event_key`. Only
+- References inside payloads and ties between memories use `event_key`. The order of
+  events uses the parts of the key, never the digest. Only
   `causal_parent_ids` of a correction names an `event_id`, that of the previous revision.
 - The same evidence always gives the same `event_key`, whatever the import order.
 - `campaign_world_id` is a random opaque value created once at activation. It is stored,
@@ -150,10 +151,19 @@ events that should exist, and compare it with the latest revision of each key.
 - Draws belong to the key, not to the revision. They are never drawn again.
 - `encounter_resolved` does not come from evidence. A correction of an earlier event never
   withdraws it, because the player lived that moment.
-- If the source changes the date, time or aircraft of a mission, its key changes. The old
-  event is withdrawn, and a new one is created with new draws.
 - Disappearance of a record from a file withdraws nothing. The evidence was seen, and a
   missing record is not negative evidence.
+- **Replaced missions:** the one exception is a mission whose date, time or aircraft was
+  changed by the source, which changes its key. It is proven only when all of this is true
+  for two consecutive readings of PilotLog:
+  - the old key is in the earlier reading only, and the new key in the later one only;
+  - exactly one of date, start time and aircraft is different;
+  - the mission immediately before and the one immediately after are the same in both
+    readings. The first mission of the file needs only the one after. The last mission is
+    never proven, because it could be a different flight.
+- When it is proven, the old mission and its claims no longer support events. Their events
+  are withdrawn, and the new keys get new events with new draws. Without proof, both
+  missions are kept.
 
 ## Order of events
 
@@ -164,7 +174,8 @@ Events are sorted by these four parts, all taken from the evidence:
 3. type, in this order: `world_started`, `character_created`, `mission_flown`,
    `claim_submitted`, `claim_decided`, `encounter_resolved`, `days_together`,
    `shared_missions`, `rank_changed`, `status_changed`, `trait_changed`;
-4. the parts of the key.
+4. the parts of the key, compared one by one in the order of the event types table. A claim
+   decision also uses the number that separates equal claims.
 
 | Type | Date | Time |
 |---|---|---|
@@ -223,6 +234,9 @@ gives to claims.
 | 26 | B is in service in the latest Dossier up to activation, and killed on day 3 | A first known value, then `status_changed` on day 3 |
 | 27 | Dossiers of days 0 and 10 state that A is in service, then wounded | No `days_together` |
 | 28 | One reading of PilotLog holds two different records with the same complete key | Both are kept as evidence, with no event |
+| 29 | The start of a mission changes from 10:00 to 10:05, with the same missions before and after it | The old event is withdrawn, and a new one is added with new draws |
+| 30 | The last mission disappears, and one with another start time is in its place | Both missions are kept |
+| 31 | Activation on day 0, Dossiers of days 5 and 10, two ground crew | `days_together` of 5 and 5 days |
 
 Two things depend on when a file was read: the first observed date, and which reading of
 a changed record is the latest. They are the only exceptions to the rules that say

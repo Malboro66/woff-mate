@@ -429,7 +429,7 @@ from the rules above.
 | 30 | Case 8, then a late Dossier of day 4 does not list A | Familiarity 30 |
 | 31 | Case 10, then a late Dossier of day 25, with all 5 missions before it | Familiarity 65 |
 | 32 | A has Credit 80 and regard 74 for P. One Dossier states the promotion of P and the death of B. | Regard 75 |
-| 33 | The first known status of B is `Deceased`, after activation | No event, no memory, no change |
+| 33 | The first known status of B is `Deceased`, after activation | No effect, no memory, no change |
 | 34 | The status of A is wounded, then unknown, then wounded | One wound event |
 | 35 | Case 7, then a late Dossier of day 3 lists A | Same draws, creation on day 3 |
 | 36 | The status of A is `Wounded`, then `In Hospital` | One wound event |
