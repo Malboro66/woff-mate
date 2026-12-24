@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from career_database_support import HOMONYM, IMPORTED, OWNER, career_database, c
 
 import woff_desktop
 from woff.career_queries import CareerQueries
+from woff.career_views import ClaimOutcomes, FlightGroup
 from woff.ui_contracts import (
     Completeness,
     FieldValue,
@@ -36,6 +38,120 @@ def database(tmp_path: Path) -> Path:
 
 def _queries(path: Path) -> CareerQueries:
     return CareerQueries(lambda: connect_db(str(path)))
+
+
+def _group(groups: tuple[FlightGroup, ...]) -> list[tuple[str, int, int | None]]:
+    return [(group.name, group.missions, group.minutes.value) for group in groups]
+
+
+def test_figures_count_the_recorded_flights_in_groups(database: Path) -> None:
+    change(database, "UPDATE missions SET aircraft = 'Fictional Two-Seater', result = 'Shot Down' WHERE id = 'm-2'")
+    change(database, "UPDATE missions SET missionType = NULL, duration = '' WHERE id = 'm-3'")
+    figures = _queries(database).figures(FIRST)
+    assert figures is not None and (figures.recorded, figures.flown.value) == (3, 3)
+    assert _group(figures.aircraft) == [("Fictional Scout", 2, None), ("Fictional Two-Seater", 1, 50)]
+    assert _group(figures.mission_types) == [("", 1, None), ("Dawn Patrol", 1, 40), ("Escort", 1, 50)]
+    assert figures.results == (("Completed", 2), ("Shot Down", 1))
+
+
+def test_claim_outcomes_need_records_that_cover_the_dossier(database: Path) -> None:
+    def outcomes() -> ClaimOutcomes | None:
+        figures = _queries(database).figures(FIRST)
+        assert figures is not None
+        return figures.claims
+
+    assert outcomes() == ClaimOutcomes(confirmed=1, rejected=0, undecided=1)
+    change(database, "UPDATE victories SET confirmed = 0 WHERE id = 'v-2'")
+    assert outcomes() == ClaimOutcomes(confirmed=1, rejected=1, undecided=0)
+    change(database, "UPDATE missions SET claimsCount = 3 WHERE id = 'm-3'")
+    assert outcomes() is None
+    change(database, "UPDATE missions SET claimsCount = 0 WHERE id = 'm-3'")
+    change(database, "UPDATE pilots SET killsCount = 5 WHERE id = ?", OWNER)
+    assert outcomes() is None
+
+
+def test_memorial_exists_only_for_a_pilot_who_died(database: Path) -> None:
+    queries = _queries(database)
+    assert queries.memorial(FIRST) is None
+    empty = queries.memorial(SECOND)
+    assert empty is not None and empty.last_flight == UNKNOWN and not empty.fell_in_flight
+    change(database, "UPDATE pilots SET status = 'Deceased', birthDate = '1895-04-04' WHERE id = ?", OWNER)
+    memorial = queries.memorial(FIRST)
+    assert memorial is not None and not memorial.fell_in_flight  # The last flight ended well.
+    change(database, "UPDATE missions SET result = 'Shot Down — Died in Line of Duty' WHERE id = 'm-2'")
+    memorial = queries.memorial(FIRST)
+    assert memorial is not None and not memorial.fell_in_flight  # A later flight of that day follows it.
+    change(database, "UPDATE missions SET result = 'Shot Down — KIA' WHERE id = 'm-3'")
+    memorial = queries.memorial(FIRST)
+    assert memorial is not None and memorial.fell_in_flight
+    first, last, born = memorial.first_flight.value, memorial.last_flight.value, memorial.born_on.value
+    assert first is not None and last is not None and born is not None
+    assert [f"{day:%Y-%m-%d}" for day in (first, last, born)] == ["1917-04-01", "1917-04-03", "1895-04-04"]
+    assert (memorial.missions.value, memorial.flight_minutes.value, memorial.confirmed_victories.value) == (3, 104, 1)
+    assert memorial.decorations == ("Fictional Cross",)
+
+
+def test_memorial_names_no_first_or_last_flight_while_one_is_missing(database: Path) -> None:
+    def flights() -> tuple[bool, bool]:
+        memorial = _queries(database).memorial(FIRST)
+        assert memorial is not None
+        return memorial.first_flight.value is not None, memorial.last_flight.value is not None
+
+    change(database, "UPDATE pilots SET status = 'Deceased', missions = 8 WHERE id = ?", OWNER)
+    assert flights() == (False, False)
+    change(database, "UPDATE missions SET result = 'Shot Down — KIA' WHERE id = 'm-3'")
+    assert flights() == (False, True)  # The flight that reports the death is the last one.
+    change(database, "UPDATE pilots SET missions = 3 WHERE id = ?", OWNER)
+    assert flights() == (True, True)
+
+
+def test_report_wording_keeps_unknown_none_and_all_apart(database: Path) -> None:
+    pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
+    from PySide6.QtWidgets import QApplication, QLabel
+
+    from woff.p0_desktop.reports import statistics_report
+
+    application = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+    assert application is not None
+    figures = _queries(database).figures(FIRST)
+    assert figures is not None
+
+    def said(claims: ClaimOutcomes | None) -> list[str]:
+        parts = statistics_report(replace(figures, claims=claims))
+        return [label.text() for part in parts for label in (part, *part.findChildren(QLabel))
+                if isinstance(label, QLabel)]
+
+    assert "No claims recorded." in said(ClaimOutcomes(0, 0, 0))
+    assert any("some claims are missing" in line for line in said(None))
+    assert "99%" in said(ClaimOutcomes(299, 1, 0)) and "1%" in said(ClaimOutcomes(1, 299, 0))
+    assert "100%" in said(ClaimOutcomes(3, 0, 1)) and "0%" in said(ClaimOutcomes(0, 2, 0))
+
+
+def test_an_unreadable_report_is_not_called_missing(database: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    queries = _queries(database)
+    presentation = woff_desktop.DatabasePresentation(queries)
+    monkeypatch.setattr(queries, "figures", lambda owner: None)
+    assert presentation.snapshot("RPT-01", FIRST)[1].envelope.state is ScreenState.READY
+
+
+def test_epitaph_states_only_what_the_record_holds(database: Path) -> None:
+    pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
+    from woff.p0_desktop.reports import epitaph
+
+    change(database, "UPDATE pilots SET status = 'Deceased', birthDate = '1895-04-04' WHERE id = ?", OWNER)
+    memorial = _queries(database).memorial(FIRST)
+    assert memorial is not None
+    assert epitaph(memorial)[:2] == ["Gone west. The last flight was on 3 Apr 1917.", "First flight on 1 Apr 1917."]
+    change(database, "UPDATE missions SET date = '' WHERE id = 'm-2'")  # It may be the first or the last.
+    memorial = _queries(database).memorial(FIRST)
+    assert memorial is not None and epitaph(memorial)[0] == "Gone west." and "First" not in epitaph(memorial)[1]
+    change(database, "UPDATE missions SET date = '1917-04-03' WHERE id = 'm-2'")
+    change(database, "UPDATE missions SET result = 'Died in Line of Duty' WHERE id = 'm-3'")
+    memorial = _queries(database).memorial(FIRST)
+    assert memorial is not None
+    assert epitaph(memorial) == [  # One day before the twenty-second birthday.
+        "Gone west on 3 Apr 1917, aged 21, flying the Fictional Scout.", "First flight on 1 Apr 1917.",
+        "3 missions, 1 h 44 min of flight, 1 confirmed victory.", "Decorated with Fictional Cross."]
 
 
 def test_careers_keep_homonyms_apart_by_id_and_slot(database: Path) -> None:
@@ -207,6 +323,8 @@ def test_reading_every_screen_leaves_the_database_file_unchanged(database: Path)
         for career in presentation.careers:
             presentation.snapshot(screen, career.pilot_id)
             presentation.notes(career.pilot_id)
+            presentation.figures(career.pilot_id)
+            presentation.memorial(career.pilot_id)
     assert hashlib.sha256(database.read_bytes()).hexdigest() == before
     with pytest.raises(Exception, match="readonly"):
         connect_db(str(database)).execute("DELETE FROM pilots")
