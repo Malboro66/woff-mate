@@ -1,11 +1,9 @@
 # Legacy synthetic decoding here is nonauthoritative; runtime admission is tested separately.
 import unittest
 from pathlib import Path
-from unittest.mock import patch, mock_open
-
+from unittest.mock import mock_open, patch
 
 from ..parsers.dossier_parser import WoFFDossierParser
-
 
 _DOSSIER_FIXTURES = Path(__file__).parent / "fixtures" / "dossier"
 

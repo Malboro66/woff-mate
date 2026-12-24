@@ -10,7 +10,6 @@ import pytest
 from woff import win_registry
 from woff.config import load_config
 
-
 CURRENT = r"Software\VB and VBA Program Settings\OFFManager4\Settings"
 NEXT = r"Software\VB and VBA Program Settings\OFFManager5\Settings"
 

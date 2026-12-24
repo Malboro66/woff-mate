@@ -6,16 +6,15 @@ relationships are tested without committing any real WoFF career content.
 
 from __future__ import annotations
 
-import pytest
-
-from .dossier_support import CompleteRosterDomainHarness
-
 import json
+
+import pytest
 
 from ..campaign_engine import CampaignEngine
 from ..campaign_namespace import campaign_namespace_for_root
 from ..handler import FileProcessor
 from ..parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
+from .dossier_support import CompleteRosterDomainHarness
 from .test_dossier_parser import _encode_dossier
 from .test_dossier_transactions import _dossier_bytes
 from .test_issue96_observed_partial_roster import _member, _physical_lines

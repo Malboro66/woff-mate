@@ -6,23 +6,22 @@ Testes de regressão para os bugs identificados na revisão de código:
 3. old_status era convertido de None para "" antes de chegar ao
    narrative_generator, impedindo a mensagem de "piloto novo".
 """
-import os
-import unittest
-import sqlite3
 import hashlib
+import os
+import sqlite3
+import tempfile
+import unittest
+from unittest.mock import MagicMock
 
-
-from ..campaign_namespace import campaign_namespace_for_root
-from ..handler import FileProcessor, get_latest_mission_id
-from ..database import DatabaseManager
 from ..campaign_engine import CampaignEngine
-from ..narrative_generator import narrative_generator
-from ..models import WoFFPilot, WoFFMission
+from ..campaign_namespace import campaign_namespace_for_root
+from ..database import DatabaseManager
+from ..handler import FileProcessor, get_latest_mission_id
 from ..identity import PilotIdentityEvidence, PilotIdentityKind
 from ..ingestion.outcome import ProcessingStatus
+from ..models import WoFFMission, WoFFPilot
+from ..narrative_generator import narrative_generator
 from .identity_support import dossier_evidence
-import tempfile
-from unittest.mock import MagicMock
 
 
 class TestMissionOrderingFix(unittest.TestCase):

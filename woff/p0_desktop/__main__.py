@@ -1,6 +1,8 @@
 """Run the experimental fixture-backed P0 desktop."""
 import sys
+
 from PySide6.QtWidgets import QApplication
+
 from .window import P0Window
 
 

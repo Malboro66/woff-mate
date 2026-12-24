@@ -8,12 +8,13 @@ e o log textual no final.
 ══════════════════════════════════════════════════════════════════
 """
 
+import logging
 import os
 import re
-import logging
 import xml.etree.ElementTree as ET
+from typing import Any, Dict, List, Optional
 from xml.parsers import expat
-from typing import Optional, List, Dict, Any
+
 from ..models import WoFFMission, WoFFPilot
 from ..nation import normalize_nation_evidence
 from ..normalization import (

@@ -5,7 +5,6 @@ import pytest
 from ..database import DatabaseManager, TransactionRollbackError
 from .test_composable_transactions import FailingConnection, RollbackError
 
-
 INTERRUPTION_TYPES = (KeyboardInterrupt, SystemExit)
 
 

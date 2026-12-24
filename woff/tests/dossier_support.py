@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-
 from ..handler import FileProcessor
 from ..ingestion.outcome import ProcessingReason
 from ..parsers.dossier_parser import WoFFDossierParser

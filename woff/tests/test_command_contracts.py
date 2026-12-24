@@ -14,12 +14,11 @@ from unittest.mock import Mock
 
 import pytest
 
+from .. import woff_watchdog
 from ..config import WatchdogConfig
 from ..database import DatabaseManager
-from .. import woff_watchdog
 from ..woff_watchdog import WoFFWatchdog
 from .test_dossier_parser import _encode_dossier
-
 
 REPOSITORY_ROOT = Path(__file__).parents[2]
 

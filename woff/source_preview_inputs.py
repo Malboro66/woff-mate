@@ -5,15 +5,15 @@ are used lexically for exclusion and are never opened, resolved or enumerated.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import contextlib
 import hashlib
 import json
 import os
-from pathlib import Path, PureWindowsPath
 import re
 import stat
 import sys
+from dataclasses import dataclass, field
+from pathlib import Path, PureWindowsPath
 from typing import Iterator
 from uuid import NAMESPACE_OID, uuid5
 

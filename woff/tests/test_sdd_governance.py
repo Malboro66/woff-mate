@@ -7,7 +7,6 @@ import yaml
 
 from scripts.validate_project_graph import load_graph
 
-
 ROOT = Path(__file__).resolve().parents[2]
 SDD_POLICY = ROOT / "docs" / "engineering" / "spec-driven-development.md"
 SPEC_TEMPLATE = ROOT / "specs" / "_template" / "spec.md"

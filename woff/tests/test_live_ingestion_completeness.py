@@ -13,8 +13,8 @@ from ..database import DatabaseManager
 from ..handler import FileProcessor
 from ..ingestion.outcome import ProcessingOutcome, ProcessingReason, ProcessingStatus
 from ..parsers.pilot_data_parser import WoFFPilotDataParser
-from .test_dossier_parser import _encode_dossier
 from .dossier_support import verified_fixture
+from .test_dossier_parser import _encode_dossier
 from .test_issue186_zero_claims_header import HEADER as ZERO_CLAIMS_HEADER
 
 

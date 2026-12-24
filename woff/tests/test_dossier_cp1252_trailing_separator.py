@@ -6,7 +6,6 @@ import pytest
 
 from ..parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 
-
 _FILENAME = "Pilot1Dossier.txt"
 _THIRTY_THREE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567"
 assert len(_THIRTY_THREE) == 33

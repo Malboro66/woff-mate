@@ -6,11 +6,12 @@ Contém as regras de cálculo para o estado RPG do piloto e a geração
 de personalidades únicas para os Wingmen (Sistema 3P).
 ══════════════════════════════════════════════════════════════════
 """
+import random
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-import random
 
 from .normalization import normalize_date
+
 
 class RPGSystem:
     """Calcula o estado RPG usando uma fonte de aleatoriedade configurável.

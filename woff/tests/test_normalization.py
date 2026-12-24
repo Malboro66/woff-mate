@@ -9,14 +9,15 @@ import xml.etree.ElementTree as ET
 
 from ..normalization import (
     ConfirmationState,
-    normalize_nation,
-    normalize_mission_type,
-    normalize_status,
-    normalize_victory_type,
     normalize_date,
+    normalize_mission_type,
+    normalize_nation,
+    normalize_status,
     normalize_time,
+    normalize_victory_type,
     parse_confirmation,
 )
+
 
 class TestNormalization(unittest.TestCase):
 

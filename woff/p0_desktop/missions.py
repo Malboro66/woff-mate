@@ -4,18 +4,47 @@ from __future__ import annotations
 from typing import Any, Callable, Mapping, Optional, Union
 
 from PySide6.QtCore import (
-    QAbstractTableModel, QEvent, QItemSelection, QItemSelectionModel, QModelIndex, QPersistentModelIndex,
-    QRect, QRectF, Qt,
+    QAbstractTableModel,
+    QEvent,
+    QItemSelection,
+    QItemSelectionModel,
+    QModelIndex,
+    QPersistentModelIndex,
+    QRect,
+    QRectF,
+    Qt,
 )
 from PySide6.QtGui import QColor, QFocusEvent, QFontMetrics, QPainter, QResizeEvent
 from PySide6.QtWidgets import (
-    QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QSizePolicy, QStyle, QStyledItemDelegate,
-    QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget,
+    QAbstractItemView,
+    QFrame,
+    QHBoxLayout,
+    QHeaderView,
+    QSizePolicy,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QTableView,
+    QVBoxLayout,
+    QWidget,
 )
 
-from ..ui_contracts import DiaryEntryId, DiaryEntryView, FieldValue, MissionId, MissionSummary
+from ..ui_contracts import (
+    DiaryEntryId,
+    DiaryEntryView,
+    FieldValue,
+    MissionId,
+    MissionSummary,
+)
 from ..ui_theme import COLORS, SIZES
-from .formatting import date_text, excerpt, field_text, moment_text, short_text, time_text
+from .formatting import (
+    date_text,
+    excerpt,
+    field_text,
+    moment_text,
+    short_text,
+    time_text,
+)
 from .painting import PaperCard, theme_font
 from .widgets import MEDIUM, NARROW, Field, link, pad, restyle, text
 

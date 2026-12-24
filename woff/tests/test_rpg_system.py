@@ -1,9 +1,9 @@
-import unittest
 import random
+import unittest
 from unittest.mock import Mock
 
-
 from ..rpg_system import RPGSystem
+
 
 class TestRPGSystem(unittest.TestCase):
 

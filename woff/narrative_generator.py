@@ -8,7 +8,7 @@ nos dados exatos extraídos da missão, eventos de vida e wingmen.
 """
 import logging
 from collections import Counter
-from typing import Optional, Dict, Any, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 log = logging.getLogger("WoFFWatch")
 

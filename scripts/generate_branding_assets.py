@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-
 INK = (32, 29, 24, 255)
 GRAPHITE = (17, 22, 20, 255)
 AVIATION = (24, 35, 31, 255)

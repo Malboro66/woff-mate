@@ -19,8 +19,8 @@ import os
 import re
 import shutil
 import sqlite3
-import time
 import threading
+import time
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -30,8 +30,8 @@ from typing import (
     Collection,
     ContextManager,
     Dict,
-    List,
     Iterator,
+    List,
     Literal,
     NoReturn,
     Optional,
@@ -45,12 +45,20 @@ from .campaign_namespace import (
     is_campaign_namespace,
 )
 from .identity import (
-    PilotIdentityError, PilotIdentityEvidence, PilotSlotBinding,
-    WingmanIdentityResolutionError, pilot_slot,
+    PilotIdentityError,
+    PilotIdentityEvidence,
+    PilotSlotBinding,
+    WingmanIdentityResolutionError,
+    pilot_slot,
 )
-from .models import WoFFPilot, WoFFMission, WoFFVictory, WoFFDecoration, WoFFWingman
-from .repositories import PilotRepository, MissionRepository, RpgRepository, WingmanRepository
+from .models import WoFFDecoration, WoFFMission, WoFFPilot, WoFFVictory, WoFFWingman
 from .nation import NationService
+from .repositories import (
+    MissionRepository,
+    PilotRepository,
+    RpgRepository,
+    WingmanRepository,
+)
 from .version import SCHEMA_VERSION, __version__
 
 log = logging.getLogger("WoFFWatch")

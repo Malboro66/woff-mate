@@ -1,9 +1,9 @@
 # Legacy synthetic decoding here is nonauthoritative; runtime admission is tested separately.
 """Issue #136: closed identities, source parity and lossless stored evidence."""
 
-from dataclasses import FrozenInstanceError
 import io
 import sqlite3
+from dataclasses import FrozenInstanceError
 from xml.sax.saxutils import escape
 
 import pytest
@@ -11,11 +11,10 @@ import pytest
 from ..database import DatabaseManager
 from ..models import WoFFPilot
 from ..parsers.dossier_parser import WoFFDossierParser
-from ..parsers.xml_parser import WoFFXMLParser
 from ..parsers.mission_log_parser import WoFFMissionLogParser
-from .identity_support import dossier_evidence, dependent_evidence
+from ..parsers.xml_parser import WoFFXMLParser
+from .identity_support import dependent_evidence, dossier_evidence
 from .test_dossier_parser import _dossier_fixture, _encode_dossier
-
 
 CASES = [
     ("GB", "GB", None), ("FR", "FR", None), ("DE", "DE", None),
@@ -187,6 +186,7 @@ def test_missing_partial_input_preserves_service_and_failed_write_rolls_back(tmp
 ])
 def test_cli_and_report_consume_separate_safe_labels(tmp_path, capsys, raw, nation_label, service_label):
     from woff_query import Colors, show_pilot_details
+
     from ..career_selection import CareerSelection
     from ..gerar_relatorio import _write_report
 

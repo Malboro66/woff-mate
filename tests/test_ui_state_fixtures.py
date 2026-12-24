@@ -2,26 +2,25 @@
 from __future__ import annotations
 
 import json
-from copy import deepcopy
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from scripts.validate_ui_fixtures import (
-    FixtureError,
     SCREENS,
     WARNING_TEXT,
+    FixtureError,
     load_catalog,
     main,
-    validate_catalog,
     validate_case,
+    validate_catalog,
 )
-
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "woff" / "tests" / "fixtures" / "ui_states"

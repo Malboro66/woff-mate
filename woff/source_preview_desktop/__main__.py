@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import argparse
-from importlib import metadata, util
-from pathlib import Path
 import re
 import sys
 import threading
+from importlib import metadata, util
+from pathlib import Path
 from typing import NoReturn
 
 from PySide6.QtCore import QThread, Signal, Slot, qVersion

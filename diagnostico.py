@@ -5,9 +5,9 @@ diagnostico.py — Auditoria da Base de Dados WoFF
 Correr: python diagnostico.py
 ══════════════════════════════════════════════════════════════════
 """
-import sys
 import os
 import sqlite3
+import sys
 
 # Ajusta se o teu config.json estiver noutro sítio
 DB_PATH = os.path.expanduser("~/Documents/WoFFBase/woff_data.db")

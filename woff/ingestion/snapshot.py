@@ -10,7 +10,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, Optional, Protocol
 
-
 # One ceiling for every watched source. The largest real file measured so far is
 # a 62 KB squadron file, so this only stops input that cannot be a WoFF source.
 # It must fit the deferred budget (DependencyRetryPolicy.max_retained_bytes).

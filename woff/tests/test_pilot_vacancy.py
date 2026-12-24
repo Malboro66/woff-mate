@@ -1,10 +1,10 @@
 """Observed slot vacancy must never change a historical career."""
 
-from dataclasses import replace
-from pathlib import Path
 import sqlite3
 import threading
 import time
+from dataclasses import replace
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -23,6 +23,7 @@ from ..career_selection import list_careers, resolve_career
 from ..config import WatchdogConfig
 from ..database import DatabaseManager
 from ..handler import FileProcessor, WoFFEventHandler
+from ..identity import pilot_slot
 from ..ingestion.outcome import (
     PersistenceRetryPolicy,
     ProcessingOutcome,
@@ -31,14 +32,15 @@ from ..ingestion.outcome import (
 )
 from ..ingestion.scheduler import EventScheduler
 from ..ingestion.vacancy import (
-    DossierVacancyGuard,
     DossierInventory,
+    DossierVacancyGuard,
     VacancyState,
     scan_dossiers,
 )
-from ..identity import pilot_slot
-from .test_dossier_parser import _dossier_fixture as _legacy_fixture, _encode_dossier
 from .dossier_support import verified_fixture
+from .test_dossier_parser import _dossier_fixture as _legacy_fixture
+from .test_dossier_parser import _encode_dossier
+
 
 def _dossier_fixture(name):
     return verified_fixture(_legacy_fixture(name))
@@ -446,6 +448,7 @@ def test_root_replacement_cannot_confirm_absence():
 
 def test_windows_reparse_directory_cannot_prove_absence(tmp_path, monkeypatch):
     from types import SimpleNamespace
+
     from ..ingestion import vacancy
 
     root = tmp_path / "synthetic junction"

@@ -1,8 +1,9 @@
 import os
-import sys
 import re
+import sys
 
 from woff.decode.common import unscramble
+
 
 def hexdump(data: bytes, width: int = 16) -> str:
     """Hex dump clássico: offset | hex | ascii."""

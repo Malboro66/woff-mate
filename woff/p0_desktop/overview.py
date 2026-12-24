@@ -7,12 +7,22 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
 
 from ..ui_contracts import (
-    MissionId, MissionSummary, OperationsSnapshot, PilotDossierSnapshot, PilotIdentityView,
-    PilotStatistics, ScreenState,
+    MissionId,
+    MissionSummary,
+    OperationsSnapshot,
+    PilotDossierSnapshot,
+    PilotIdentityView,
+    PilotStatistics,
+    ScreenState,
 )
 from ..ui_theme import SIZES
 from .formatting import (
-    coverage_text, duration_text, field_text, mission_text, service_text, slot_text,
+    coverage_text,
+    duration_text,
+    field_text,
+    mission_text,
+    service_text,
+    slot_text,
 )
 from .painting import ASSETS, PaperCard, portrait_pixmap
 from .widgets import NARROW, Columns, Field, ImageHook, StatPanel, link, pad, text

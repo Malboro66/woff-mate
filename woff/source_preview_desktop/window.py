@@ -6,13 +6,28 @@ from uuid import uuid4
 from PySide6.QtCore import Qt, Signal, Slot
 from PySide6.QtGui import QCloseEvent, QIcon
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QMainWindow,
-    QPushButton, QScrollArea, QTabWidget, QVBoxLayout, QWidget,
+    QComboBox,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QScrollArea,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..source_preview_contracts import (
-    DiagnosticPreview, MissionLogPreview, PilotSquadsPreview, PreviewFailure,
-    PreviewField, PreviewRequest, PreviewSnapshot, SourceSelection,
+    DiagnosticPreview,
+    MissionLogPreview,
+    PilotSquadsPreview,
+    PreviewFailure,
+    PreviewField,
+    PreviewRequest,
+    PreviewSnapshot,
+    SourceSelection,
 )
 from ..ui_contracts import RequestId
 

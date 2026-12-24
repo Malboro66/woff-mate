@@ -10,7 +10,11 @@ from pathlib import Path
 import pytest
 
 from ..database import DatabaseManager
-from ..ingestion.snapshot import StableSnapshotReader, SnapshotFailure, SnapshotFailureKind
+from ..ingestion.snapshot import (
+    SnapshotFailure,
+    SnapshotFailureKind,
+    StableSnapshotReader,
+)
 from ..squadron_cataloger import catalog_squadrons
 
 
