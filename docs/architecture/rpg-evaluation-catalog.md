@@ -59,7 +59,7 @@ tasks and has draw 99; A and B have 50 in every dimension and value.
 | 12 | Case 1 | The roster, claims, losses and mission totals are read | Neither ground crew member appears, and the totals equal those of the game |
 | 13 | A world on ruleset 1 | The application starts to supply ruleset 2 | No change until the world is explicitly migrated |
 | 14 | An active career with a world | A new career starts in the same slot | A new world with none of the old state, unless the player chooses to continue |
-| 15 | `PSY-27`, whose trace names the evidence, the rule and "probable" for both deductions | A claim linked to that mission is read | 12, 76, 12. The contact becomes certain in a revision and still adds 4 of stress only once. The claim adds 5 of morale |
+| 15 | `PSY-27`, whose trace names the evidence, the rule and "probable" for both deductions | A claim linked to that mission is read | 12, 76, 12. The contact becomes certain in a revision and still adds 4 of stress only once. The claim adds 5 of morale. The mission record, every status and the victories do not change, and no companion is stated as dead |
 
 ### One complete career
 
@@ -106,7 +106,7 @@ The ledger has 23 events: 1 `world_started`, 4 `character_created`, 3 first know
 | 12. Stored draws | `EVT-3`, `EVT-13`, `SOC-35`, `SOC-64`, `PSY-11` |
 | 13. Corrections | `PSY-11`, `PSY-20`, `SOC-28`, `SOC-57`, `CON-2` |
 | 14. Before activation | `SOC-29`, `SOC-56`, `SOC-61`, `EVT-14` |
-| 15. Deductions | `CON-15`, and `EVT-9` and `EVT-21` for a date that evidence states |
+| 15. Deductions | `CON-15`, `PSY-28` for silence, and `EVT-9` and `EVT-21` for a date that evidence states |
 | 16. Fictional people | `SOC-65`, `CON-12` |
 
 Each invariant of the contract also has a case:
