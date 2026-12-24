@@ -455,6 +455,10 @@ class CareerQueries:
 
         return self._fact(read)
 
+    def mission_records(self, owner: PilotId) -> object:
+        """All that the mission reports of a career are made of, only to notice a change."""
+        return self._fact(lambda reader: reader.mission_records(owner.value))
+
     def memorial(self, owner: PilotId) -> Memorial | None:
         """The service of a pilot who died; None for any other status."""
         def read(reader: CareerReader) -> Memorial | None:

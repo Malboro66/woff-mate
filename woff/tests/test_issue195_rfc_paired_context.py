@@ -13,7 +13,8 @@ from .test_issue185_rank_profiles import _case
 @pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])
 @pytest.mark.parametrize(
     ("display", "source"),
-    [("2 RFC", "RFC-2"), ("13 RFC", "RFC-13")],
+    [("2 RFC", "RFC-2"), ("13 RFC", "RFC-13"), ("11 RFC", "RFC-11"), ("60 RFC", "RFC-60"),
+     ("11 RAF", "RFC-11"), ("85 RAF", "RAF-85")],
 )
 @pytest.mark.parametrize("rank", ["Sergeant", "2nd Lieutenant", "Lieutenant", "Captain", "Major"])
 @pytest.mark.parametrize("observer", ["2nd Lieutenant", "Lieutenant", "Captain"])
@@ -49,6 +50,20 @@ def test_attested_british_rfc_pair_has_role_specific_ranks(
         ("RNAS", "13 RFC", "RFC-13", "Sergeant", "Lieutenant"),
         ("RFC", "2 RFC", "RFC-13", "Sergeant", "Lieutenant"),
         ("RFC", "13 RFC", "RFC-2", "Sergeant", "Lieutenant"),
+        ("Britain", "11 RFC", "RFC-12", "Sergeant", "Lieutenant"),
+        ("Britain", "11 RAF", "RFC-12", "Sergeant", "Lieutenant"),
+        ("Britain", "85 RAF", "RFC-11", "Sergeant", "Lieutenant"),
+        ("Britain", "16 RFC", "RFC-11", "Sergeant", "Lieutenant"),
+        ("RFC", "11 RAF", "RFC-11", "Sergeant", "Lieutenant"),
+        ("RNAS", "11 RAF", "RFC-11", "Sergeant", "Lieutenant"),
+        ("Britain", "11 RFC", "Unknown", "Sergeant", "Lieutenant"),
+        ("Britain", "Unknown", "RFC-11", "Sergeant", "Lieutenant"),
+        ("Britain", "11 RFC", "RFC-11a", "Sergeant", "Lieutenant"),
+        ("Britain", "011 RFC", "RFC-011", "Sergeant", "Lieutenant"),
+        ("RAF", "11 RFC", "RFC-11", "Sergeant", "Lieutenant"),
+        ("RNAS", "11 RFC", "RFC-11", "Sergeant", "Lieutenant"),
+        ("RFC", "11 RFC", "RFC-12", "Sergeant", "Lieutenant"),
+        ("Britain", "11 RFC", "RFC-11", "Flight Lieutenant", "Captain"),
         ("Britain", "2 RFC", "RFC-2", "Flight Lieutenant", "Captain"),
         ("Britain", "13 RFC", "RFC-13", "Sergeant", "Major"),
     ],
@@ -68,7 +83,7 @@ def test_mismatched_service_source_display_and_role_fail_closed(
 
 
 @pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])
-@pytest.mark.parametrize("display,source", [("2 RFC", "RFC-2"), ("13 RFC", "RFC-13")])
+@pytest.mark.parametrize("display,source", [("2 RFC", "RFC-2"), ("13 RFC", "RFC-13"), ("11 RFC", "RFC-11")])
 @pytest.mark.parametrize("invalid_field", [
     (63, "Sergeant;No;Name"),
     (81, "2"),
@@ -87,6 +102,15 @@ def test_new_pairs_preserve_roster_structure_guards(
     assert parser.validation_status is DossierValidationStatus.INVALID_ROSTER
     assert parser.wingmen == []
     assert parser.raw_strings == []
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])
+def test_raf_service_agrees_with_the_raf_name(verified: bool) -> None:
+    parser = WoFFDossierParser()
+    assert parser.parse_bytes(
+        _case("RAF", "11 RAF", "Captain", "Lieutenant", source_unit="RFC-11"),
+        "Pilot1Dossier.txt", require_verified_layout=verified,
+    )
 
 
 @pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])

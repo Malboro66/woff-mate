@@ -32,6 +32,7 @@ import stat
 import sys
 import threading
 import time
+from collections.abc import Callable
 from contextlib import nullcontext
 from fnmatch import fnmatch
 from pathlib import Path
@@ -593,17 +594,23 @@ class WoFFWatchdog:
             submitted.extend(missing_paths)
         return submitted
 
-    def run_forever(self):
-        """Mantém o programa a correr até ser interrompido (Ctrl+C)."""
+    def run_forever(self, keep_going: Callable[[], bool] | None = None):
+        """Mantém o programa a correr até ser interrompido (Ctrl+C) ou ``keep_going`` negar."""
         try:
             while not self._stop_event.is_set():
                 self._stop_event.wait(1)
                 if not self._stop_event.is_set():
                     self.recover_reconciliation()
+                    if keep_going is not None and not keep_going():
+                        break
         except KeyboardInterrupt:
             pass
         finally:
             self.stop()
+
+    def request_stop(self) -> None:
+        """Let ``run_forever`` end and clean up; safe from any thread."""
+        self._stop_event.set()
 
     def stop(self):
         """Encerra todos os observers e threads de forma graciosa."""

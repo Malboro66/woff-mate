@@ -82,6 +82,12 @@ class CareerReader:
             ORDER BY companion.position
             """, mission_id)
 
+    def mission_records(self, pilot_id: str) -> list[Row]:
+        """Companions of every career: a short table, and the rows name none."""
+        companions = self._rows("SELECT * FROM mission_companions") if self._has_table("mission_companions") else []
+        return (companions + self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
+                + self._rows("SELECT * FROM victories WHERE pilotId = ? ORDER BY id", pilot_id))
+
     def claims(self, pilot_id: str) -> list[Row]:
         return self._rows("SELECT missionId, date, confirmed FROM victories WHERE pilotId = ?", pilot_id)
 
