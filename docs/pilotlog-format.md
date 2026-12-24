@@ -123,7 +123,7 @@ observed in one real report, and they are not stored yet:
 | Machines that landed | `1 machines landed safely!` |
 | The formation shot down enemies | `We managed to shoot down some enemy aircraft!` |
 
-A count that is absent, written in another way or stated more than once is unknown.
+A count is unknown when this wording is absent or appears more than once.
 The absence of the third sentence proves nothing.
 
 ## Claim confirmations and rejected records

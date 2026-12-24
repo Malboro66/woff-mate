@@ -55,6 +55,7 @@ def test_the_whole_report_counts_and_the_stored_text_stays_short(tmp_path) -> No
         (REPORT.replace(TOOK_OFF, ""), (None, 1, True)),
         (REPORT.replace(SHOT_DOWN_ENEMY, ""), (3, 1, False)),
         (REPORT.replace("3 machines", "Three machines"), (None, 1, True)),
+        (REPORT.replace("successfully.", "successfully, but late."), (None, 1, True)),
         (REPORT.replace(SHOT_DOWN_ENEMY, "We shot down no enemy aircraft!"), (3, 1, False)),
         # Two groups in one report: nothing tells which one is the pilot's.
         (f"{REPORT} Schwarm Drei: {TOOK_OFF} {RETURNED}", (None, None, True)),
@@ -133,12 +134,16 @@ def test_the_players_own_text_does_not_hide_the_decision(tmp_path, text) -> None
     [
         {"text": "He fell. Status : Rejected"},
         {"text": "I hope for Status : Confirmed; he fell. Status : Rejected"},
+        {"text": "I hope for Status : Confirmed; he fell. Status : Rejected."},
+        {"text": "I hope for Status : Confirmed; he fell. Status : Not Confirmed"},
+        {"text": "I hope for Status : Confirmed; he fell. Unconfirmed"},
         {"text": "He fell. Witnessed by: Nobody"},
         {"text": "He fell. Status : Confirmed later"},
         {"submitted": "31/;9/;1916;6h;02"},
         {"submitted": "20/;9/;1916;;"},
         {"confirmed": "31/;9/;1916;5h;40"},
         {"confirmed": "19/;9/;1916;5h;40"},
+        {"confirmed": "20/;9/;1916;6h;01"},
         {"aircraft": ""},
         {"enemy": ""},
     ],
@@ -151,4 +156,5 @@ def test_a_doubtful_confirmation_gives_no_record_and_rejects_nothing(
     assert parser.missions == []
     assert parser.is_complete
     assert "category=unknown-confirmation" in caplog.text
-    assert "He fell" not in caplog.text
+    assert "he fell" not in caplog.text.casefold()
+    assert str(tmp_path) not in caplog.text

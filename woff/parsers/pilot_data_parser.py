@@ -148,13 +148,11 @@ class WoFFPilotDataParser:
         """
         claim = [parts[5].partition(":")[2], *parts[6:]]
         # The player's text may hold semicolons, or words that look like a decision.
-        # The game writes its decision after that text, so the last one counts.
+        # The game writes its decision after that text, so only the last one counts.
         decisions = [
-            match[1].casefold()
-            for part in claim[11:]
-            if (match := re.search(r"\bstatus\s*:\s*(\w+)\Z", part, re.I))
+            part for part in claim[11:] if re.search(r"\bstatus\s*:|confirmed\b", part, re.I)
         ]
-        if not decisions or decisions[-1] != "confirmed":
+        if not decisions or not re.search(r"\bstatus\s*:\s*confirmed\Z", decisions[-1], re.I):
             return None
         try:
             date, time = cls._validated_date_time(parts)
