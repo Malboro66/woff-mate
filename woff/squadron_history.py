@@ -36,6 +36,9 @@ _COUNT = re.compile(r"[0-9]{1,6}")  # A damaged count could hold millions of dig
 _UNSUPPORTED = (ValueError, IndexError, OverflowError)
 Result = TypeVar("Result")
 _BLANKS = {"", "null", "spare", "none"}
+# Squadron files name these nations differently from the files with their pilots.
+_ACE_FILES = {"America": "USA", "Belgian": "Belgium"}
+_ESCADRILLE = re.compile(r"\b(N|MS|SPA) ?(\d+)\b")
 _FILE_NAME = re.compile(r"[\w' ()&-]+\.(txt|bmp)", re.IGNORECASE)  # The name comes from file content: never a path.
 
 
@@ -188,8 +191,8 @@ class SquadronHistory:
     def _candidates(self, squadron: str) -> list[Path]:
         """The file named after the squadron first, then the files with the same number.
 
-        The names differ for some services, so a file is only trusted when its own
-        record repeats the squadron name.
+        The game knows a squadron by the name of its file: `RFC-11`, `Esc 57`, `94th`. Its
+        records give the full name. Any other file must repeat the squadron name itself.
         """
         number = re.findall(r"\d+", squadron)
         files = sorted(path for path in (self._folder / "Squadrons").iterdir()
@@ -201,8 +204,9 @@ class SquadronHistory:
     def _record(self, path: Path, squadron: str, on: date) -> list[str] | None:
         if path not in self._read_files:
             self._read_files[path] = _periods(path)
+        named = path.stem.casefold() == squadron.casefold()
         for record in self._read_files[path]:
-            if squadron.casefold() not in {record[1].casefold(), record[52].casefold()}:
+            if not named and squadron.casefold() not in {record[1].casefold(), record[52].casefold()}:
                 continue
             try:
                 if _day(record[5:8]) <= on <= _day(record[8:11]):
@@ -222,6 +226,17 @@ class SquadronHistory:
             log.warning("squadron-history detail skipped: unreadable-or-unsupported")
             return None
 
+    def _emblem(self, record: list[str], path: Path) -> bytes | None:
+        """The picture that the period names; many are installed only under the name of another period."""
+        names = [record[50].strip()]
+        if escadrille := _ESCADRILLE.search(record[1]):
+            aircraft, number = escadrille.groups()
+            # The game itself gives `N 12.bmp` to the escadrille while it was MS 12.
+            names.append(f"{'SPA' if aircraft == 'SPA' else 'N'} {number}.bmp")
+        names += [f"{path.stem} Aero.bmp", f"{path.stem}.bmp"]
+        return next((picture for name in names
+                     if (picture := self._from_file("Squadrons", name, read_bitmap)) is not None), None)
+
     def _pilot(self, ace: list[str], on: date) -> HistoricalPilot:
         # Only a total of zero says something about one day of the war.
         victories = (0 if ace[11] in {"0", "00"}
@@ -237,6 +252,7 @@ class SquadronHistory:
     def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
         ids = list(dict.fromkeys(shown for value in record[39:49] if (shown := _shown(value))))
         nation = record[2].partition("Pilots")[0]
+        nation = _ACE_FILES.get(nation, nation)
         try:
             # The nation comes from file content, so it may only be a plain name.
             aces = _aces(self._folder / f"{nation}Aces.txt") if nation.isalpha() else {}
@@ -252,6 +268,4 @@ class SquadronHistory:
             role=_shown(record[53]), quality=_shown(record[55]),
             supplies=_shown(record[58]), personnel=_shown(record[59]),
             pilots=pilots, unnamed_pilots=len(ids) - len(pilots),
-            # Some records name an emblem that is not installed; the squadron file has its own.
-            emblem=(self._from_file("Squadrons", record[50].strip(), read_bitmap)
-                    or self._from_file("Squadrons", f"{path.stem}.bmp", read_bitmap)))
+            emblem=self._emblem(record, path))

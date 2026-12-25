@@ -39,6 +39,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The Squadron view finds the squadrons of British, French, Belgian and American careers, with the emblem, the base, the aircraft and the historical pilots. Before, only German squadrons and some Belgian ones were found.
 - Careers in the numbered RFC squadrons are imported, also after they become RAF in April 1918. Only 2, 13 and 16 RFC were recognized, and the Dossier of any other one was refused.
 - The mission report finds the airmen, the orders, the route and the weather of a flight also when the game's two files name its aircraft or squadron differently, as in British careers. What was already stored appears without another flight.
 - A mission that the game describes as "Still at home field - you never really got going" is no longer stored as completed. Reading the log again corrects the stored mission.

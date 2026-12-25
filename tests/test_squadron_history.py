@@ -65,10 +65,32 @@ def test_a_file_with_another_name_needs_the_same_number_and_squadron(tmp_path: P
     assert SquadronHistory(tmp_path).period("Cedar 19", IN_APRIL) is SquadronGap.NO_PERIOD
 
 
-def test_a_file_that_states_another_squadron_is_not_used(tmp_path: Path) -> None:
-    squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
-                                                   short="Birch 9")])
-    assert SquadronHistory(tmp_path).period("Cedar 9", IN_APRIL) is SquadronGap.NO_PERIOD
+@pytest.mark.parametrize(("squadron", "stated"), [
+    ("RFC-11", "11 RFC"), ("Esc 57", "Esc N 57"), ("Esc IX", "9me Escadrille"), ("94th", "94th Aero USAS")])
+def test_the_game_knows_a_squadron_by_the_name_of_its_file(tmp_path: Path, squadron: str, stated: str) -> None:
+    squadron_file(tmp_path, f"{squadron}.txt", [period(("01", "04", "1917"), ("02", "04", "1917"), short=stated)])
+    assert _found(SquadronHistory(tmp_path), squadron).name == f"{stated} in full"
+    assert SquadronHistory(tmp_path).period(f"Other {squadron}", IN_APRIL) is SquadronGap.NO_PERIOD
+
+
+@pytest.mark.parametrize(("nation", "file"), [("America", "USA"), ("Belgian", "Belgium"), ("France", "France")])
+def test_the_pilots_of_every_nation_are_named(tmp_path: Path, nation: str, file: str) -> None:
+    squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"), nation=nation)])
+    ace_file(tmp_path)
+    (tmp_path / "TestlandAces.txt").rename(tmp_path / f"{file}Aces.txt")
+    assert [pilot.name for pilot in _found(SquadronHistory(tmp_path)).pilots] == ["Fictional Alder"]
+
+
+@pytest.mark.parametrize(("squadron", "stated", "installed"), [
+    ("Esc 31", "Escadrille MS 31", "N 31.bmp"), ("Esc 31", "Esc N 31 GC 12", "N 31.bmp"),
+    ("Esc 31", "Esc SPA 31 GC 12", "SPA 31.bmp"), ("94th", "94th Aero USAS", "94th Aero.bmp"),
+    ("Esc 31", "Esc C 31", None), ("Esc 31", "Esc N 311", None)])
+def test_an_emblem_installed_under_another_name_is_found(
+        tmp_path: Path, squadron: str, stated: str, installed: str | None) -> None:
+    squadron_file(tmp_path, f"{squadron}.txt", [period(("01", "04", "1917"), ("02", "04", "1917"), short=stated)])
+    pictures = {name: picture_file(tmp_path, f"Squadrons/{name}", width=width)
+                for width, name in enumerate(("N 31.bmp", "SPA 31.bmp", "94th Aero.bmp"), 8)}
+    assert _found(SquadronHistory(tmp_path), squadron).emblem == (pictures[installed] if installed else None)
 
 
 @pytest.mark.parametrize("data", [b"", b"plain text\n", b"\x80\x81\n",
