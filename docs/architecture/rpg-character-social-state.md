@@ -117,7 +117,8 @@ The game does not record ground crew, so these people contradict none of its dat
   those do not change them. Encounters may read all of them.
 
 Companions, Personality and Familiarity are in `woff/rpg_companions.py`. Values, Regard and
-Memory are in `woff/rpg_social.py`. Both work in memory only.
+Memory are in `woff/rpg_social.py`, and the Traits in `woff/rpg_traits.py`. All of them work
+in memory only.
 Nothing in the application uses them yet.
 
 ## Personality
@@ -341,6 +342,10 @@ for the player.
 | Aloof | At least 7 of the last 10 encounter choices were dismissive | 4 or fewer of the last 10 were |
 
 - Traits that look at the last 5 or 10 need that many events first.
+- A mission in which the pilot died was not survived. If only a Dossier states his death, no
+  mission of that date counts as survived, because any of them may be the one.
+- Events count for a Trait even while the pilot is a prisoner. The companions' regard is
+  frozen then, and follows the new resting value after his return.
 - Dangerous tasks are those defined in
   [Deductions](rpg-psychological-state.md#deductions).
 - Good Comrade and Aloof are how the player shapes the pilot. Each encounter states which
@@ -368,7 +373,7 @@ knows the pilot's reputation.
 - The changes are added, and the resting value stays between 35 and 65. Reputation alone
   makes no one Close or Hostile.
 - A new companion knows the Traits that the pilot holds on the date of his creation,
-  whatever his status. After that, he learns of a gained or lost Trait only while in
+  whatever his status, including one gained on that date. After that, he learns of a gained or lost Trait only while in
   service. If he is not, he learns on the first date when he is in service again.
 - An encounter may require a Trait, exclude it or choose its lines by it. It never
   removes a choice from the player without saying why.

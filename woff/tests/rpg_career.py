@@ -1,7 +1,9 @@
 """An invented career for the tests of the social RPG rules."""
 from __future__ import annotations
 
+import json
 import random
+from datetime import date, timedelta
 
 from woff.rpg_events import (
     ClaimRecord,
@@ -14,14 +16,18 @@ from woff.rpg_events import (
     World,
     current_events,
     derive,
+    event_id,
+    event_key,
     reconcile,
 )
+from woff.rpg_social import SocialState, project_social
+from woff.rpg_traits import reconcile_traits
 
 PILOT = "career-1"
 
 
 def day(number: int) -> str:
-    return f"1916-09-{number + 1:02d}"
+    return (date(1916, 9, 1) + timedelta(days=number)).isoformat()
 
 
 def mission(number: int, time: str = "10:00", **values) -> MissionRecord:
@@ -74,7 +80,9 @@ class Career:
             self.world, self.ledger, derive(self.world, self.evidence), self.draw, "import"
         )
         self.ledger += added
-        return added
+        traits = reconcile_traits(self.world, self.ledger, "import")
+        self.ledger += traits
+        return added + traits
 
     def log(self, *records: MissionRecord | ConfirmationRecord) -> list[Event]:
         self.evidence.read_log(
@@ -121,3 +129,66 @@ class Career:
             (*event.key_parts, event.facts["missions"])
             for event in self.current("shared_missions")
         ]
+
+
+SCORES = ("sociability", "warmth", "discipline", "boldness", "priority", "credit")
+
+
+class Mess(Career):
+    """A career in which everybody has 50 in every score that is not given."""
+
+    def __init__(self, scores: dict[str, dict[str, int]] | None = None, **world) -> None:
+        super().__init__(**world)
+        self.scores = scores or {}
+
+    def draw(self, key: str, count: int, highest: int) -> list[int]:
+        if count != 2 * len(SCORES):
+            return drawn_by_key(key, count, highest)
+        people = {
+            event_key(self.world.world_id, draft.event_type, draft.parts): draft.aggregate[1]
+            for draft in derive(self.world, self.evidence)
+        }
+        wanted = self.scores.get(people[key], {})
+        values = [wanted.get(name, 50) for name in SCORES]
+        return [part for value in values for part in (value // 2, value - value // 2)]
+
+    def encounter(self, number: int, owner: str, person: str, regard: int = 0, **effect) -> None:
+        """An encounter of the date. Its payload is only what this step needs."""
+        rest = regard
+        while rest or effect:
+            amount = max(-8, min(8, rest))
+            rest -= amount
+            self.resolve(number, [{"owner": owner, "person": person, "regard": amount, **effect}])
+            effect = {}
+
+    def resolve(self, number: int, effects: list[dict], **facts) -> None:
+        parts = (f"encounter-{len(self.ledger)}",)
+        key = event_key(self.world.world_id, "encounter_resolved", parts)
+        self.ledger.append(Event(
+            event_id(key, 1), key, 1, False, self.world.world_id, "encounter", parts[0],
+            "encounter_resolved", json.dumps({"effects": effects, **facts}), day(number), "",
+            "test", "rule", (), (), parts,
+        ))
+        self.ledger += reconcile_traits(self.world, self.ledger, "test")
+
+    def on(self, number: int) -> SocialState:
+        return project_social(self.ledger, day(number))
+
+
+def in_mess(**scores: dict[str, int]) -> Mess:
+    """P, A and B are in the Dossier of day 0, the activation date."""
+    career = Mess(scores)
+    career.dossiers(dossier(0, companion("A"), companion("B")))
+    return career
+
+
+def killed_on(career: Mess, number: int, *names: str, **values) -> Mess:
+    career.dossiers(dossier(number, *(companion(name, "Killed") for name in names), **values))
+    return career
+
+
+def remembered(state: SocialState, owner: str = "A") -> list[tuple[str, int]]:
+    return [
+        (memory.kind, memory.strength(state.date))
+        for memory in state.memories if memory.owner == owner
+    ]

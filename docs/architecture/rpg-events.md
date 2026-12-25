@@ -12,7 +12,8 @@ one is identified, and how late evidence and corrections work. It follows the
 It authorizes no production code or schema migration.
 
 The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
-only. Nothing in the application uses them yet. `trait_changed` and `encounter_resolved` belong to later steps of the
+only, and those for `trait_changed` in `woff/rpg_traits.py`. Nothing in the application uses
+them yet. `encounter_resolved` belongs to a later step of the
 [first version plan](rpg-first-version-plan.md).
 
 ## Current identities
@@ -162,6 +163,9 @@ events that should exist, and compare it with the latest revision of each key.
 - Draws belong to the key, not to the revision. They are never drawn again.
 - `encounter_resolved` does not come from evidence. A correction of an earlier event never
   withdraws it, because the player lived that moment.
+- `trait_changed` comes from the other events. It is calculated and compared in the same way,
+  after the events of the evidence. Its payload names, by `event_key`, the events that were
+  counted when the Trait changed.
 - Disappearance of a record from a file withdraws nothing. The evidence was seen, and a
   missing record is not negative evidence.
 - A mission with another date, start time or aircraft is another mission, even if it is in
