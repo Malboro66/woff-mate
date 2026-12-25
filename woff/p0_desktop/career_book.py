@@ -35,6 +35,7 @@ from .formatting import service_field
 from .painting import PaperCard, theme_font
 from .widgets import Columns, Field, pad, text
 
+_READINGS = 3
 _READ = (ScreenState.READY, ScreenState.EMPTY)
 
 
@@ -56,6 +57,8 @@ class BookSource(Protocol):
 
     def mission_report(self, career_id: PilotId, mission_id: MissionId) -> MissionReport | None: ...
 
+    def mission_records(self, career_id: PilotId) -> object: ...
+
     def claims_book(self, career_id: PilotId) -> ClaimsBook | None: ...
 
     def service_record(self, career_id: PilotId) -> ServiceRecord | None: ...
@@ -64,6 +67,24 @@ class BookSource(Protocol):
 
 
 def read_career(source: BookSource, owner: PilotId, whole: bool) -> CareerRecord | None:
+    """The record as it stands at one moment: a flight stored during the reading makes it start again."""
+    def stored() -> object:
+        log, diary = source.snapshot("MIS-01", owner)[1], source.snapshot("JRN-01", owner)[1]
+        return (log.missions if isinstance(log, MissionsSnapshot) else None,
+                diary.entries if isinstance(diary, WarDiarySnapshot) else None,
+                source.mission_records(owner), source.service_record(owner), source.claims_book(owner), source.figures(owner), source.notes(owner))
+
+    before = stored()
+    for _ in range(_READINGS):
+        career = _read_career(source, owner, whole)
+        after = stored()
+        if career is None or before == after:
+            return career
+        before = after
+    return None
+
+
+def _read_career(source: BookSource, owner: PilotId, whole: bool) -> CareerRecord | None:
     """All that a book needs, or None when a part cannot be read: a book never hides a gap.
 
     Only the whole record has the photograph and the reports, which are read one by one.
