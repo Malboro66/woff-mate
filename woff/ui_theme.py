@@ -34,6 +34,7 @@ COLORS: Mapping[str, str] = MappingProxyType({
     "color.decor.line": "#5E6E65",
     "color.paper.confirmed": "#24502F",
     "color.paper.rejected": "#8A2B1D",
+    "color.decor.rule": "#DED3BA",
 })
 
 # Logical pixels.
@@ -43,7 +44,7 @@ SIZES: Mapping[str, int] = MappingProxyType({
     "radius.control": 4, "radius.card": 6, "radius.dialog": 8,
     "border.hairline": 1, "border.emphasis": 2, "border.focus": 2, "border.marker": 3,
     "elevation.base": 0, "elevation.card": 1, "elevation.overlay": 3,
-    "size.control": 40, "size.nav": 44, "size.row": 48,
+    "size.control": 40, "size.nav": 44, "size.row": 48, "size.rule": 28,
 })
 
 
@@ -186,6 +187,13 @@ QPushButton#name:focus {{ {paper_ring} }}
 QFrame#panel QPushButton#name {{ color: {muted}; {_type("type.small")} }}
 QFrame#panel QPushButton#name:hover {{ color: {on_dark}; font-weight: bold; }}
 QFrame#panel QPushButton#name:focus {{ {ring} }}
+
+QPushButton#name[strong="true"] {{ font-weight: {TYPE["type.body-strong"].weight}; }}
+QFrame#ruled QPushButton#link, QFrame#ruled QPushButton#name {{
+  min-height: {s["size.rule"] - s["space.1"] - 2 * focus}px; padding-top: {s["space.1"]}px;
+  padding-bottom: 0; }}
+QFrame#ruled QPushButton:focus {{ {paper_ring} }}
+QFrame#ruled QPushButton:disabled {{ color: {muted}; border-color: {c["color.border.dark"]}; }}
 
 QTableView {{ background: transparent; color: {ink}; {unused_ring}
   selection-background-color: {c["color.surface.paper-raised"]}; selection-color: {ink}; }}

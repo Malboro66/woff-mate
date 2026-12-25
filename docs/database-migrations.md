@@ -41,7 +41,7 @@ earlier schema rejects a 3.12 database before any write.
 ## Schema 3.11 social RPG tables
 
 Schema **3.11** adds eight tables and changes no existing one. They stay empty until a
-career is activated, and no screen offers the activation yet. They are step 9 of
+career is activated, which the player does in `woff_mate.py`. They are step 9 of
 the [RPG first version plan](architecture/rpg-first-version-plan.md).
 
 | Table | One row for | Kind |

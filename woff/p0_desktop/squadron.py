@@ -33,6 +33,11 @@ _STRETCHES = (4, 3, 2, 7)
 # Line, column and columns taken by each part of a person.
 _WIDE = ((0, 0, 1), (0, 1, 1), (0, 2, 1), (0, 3, 1))
 _STACKED = ((0, 0, 2), (1, 0, 1), (0, 2, 1), (1, 1, 2))
+# The same with the squadron story, which has one part more.
+_STORY_HEADERS = ("Name", "Rank", "Victories", "Toward you", "About")
+_STORY_STRETCHES = (4, 3, 2, 2, 6)
+_STORY_WIDE = (*_WIDE, (0, 4, 1))
+_STORY_STACKED = ((0, 0, 2), (1, 0, 1), (0, 2, 1), (1, 1, 2), (2, 0, 3))
 
 
 def _beside(picture: GamePicture | None, body: QWidget) -> QWidget:
@@ -101,8 +106,12 @@ class SquadronRoster(PaperCard):
     """Plain labels in reading order; a narrow page gives each person two lines."""
 
     def __init__(self, rows: Sequence[RosterRow], notes: Sequence[str],
-                 open_profile: Callable[[str], None]) -> None:
+                 open_profile: Callable[[str], None],
+                 open_companion: Callable[[str], None] | None = None) -> None:
         super().__init__()
+        self._story = open_companion is not None  # Whether to tell what the companions think of the pilot.
+        self._open_companion = open_companion
+        self._stretches = _STORY_STRETCHES if self._story else _STRETCHES
         layout = QVBoxLayout(self)
         pad(layout)
         layout.setSpacing(SIZES["space.3"])
@@ -110,27 +119,39 @@ class SquadronRoster(PaperCard):
         self._grid = QGridLayout()
         self._grid.setHorizontalSpacing(SIZES["space.4"])
         self._grid.setVerticalSpacing(SIZES["space.1"])
-        for column, stretch in enumerate(_STRETCHES):
+        for column, stretch in enumerate(self._stretches):
             self._grid.setColumnStretch(column, stretch)
         layout.addLayout(self._grid)
         self.names: dict[str, QPushButton] = {}
-        self._headers: list[QWidget] = [text(header, "paperMuted") for header in _HEADERS]
+        self.companions: dict[str, QPushButton] = {}
+        self._headers: list[QWidget | None] = [text(header, "paperMuted")
+                                        for header in (_STORY_HEADERS if self._story else _HEADERS)]
         self._rows = [self._cells(row, open_profile) for row in rows]
         self._stacked = False
         self._arrange()  # Before the notes, so that the reading order is the one on screen.
         for note in notes:
             layout.addWidget(text(note, "paperMuted"))
 
-    def _cells(self, row: RosterRow, open_profile: Callable[[str], None]) -> list[QWidget]:
+    def _cells(self, row: RosterRow, open_profile: Callable[[str], None]) -> list[QWidget | None]:
         name: QWidget = text(row.name, "paper")
         if row.pilot_id is not None:
             pilot_id = row.pilot_id
             name = self.names[pilot_id] = NameButton(
                 row.name, f"Profile of {row.name}", lambda: open_profile(pilot_id))
-        cells = [name, text(row.rank, "paper"), text(row.victories, "paper"), text(row.about, "paper")]
-        cells[1].setAccessibleName(f"Rank: {row.rank}")
-        cells[2].setAccessibleName(f"Victories: {row.victories}")
-        return cells
+        elif row.companion_id is not None and self._open_companion is not None:
+            person, open_companion = row.companion_id, self._open_companion
+            name = self.companions[person] = NameButton(
+                row.name, f"Page of {row.name}", lambda: open_companion(person))
+        rank, victories = text(row.rank, "paper"), text(row.victories, "paper")
+        rank.setAccessibleName(f"Rank: {row.rank}")
+        victories.setAccessibleName(f"Victories: {row.victories}")
+        about = text(row.about, "paper")
+        if not self._story:
+            return [name, rank, victories, about]
+        toward = text(row.toward, "paper") if row.toward else None  # Nothing to read in an empty place.
+        if toward is not None:
+            toward.setAccessibleName(f"Toward you: {row.toward}")
+        return [name, rank, victories, toward, about]
 
     def adapt(self, width: int) -> None:
         if self._stacked != (width < NARROW):
@@ -138,8 +159,12 @@ class SquadronRoster(PaperCard):
             self._arrange()
 
     def _arrange(self) -> None:
-        last = len(_HEADERS) - 1
-        self._grid.setColumnStretch(last, 0 if self._stacked else _STRETCHES[last])
+        places = ((_STORY_STACKED if self._stacked else _STORY_WIDE) if self._story
+                  else _STACKED if self._stacked else _WIDE)
+        for last in range(3, len(self._stretches)):
+            self._grid.setColumnStretch(last, 0 if self._stacked else self._stretches[last])
+        lines = 3 if self._story else 2  # For each person, when stacked.
         for index, cells in enumerate([self._headers, *self._rows]):
-            for cell, (line, column, columns) in zip(cells, _STACKED if self._stacked else _WIDE):
-                self._grid.addWidget(cell, 2 * index + line, column, 1, columns)
+            for cell, (line, column, columns) in zip(cells, places):
+                if cell is not None:
+                    self._grid.addWidget(cell, lines * index + line, column, 1, columns)

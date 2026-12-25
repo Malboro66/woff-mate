@@ -6,6 +6,7 @@ what they calculate, each update in one transaction.
 from __future__ import annotations
 
 import json
+import sqlite3
 import uuid
 from collections.abc import Callable, Iterable, Sequence
 from copy import deepcopy
@@ -15,6 +16,7 @@ from functools import lru_cache
 from itertools import groupby
 from typing import Any
 
+from ..normalization import normalize_date
 from ..rpg_companions import familiarities
 from ..rpg_condition import project_condition
 from ..rpg_events import (
@@ -63,6 +65,42 @@ def _tuples(text: str) -> tuple:
 
 def _json(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def world_rows(connection: sqlite3.Connection, table: str, world_id: str, order: str) -> list[Row]:
+    """The rows of one world, with the columns in the order of ``RPG_TABLES``."""
+    columns = ", ".join(RPG_TABLES[table].columns)
+    return [tuple(row) for row in connection.execute(
+        f"SELECT {columns} FROM {table} WHERE worldId = ? ORDER BY {order}", (world_id,)
+    )]
+
+
+def read_ledger(connection: sqlite3.Connection, world_id: str) -> list[Event]:
+    """Every event of one world, in the order in which they were recorded."""
+    return [
+        Event(
+            event_id=row[0], campaign_world_id=row[1], event_key=row[2], revision=row[3],
+            withdrawn=bool(row[4]), aggregate_type=row[5], aggregate_id=row[6],
+            event_type=row[7], payload=row[8], effective_at=row[9], effective_time=row[10],
+            recorded_at=row[11], event_origin=row[12], source_evidence=_tuples(row[13]),
+            causal_parent_ids=_tuples(row[14]), key_parts=_tuples(row[15]),
+            event_schema_version=row[16], ruleset_version=row[17],
+        )
+        for row in world_rows(connection, "rpg_events", world_id, "rowid")
+    ]
+
+
+def latest_campaign_date(connection: sqlite3.Connection, pilot_id: str) -> str:
+    """The latest campaign date that any record of a career states, or nothing."""
+    return max((
+        normalize_date(str(stated or "")) or "" for [stated] in connection.execute(
+            "SELECT campaign_date FROM dossier_records WHERE pilotId = :pilot "
+            "UNION SELECT startDate FROM pilots WHERE id = :pilot "
+            "UNION SELECT date FROM missions WHERE pilotId = :pilot "
+            "UNION SELECT date FROM victories WHERE pilotId = :pilot",
+            {"pilot": pilot_id},
+        )
+    ), default="")
 
 
 class RpgWorldRepository(BaseRepository):
@@ -212,10 +250,7 @@ class RpgWorldRepository(BaseRepository):
         )
 
     def _rows(self, table: str, world_id: str, order: str) -> list[Row]:
-        columns = ", ".join(RPG_TABLES[table].columns)
-        return [tuple(row) for row in self._fetch_all(
-            f"SELECT {columns} FROM {table} WHERE worldId = ? ORDER BY {order}", (world_id,)
-        )]
+        return world_rows(self._conn, table, world_id, order)
 
     # ── Evidence ──
 
@@ -307,17 +342,7 @@ class RpgWorldRepository(BaseRepository):
     # ── Events ──
 
     def ledger(self, world_id: str) -> list[Event]:
-        return [
-            Event(
-                event_id=row[0], campaign_world_id=row[1], event_key=row[2], revision=row[3],
-                withdrawn=bool(row[4]), aggregate_type=row[5], aggregate_id=row[6],
-                event_type=row[7], payload=row[8], effective_at=row[9], effective_time=row[10],
-                recorded_at=row[11], event_origin=row[12], source_evidence=_tuples(row[13]),
-                causal_parent_ids=_tuples(row[14]), key_parts=_tuples(row[15]),
-                event_schema_version=row[16], ruleset_version=row[17],
-            )
-            for row in self._rows("rpg_events", world_id, "rowid")
-        ]
+        return read_ledger(self._conn, world_id)
 
     def _add_events(self, events: Iterable[Event]) -> None:
         self._insert("rpg_events", [

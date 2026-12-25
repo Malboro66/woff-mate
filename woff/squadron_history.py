@@ -256,16 +256,34 @@ class SquadronHistory:
             self._from_file("Aces", ace[17], read_bitmap),
             self._from_file("Aces", ace[18], _biography) or ())
 
-    def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
-        ids = list(dict.fromkeys(shown for value in record[39:49] if (shown := _shown(value))))
+    def _nation_pilots(self, record: list[str]) -> dict[str, list[str]]:
+        """The pilots of the nation that a squadron record names, by identifier."""
         nation = record[2].partition("Pilots")[0]
         nation = _ACE_FILES.get(nation, nation)
         try:
             # The nation comes from file content, so it may only be a plain name.
-            aces = _aces(self._folder / f"{nation}Aces.txt") if nation.isalpha() else {}
+            return _aces(self._folder / f"{nation}Aces.txt") if nation.isalpha() else {}
         except (OSError, *_UNSUPPORTED):
             log.warning("squadron-history names skipped: unreadable-or-unsupported")
-            aces = {}
+            return {}
+
+    def pilot_names(self, squadron: str, flown: str = "") -> tuple[str, ...]:
+        """The pilots of the squadron's nation that the game knows, in any squadron and year."""
+        try:
+            for path in self._candidates(squadron, flown):
+                try:
+                    records = _periods(path)
+                except (OSError, *_UNSUPPORTED):
+                    continue
+                aces = [ace for record in records[:1] for ace in self._nation_pilots(record).values()]
+                return tuple(" ".join(f"{ace[1]} {ace[2]}".split()) for ace in aces)
+        except OSError:
+            log.warning("squadron-history unavailable: inaccessible-folder")
+        return ()
+
+    def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
+        ids = list(dict.fromkeys(shown for value in record[39:49] if (shown := _shown(value))))
+        aces = self._nation_pilots(record)
         pilots = tuple(pilot for ace in ids if ace in aces
                        if (pilot := self._pilot(aces[ace], on)).name)
         aircraft = dict.fromkeys(shown for value in record[11:39:4] if (shown := _shown(value)))

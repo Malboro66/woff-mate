@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
 
-from .ui_contracts import FieldValue, MissionId
+from .ui_contracts import FieldValue, MissionId, PilotId
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,7 @@ class CareerMember:
     confirmed_victories: FieldValue[int]
     born_on: FieldValue[datetime]
     biography: str
+    member_id: str = ""  # The stable identity of a companion; two of them may share a name.
 
 
 @dataclass(frozen=True)
@@ -208,3 +209,133 @@ class SquadronPeriod:
     pilots: tuple[HistoricalPilot, ...]
     unnamed_pilots: int
     emblem: bytes | None
+
+
+class StoryState(Enum):
+    """What the social RPG of one career allows now."""
+
+    ENDED_BEFORE = "ended-before"  # The career ended without a story.
+    NO_DATE = "no-date"
+    CAN_BEGIN = "can-begin"
+    ACTIVE = "active"
+    NEWER_RULES = "newer-rules"  # Active, with the rules of an earlier version.
+    ENDED = "ended"  # The career ended after the story began.
+    UNREADABLE = "unreadable"
+
+
+@dataclass(frozen=True)
+class StoryOwner:
+    """The career and the Campaign World that a part of a story belongs to."""
+
+    career: PilotId
+    world: str
+
+
+@dataclass(frozen=True)
+class StoryCause:
+    """What moved a state. The window chooses the sentence for the kind."""
+
+    kind: str
+    raised: bool
+    on: date | None = None
+    person: str = ""
+    trait: str = ""
+    held: bool = False
+    count: int = 1  # How many flights, the first one on that date.
+
+
+@dataclass(frozen=True)
+class StoryBand:
+    band: str
+    causes: tuple[StoryCause, ...] = ()
+
+
+@dataclass(frozen=True)
+class PilotCondition:
+    owner: StoryOwner
+    fatigue: StoryBand
+    morale: StoryBand
+    stress: StoryBand
+
+
+class StorySubject(Enum):
+    TRAIT = "trait"
+    STRESS = "stress"
+    MORALE = "morale"
+    FATIGUE = "fatigue"
+    REGARD = "regard"
+
+
+@dataclass(frozen=True)
+class StoryChange:
+    """A change of band, or of a Trait, since the last day with a flight."""
+
+    owner: StoryOwner
+    subject: StorySubject
+    before: str  # Empty for a Trait gained.
+    now: str  # Empty for a Trait lost.
+    cause: StoryCause | None = None
+    person: str = ""  # The identity of the companion of a regard.
+
+
+@dataclass(frozen=True)
+class HeldTrait:
+    owner: StoryOwner
+    trait: str
+    gained_on: date
+
+
+@dataclass(frozen=True)
+class StoryMemory:
+    kind: str
+    person: str
+    on: date
+    band: str
+
+
+@dataclass(frozen=True)
+class CompanionStory:
+    """One companion in service with the pilot, or one of the two fictional ground crew."""
+
+    owner: StoryOwner
+    person: str
+    name: str
+    role: str = ""  # ``mechanic`` or ``adjutant``, only for the ground crew.
+    descriptors: tuple[str, ...] = ()
+    regard: StoryBand | None = None  # None when he was already dead when first known.
+    familiarity: str = ""
+    memories: tuple[StoryMemory, ...] = ()
+    dead: bool = False
+    frozen_on: date | None = None  # When his relationship with the pilot stopped changing.
+
+    @property
+    def fictional(self) -> bool:
+        return bool(self.role)
+
+
+@dataclass(frozen=True)
+class CareerStory:
+    """The social RPG of one career, in words. It holds no simulated number."""
+
+    career: PilotId
+    state: StoryState
+    begins_after: date | None = None  # The activation date, or the one that would be used.
+    owner: StoryOwner | None = None
+    condition: PilotCondition | None = None
+    changes: tuple[StoryChange, ...] = ()
+    traits: tuple[HeldTrait, ...] = ()
+    companions: tuple[CompanionStory, ...] = ()
+
+    def __post_init__(self) -> None:
+        parts = [*self.changes, *self.traits, *self.companions]
+        if self.condition is not None:
+            parts.append(self.condition)
+        if any(part.owner != self.owner for part in parts):
+            raise ValueError("a part of the story belongs to another career or world")
+        if self.owner is not None and self.owner.career != self.career:
+            raise ValueError("the story belongs to another career")
+
+    @property
+    def is_told(self) -> bool:
+        """Whether the story began, and could be read."""
+        return self.owner is not None

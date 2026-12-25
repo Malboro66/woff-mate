@@ -904,6 +904,11 @@ class DatabaseManager:
         log.info("Migration backup created: %s", backup_path)
         return backup_path
 
+    def create_safety_backup(self) -> Path:
+        """A copy of the whole database, kept apart from the ones that a later start replaces."""
+        with self._lock:
+            return self._backup_existing_database()
+
     def _run_sqlite_backup(self, source: sqlite3.Connection, dest: sqlite3.Connection) -> None:
         source.backup(dest)
 

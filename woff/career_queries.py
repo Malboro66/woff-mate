@@ -5,6 +5,7 @@ so a new request shows what the watchdog has imported since. Nothing is written.
 """
 from __future__ import annotations
 
+import logging
 import re
 import sqlite3
 from collections import Counter
@@ -19,6 +20,7 @@ from .career_views import (
     CareerFigures,
     CareerMember,
     CareerNotes,
+    CareerStory,
     ClaimOutcomes,
     ClaimRecord,
     ClaimsBook,
@@ -29,11 +31,13 @@ from .career_views import (
     MissionClaim,
     MissionReport,
     PlannedPoint,
+    StoryState,
 )
 from .nation import NationService
 from .normalization import normalize_date, normalize_time
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
+from .story_queries import story, story_key
 from .ui_contracts import (
     Completeness,
     ContractVersion,
@@ -68,6 +72,7 @@ from .ui_contracts import (
     WarningCode,
 )
 
+log = logging.getLogger("WoFFWatch")
 CONTRACT = ContractVersion("career-database-v1")
 RECENT_MISSIONS = 5
 _ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
@@ -262,7 +267,7 @@ def _member(row: Row, name: object, victories: object, own: bool = False) -> Car
     return CareerMember(
         own, _text(name).value or "", _text(row["rank"]).value or "", _text(row["status"]).value or "",
         _number(row["missions"]), _number(victories), _day(row["birthDate"]),
-        _text(row.get("bio")).value or "")
+        _text(row.get("bio")).value or "", "" if own else str(row["id"]))
 
 
 def _flight_minutes(pilot: Row, missions: Sequence[Row]) -> FieldValue[int]:
@@ -334,6 +339,7 @@ class CareerQueries:
 
     def __init__(self, connect: Connect) -> None:
         self._connect = connect
+        self._stories: dict[PilotId, tuple[object, CareerStory]] = {}  # A long one takes time to read.
 
     def _read(self, read: Read[Result]) -> Result:
         with closing(self._connect()) as connection:
@@ -577,6 +583,25 @@ class CareerQueries:
                 tuple(str(row["name"]) for row in reader.decorations(owner.value) if row["name"]))
 
         return self._fact(read)
+
+    def story(self, owner: PilotId) -> CareerStory | None:
+        """The social RPG of this career; None when the database has no place for one."""
+        def read(reader: CareerReader) -> CareerStory | None:
+            key = story_key(reader, owner)
+            known = self._stories.get(owner)
+            if key is not None and known is not None and known[0] == key:
+                return known[1]
+            told = story(reader, owner)
+            if key is not None and told is not None:
+                self._stories[owner] = key, told
+            return told
+
+        try:
+            return self._read(read)
+        except (sqlite3.Error, FileNotFoundError, LookupError, StopIteration, TypeError, ValueError) as error:
+            # Its values could hold a simulated number, so only the kind of error is written.
+            log.warning("the squadron story could not be read: %s", type(error).__name__)
+            return CareerStory(owner, StoryState.UNREADABLE)
 
     def squadron_day(self, owner: PilotId) -> tuple[str, date, str] | None:
         """The squadron of the career, the day it is seen on and the squadron of the last flight.

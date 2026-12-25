@@ -1,0 +1,163 @@
+"""The fixed sentences of the squadron story, from docs/ui/rpg-story-screens.md. None is generated."""
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+
+from ..career_views import (
+    CompanionStory,
+    HeldTrait,
+    StoryCause,
+    StoryChange,
+    StoryMemory,
+    StorySubject,
+)
+from ..rpg_condition import BANDS
+from ..rpg_social import REGARD_BANDS
+from .formatting import day_text
+
+log = logging.getLogger("WoFFWatch")
+FOOTNOTE = "Part of the WoFF Mate story, not a game record."
+TOWARD_NOTE = "Toward you is part of the WoFF Mate story, not a game record."
+UNREADABLE = "The squadron story could not be read. Your records were not changed."
+NO_DATE = "The squadron story can begin after WoFF Mate reads a campaign date for this pilot."
+# The words of each scale, in their fixed order.
+SCALES: Mapping[str, tuple[str, ...]] = {
+    **{state: tuple(word for _, word in bands) for state, bands in BANDS.items()},
+    "regard": tuple(word for _, word in REGARD_BANDS),
+}
+_ORDINALS = ("First", "Second", "Third", "Fourth", "Fifth")
+_COUNTS = {4: "four", 5: "five"}
+_ROLES = {"mechanic": "Your mechanic, created by WoFF Mate",
+          "adjutant": "Squadron adjutant, created by WoFF Mate"}
+_FAMILIARITY = {
+    "Barely known": "You barely know each other.",
+    "Acquainted": "You know each other.",
+    "Well known": "You know each other well.",
+}
+
+_CONDITION = {
+    "dangerous task": "You flew a dangerous task on {date}.",
+    "shot down": "You were shot down on {date}.",
+    "crash landing": "You crashed on landing on {date}.",
+    "forced landing": "You were forced to land on {date}.",
+    "aircraft damaged": "Your aircraft was damaged on {date}.",
+    "certain enemy contact": "You met the enemy on {date}.",
+    "probable enemy contact": "You probably met the enemy on {date}.",
+    "machine not returned": "Probably not every machine of your formation came back on {date}.",
+    "claim submitted": "You claimed a victory on {date}.",
+    "claim confirmed": "Your victory had been confirmed by {date}.",
+    "claim rejected": "Your claim had been rejected by {date}.",
+    "companion killed": "{name} had been killed by {date}.",
+    "wounded": "You had been wounded by {date}.",
+    "minor injury": "You were bruised on {date}.",
+    "a good night's rest": "You slept well after {date}.",
+    "a sleepless night": "You slept badly after {date}.",
+    "good news or good company": "Good news after {date}.",
+    "bad news": "Bad news after {date}.",
+    "the danger comes back to mind": "{date} came back to you.",
+    "recovery": "This changed with time.",
+}
+_REGARD = {
+    "pilot shot down": "You were shot down and survived.",
+    "claim confirmed": "Your victory was confirmed.",
+    "claim rejected": "Your claim was rejected.",
+    "companion killed": "You both lost {name}.",
+    "pilot wounded": "You were wounded.",
+    "promotion": "You were promoted.",
+    "recovery": "This changed with time.",
+}
+_MEMORIES = {
+    "pilot shot down": "The day you were shot down",
+    "claim confirmed": "Your confirmed victory",
+    "companion killed": "The death of {name}",
+    "pilot wounded": "Your wound",
+    "companion wounded": "The wound of {name}",
+    "own wound": "His own wound",
+    "own promotion": "His promotion",
+}
+_TRAITS = {
+    "Veteran": "You flew your fiftieth mission of this story on {date}.",
+    "Ace": "By {date}, five victories of this story had been confirmed.",
+    "Survivor": "By {date}, you had survived five hard landings in this story.",
+    "Hardened": "By {date}, dangerous tasks made up at least half of your last ten flights with a known task.",
+    "Braggart": "By {date}, most of your last five decided claims had been rejected.",
+}
+_TITLES = {
+    StorySubject.FATIGUE: ("You are {now}", "Before, you were {before}."),
+    StorySubject.MORALE: ("Your spirits are {now}", "Before, they were {before}."),
+    StorySubject.STRESS: ("Your nerves are {now}", "Before, you were {before}."),
+    StorySubject.REGARD: ("{name} is {now} now", "Before, he was {before} toward you."),
+}
+
+
+def _filled(sentences: Mapping[str, str], kind: str, cause_date: str, name: str) -> str | None:
+    """The sentence of one kind. A kind without a sentence is a defect: it is logged and left out."""
+    sentence = sentences.get(kind)
+    if sentence is None:
+        log.error("the squadron story has no sentence for: %s", kind)
+        return None
+    if ("{date}" in sentence and not cause_date) or ("{name}" in sentence and not name):
+        log.error("the squadron story lacks a part of the sentence for: %s", kind)
+        return None
+    return sentence.format(date=cause_date, name=name)
+
+
+def condition_sentence(cause: StoryCause) -> str | None:
+    day = day_text(cause.on) if cause.on is not None else ""
+    if cause.kind == "flights" and day:
+        return f"You flew on {day}." if cause.count == 1 else f"{cause.count} flights since {day}."
+    return _filled(_CONDITION, cause.kind, day, cause.person)
+
+
+def regard_sentence(cause: StoryCause) -> str | None:
+    if cause.kind == "trait":
+        if not cause.held:
+            return f"Your past reputation still weighs: {cause.trait}."
+        return (f"Your reputation counts {'with him' if cause.raised else 'against you'}: {cause.trait}.")
+    return _filled(_REGARD, cause.kind, "", cause.person)
+
+
+def trait_sentence(trait: HeldTrait) -> str | None:
+    return _filled(_TRAITS, trait.trait, day_text(trait.gained_on), "")
+
+
+def memory_lines(memory: StoryMemory) -> tuple[str, str] | None:
+    """What he remembers, and its date: only a flight is dated by the game."""
+    said = _filled(_MEMORIES, memory.kind, "", memory.person)
+    day = day_text(memory.on)
+    return None if said is None else (said, day if memory.kind == "pilot shot down" else f"known by {day}")
+
+
+def change_lines(change: StoryChange, name: str) -> tuple[str, str]:
+    """Title and explanation of one change since the last flight."""
+    if change.subject is StorySubject.TRAIT:
+        if not change.now:
+            return f"Reputation lost: {change.before}", ""
+        day = change.cause.on if change.cause is not None else None
+        said = trait_sentence(HeldTrait(change.owner, change.now, day)) if day is not None else None
+        return f"New reputation: {change.now}", said or ""
+    title, before = _TITLES[change.subject]
+    sentence = regard_sentence if change.subject is StorySubject.REGARD else condition_sentence
+    said = sentence(change.cause) if change.cause is not None else None
+    return (title.format(now=change.now.lower(), name=name),
+            " ".join(part for part in (said, before.format(before=change.before.lower())) if part))
+
+
+def scale_name(caption: str, words: tuple[str, ...], current: str) -> str:
+    """The whole scale as one phrase, so the other words are never read as the current state."""
+    place = _ORDINALS[words.index(current)]
+    return f"{caption}: {current}. {place} of {_COUNTS[len(words)]}, from {words[0]} to {words[-1]}."
+
+
+def role_text(companion: CompanionStory) -> str:
+    return _ROLES[companion.role]
+
+
+def descriptors_text(companion: CompanionStory) -> str:
+    words = [word if index == 0 else word.lower() for index, word in enumerate(companion.descriptors)]
+    return f"{' and '.join(words)}." if words else ""
+
+
+def familiarity_text(companion: CompanionStory) -> str:
+    return _FAMILIARITY[companion.familiarity]

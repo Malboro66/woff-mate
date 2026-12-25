@@ -10,7 +10,7 @@ authorizes no production code, schema migration or change to current formulas.
 All numbers are proposed game balance, not medical or historical claims.
 
 The rules are in `woff/rpg_condition.py`, in memory only. They apply only to a career with
-the social RPG, which no screen offers yet, and the current formulas did not change.
+the social RPG, which the player begins in the career window, and the current formulas did not change.
 
 ## Current behavior
 

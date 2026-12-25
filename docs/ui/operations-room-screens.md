@@ -43,6 +43,8 @@ Put every token in **`woff/ui_theme.py`**, module `presentation` in `docs/archit
 | `color.decor.line` | `#5E6E65` | Biplane on Operations. In `error` use `color.border.dark`. |
 | `color.paper.confirmed` | `#24502F` | The answer "Confirmed" on paper. |
 | `color.paper.rejected` | `#8A2B1D` | The answer "Rejected" on paper. |
+| `color.decor.rule` | `#DED3BA` | Lines of the ruled paper, in the [squadron story](rpg-story-screens.md) only. |
+| `size.rule` | 28 | Distance between those lines. |
 | `border.marker` | 3 | Left edge of navigation, notices and the selected row. |
 | `size.control`, `size.nav`, `size.row` | 40, 44, 48 | Minimum heights. |
 
