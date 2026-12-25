@@ -56,6 +56,7 @@ from ..career_views import (
     CareerNotes,
     CareerStory,
     ClaimsBook,
+    DaysWithoutFlying,
     Decoration,
     DossierPictures,
     HistoricalPilot,
@@ -211,6 +212,8 @@ class LivePresentation(Presentation, Protocol):
     def campaign_map(self, career_id: PilotId) -> CampaignMap | None: ...
 
     def map_picture(self) -> bytes | None: ...
+
+    def days_without_flying(self, career_id: PilotId) -> tuple[DaysWithoutFlying, ...]: ...
 
     def facts(self, career_id: PilotId) -> object: ...
 
@@ -1073,11 +1076,14 @@ class P0Window(QMainWindow):
         return index_diary(diary.entries)
 
     def _mission_log(self, snapshot: MissionsSnapshot, requested: bool, lost: bool) -> None:
+        ready = self._live is not None and snapshot.envelope.state is ScreenState.READY
+        days = (self._live.days_without_flying(self.active_career_id)
+                if ready and self._live is not None and self.active_career_id is not None else ())
         log = MissionLog(snapshot.missions, self._diary(snapshot), self._select_mission,
-                         self._open_diary_entry, self._open_report if self._live is not None else None)
+                         self._open_diary_entry, self._open_report if self._live is not None else None, days)
         if not lost and not log.table.select(self._mission_id):
             log.table.select(snapshot.missions[0].mission_id)
-        if self._live is not None and snapshot.envelope.state is ScreenState.READY:
+        if ready:
             self._place(self._openers((_OPEN_MAP, self._open_map)), gap="space.4")
         self._place(log, stretch=1)
         log.table.verticalScrollBar().valueChanged.connect(self._note_row)

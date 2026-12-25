@@ -4,7 +4,7 @@ This guide describes the existing migration safeguards and an offline manual rec
 
 ## Schema compatibility
 
-Current schema: `3.15`, sourced from `woff.version.SCHEMA_VERSION`.
+Current schema: `3.17`, sourced from `woff.version.SCHEMA_VERSION`.
 
 Schema versions use `MAJOR.MINOR`:
 
@@ -12,10 +12,26 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, `3.10`, `3.11`, `3.12`, and `3.13` to `3.15` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, `3.10`, `3.11`, `3.12`, and `3.13` to `3.17` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
+
+## Schema 3.17 other flights of the squadron
+
+Schema **3.17** adds the table `mission_other_airmen` and changes no existing one. Schemas 3.14 and
+3.16 are reserved for the social RPG.
+
+- It holds the airmen of the other flights of the player's squadron, from the same `mission.log` as
+  `mission_companions` and with the same key, which is that of the player's own flight. `formation` is the
+  squadron with the letter of the other flight, such as `RFC-11-A`.
+- A formation counts only when it has the country and the squadron of the player's, and both names end
+  with a flight letter. The rows stay out of `mission_companions`, because these airmen did not fly in the
+  player's formation.
+- Flights older than the last one cannot be recovered.
+
+A validated backup is made before the change. A binary that supports only an
+earlier schema rejects a 3.17 database before any write.
 
 ## Schema 3.15 places of the targets
 

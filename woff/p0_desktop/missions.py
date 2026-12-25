@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..career_views import DaysWithoutFlying
 from ..ui_contracts import (
     DiaryEntryId,
     DiaryEntryView,
@@ -41,6 +42,7 @@ from ..ui_contracts import (
 from ..ui_theme import COLORS, SIZES
 from .formatting import (
     date_text,
+    days_text,
     excerpt,
     field_text,
     moment_text,
@@ -52,6 +54,7 @@ from .widgets import MEDIUM, NARROW, Field, link, pad, restyle, text
 
 Index = QModelIndex | QPersistentModelIndex
 Diary = Mapping[MissionId, DiaryEntryView]
+Row = MissionSummary | DaysWithoutFlying
 
 HEADERS = ("Date", "Time", "Mission", "Result", "Claims", "Confirmed")
 DATE, TIME, TITLE, RESULT, CLAIMS, CONFIRMED = range(6)
@@ -96,25 +99,56 @@ def _full_text(mission: MissionSummary, column: int) -> str:
                        mission.confirmed_victories)[column - TITLE])
 
 
+def _said_of(days: DaysWithoutFlying, column: int, role: Qt.ItemDataRole) -> str | None:
+    """The dates, then one sentence over the other columns."""
+    when = days_text(days.first, days.last)
+    why = " ".join(f"No flight. {days.weather}".split())
+    if role == Qt.ItemDataRole.DisplayRole:
+        return {DATE: when, TIME: why}.get(column, "")
+    if role in (Qt.ItemDataRole.ToolTipRole, Qt.ItemDataRole.AccessibleTextRole):
+        return f"{when}: {why}"
+    return None
+
+
 def _optional(mission: MissionSummary, column: int) -> FieldValue | None:
     """The field of a column that shortens when its value is unavailable."""
     return {RESULT: mission.result, CLAIMS: mission.claims,
             CONFIRMED: mission.confirmed_victories}.get(column)
 
 
+def _in_order(missions: tuple[MissionSummary, ...], days: tuple[DaysWithoutFlying, ...]) -> tuple[Row, ...]:
+    """The missions in their own order, newest first, with the days without flying between them."""
+    rows: list[Row] = []
+    left = list(days)
+    for mission in missions:
+        flown = mission.occurred_at.value
+        while left and flown is not None and left[0].first > flown.date():
+            rows.append(left.pop(0))
+        rows.append(mission)
+    return tuple(rows)
+
+
 class MissionModel(QAbstractTableModel):
     """Presents the contract tuple in its own order; text is made only on request."""
 
-    def __init__(self, missions: tuple[MissionSummary, ...], parent: QWidget) -> None:
+    def __init__(self, missions: tuple[MissionSummary, ...], days: tuple[DaysWithoutFlying, ...],
+                 parent: QWidget) -> None:
         super().__init__(parent)
-        self.missions = missions
-        self._rows = {mission.mission_id: row for row, mission in enumerate(missions)}
+        self.rows = _in_order(missions, days)
+        self._places = {row.mission_id if isinstance(row, MissionSummary) else row: place
+                        for place, row in enumerate(self.rows)}
 
-    def row_of(self, mission_id: MissionId | None) -> int | None:
-        return self._rows.get(mission_id) if mission_id is not None else None
+    def row_of(self, row: MissionId | DaysWithoutFlying | None) -> int | None:
+        return self._places.get(row) if row is not None else None
+
+    def flags(self, index: Index) -> Qt.ItemFlag:
+        """Days without flying are read, never chosen."""
+        if index.isValid() and isinstance(self.rows[index.row()], DaysWithoutFlying):
+            return Qt.ItemFlag.ItemNeverHasChildren
+        return super().flags(index)
 
     def rowCount(self, parent: Index = QModelIndex()) -> int:
-        return 0 if parent.isValid() else len(self.missions)
+        return 0 if parent.isValid() else len(self.rows)
 
     def columnCount(self, parent: Index = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(HEADERS)
@@ -122,7 +156,9 @@ class MissionModel(QAbstractTableModel):
     def data(self, index: Index, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
         if not index.isValid():
             return None
-        mission, column = self.missions[index.row()], index.column()
+        mission, column = self.rows[index.row()], index.column()
+        if isinstance(mission, DaysWithoutFlying):
+            return _said_of(mission, column, Qt.ItemDataRole(role))
         if role == Qt.ItemDataRole.DisplayRole:
             value = _optional(mission, column)
             if value is not None and value.value is None:
@@ -157,6 +193,8 @@ class _RowPainter(QStyledItemDelegate):
         super().__init__(table)
         self._table = table
         self._title = theme_font("type.heading-2", heading=True)
+        self._quiet = theme_font("type.small")
+        self._quiet.setItalic(True)
         self._fonts = {(size, strong): theme_font(size, strong=strong)
                        for size in ("type.body", "type.small") for strong in (False, True)}
 
@@ -167,6 +205,11 @@ class _RowPainter(QStyledItemDelegate):
         selected = bool(state & QStyle.StateFlag.State_Selected)
         column = index.column()
         painter.save()
+        row = self._table.row(index.row())
+        if isinstance(row, DaysWithoutFlying):
+            self._paint_days(painter, rect, row)
+            painter.restore()
+            return
         if selected:
             painter.fillRect(rect, QColor(COLORS["color.surface.paper-raised"]))
         line = SIZES["border.hairline"]
@@ -176,7 +219,7 @@ class _RowPainter(QStyledItemDelegate):
             painter.fillRect(QRect(rect.left(), rect.top(), SIZES["border.marker"], rect.height()),
                              QColor(COLORS["color.selection.paper"]))
         shown = str(index.data())
-        value = _optional(self._table.mission(index.row()), column)
+        value = _optional(row, column)
         absent = value is not None and value.value is None
         small = self._table.narrow or absent
         font = self._title if column == TITLE else self._fonts["type.small" if small else "type.body", selected]
@@ -191,14 +234,36 @@ class _RowPainter(QStyledItemDelegate):
         painter.restore()
 
 
+    def _paint_days(self, painter: QPainter, rect: QRect, days: DaysWithoutFlying) -> None:
+        """One cell over the whole row; a long span of days moves the sentence to the right."""
+        painter.fillRect(rect, QColor(COLORS["color.surface.paper-dim"]))
+        line = SIZES["border.hairline"]
+        painter.fillRect(QRect(rect.left(), rect.bottom() + 1 - line, rect.width(), line),
+                         QColor(COLORS["color.border.paper"]))
+        when, why = (_said_of(days, column, Qt.ItemDataRole.DisplayRole) or "" for column in (DATE, TIME))
+        padding = SIZES["space.2" if self._table.narrow else "space.4"]
+        painter.setFont(self._quiet)
+        painter.setPen(QColor(COLORS["color.text.muted-ink"]))
+        measure = QFontMetrics(self._quiet)
+        area = QRectF(rect).adjusted(padding, 0, -padding, 0)
+        painter.drawText(area, int(_LEFT), when)
+        start = max(self._table.columnWidth(DATE), measure.horizontalAdvance(when) + padding)
+        area.setLeft(area.left() + start)
+        painter.drawText(area, int(_LEFT),
+                         measure.elidedText(why, Qt.TextElideMode.ElideRight, int(area.width())))
+
+
 class MissionTable(QTableView):
     """Row selection by keyboard or pointer; Tab enters and leaves once."""
 
-    def __init__(self, missions: tuple[MissionSummary, ...]) -> None:
+    def __init__(self, missions: tuple[MissionSummary, ...], days: tuple[DaysWithoutFlying, ...] = ()) -> None:
         super().__init__()
         self.narrow = False
-        self._model = MissionModel(missions, self)
+        self._model = MissionModel(missions, days, self)
         self.setModel(self._model)
+        for place, row in enumerate(self._model.rows):
+            if isinstance(row, DaysWithoutFlying):
+                self.setSpan(place, DATE, 1, len(HEADERS))
         self.setItemDelegate(_RowPainter(self))
         count = len(missions)
         self.setAccessibleName(f"Mission log, {count} {'mission' if count == 1 else 'missions'}")
@@ -225,8 +290,14 @@ class MissionTable(QTableView):
         header.setSectionResizeMode(TITLE, QHeaderView.ResizeMode.Stretch)
         self.set_narrow(False)
 
-    def mission(self, row: int) -> MissionSummary:
-        return self._model.missions[row]
+    def row(self, place: int) -> Row:
+        return self._model.rows[place]
+
+    def mission(self, place: int) -> MissionSummary:
+        row = self.row(place)
+        if isinstance(row, DaysWithoutFlying):
+            raise ValueError("not a mission")
+        return row
 
     def set_narrow(self, narrow: bool) -> None:
         self.narrow = narrow
@@ -255,13 +326,16 @@ class MissionTable(QTableView):
         rows = self.selectionModel().selectedRows()
         return rows[0].row() if rows else None
 
-    def first_shown(self) -> MissionId | None:
-        """The mission at the top, or None at the start of the log, where new flights appear."""
-        row = self.rowAt(0) if self.verticalScrollBar().value() else -1
-        return self.mission(row).mission_id if row >= 0 else None
+    def first_shown(self) -> MissionId | DaysWithoutFlying | None:
+        """The row at the top, or None at the start of the log, where new flights appear."""
+        place = self.rowAt(0) if self.verticalScrollBar().value() else -1
+        if place < 0:
+            return None
+        row = self.row(place)
+        return row if isinstance(row, DaysWithoutFlying) else row.mission_id
 
-    def show_first(self, mission_id: MissionId | None) -> None:
-        row = self._model.row_of(mission_id)
+    def show_first(self, first: MissionId | DaysWithoutFlying | None) -> None:
+        row = self._model.row_of(first)
         if row is None:
             self.scrollToTop()
         else:
@@ -294,13 +368,19 @@ class MissionTable(QTableView):
             return self._model.index(last, column)
         if not self.currentIndex().isValid():
             return self._model.index(0, DATE)  # Nothing selected yet: start at the first row.
-        return super().moveCursor(action, modifiers)
+        reached = super().moveCursor(action, modifiers)
+        # The first and the last row are missions, so a step out of other rows always finds one.
+        step = 1 if reached.row() > self.currentIndex().row() else -1
+        while reached.isValid() and isinstance(self.row(reached.row()), DaysWithoutFlying):
+            reached = self._model.index(reached.row() + step, column)
+        return reached
 
     def selectionCommand(self, index: Index, event: QEvent | None = None
                          ) -> QItemSelectionModel.SelectionFlag:
         flags = QItemSelectionModel.SelectionFlag
         # Empty space and Ctrl+click never leave the panel without its mission.
-        return flags.ClearAndSelect | flags.Rows if index.isValid() else flags.NoUpdate
+        chosen = index.isValid() and isinstance(self.row(index.row()), MissionSummary)
+        return flags.ClearAndSelect | flags.Rows if chosen else flags.NoUpdate
 
     def focusInEvent(self, event: QFocusEvent) -> None:
         selected = self.selected_row() is not None
@@ -385,10 +465,11 @@ class MissionLog(QWidget):
     def __init__(self, missions: tuple[MissionSummary, ...], diary: Diary | None,
                  selected: Callable[[MissionId | None], None],
                  open_entry: Callable[[DiaryEntryId], None],
-                 open_report: Callable[[MissionId], None] | None = None) -> None:
+                 open_report: Callable[[MissionId], None] | None = None,
+                 days: tuple[DaysWithoutFlying, ...] = ()) -> None:
         super().__init__()
         self._selected = selected
-        self.table = MissionTable(missions)
+        self.table = MissionTable(missions, days)
         self.panel = MissionPanel(diary, open_entry, open_report)
         sheet = PaperCard()
         inside = QVBoxLayout(sheet)

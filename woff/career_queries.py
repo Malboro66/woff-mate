@@ -35,6 +35,7 @@ from .career_views import (
     Memorial,
     MissionClaim,
     MissionReport,
+    OtherFlight,
     PlannedPoint,
     ServiceEntry,
     ServiceKind,
@@ -132,6 +133,23 @@ def _companion_aircraft(airman: Row, flown: object) -> FieldValue[str]:
     if his and his.casefold() == mine.casefold() and own.value:
         return own
     return _text(his.replace("_", " "))
+
+
+def _flight_letter(squadron: object) -> str:
+    """The flight in a squadron as mission.log names it: `B` in `RFC-11-B`."""
+    named = re.search(r"-([A-Z])$", str(squadron or ""))
+    return named[1] if named else ""
+
+
+def _companion(airman: Row, flown: object) -> Companion:
+    return Companion(_text(airman["name"]), _companion_aircraft(airman, flown))
+
+
+def _other_flights(airmen: Sequence[Row], flown: object) -> tuple[OtherFlight, ...]:
+    flights: dict[str, list[Companion]] = {}
+    for airman in airmen:
+        flights.setdefault(_flight_letter(airman["formation"]), []).append(_companion(airman, flown))
+    return tuple(OtherFlight(letter, tuple(flights[letter])) for letter in sorted(flights))
 
 
 def _number(value: object) -> FieldValue[int]:
@@ -675,6 +693,9 @@ class CareerQueries:
                 return None
             decisions: dict[object, bool] = {1: True, 0: False}
             plan = next(iter(reader.mission_plan(mission.value)), {"orders": None, "weather": None})
+            companions = reader.mission_companions(mission.value)
+            others = reader.mission_other_airmen(mission.value)
+            told = next(iter([*companions, *others]), plan)
             return MissionReport(
                 _text(row.get("targetName")), _text(row.get("targetType")).value or "",
                 _text(row.get("aerodrome")), _text(row["sector"]).value or "",
@@ -685,14 +706,22 @@ class CareerQueries:
                       for part in line.split(";") if part.strip()),
                 tuple(MissionClaim(_text(claim["enemyType"]), decisions.get(claim["confirmed"]))
                       for claim in reader.mission_claims(owner.value, mission.value)),
-                tuple(Companion(_text(airman["name"]), _companion_aircraft(airman, row["aircraft"]))
-                      for airman in reader.mission_companions(mission.value)),
+                tuple(_companion(airman, row["aircraft"]) for airman in companions),
                 _text(plan["orders"]).value or "", _text(plan["weather"]).value or "",
                 tuple(PlannedPoint(str(point["kind"]), _number(point["altitude"]).value,
                                    _number(point["minutes"]).value)
-                      for point in reader.mission_route(mission.value)))
+                      for point in reader.mission_route(mission.value)),
+                _flight_letter(told.get("squadron")), _other_flights(others, row["aircraft"]))
 
         return self._fact(read)
+
+    def days_flown(self, owner: PilotId) -> set[date]:
+        """Every day with a flight; empty when they are not all known."""
+        def read(reader: CareerReader) -> set[date]:
+            days = {_date(row["date"]) for row in reader.missions(owner.value)}
+            return set() if "" in days else {date.fromisoformat(day) for day in days}
+
+        return self._fact(read) or set()
 
     def campaign_map(self, owner: PilotId) -> CampaignMap | None:
         """The flights with the place of their target; None when they cannot be read."""

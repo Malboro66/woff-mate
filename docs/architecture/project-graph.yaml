@@ -183,10 +183,11 @@ modules:
       - p0_desktop
 
   squadron_history:
-    responsibility: Read the simulator's own squadron periods, pilot names, dated victories, map, front lines and airfields from the installed game, on request; no storage, copy or write.
+    responsibility: Read the simulator's own squadron periods, pilot names, dated victories, map, front lines, airfields and weather calendar from the installed game, on request; no storage, copy or write.
     paths:
       - woff/squadron_history.py
       - woff/campaign_map.py
+      - woff/weather_calendar.py
     may_depend_on:
       - foundation
       - domain
