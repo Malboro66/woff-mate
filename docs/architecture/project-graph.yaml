@@ -138,6 +138,7 @@ modules:
       - woff_watchdog_entry.py
       - woff/career_selection.py
       - woff/career_views.py
+      - woff/story_summary.py
       - woff/gerar_relatorio.py
       - woff/ui_contracts.py
       - woff/ui_theme.py
