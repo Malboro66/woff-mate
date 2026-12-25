@@ -97,12 +97,12 @@ def test_the_pilots_of_every_nation_are_named(tmp_path: Path, nation: str, file:
 @pytest.mark.parametrize(("squadron", "stated", "installed"), [
     ("Esc 31", "Escadrille MS 31", "N 31.bmp"), ("Esc 31", "Esc N 31 GC 12", "N 31.bmp"),
     ("Esc 31", "Esc SPA 31 GC 12", "SPA 31.bmp"), ("94th", "94th Aero USAS", "94th Aero.bmp"),
-    ("Esc 31", "Esc C 31", None), ("Esc 31", "Esc N 311", None)])
+    ("Esc 31", "Esc SOP 31", "SOP 31.bmp"), ("Esc 31", "Esc C 31", None), ("Esc 31", "Esc N 311", None)])
 def test_an_emblem_installed_under_another_name_is_found(
         tmp_path: Path, squadron: str, stated: str, installed: str | None) -> None:
     squadron_file(tmp_path, f"{squadron}.txt", [period(("01", "04", "1917"), ("02", "04", "1917"), short=stated)])
     pictures = {name: picture_file(tmp_path, f"Squadrons/{name}", width=width)
-                for width, name in enumerate(("N 31.bmp", "SPA 31.bmp", "94th Aero.bmp"), 8)}
+                for width, name in enumerate(("N 31.bmp", "SPA 31.bmp", "SOP 31.bmp", "94th Aero.bmp"), 8)}
     assert _found(SquadronHistory(tmp_path), squadron).emblem == (pictures[installed] if installed else None)
 
 

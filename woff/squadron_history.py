@@ -38,7 +38,7 @@ Result = TypeVar("Result")
 _BLANKS = {"", "null", "spare", "none"}
 # Squadron files name these nations differently from the files with their pilots.
 _ACE_FILES = {"America": "USA", "Belgian": "Belgium"}
-_ESCADRILLE = re.compile(r"\b(N|MS|SPA) ?(\d+)\b")
+_ESCADRILLE = re.compile(r"\b(N|MS|SPA|SOP) ?(\d+)\b")
 _FILE_NAME = re.compile(r"[\w' ()&-]+\.(txt|bmp)", re.IGNORECASE)  # The name comes from file content: never a path.
 
 
@@ -240,7 +240,7 @@ class SquadronHistory:
         if escadrille := _ESCADRILLE.search(record[1]):
             aircraft, number = escadrille.groups()
             # The game itself gives `N 12.bmp` to the escadrille while it was MS 12.
-            names.append(f"{'SPA' if aircraft == 'SPA' else 'N'} {number}.bmp")
+            names.append(f"{'N' if aircraft == 'MS' else aircraft} {number}.bmp")
         names += [f"{path.stem} Aero.bmp", f"{path.stem}.bmp"]
         return next((picture for name in names
                      if (picture := self._from_file("Squadrons", name, read_bitmap)) is not None), None)
