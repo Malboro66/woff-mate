@@ -59,7 +59,7 @@ class CareerReader:
 
     def missions(self, pilot_id: str) -> list[Row]:
         return self._rows(
-            "SELECT id, date, time, missionType, aircraft, duration, result, claimsCount FROM missions "
+            "SELECT id, date, time, missionType, aircraft, duration, result, claimsCount, squadron FROM missions "
             "WHERE pilotId = ?",
             pilot_id)
 

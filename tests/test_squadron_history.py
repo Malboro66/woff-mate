@@ -73,6 +73,19 @@ def test_the_game_knows_a_squadron_by_the_name_of_its_file(tmp_path: Path, squad
     assert SquadronHistory(tmp_path).period(f"Other {squadron}", IN_APRIL) is SquadronGap.NO_PERIOD
 
 
+@pytest.mark.parametrize(("file", "dossier", "flown"), [
+    ("RFC-11", "11 RFC", ()), ("Esc 57", "Esc N 57 GC 11", ()), ("Esc 57", "Esc N 57  GC 11 ", ("Esc 57",)),
+    ("Esc IX", "9me Escadrille", ("Esc IX",)), ("RNAS-3", "203 RAF", ("RNAS-3",))])
+def test_the_name_in_the_dossier_leads_to_the_same_file(
+        tmp_path: Path, file: str, dossier: str, flown: tuple[str, ...]) -> None:
+    day = ("01", "04", "1917"), ("02", "04", "1917")
+    squadron_file(tmp_path, f"{file}.txt", [period(*day, short=dossier)])
+    found = SquadronHistory(tmp_path).period(dossier, IN_APRIL, flown)
+    assert isinstance(found, SquadronPeriod) and found.name == " ".join(f"{dossier} in full".split(" "))
+    # After a transfer the file of the earlier flights states another squadron.
+    assert SquadronHistory(tmp_path).period("Birch Flight", IN_APRIL, (file,)) is SquadronGap.NO_PERIOD
+
+
 @pytest.mark.parametrize(("nation", "file"), [("America", "USA"), ("Belgian", "Belgium"), ("France", "France")])
 def test_the_pilots_of_every_nation_are_named(tmp_path: Path, nation: str, file: str) -> None:
     squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "04", "1917"), ("02", "04", "1917"), nation=nation)])
@@ -139,17 +152,21 @@ def test_a_dead_pilot_is_seen_on_the_last_flight_and_others_today(tmp_path: Path
     path = career_database(tmp_path)
     queries, owner = CareerQueries(lambda: connect_db(str(path))), PilotId("career-aster-1")
     change(path, "UPDATE pilots SET startDate = '1917-04-20'")
-    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20))
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20), ())
+    change(path, "UPDATE missions SET squadron = 'Cedar 9' WHERE id = 'm-1'")
+    change(path, "UPDATE pilots SET startDate = '1917-04-01'")  # Behind the last flight.
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3), ("Cedar 9",))
     change(path, "UPDATE pilots SET status = 'Deceased'")
-    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3))
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3), ("Cedar 9",))
     change(path, "UPDATE pilots SET startDate = NULL, status = 'Active'")
-    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3))
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3), ("Cedar 9",))
     assert queries.squadron_day(PilotId("career-aster-2")) is None
 
 
 def test_the_command_joins_the_career_with_the_game_files(game: Path, tmp_path: Path) -> None:
     path = career_database(tmp_path)
     change(path, "UPDATE pilots SET squadron = 'Cedar 9', startDate = '1917-04-02'")
+    change(path, "DELETE FROM missions WHERE date > '1917-04-02'")
     queries = CareerQueries(lambda: connect_db(str(path)))
     owner = PilotId("career-aster-1")
     shown = woff_desktop.DatabasePresentation(queries, SquadronHistory(game)).squadron_period(owner)

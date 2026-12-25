@@ -511,18 +511,23 @@ class CareerQueries:
 
         return self._fact(read)
 
-    def squadron_day(self, owner: PilotId) -> tuple[str, date] | None:
-        """The squadron of the career and the day it is seen on: the last flight of a pilot who
-        died, whose campaign clock may run on, or else the current campaign date."""
-        def read(reader: CareerReader) -> tuple[str, date] | None:
+    def squadron_day(self, owner: PilotId) -> tuple[str, date, tuple[str, ...]] | None:
+        """The squadron of the career, the day it is seen on and the squadrons of its flights.
+
+        The day is the last flight of a pilot who died, whose campaign clock may run on, or else the
+        current campaign date, which some files of the game leave behind the last flight.
+        """
+        def read(reader: CareerReader) -> tuple[str, date, tuple[str, ...]] | None:
             pilot = reader.pilot(owner.value)
             name = _text(pilot["squadron"]).value if pilot is not None else None
             if pilot is None or name is None:
                 return None
-            flown = [day for row in reader.missions(owner.value) if (day := _date(row["date"]))]
+            missions = reader.missions(owner.value)
+            flown = max((_date(row["date"]) for row in missions), default="")
             died = pilot["status"] in _DEAD
-            day = max(flown) if flown and died else _date(pilot["startDate"]) or max(flown, default="")
-            return (name, date.fromisoformat(day)) if day else None
+            day = flown if flown and died else max(_date(pilot["startDate"]), flown)
+            units = sorted({unit for row in missions if (unit := _text(row["squadron"]).value)})
+            return (name, date.fromisoformat(day), tuple(units)) if day else None
 
         return self._fact(read)
 

@@ -170,11 +170,14 @@ class SquadronHistory:
         self._folder = campaign_data
         self._read_files: dict[Path, list[list[str]]] = {}
 
-    def period(self, squadron: str, on: date) -> SquadronPeriod | SquadronGap:
-        """The matching period, or why no file states one for this exact squadron."""
+    def period(self, squadron: str, on: date, flown: Sequence[str] = ()) -> SquadronPeriod | SquadronGap:
+        """The matching period, or why no file states one for this exact squadron.
+
+        ``flown`` are the squadrons of the career's flights, which may name the file.
+        """
         gap = SquadronGap.NO_PERIOD
         try:
-            for path in self._candidates(squadron):
+            for path in self._candidates(squadron, flown):
                 try:
                     record = self._record(path, squadron, on)
                 except (OSError, *_UNSUPPORTED):
@@ -188,25 +191,30 @@ class SquadronHistory:
             gap = SquadronGap.UNREADABLE
         return gap
 
-    def _candidates(self, squadron: str) -> list[Path]:
-        """The file named after the squadron first, then the files with the same number.
+    def _candidates(self, squadron: str, flown: Sequence[str]) -> list[Path]:
+        """The file named after the squadron, those of the career's flights, then the same number.
 
-        The game knows a squadron by the name of its file: `RFC-11`, `Esc 57`, `94th`. Its
-        records give the full name. Any other file must repeat the squadron name itself.
+        The game knows a squadron by the name of its file: `RFC-11`, `Esc 57`, `94th`. PilotLog
+        writes that name, but the Dossier writes the one of the day: `11 RFC`, `Esc N 57 GC 11`,
+        `9me Escadrille`. Only the file with the exact name is trusted without repeating it.
         """
         number = re.findall(r"\d+", squadron)
         files = sorted(path for path in (self._folder / "Squadrons").iterdir()
                        if path.suffix.casefold() == ".txt")
+        units = {unit.casefold() for unit in flown}
         named = [path for path in files if path.stem.casefold() == squadron.casefold()]
-        return named + [path for path in files if path not in named
-                        and number and re.findall(r"\d+", path.stem) == number]
+        known = [path for path in files if path not in named and path.stem.casefold() in units]
+        # The first number is the squadron's; a French name may go on with the one of its group.
+        return named + known + [path for path in files if path not in named and path not in known
+                                and number and re.findall(r"\d+", path.stem) in (number, number[:1])]
 
     def _record(self, path: Path, squadron: str, on: date) -> list[str] | None:
         if path not in self._read_files:
             self._read_files[path] = _periods(path)
         named = path.stem.casefold() == squadron.casefold()
+        wanted = " ".join(squadron.split()).casefold()
         for record in self._read_files[path]:
-            if not named and squadron.casefold() not in {record[1].casefold(), record[52].casefold()}:
+            if not named and wanted not in {" ".join(record[index].split()).casefold() for index in (1, 52)}:
                 continue
             try:
                 if _day(record[5:8]) <= on <= _day(record[8:11]):
