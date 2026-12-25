@@ -387,8 +387,59 @@ Exception: with high Credit, the second answer is 0.
 - Every line, and the condition to offer it, works for every service and nation. It uses no rank or "sir".
 - The screen marks an encounter as part of the WoFF Mate story, with the rule of ruled paper. A
   ground crew member keeps `created by WoFF Mate` beside his name.
-- In step 15 each encounter receives a second version of its opening and one reply for each answer.
-  The reply uses his Personality. The maintainer reviews all of them.
+- The second openings and the replies are in the next section. The maintainer reviews all of them.
+
+## Second openings and replies
+
+An encounter that returns uses the second opening, and then the two in turn. The companion answers
+with one reply. When the exception of the encounter applies, "his own way" replaces the reply to the
+answer that the exception changes.
+
+| # | Second opening | Reply to the first answer | To the second | To the third | His own way |
+|---:|---|---|---|---|---|
+| 1 | "I keep looking for {name} at the table. The letter is still not written." | "Thank you. I could not find the first word alone." | "Very well. I shall see that it is done." | "No. I see that." | "Then he had few friends here, it seems." |
+| 2 | "There you are. Nobody else was allowed to touch your things." | "Come, then. We start with the engine." | "Two of them. I will show you which." | "It was. You may check it yourself." | "Everything on the list is ready. I made sure of it." |
+| 3 | "It is signed and stamped. How does it feel to be looked at?" | "I will. You may not like it, but I will." | "That is all anybody can ask." | "They will. One gets used to most things." | "Good. That is what the rank is for." |
+| 4 | "I have been over the new machine twice. A third time would go better with two of us." | "Good. You hold the lamp, and I will talk." | "Then I will not let you down." | "As you say." | "Trust is kind. A second pair of eyes is better." |
+| 5 | "I do not feel like going in yet. Somebody may still come. Will you wait too?" | "Good. It is easier with two." | "I will." | "Perhaps not. I will wait all the same." | "Yes, one of us should be fit for tomorrow." |
+| 6 | "So it counts now. They are all asking me what happened. What shall I tell them?" | "They will like that. So do I." | "That is the best way to tell it." | "It will be a good story, at least." | "Tell it as you like. I would." |
+| 7 | "I am sorry. They have not allowed your claim." | "Thank you. Most people shout at me first." | "I will add a line. It will change nothing." | "I wrote what I was given." | "Then put it in proper form, and I will send it on." |
+| 8 | "We have been up together a good few times now. It is odd that we never talk." | "Good. I was beginning to think you did not sit." | "Then I will learn the rest in the air." | "That may be. It is lonelier too." | "That suits me. I am no great talker." |
+| 9 | "I have not forgotten that evening. Tonight it is my turn. Go to bed." | "Nor will I. Off you go." | "Two of us, then. It will not take long." | "I am sure you can. That was not the point." | "If you like. You need not make a habit of it." |
+| 10 | "There is something you said that I have not been able to put down." | "Then it is forgotten. Nearly." | "We all have those." | "I thought so. Now I know." | "At least you say it to my face." |
+| 11 | "About a fight, and what you asked of me. Do you still think the same?" | "Then I will hold to it." | "I will think about it, and tell you honestly." | "I had not." | "Then I will do exactly that." |
+| 12 | "The other day you had to choose between two of us. I was the other one." | "It is not a long story. Thank you for asking." | "Then I know where I stand." | "As you wish." | "Good. I prefer a man who says so." |
+| 13 | "You have spilled half of that cup. It is all right. Nobody saw." | "It is for most of us. Come and find me when it is." | "Yes. It must be the cold." | "I do. Every evening." | "I see. Be sure it does not follow you up there." |
+| 14 | "When did you last sit down? I mean without an engine running." | "Good. The box by the wall is the best seat we have." | "As you like. Mind your hands." | "I see to both. That is the work." | "Right. The sooner done, the sooner you sleep." |
+| 15 | "I have counted your words today. It did not take long." | "Then sit. The papers will not run away." | "It often does. My door is open all the same." | "I shall try. I have plenty to look at." | "I am not the best man for it. But sit, if you like." |
+| 16 | "People think a mechanic sleeps when the machine is away." | "All of it? Then get comfortable." | "Mostly. It is the longest part of the day." | "It flies because somebody knows." | "There is not much to tell. But I will show you." |
+| 17 | "I want to ask before we need the answer. In a fight, do we keep together?" | "Together, then. I am glad of it." | "I will try to have some." | "That is clear, at least." | "Together. If you say so." for the first answer, "Good. That is all I wanted to hear." for the second |
+| 18 | "I have an engine in pieces, and the adjutant wants a form about it. Would you have a word with him?" | "Thank you. He listens to you more than to me." | "We have been settling it for a long time." | "Then he shall have his forms." | "Thank you. I would sooner he had given way by himself." |
+| 19 | "I heard you turn over. I cannot sleep either." | "Good. We need not talk." | "I have tried most things." | "Then let it be you." | "You are right. It should be both of us." |
+| 20 | "I have a pile here that is taller than I am. Is your evening free?" | "You are a good man. Take the thinner half." | "Half an hour is a great deal, to a pile like this." | "So I do. Every night." | "Half an hour. I see. I will note that I did the rest." |
+
+- **More than one speaker or answer.** In 1, when the adjutant is speaking, his reply to the second answer is
+  "Yes. I suppose it is." In 6, his own way answers only the third answer, and the usual reply to the first
+  one stays. In 18, his own way is of the mechanic after the first answer. The adjutant does not speak in it.
+- If the player leaves without answering, there is no reply.
+
+### Words around the encounter
+
+| Place | Text |
+|---|---|
+| Title of the card in Operations | `{Name} wants a word` |
+| Button to open it | `Hear him` |
+| Button to leave without answering | `Not now` |
+| After the answer | `Go on` |
+| Cause of a regard that rose or fell | `You talked on {date}.` |
+| Cause of a regard of the adjutant after encounter 18 | `He heard what you said on {date}.` |
+| Cause of a change of fatigue, morale or stress | `You talked with {Name} on {date}.` |
+| Memory | `Your talk on {date}`. For the adjutant after 18, `What you said on {date}`. |
+| Good Comrade | `By {date}, you had stood by people in most of your last ten talks.` |
+| Aloof | `By {date}, you had turned people away in most of your last ten talks.` |
+
+`{date}` is the campaign date of the answer. The name of a ground crew member is followed by his role and
+`created by WoFF Mate`, as everywhere.
 
 ## Events
 
