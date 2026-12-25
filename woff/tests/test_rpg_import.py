@@ -1,0 +1,605 @@
+"""The social RPG through the complete import, from the files of the game. Data is invented."""
+from __future__ import annotations
+
+import random
+import shutil
+import sqlite3
+from collections.abc import Callable, Iterator
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from ..campaign_engine import CampaignEngine
+from ..database import DatabaseManager
+from ..handler import FileProcessor
+from ..ingestion.outcome import ProcessingStatus
+from ..parsers.pilot_data_parser import WoFFPilotDataParser
+from ..repositories import rpg_world as rpg_world_module
+from ..repositories.rpg_tables import RPG_TABLES
+from ..rpg_companions import companions
+from ..rpg_events import current_events
+from ..rpg_ground_crew import GROUND_CREW, MECHANIC, crew_list
+from ..rpg_import import RpgImport, mission_record
+from .rpg_career import day, drawn_by_key
+from .test_dossier_parser import _encode_dossier
+from .test_issue96_observed_partial_roster import _member, _physical_lines
+from .test_pilot_death_evidence import DIED, FORCED, LANDED, NEVER_GOING, SHOT
+from .test_rpg_world import catalogue_draw, contents, rows
+
+DAMAGED = "  Aircraft lightly damaged, 2 days to repair."
+STATES = ("fatigue", "morale", "stress")
+A, B = ("Alex", "Able"), ("Blair", "Baker")
+
+
+def _date(number: int) -> date:
+    return date.fromisoformat(day(number))
+
+
+def flight(number: int, report: str = LANDED, *, hour: str = "10", month: str = "",
+           marker: str = "", task: str = "OP") -> str:
+    on = _date(number)
+    return ";".join([
+        f"{on.day}/", f"{month or on.month}/", str(on.year), f"{hour}h", "00", "Flanders",
+        "Bertincourt", task, "SE.5a", marker, "45", "100", "SE5a", "No. 56 Squadron",
+        "troops", "Synthetic target", "N50", "E2", "", report,
+    ]) + ";\n"
+
+
+def confirmed(mission_day: int, number: int) -> str:
+    flown, on = _date(mission_day), _date(number)
+    return (
+        f"{on.day}/;{on.month}/;{on.year};18h;00;Confirmation Received of Claim submitted on: "
+        f"{flown.day}/;{flown.month}/;{flown.year};10h;00;Flanders;Bertincourt;OP;SE.5a;1;"
+        "Albatros D.III;He fell. Status : Confirmed;50;SE5a;No. 56 Squadron;AlbDIII;x;;y;z;w\n"
+    )
+
+
+def claimed(number: int, decision: str = "") -> str:
+    on = _date(number)
+    return (
+        f"{on.day};{on.month};{on.year};10;00;Flanders;Bertincourt;OP;SE.5a;1;"
+        f"Albatros D.III;He fell. {decision};Albatros\n"
+    )
+
+
+def member(name: tuple[str, str], status: str = "In Service", missions: int = 10,
+           born: str = "1894") -> str:
+    fields = _member("Flight Lieutenant", *name, status=status).split(";")
+    fields[11], fields[18] = str(missions), born
+    return ";".join(fields)
+
+
+class Game:
+    """The files that the game writes, and the importer that reads them."""
+
+    def __init__(self, base: Path, name: str = "career",
+                 draw: Callable[[str, int, int], list[int]] = catalogue_draw) -> None:
+        self.folder = base / name
+        self.folder.mkdir()
+        self.database_path = str(base / f"{name}.sqlite")
+        self.draw = draw
+        self.clock = "2026-01-01"
+        self.open()
+
+    def open(self) -> None:
+        self.db = DatabaseManager(self.database_path)
+        self.engine = CampaignEngine(self.db)
+        self.engine.rpg = RpgImport(self.db, self.draw, lambda: self.clock)
+        self.processor = FileProcessor(
+            self.db, self.engine, stability_timeout=0.1, stability_interval=0.001
+        )
+
+    def give(self, name: str, data: bytes | None = None) -> ProcessingStatus:
+        path = self.folder / name
+        if data is not None:
+            path.write_bytes(data)
+        return self.processor.process(str(path), "modified").status
+
+    def read(self, name: str, data: bytes | None = None) -> None:
+        assert self.give(name, data) is ProcessingStatus.SUCCESS
+
+    def dossier(self, number: int, *members: str, status: str = "In Service",
+                name: str = "Synthetic", missions: int = 1) -> None:
+        on = _date(number)
+        lines = _physical_lines()
+        lines[4], lines[6], lines[7], lines[8] = name, str(on.day), str(on.month), str(on.year)
+        lines[34], lines[46], lines[60] = status, str(missions), "0"
+        lines[65] = lines[113] = "N/A"
+        for place, text in enumerate(members):
+            lines[63 + 2 * place] = text
+        lines[81] = str(len(members))
+        self.read("Pilot1Dossier.txt", _encode_dossier(lines, "Pilot1Dossier.txt"))
+
+    def log(self, *records: str) -> None:
+        self.read("Pilot1Log.txt", self.source(*records))
+
+    def claims(self, *records: str) -> None:
+        self.read("Pilot1Claims.txt", self.source(*records))
+
+    @staticmethod
+    def source(*records: str) -> bytes:
+        return f"{len(records)}\n{''.join(records)}".encode("cp1252")
+
+    @property
+    def pilot(self) -> str:
+        [(pilot,)] = rows(self.db, "SELECT id FROM pilots")
+        return pilot
+
+    def activate(self) -> None:
+        self.engine.rpg.activate(self.pilot)
+
+    @property
+    def world(self) -> str:
+        stored = self.db.rpg_worlds.find(self.pilot)
+        assert stored is not None
+        return stored.world.world_id
+
+    @property
+    def ledger(self) -> list:
+        return self.db.rpg_worlds.ledger(self.world)
+
+    def person(self, name: tuple[str, str]) -> str:
+        [(person,)] = rows(
+            self.db, "SELECT id FROM squad_members WHERE fName = ? AND sName = ?", *name
+        )
+        return person
+
+    def value(self, state: str, owner: str, person: str = "") -> int:
+        [(value,)] = rows(
+            self.db, "SELECT value FROM rpg_states WHERE worldId = ? AND owner = ? "
+            "AND person = ? AND state = ?", self.world, owner, person, state,
+        )
+        return value
+
+    def pilot_states(self) -> tuple[int, ...]:
+        return tuple(self.value(state, self.pilot) for state in STATES)
+
+    def memories(self, name: tuple[str, str]) -> set[str]:
+        return {kind for (kind,) in rows(
+            self.db, "SELECT kind FROM rpg_memories WHERE owner = ?", self.person(name)
+        )}
+
+    def current(self, event_type: str) -> list:
+        return [event for event in current_events(self.ledger) if event.event_type == event_type]
+
+
+@pytest.fixture
+def game(tmp_path: Path) -> Iterator[Game]:
+    made = Game(tmp_path)
+    yield made
+    made.db.close()
+
+
+FLIGHTS = (flight(1), flight(3, SHOT))
+
+
+def played(game: Game) -> Game:
+    """The complete career of the evaluation catalogue."""
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.log(flight(1))
+    game.claims(claimed(1))
+    game.log(*FLIGHTS)
+    game.log(*FLIGHTS, confirmed(1, 4))
+    game.dossier(10, member(A, missions=12), member(B, "Killed"))
+    return game
+
+
+def test_con_01_one_complete_career(tmp_path):
+    game = Game(tmp_path)
+    expected = [(0, 75, 0), (12, 80, 6), (22, 68, 30), (15, 72, 24), (0, 67, 15)]
+    seen = []
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    seen.append(game.pilot_states())
+    game.log(flight(1))
+    game.claims(claimed(1))
+    seen.append(game.pilot_states())
+    game.log(*FLIGHTS)
+    seen.append(game.pilot_states())
+    game.log(*FLIGHTS, confirmed(1, 4))
+    seen.append(game.pilot_states())
+    game.dossier(10, member(A, missions=12), member(B, "Killed"))
+    seen.append(game.pilot_states())
+    assert seen == expected
+
+    alex, blair = game.person(A), game.person(B)
+    assert game.value("familiarity", *sorted((alex, game.pilot))) == 32
+    assert game.value("familiarity", *sorted((alex, blair))) == 20
+    assert game.value("regard", alex, game.pilot) == 59
+    assert (game.value("priority", alex), game.value("credit", alex)) == (50, 50)
+    assert game.memories(A) == {"companion killed", "pilot shot down", "claim confirmed"}
+    assert not game.current("trait_changed")
+    assert len(current_events(game.ledger)) == 23
+    game.db.close()
+
+
+def test_con_02_a_corrected_result(game):
+    played(game)
+    crash = FORCED + " Your machine crashed."
+    game.log(flight(1), flight(3, crash), confirmed(1, 4))
+    assert game.pilot_states() == (0, 67, 13)
+    assert game.value("regard", game.person(A), game.pilot) == 56
+    assert "pilot shot down" not in game.memories(A)
+
+
+def test_evt_01_evt_04_con_03_nothing_new_in_what_was_already_read(game, tmp_path):
+    played(game)
+    before = contents(game.db)
+    game.clock = "2027-06-01"
+    for name in ("Pilot1Claims.txt", "Pilot1Log.txt", "Pilot1Dossier.txt"):
+        game.read(name)
+    game.log(confirmed(1, 4), *reversed(FLIGHTS))
+    assert contents(game.db) == before
+
+    # Another folder with the same files is the same career once the importer says so.
+    game.db.close()
+    moved = tmp_path / "moved"
+    shutil.move(game.folder, moved)
+    game.folder = moved
+    connection = sqlite3.connect(game.database_path)
+    with connection:
+        connection.execute(
+            "UPDATE pilot_slot_bindings SET campaign_namespace = ?",
+            (FileProcessor(game.db, game.engine)._dependent_binding_key(
+                str(moved / "Pilot1Log.txt"), "Pilot1Log.txt")[0],),
+        )
+    connection.close()
+    game.open()
+    for name in ("Pilot1Dossier.txt", "Pilot1Log.txt", "Pilot1Claims.txt"):
+        game.read(name)
+    assert contents(game.db) == before
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_evt_19_con_03_the_import_order_does_not_matter(tmp_path, seed):
+    """What each file states by itself, read in any order after the activation."""
+    steps: list[Callable[[Game], None]] = [
+        lambda game: game.log(flight(1)),
+        lambda game: game.log(*FLIGHTS),
+        lambda game: game.log(*FLIGHTS, confirmed(1, 4)),
+        lambda game: game.claims(claimed(1)),
+        lambda game: game.dossier(5, member(A, missions=11), member(B)),
+        lambda game: game.dossier(10, member(A, missions=12), member(B, "Killed")),
+    ]
+
+    def result(name: str, order: list) -> list:
+        game = Game(tmp_path, name)
+        game.dossier(0, member(A), member(B))
+        game.activate()
+        for step in order:
+            step(game)
+        names: dict[str, str] = {game.pilot: "P", game.person(A): "A", game.person(B): "B"}
+        states = sorted(
+            (names.get(owner, owner), names.get(person, person), state, value)
+            for owner, person, state, value in rows(
+                game.db, "SELECT owner, person, state, value FROM rpg_states "
+                "WHERE state != 'familiarity'")
+        )
+        # A pair has one row, in the order of the random identities.
+        pairs = sorted(
+            (sorted(names.get(one, str(one)) for one in (owner, person)), value)
+            for owner, person, value in rows(
+                game.db, "SELECT owner, person, value FROM rpg_states "
+                "WHERE state = 'familiarity'")
+        )
+        game.db.close()
+        return [states, pairs]
+
+    shuffled = steps[:]
+    random.Random(seed).shuffle(shuffled)
+    assert result("shuffled", shuffled) == result("ordered", steps)
+
+
+@pytest.mark.parametrize("source", ["Pilot1Log.txt", "Pilot1Dossier.txt"])
+def test_evt_20_a_failed_projection_saves_nothing_of_the_import(game, monkeypatch, source):
+    played(game)
+    tables = [name for (name,) in rows(
+        game.db, "SELECT name FROM sqlite_master WHERE type = 'table'")]
+
+    def everything() -> dict:
+        return {name: sorted(rows(game.db, f"SELECT * FROM {name}"), key=repr) for name in tables}
+
+    before = everything()
+    save = rpg_world_module.RpgWorldRepository._save_projections
+
+    def fail(self, *arguments) -> None:
+        save(self, *arguments)
+        raise sqlite3.DatabaseError("injected failure")
+
+    monkeypatch.setattr(rpg_world_module.RpgWorldRepository, "_save_projections", fail)
+
+    def bring() -> None:
+        if source == "Pilot1Log.txt":
+            game.log(*FLIGHTS, flight(12))
+        else:
+            game.dossier(12, member(A, missions=14), member(B, "Killed"))
+
+    with pytest.raises(AssertionError):
+        bring()
+    assert everything() == before
+    monkeypatch.undo()
+    bring()
+    assert everything()["rpg_events"] != before["rpg_events"]
+
+
+def test_con_05_the_clock_of_the_computer_changes_nothing(game):
+    played(game)
+    before = contents(game.db)
+    game.clock = "2199-12-31"
+    game.db.close()
+    game.open()
+    for name in ("Pilot1Dossier.txt", "Pilot1Log.txt", "Pilot1Claims.txt"):
+        game.read(name)
+    assert contents(game.db) == before
+
+
+def test_con_06_a_mission_without_a_valid_date(tmp_path):
+    late, direct = Game(tmp_path, "late"), Game(tmp_path, "direct")
+    for game in (late, direct):
+        game.dossier(0, member(A))
+        game.activate()
+    before = contents(late.db)
+    invalid = late.source(flight(1), flight(3, SHOT, month="13"))
+    assert late.give("Pilot1Log.txt", invalid) is not ProcessingStatus.SUCCESS
+    assert contents(late.db) == before
+    late.log(*FLIGHTS)
+    direct.log(*FLIGHTS)
+    assert late.pilot_states() == direct.pilot_states() != (0, 75, 0)
+    for game in (late, direct):
+        game.db.close()
+
+
+def test_con_07_a_member_without_complete_identity(game):
+    """The importer refuses such a Dossier. Older versions stored the member by his name."""
+    game.dossier(0, member(A))
+    with game.db.transaction() as connection:
+        connection.execute(
+            "INSERT INTO squad_members (id, pilotId, fName, sName, status) "
+            "VALUES ('old', ?, 'Blair', 'Baker', 'Killed')", (game.pilot,),
+        )
+    game.activate()
+    before = contents(game.db)
+    with pytest.raises(AssertionError):
+        game.dossier(4, member(A), member(B, "Killed", born="Null"))
+    assert contents(game.db) == before
+    game.dossier(5, member(A))
+    # He is still in the roster, and takes no part in the story.
+    assert rows(game.db, "SELECT status FROM squad_members WHERE id = 'old'") == [("Killed",)]
+    people = {event.aggregate_id for event in game.current("character_created")}
+    assert people == {game.person(A), *GROUND_CREW}
+    assert game.memories(A) == set()
+    assert game.pilot_states() == (0, 75, 0)
+
+
+def test_con_08_another_position_in_the_roster(game):
+    game.draw = drawn_by_key
+    game.engine.rpg = RpgImport(game.db, drawn_by_key, lambda: "")
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.log(*FLIGHTS)
+    people = companions(game.ledger)
+    regard = game.value("regard", game.person(A), game.pilot)
+    game.dossier(3, member(B), member(A))
+    assert companions(game.ledger) == people
+    assert game.value("regard", game.person(A), game.pilot) == regard
+    assert game.memories(A) == {"pilot shot down"}
+
+
+def test_con_09_a_recorded_wound_replaces_the_simulated_injury(tmp_path):
+    def draw(key: str, count: int, highest: int) -> list[int]:
+        return [39, 99] if count == 2 else catalogue_draw(key, count, highest)
+
+    game = Game(tmp_path, draw=draw)
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1, SHOT))
+    assert game.pilot_states() == (27, 62, 27)
+    before = rows(game.db, "SELECT * FROM rpg_mission_records")
+    game.dossier(1, member(A), status="Wounded")
+    assert game.pilot_states() == (17, 45, 47)
+    assert rows(game.db, "SELECT * FROM rpg_mission_records") == before
+    game.db.close()
+
+
+def test_con_10_the_diary_changes_nothing(game):
+    played(game)
+    before = contents(game.db)
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE diary_entries SET narrative = 'I was killed.'")
+    game.read("Pilot1Log.txt")
+    with game.db.transaction() as connection:
+        connection.execute("DELETE FROM diary_entries")
+    game.read("Pilot1Log.txt")
+    assert contents(game.db) == before
+
+
+def test_con_12_the_records_of_the_game_are_those_of_a_career_without_the_rpg(
+    tmp_path, monkeypatch
+):
+    """The roster, claims, losses, totals, diary and present values do not change."""
+    active, plain = Game(tmp_path, "active"), Game(tmp_path, "plain")
+    monkeypatch.setattr(plain, "activate", lambda: None)
+    queries = [
+        "SELECT name, rank, status, missions, claimsCount, skill, reputation FROM pilots",
+        "SELECT rank, fName, sName, status, missions, skill, morale FROM squad_members ORDER BY 3",
+        "SELECT date, time, missionType, result, claimsCount FROM missions ORDER BY 1, 2",
+        "SELECT date, time, enemyType, confirmed FROM victories ORDER BY 1, 2",
+        "SELECT entry_date, narrative FROM diary_entries ORDER BY 1, 2",
+        "SELECT campaign_date, missions, status, rank FROM dossier_records ORDER BY 1",
+        "SELECT fatigue, morale, stress FROM pilot_rpg_stats",
+    ]
+    found = []
+    for game in (active, plain):
+        played(game)
+        found.append([rows(game.db, query) for query in queries])
+    assert found[0] == found[1]
+    assert all(found[0])
+    assert not any(contents(plain.db).values())
+    names = {person.name for key, person in companions(active.ledger).items()
+             if key in GROUND_CREW}
+    assert len(names) == 2
+    assert not names & {" ".join(row[1:3]) for row in found[0][1]}
+    for game in (active, plain):
+        game.db.close()
+
+
+def test_con_14_a_new_career_in_the_same_slot(game):
+    played(game)
+    old, before = game.pilot, contents(game.db)
+    (game.folder / "Pilot1Log.txt").unlink()
+    (game.folder / "Pilot1Claims.txt").unlink()
+    game.dossier(0, member(A), member(B), name="Another")
+    [(new,)] = rows(game.db, "SELECT id FROM pilots WHERE id != ?", old)
+    game.log(flight(2))
+    # The new career has no social RPG until its own activation.
+    assert game.db.rpg_worlds.find(new) is None
+    assert contents(game.db) == before
+
+    world = game.engine.rpg.activate(new)
+    first = game.db.rpg_worlds.find(old)
+    assert first is not None
+    assert contents(game.db, world=first.world.world_id) == {
+        table: found for table, found in before.items()
+    }
+    assert rows(
+        game.db, "SELECT state, value FROM rpg_states WHERE worldId = ? AND owner = ? "
+        "AND person = '' ORDER BY state", world.world_id, new,
+    ) == [("fatigue", 0), ("morale", 75), ("stress", 0)]
+    assert not rows(game.db, "SELECT 1 FROM rpg_memories WHERE worldId = ?", world.world_id)
+
+
+def test_con_15_direct_evidence_replaces_a_deduction(game):
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1, LANDED + (
+        " Kommandant Report: A total of 3 machines took off successfully. "
+        "1 machines landed safely! We managed to shoot down some enemy aircraft!"
+    )))
+    assert game.pilot_states() == (12, 71, 12)
+    before = rows(game.db, "SELECT * FROM rpg_mission_records")
+    game.claims(claimed(1))
+    assert game.pilot_states() == (12, 76, 12)
+    [event] = game.current("mission_flown")
+    assert (event.revision, event.facts["contact"]) == (2, "certain")
+    assert rows(game.db, "SELECT * FROM rpg_mission_records") == before
+    assert rows(game.db, "SELECT status FROM squad_members") == [("In Service",)]
+
+
+# ── Activation ──
+
+
+def test_activation_begins_on_the_latest_known_date(game):
+    game.dossier(2, member(A))
+    game.log(flight(1), flight(4))
+    game.activate()
+    stored = game.db.rpg_worlds.find(game.pilot)
+    assert stored is not None
+    assert (stored.world.activation, stored.projected_at) == (day(4), day(4))
+    assert game.pilot_states() == (0, 75, 0)
+    # What was flown before stays out, also when the file is read again.
+    game.log(flight(1), flight(4), flight(5))
+    assert [event.effective_at for event in game.current("mission_flown")] == [day(5)]
+    with pytest.raises(ValueError, match="already has"):
+        game.activate()
+
+
+def test_activation_needs_a_date(game):
+    with game.db.transaction() as connection:
+        connection.execute("INSERT INTO pilots (id, name) VALUES ('p', 'No date')")
+    with pytest.raises(ValueError, match="date"):
+        game.engine.rpg.activate("p")
+    assert not any(contents(game.db).values())
+
+
+def test_a_failed_activation_leaves_no_world(game, monkeypatch):
+    game.dossier(0, member(A))
+
+    def fail(*_: object) -> None:
+        raise sqlite3.DatabaseError("injected failure")
+
+    monkeypatch.setattr(rpg_world_module.RpgWorldRepository, "_save_projections", fail)
+    with pytest.raises(sqlite3.DatabaseError):
+        game.activate()
+    assert not any(contents(game.db).values())
+
+
+def test_the_ground_crew_belong_to_the_service_and_take_no_known_name(game):
+    crew = crew_list("Britain")
+    first, last = crew.names[0].split()
+    game.dossier(0, member((first, last)))
+    game.engine.rpg.activate(game.pilot, crew.names[1:8])
+    people = companions(game.ledger)
+    assert {people[person].name for person in GROUND_CREW} == set(crew.names[8:])
+    [mechanic] = [event for event in game.current("character_created")
+                  if event.aggregate_id == MECHANIC]
+    assert mechanic.facts["title"] == crew.mechanic
+
+
+def test_the_draws_of_the_application_stay_inside_their_limits(game):
+    game.engine.rpg = RpgImport(game.db)
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(*(flight(number) for number in range(1, 20)))
+    draws = [event.facts["draws"] for event in game.current("mission_flown")]
+    assert len({tuple(pair) for pair in draws}) > 1
+    assert all(0 <= value <= 99 for pair in draws for value in pair)
+    assert all(event.recorded_at.endswith("+00:00") for event in game.ledger)
+
+
+# ── What a report states ──
+
+
+@pytest.mark.parametrize(
+    ("report", "marker", "result", "home", "damaged"),
+    [
+        (LANDED, "", "Completed", True, None),
+        (LANDED + DAMAGED, "", "Completed", True, True),
+        (SHOT, "", "Shot Down", False, None),
+        (SHOT, DIED, "Shot Down — Died in Line of Duty", False, None),
+        (FORCED, "", "Force-Landed (Friendly Lines)", False, None),
+        (NEVER_GOING, "", "Never Got Going", False, None),
+        # Wording that was never observed: the importer stores a result, the RPG does not.
+        ("Synthetic mission.", "", "", None, None),
+        ("Final Status: You landed somewhere.", "", "", None, None),
+        ("A crash occurred.", "", "", None, None),
+        ("The pilot was killed.", "", "", None, None),
+        ("Unknown words.", DIED, "Died in Line of Duty", None, None),
+    ],
+)
+def test_only_an_observed_wording_gives_a_result(report, marker, result, home, damaged):
+    parser = WoFFPilotDataParser()
+    assert parser.parse_bytes(Game.source(flight(1, report, marker=marker)), "Pilot1Log.txt")
+    record = mission_record(parser.missions[0])
+    assert (record.result, record.landed_home, record.damaged) == (result, home, damaged)
+    assert parser.missions[0].result
+    assert record.raw_type == "OP"
+
+
+def test_a_report_read_in_part_does_not_correct_a_known_result(game):
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(3, SHOT))
+    before = contents(game.db)
+    game.log(flight(3, "Words never seen."))
+    assert contents(game.db) == before
+
+
+def test_what_changes_nothing_calculates_nothing(game, monkeypatch):
+    played(game)
+    calls = []
+    save = rpg_world_module.RpgWorldRepository._save_projections
+    monkeypatch.setattr(
+        rpg_world_module.RpgWorldRepository, "_save_projections",
+        lambda self, *arguments: (calls.append(1), save(self, *arguments)),
+    )
+    for name in ("Pilot1Dossier.txt", "Pilot1Log.txt", "Pilot1Claims.txt"):
+        game.read(name)
+    assert calls == []
+    game.log(*FLIGHTS, confirmed(1, 4), flight(11))
+    assert calls == [1]
+
+
+def test_every_table_is_filled_by_an_import(game):
+    assert all(contents(played(game).db, *RPG_TABLES).values())

@@ -75,7 +75,7 @@ These steps have no database and no screen. They receive events in memory and re
 
 | Step | Content | Visible change | After |
 |---:|---|---|---|
-| 11 | Activation by the player, always with a new world. The move of an active career to a newer ruleset, offered to the player and preceded by a backup. And the states, companions and Traits on screen, in words and with their causes | Yes | 10 |
+| 11 | Activation by the player, always with a new world. It gives the names in the squadron files, which the ground crew must not repeat. The move of an active career to a newer ruleset, offered to the player and preceded by a backup. And the states, companions and Traits on screen, in words and with their causes | Yes | 10 |
 | 12 | `woff-query` and `diagnostico.py` show the new states for a career with the social RPG. A career without it keeps the current values. | Yes | 2, 10 |
 
 A playtest follows step 11. It is the first stopping point: the version is already useful,
@@ -139,7 +139,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 |---|---|
 | After a schema change, an older version of the application no longer opens the database | Two known schema changes, and perhaps a third in step 14, each with a backup |
 | The ledger grows too much in a long career | Step 9 [measured it](rpg-events.md#estimated-size) with an invented career of 500 missions: 4 MB with one companion, 35 MB with ten. |
-| Rebuilding makes each import slow | Step 10 measures the import with the same career |
+| Rebuilding makes each import slow | Step 10 [measured it](rpg-events.md#estimated-size) with the same career: 0.4 s for a new mission with one companion, 3.1 s with ten. A file with nothing new calculates nothing. |
 | The real Dossier details one companion | The ground crew, and a complete experience that never depends on a second companion |
 | The wording of a report was never observed | It stays unknown and produces nothing. New wording needs a real example. |
 | The numbers do not feel right | Two playtests. The numbers stay adjustable. |
@@ -149,7 +149,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
    in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
-2. **Authorization of code: steps 1 to 9, on 2026-12-24.** The other steps still need the
+2. **Authorization of code: steps 1 to 10, on 2026-12-24.** The other steps still need the
    maintainer's authorization before they start. Every step is a draft pull request, and
    merging it needs approval too.
 3. **Building before Gate C: authorized on 2026-12-24.** The

@@ -114,6 +114,7 @@ modules:
     paths:
       - woff/campaign_engine.py
       - woff/handler.py
+      - woff/rpg_import.py
       - woff/woff_watchdog.py
     may_depend_on:
       - foundation

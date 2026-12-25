@@ -19,6 +19,7 @@ from .narrative_generator import (
     narrative_generator,
 )
 from .normalization import normalize_date, status_group
+from .rpg_import import RpgImport
 from .rpg_system import rpg_system
 
 log = logging.getLogger("WoFFWatch")
@@ -37,6 +38,7 @@ class _DossierWriteRejected(Exception):
 class CampaignEngine:
     def __init__(self, db_manager: DatabaseManager):
         self.db_manager = db_manager
+        self.rpg = RpgImport(db_manager)
 
     def process_mission_end(
         self,
@@ -542,8 +544,10 @@ class CampaignEngine:
                             raise _DossierWriteRejected("diary-write")
                 # Also for a generation already applied: a career stored before
                 # this history existed gets the record of its current Dossier.
-                if real_pilot_id is not None:
-                    self.db_manager.record_dossier(real_pilot_id, pilot, wingmen)
+                if real_pilot_id is not None and self.db_manager.record_dossier(
+                    real_pilot_id, pilot, wingmen
+                ):
+                    self.rpg.dossier_added(real_pilot_id)
         except _DossierWriteRejected as error:
             log.warning("Dossier import rejected: category=%s", error)
             return None

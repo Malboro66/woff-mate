@@ -9,8 +9,8 @@ Scope: specification only. It defines four of the eight first-version states of 
 authorizes no production code, schema migration or change to current formulas.
 All numbers are proposed game balance, not medical or historical claims.
 
-The rules are in `woff/rpg_condition.py`, in memory only. Nothing in the application uses
-them yet, and the current formulas did not change.
+The rules are in `woff/rpg_condition.py`, in memory only. They apply only to a career with
+the social RPG, which no screen offers yet, and the current formulas did not change.
 
 ## Current behavior
 
@@ -40,7 +40,7 @@ current formulas read.
 | Pilot status | Only when the Dossier states it | Direct, may be unknown |
 | Companion death | Only for companions detailed in the Dossier | Direct, never deduced from absence |
 | Aircraft damage | Sometimes, as a sentence in the mission report | Direct when present |
-| Date of a confirmed claim | Sometimes, as a confirmation record in PilotLog | Direct when present. The parser reads it; it is not stored yet. |
+| Date of a confirmed claim | Sometimes, as a confirmation record in PilotLog | Direct when present |
 | Enemy contact | No field, always stored as 0 | Deduced |
 | Machines of the formation that did not return | Sometimes, as counts in the report | Deduced |
 | Danger of the task | Mission type | Deduced |

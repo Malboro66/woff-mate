@@ -763,6 +763,8 @@ class FileProcessor:
                     self.campaign_engine.refresh_claim_diaries(
                         pilot_id, linked_victory_ids
                     )
+                if isinstance(parser, WoFFPilotDataParser):
+                    self.campaign_engine.rpg.read_pilot_file(pilot_id, parser)
                 if guard is not None and source_snapshot is not None:
                     guard(
                         source_snapshot.path, source_snapshot,

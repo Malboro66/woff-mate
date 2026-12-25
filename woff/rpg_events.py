@@ -11,6 +11,7 @@ import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
+from functools import cached_property
 from itertools import combinations, pairwise
 from typing import Any, TypeGuard
 
@@ -312,8 +313,9 @@ class Event:
     event_schema_version: int = EVENT_SCHEMA_VERSION
     ruleset_version: int = RULESET_VERSION
 
-    @property
+    @cached_property
     def facts(self) -> dict[str, Any]:
+        """The payload, read once. Nobody changes it."""
         return json.loads(self.payload)
 
     @property

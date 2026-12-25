@@ -12,9 +12,10 @@ one is identified, and how late evidence and corrections work. It follows the
 It authorizes no production code or schema migration.
 
 The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
-only, and those for `trait_changed` in `woff/rpg_traits.py`. Nothing in the application uses
-them yet. The tables are in `woff/repositories/rpg_tables.py` and are read and written by
-`woff/repositories/rpg_world.py`. `encounter_resolved` belongs to a later step of the
+only, and those for `trait_changed` in `woff/rpg_traits.py`. The tables are in `woff/repositories/rpg_tables.py` and are read and written by
+`woff/repositories/rpg_world.py`. `woff/rpg_import.py` activates a career and updates its
+world in the transaction of each import. No screen offers the activation yet, so every career
+is without it. `encounter_resolved` belongs to a later step of the
 [first version plan](rpg-first-version-plan.md).
 
 ## Current identities
@@ -257,12 +258,13 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
 
 ## Open points
 
-- The confirmation record in PilotLog was observed in one real career. The parser
-  reads its dates and the claim it repeats, but nothing stores them yet.
+- The confirmation record in PilotLog was observed in one real career.
 - No dated record of a rejection is known.
 - The parser gives `Completed` also to a report whose wording it does not recognize. The
-  import must then leave the result of the mission record empty, or a report read in part
-  would correct a known result.
+  import then leaves the result of the mission record empty, so that a report read in part
+  never corrects a known result. Only the wording observed in real reports gives a result.
+- The importer refuses a Dossier that details a companion without complete identity, so
+  nothing in that file reaches the social RPG either.
 - Migration of the claim identity in use today is a separate decision.
 - If one of several equal claims or confirmations disappears from a file, or a later reading
   has them in another order, their numbers change. A decision or its date can then pass from
@@ -279,9 +281,9 @@ one more mission, on the machine of the tests.
 | Companions in the Dossier | Events | Size | Time of one update |
 |---:|---:|---:|---:|
 | 0 | 2,400 | 2.7 MB | 0.3 s |
-| 1, as in the one real career | 4,403 | 4.2 MB | 0.8 s |
-| 5 | 17,415 | 13.8 MB | 1.6 s |
-| 10 | 44,930 | 34.5 MB | 3.4 s |
+| 1, as in the one real career | 4,403 | 4.2 MB | 0.4 s |
+| 5 | 17,415 | 13.8 MB | 1.5 s |
+| 10 | 44,930 | 34.5 MB | 3.1 s |
 
 - Most of it is `days_together`: 68% of the events with one companion and 87% with ten,
   because the pairs grow with the square of the people.
@@ -289,5 +291,7 @@ one more mission, on the machine of the tests.
 - With one companion the size is not a problem. If a career with many companions appears,
   joining consecutive intervals of the same pair is the first thing to consider. It would
   change the identity of `days_together`, so stored events would need a migration.
-- An update holds the write lock of the database. Step 10 must keep it well below the 5
-  seconds that another connection waits.
+- An update holds the write lock of the database, and another connection waits 5 seconds for
+  it. With the one companion of the real career the time is far below that. With ten, a slow
+  computer could pass it: the other writing then fails, and the importer tries its own again.
+- A file that states nothing new does not calculate the states again. It takes 0.1 to 0.2 s.

@@ -118,8 +118,7 @@ The game does not record ground crew, so these people contradict none of its dat
 
 Companions, Personality and Familiarity are in `woff/rpg_companions.py`. Values, Regard and
 Memory are in `woff/rpg_social.py`, and the Traits in `woff/rpg_traits.py`. All of them work
-in memory only.
-Nothing in the application uses them yet.
+in memory only, and apply only to a career with the social RPG, which no screen offers yet.
 
 ## Personality
 
