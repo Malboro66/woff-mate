@@ -456,7 +456,7 @@ class StoryEncounter:
     key: str
     person: str
     name: str
-    role: str  # As in ``CompanionStory``.
+    role: str  # As in ``CompanionStory``, or ``observer``.
     encounter: int
     opening: int  # 2 when he had already asked once.
     about: str = ""  # The man whom the opening names.

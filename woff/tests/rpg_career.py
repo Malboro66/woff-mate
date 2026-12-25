@@ -33,9 +33,9 @@ def day(number: int) -> str:
     return (date(1916, 9, 1) + timedelta(days=number)).isoformat()
 
 
-def mission(number: int, time: str = "10:00", **values) -> MissionRecord:
+def mission(number: int, time: str = "10:00", aircraft: str = "Nieuport 11", **values) -> MissionRecord:
     values = {"raw_type": "Offensive Patrol", "result": "Completed", **values}
-    return MissionRecord(day(number), time, "Nieuport 11", **values)
+    return MissionRecord(day(number), time, aircraft, **values)
 
 
 def claim(number: int, confirmed: bool | None = None, enemy: str = "Fokker E.III") -> ClaimRecord:
@@ -82,7 +82,7 @@ class Career:
         return [self.random.randint(0, highest) for _ in range(count)]
 
     def drafts(self) -> list[Draft]:
-        return derive(self.world, self.evidence) + formation_drafts(
+        return derive(self.world, self.evidence, self.ledger) + formation_drafts(
             self.world, self.evidence, self.ledger
         )
 

@@ -70,8 +70,8 @@ class StoredCareer:
                 )
                 for member in record.companions:
                     connection.execute(
-                        "INSERT OR IGNORE INTO squad_members (id, pilotId) VALUES (?, ?)",
-                        (member.person, self.pilot),
+                        "INSERT OR IGNORE INTO squad_members (id, pilotId, role) VALUES (?, ?, ?)",
+                        (member.person, self.pilot, "observer" if member.observer else ""),
                     )
                     connection.execute(
                         "INSERT OR IGNORE INTO dossier_record_members "

@@ -32,7 +32,8 @@ SCALES: Mapping[str, tuple[str, ...]] = {
 _ORDINALS = ("First", "Second", "Third", "Fourth", "Fifth")
 _COUNTS = {4: "four", 5: "five"}
 _ROLES = {"mechanic": "Your mechanic, created by WoFF Mate",
-          "adjutant": "Squadron adjutant, created by WoFF Mate"}
+          "adjutant": "Squadron adjutant, created by WoFF Mate",
+          "observer": "Observer in your squadron"}
 _FAMILIARITY = {
     "Barely known": "You barely know each other.",
     "Acquainted": "You know each other.",

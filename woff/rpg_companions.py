@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from .rpg_events import GROUND_CREW, Event, career_events
+from .rpg_observers import OBSERVER_COMPANION
 
 # The descriptors of each dimension when it is low and when it is high.
 DESCRIPTORS = {
@@ -19,6 +20,9 @@ DESCRIPTORS = {
     "boldness": ("Cautious", "Bold"),
 }
 MAX_DESCRIPTORS = 2
+
+# Those whose only relationship is with the pilot.
+KNOW_ONLY_PILOT = frozenset({"flight companion", OBSERVER_COMPANION})
 
 KNOWN_AT_ACTIVATION = 20
 DAYS_STOP_AT = 60
@@ -63,7 +67,7 @@ class Companion:
     title: str = ""
     """The title is given only to the ground crew, whom WoFF Mate created."""
     kind: str = "companion"
-    """``companion`` for a man of the Dossier, ``ground crew`` or ``flight companion``."""
+    """``companion`` for a pilot of the Dossier, ``observer``, ``ground crew`` or ``flight companion``."""
     until: str = ""
     """When a Dossier detailed a man with the name of this flight companion."""
 
@@ -98,8 +102,8 @@ def familiarities(ledger: Iterable[Event], until: str = "") -> dict[tuple[str, s
     pilot, events = career_events(ledger, until)
     created = [event for event in events if event.event_type == "character_created"]
     known = {event.aggregate_id: event.facts["known_at_activation"] for event in created}
-    # A flight companion knows only the pilot.
-    fliers = {event.aggregate_id for event in created if event.facts["kind"] == "flight companion"}
+    # A flight companion and an observer know only the pilot.
+    fliers = {event.aggregate_id for event in created if event.facts["kind"] in KNOW_ONLY_PILOT}
     if pilot:
         known[pilot] = True
     days: dict[str, int] = {}

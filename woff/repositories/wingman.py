@@ -23,7 +23,7 @@ from ..identity import (
     resolve_wingman_identity,
     wingman_identity_key,
 )
-from ..models import WoFFWingman, _uid
+from ..models import OBSERVER, WoFFWingman, _uid
 from .base import BaseRepository
 
 log = logging.getLogger("WoFFWatch")
@@ -259,12 +259,16 @@ class WingmanRepository(BaseRepository):
                 )
             seen.add(key)
 
-    def learn_roles(self, pilot_id: str, wingmen: Sequence[WoFFWingman]) -> None:
-        """Give a role to the members stored before roles were, from a Dossier already applied."""
+    def learn_roles(self, pilot_id: str, wingmen: Sequence[WoFFWingman]) -> bool:
+        """Give a role to the members stored before roles were, from a Dossier already applied.
+
+        Says whether one of them is an observer, which changes the squadron story.
+        """
         unknown = {str(row[0]) for row in self._conn.execute(
             "SELECT id FROM squad_members WHERE pilotId = ? AND role IS NULL", (pilot_id,))}
         if not unknown:
-            return
+            return False
+        learned = False
         active = self.active_wingmen(pilot_id)
         for wingman in wingmen:
             if "role" not in (wingman.present_fields or ()):
@@ -273,6 +277,8 @@ class WingmanRepository(BaseRepository):
             if found.kind is WingmanIdentityResolutionKind.MATCHED and found.wingman_id in unknown:
                 self._conn.execute(
                     "UPDATE squad_members SET role = ? WHERE id = ?", (wingman.role, found.wingman_id))
+                learned = learned or wingman.role == OBSERVER
+        return learned
 
     def upsert_wingmen_batch(
         self,

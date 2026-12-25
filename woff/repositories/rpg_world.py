@@ -16,6 +16,7 @@ from functools import lru_cache
 from itertools import groupby
 from typing import Any
 
+from ..models import OBSERVER
 from ..normalization import normalize_date
 from ..rpg_companions import familiarities
 from ..rpg_condition import project_condition
@@ -233,7 +234,7 @@ class RpgWorldRepository(BaseRepository):
         self, world: World, evidence: Evidence, draw: Draw, recorded_at: str
     ) -> list[Event]:
         ledger = self.ledger(world.world_id)
-        drafts = derive(world, evidence) + formation_drafts(world, evidence, ledger)
+        drafts = derive(world, evidence, ledger) + formation_drafts(world, evidence, ledger)
         added = reconcile(world, ledger, drafts, draw, recorded_at)
         added += reconcile_traits(world, [*ledger, *added], recorded_at)
         dates = {key[0] for key in evidence.flights}
@@ -360,13 +361,15 @@ class RpgWorldRepository(BaseRepository):
 
     def _dossiers(self, pilot_id: str) -> list[DossierRecord]:
         members: dict[str, list[CompanionRecord]] = {}
-        for record_id, *values in self._fetch_all(
+        for record_id, person, status, rank, missions, role in self._fetch_all(
             "SELECT member.recordId, member.wingmanId, member.status, member.rank, "
-            "member.missions FROM dossier_record_members AS member "
+            "member.missions, squad.role FROM dossier_record_members AS member "
+            "LEFT JOIN squad_members AS squad ON squad.id = member.wingmanId "
             "JOIN dossier_records AS record ON record.id = member.recordId "
             "WHERE record.pilotId = ? ORDER BY member.wingmanId", (pilot_id,),
         ):
-            members.setdefault(record_id, []).append(CompanionRecord(*values))
+            members.setdefault(record_id, []).append(CompanionRecord(
+                person, status, rank, missions, role == OBSERVER))
         return [
             DossierRecord(*values, companions=tuple(members.get(record_id, ())))
             for record_id, *values in self._fetch_all(

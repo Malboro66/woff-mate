@@ -3315,12 +3315,15 @@ class DatabaseManager:
     def record_dossier(
         self, pilot_id: str, pilot: WoFFPilot, wingmen: Sequence[WoFFWingman]
     ) -> bool:
-        """Keep what this Dossier stated, once per campaign date and content."""
+        """Keep what this Dossier stated, once per campaign date and content.
+
+        Says whether the squadron story has something new to read.
+        """
         with self.transaction():
-            self._wingmen.learn_roles(pilot_id, wingmen)
+            learned = self._wingmen.learn_roles(pilot_id, wingmen)
             return self._dossiers.record(
                 pilot_id, pilot, wingmen, self._wingmen.active_wingmen(pilot_id)
-            )
+            ) or learned
 
     def record_flight(self, mission: WoFFMission, companions: Sequence[MissionCompanion],
                       plan: FlightPlan) -> bool:

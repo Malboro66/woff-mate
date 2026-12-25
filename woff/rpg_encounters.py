@@ -34,6 +34,7 @@ from .rpg_events import (
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
 from .rpg_ground_crew import ADJUTANT, MECHANIC
+from .rpg_observers import OBSERVER_COMPANION, flies_two_seaters
 from .rpg_social import project_social
 
 SUPPORTIVE, NEUTRAL, DISMISSIVE = "supportive", "neutral", "dismissive"
@@ -201,6 +202,7 @@ class _Campaign:
         self._fatal = fatal_missions(self.pilot, self.events)
         self.flown = flights_together(self.events)
         self.missions = [event for event in self.events if event.event_type == "mission_flown"]
+        self.flights = [tuple(map(str, event.key_parts)) for event in self.missions]
 
     # ── People ──
 
@@ -223,6 +225,8 @@ class _Campaign:
             return True
         if companion.kind == FLIGHT_COMPANION:
             return is_present(companion.until, self.flown.get(person, ()), day)
+        if companion.kind == OBSERVER_COMPANION and not flies_two_seaters(self.flights, day):
+            return False
         return self.status(person, day) == IN_SERVICE
 
     def fliers(self, day: str) -> list[str]:
@@ -303,6 +307,9 @@ class _Campaign:
         if encounter in {NEW_RANK, REFUSED, QUIET_MAN, REPORTS}:
             return [ADJUTANT]
         fliers = self.fliers(day)
+        if encounter in {SHORT_TABLE, IN_A_FIGHT}:
+            # mission.log never names an observer, and he does not choose where the machine goes.
+            fliers = [person for person in fliers if self.people[person].kind != OBSERVER_COMPANION]
         if encounter == SHORT_TABLE:
             # Without the names of a formation, nobody is known to have stayed on the ground.
             flew = formations.get(day)
@@ -383,7 +390,7 @@ class _Campaign:
             if (
                 any(event.event_type == "mission_flown" and died(event) for event in current)
                 or not CAREER_ENDED.isdisjoint(_statuses(current, self.pilot, offer.date))
-                or speaker.kind == "companion"
+                or speaker.kind in {"companion", OBSERVER_COMPANION}
                 and _statuses(current, offer.speaker, offer.date) != {IN_SERVICE}
             ):
                 return True

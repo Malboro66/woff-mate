@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from itertools import groupby
 
-from .rpg_companions import Companion, companions, level
+from .rpg_companions import KNOW_ONLY_PILOT, Companion, companions, level
 from .rpg_condition import CAREER_ENDED, died, fatal_missions, landing_of
 from .rpg_events import IN_SERVICE, RULESET_VERSION, UNKNOWN, Event, career_events
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
@@ -385,10 +385,10 @@ class SocialState:
 
     def _acquaintances(self, companion: Companion) -> list[str]:
         """The pilot, and the companions with whom he has a relationship."""
-        if companion.kind == FLIGHT_COMPANION:
+        if companion.kind in KNOW_ONLY_PILOT:
             return [self.pilot]
         return [self.pilot, *(
-            other for other, known in self.companions.items() if known.kind != FLIGHT_COMPANION
+            other for other, known in self.companions.items() if known.kind not in KNOW_ONLY_PILOT
         )]
 
     def knows(self, owner: str, person: str) -> bool:

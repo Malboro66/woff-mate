@@ -76,6 +76,26 @@ He has Personality, Values, Memories and a relationship with the pilot, by the
 One relationship each, without a total of days, keeps the ledger small: `days_together` is most of
 its [estimated size](rpg-events.md#estimated-size).
 
+### Observers
+
+The Dossier lists the observers of the squadron apart from its pilots, with birth date and status, also in
+a squadron that flies single-seaters. On 2026-12-25 the maintainer decided that they take part in the
+story only while the squadron flies two-seaters.
+
+| Rule | Definition |
+|---|---|
+| Who | A man in the observer records of the Dossier |
+| What the squadron flies | What the pilot flew on his last mission up to that date, a deduction. The two-seaters are the aircraft of the game with a gun for an observer, without the airships. |
+| When he enters | At activation if the squadron flies two-seaters, otherwise on the first date with a mission in one. Never before a Dossier lists him. |
+| Present | In service, while the squadron flies two-seaters |
+| Relationships | Only his toward the pilot, as for a flight companion |
+| Familiarity | Starts at 20 if he was known at activation, otherwise at 0. +1 for each day in the squadron together. No shared missions, because the game never says who flew with whom. |
+| Encounters | Those of a flier, except 5 and 17. `mission.log` never names him, and he does not choose where the machine goes. |
+
+- Status, rank, promotion and death follow the rules of a Dossier companion.
+- A story written before the observers were told from the pilots withdraws them, and they enter by this
+  table. One whom the player had already answered stays.
+
 ### What must be checked first
 
 The parser was confirmed with one real `mission.log`. Nobody has seen yet how often a name returns in the flights of
@@ -149,7 +169,7 @@ at least two are always open.
 ## The twenty encounters
 
 In the tables, S is supportive, N neutral and D dismissive. F, m and s are fatigue, morale and
-stress. "Flier" is a flight companion or a Dossier companion. The lines are proposals for the
+stress. "Flier" is a flight companion, a Dossier companion or an observer. The lines are proposals for the
 maintainer to review. `{name}` is replaced when the encounter is offered.
 
 ### What happened
@@ -561,6 +581,8 @@ before and the draws bring no everyday encounter.
 | 30 | An open encounter 4 | A Dossier read later states the pilot wounded | It takes no answer until he is back in service |
 | 31 | Three machines took off and only the pilot landed | The date is considered | A man of that formation does not speak in encounter 5 |
 | 32 | An airman written as `Fictional Birch (HA)`, absent from the ace files | Ten flights together | No companion |
+| 33 | An observer, and a squadron of single-seaters | The first mission in a two-seater | He is created on that date |
+| 34 | An observer in the story | The pilot flies single-seaters again | He speaks in no encounter |
 
 ## Open points for the maintainer
 

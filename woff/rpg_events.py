@@ -19,6 +19,7 @@ from typing import Any, TypeGuard
 from .maps import MISSION_TYPE_MAP
 from .normalization import normalize_mission_type, status_group
 from .rpg_ground_crew import GROUND_CREW, MECHANIC, crew_list, free_names
+from .rpg_observers import OBSERVER_COMPANION, first_two_seater
 from .rpg_ranks import is_promotion
 
 EVENT_SCHEMA_VERSION = 1
@@ -105,6 +106,7 @@ class CompanionRecord:
     status: str | None = None
     rank: str | None = None
     missions: int | None = None
+    observer: bool = False
 
 
 @dataclass(frozen=True)
@@ -413,8 +415,10 @@ def _person(records: Iterable[tuple[DossierRecord, DossierRecord | CompanionReco
     return _Person(_dated(status), _dated(rank), _dated(missions))
 
 
-def derive(world: World, evidence: Evidence) -> list[Draft]:
+def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> list[Draft]:
     """The events that the evidence supports now, except encounters and Traits.
+
+    ``ledger`` tells which observers the player has already answered. They stay.
 
     Those of the flight companions are in :mod:`woff.rpg_formation`.
     """
@@ -453,21 +457,45 @@ def derive(world: World, evidence: Evidence) -> list[Draft]:
             # Someone without an identity takes no part in the simulation.
             if companion.person.strip():
                 seen.setdefault(companion.person, []).append((dossier, companion))
+    answered: dict[str, str] = {}
+    for event in current_events(ledger):
+        if event.event_type == "encounter_resolved":
+            answered.setdefault(event.facts.get("speaker", ""), event.effective_at)
+    two_seaters = first_two_seater(evidence.single_missions(), start)
+    observers: dict[str, _Person] = {}
+    created: dict[str, str] = {}
     for person, records in seen.items():
-        people[person] = _person(records)
         first = min(dossier.date for dossier, _ in records)
+        begins = max(start, first)
+        observer = any(record.observer for _, record in records)
+        if observer:
+            joined = max(two_seaters, begins) if two_seaters else ""
+            if person in answered and (not joined or answered[person] < joined):
+                joined = begins
+            if not joined:
+                continue  # He waits until the squadron flies two-seaters.
+            begins = joined
+            observers[person] = _person(records)
+        else:
+            people[person] = _person(records)
+        created[person] = begins
         drafts.append(Draft(
-            "character_created", (person,), max(start, first),
+            "character_created", (person,), begins,
             {
-                "kind": "companion",
-                "known_at_activation": any(item.date == baseline for item, _ in records),
+                "kind": OBSERVER_COMPANION if observer else "companion",
+                "known_at_activation": begins == start
+                and any(item.date == baseline for item, _ in records),
             },
             ("character", person), "Random draw", (("Dossier", first),),
         ))
-    for person, stated in people.items():
-        drafts += _changes(start, person, "status_changed", stated.status)
-        drafts += _changes(start, person, "rank_changed", stated.rank)
+    for person, stated in (people | observers).items():
+        begins = created[person] if person in observers else start
+        drafts += _changes(begins, person, "status_changed", stated.status)
+        drafts += _changes(begins, person, "rank_changed", stated.rank)
     drafts += _days_together(start, people, evidence)
+    pilot = {world.career_id: people[world.career_id]}
+    for person, stated in observers.items():
+        drafts += _days_together(created[person], pilot | {person: stated}, evidence, crew=())
     drafts += _shared_missions(world, people, missions)
     return drafts
 
@@ -568,7 +596,8 @@ def _elapsed(first: str, last: str) -> int:
 
 
 def _days_together(
-    start: str, people: dict[str, _Person], evidence: Evidence
+    start: str, people: dict[str, _Person], evidence: Evidence,
+    crew: Iterable[str] = GROUND_CREW,
 ) -> list[Draft]:
     """Intervals between Dossiers at whose ends both people are in service."""
     statuses: dict[str, dict[str, str]] = {
@@ -579,7 +608,7 @@ def _days_together(
     dossiers = {dossier.date for dossier in evidence.dossiers}
     dates = {start, *dossiers}
     drafts = []
-    for pair in combinations(sorted([*people, *GROUND_CREW]), 2):
+    for pair in combinations(sorted([*people, *crew]), 2):
         known = [statuses[person] for person in pair if person in statuses]
         common = sorted(set(dates).intersection(*known))
         for first, last in pairwise(common):
