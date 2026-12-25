@@ -15,6 +15,7 @@ from .rpg_companions import KNOW_ONLY_PILOT, Companion, companions, level
 from .rpg_condition import CAREER_ENDED, died, fatal_missions, landing_of
 from .rpg_events import IN_SERVICE, RULESET_VERSION, UNKNOWN, Event, career_events
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
+from .rpg_observers import OBSERVER_COMPANION, is_two_seater
 from .rpg_traits import ACE, ALOOF, BRAGGART, GOOD_COMRADE, HARDENED, SURVIVOR, VETERAN
 
 RESTING_REGARD = {"low": 45, "middle": 50, "high": 55}
@@ -176,6 +177,8 @@ class SocialState:
         self._fatal = fatal
         self._flights = flights or {}
         """The dates on which each flight companion flew with the pilot."""
+        self._last_mission: tuple[str, ...] = ()
+        """Date, time and aircraft of the last mission of the pilot."""
         self._traits: dict[str, Event] = {}
         """The latest change of each Trait that the pilot has or had."""
         self._heard: dict[str, dict[str, Event]] = {}
@@ -339,8 +342,9 @@ class SocialState:
         for event in events:
             if event.event_type == "status_changed":
                 self.statuses[event.aggregate_id] = event.facts["after"]
-            elif event.event_type == "mission_flown" and died(event):
-                self._died_in_mission = True
+            elif event.event_type == "mission_flown":
+                self._last_mission = max(self._last_mission, tuple(map(str, event.key_parts)))
+                self._died_in_mission = self._died_in_mission or died(event)
         if self._died_in_mission:
             self.statuses[self.pilot] = "killed"
         self._ended = self.statuses.get(self.pilot) in CAREER_ENDED
@@ -381,6 +385,8 @@ class SocialState:
         companion = self.companions[person]
         if companion.kind == FLIGHT_COMPANION:
             return is_present(companion.until, self._flights.get(person, ()), self.date)
+        if companion.kind == OBSERVER_COMPANION and self._last_mission and not is_two_seater(self._last_mission[2]):
+            return False  # Before the first mission, he is there because the squadron flies two-seaters.
         return self.statuses.get(person) == IN_SERVICE
 
     def _acquaintances(self, companion: Companion) -> list[str]:

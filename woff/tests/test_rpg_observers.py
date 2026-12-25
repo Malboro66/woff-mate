@@ -147,3 +147,28 @@ def test_the_death_of_an_observer_closes_his_offer():
     assert talks.last(5)[0].speaker == "O"
     talks.dossiers(dossier(6, observer(status="Killed")))
     assert talks.last(6)[1] == CLOSED
+
+
+def test_an_observer_hears_nothing_while_the_squadron_flies_single_seaters():
+    talks = Talks()
+    talks.dossiers(dossier(0, observer()))
+    fly(talks, 1)
+    before = talks.on(20).regard("O", PILOT)
+    fly(talks, 22, "Nieuport 11", result=DOWN)
+    assert talks.on(22).regard("O", PILOT) == before
+    assert not [memory for memory in talks.on(22).memories if memory.owner == "O"]
+    fly(talks, 24, result=DOWN)
+    assert talks.on(24).regard("O", PILOT) == before + 3
+
+
+def test_the_observers_of_a_new_squadron_wait_for_its_two_seaters():
+    talks = Talks()
+    fly(talks, 1)
+    fly(talks, 10, "Nieuport 11")
+    talks.dossiers(dossier(20, observer("P")))
+    fly(talks, 25, "Nieuport 11")
+    talks.dossiers(dossier(30, observer("P", "Killed")))
+    assert kinds(talks) == {}
+    talks.dossiers(dossier(32, observer("Q")))
+    fly(talks, 40)
+    assert kinds(talks)["Q"] == ("observer", day(40))

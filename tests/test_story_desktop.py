@@ -346,6 +346,24 @@ assert button.accessibleName() == 'Operations' and not button.toolTip() and len(
 ''')
 
 
+def test_a_failed_reading_or_another_career_does_not_confuse_the_call(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+called = []; QApplication.alert = lambda *who: called.append(who)
+button = w.nav_buttons['OPR-01']; actions.begin(career.value).result(20); game.log(flight(1)); refresh()
+assert len(called) == 1 and button.text() == 'Operations (1)'
+# A reading that failed forgets nobody, so he is not announced twice.
+true = source.story
+source.story = lambda owner: CareerStory(owner, StoryState.UNREADABLE); w.navigate('DOS-01'); app.processEvents()
+assert button.text() == 'Operations'
+source.story = true; w.navigate('JRN-01'); app.processEvents()
+assert len(called) == 1 and button.text() == 'Operations (1)'
+# A flight of a career that was never on screen opens its report, and calls.
+w._known_waiting.clear(); w._flights = {}; w.isActiveWindow = lambda: False
+assert w._welcome_back(); app.processEvents()
+assert w.destination == 'MIS-01' and cards(WaitingCard) and len(called) == 2
+''')
+
+
 def test_an_answer_in_progress_and_what_came_of_it_are_never_lost(tmp_path: Path) -> None:
     _window(tmp_path, RICH + '''
 from concurrent.futures import Future

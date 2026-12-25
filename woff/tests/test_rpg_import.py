@@ -927,3 +927,40 @@ def test_the_dossier_tells_the_observers_from_the_pilots(tmp_path):
     game.read("Pilot1Dossier.txt", dossier)
     assert rows(game.db, roles) == told
     game.db.close()
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_a_story_learns_of_the_observers_after_the_migration(tmp_path, same):
+    game = Game(tmp_path)
+    lines = _physical_lines()
+    lines[113] = _member("Lieutenant", "Abel", "Fictional", observer=True)
+    name = "Pilot1Dossier.txt"
+    game.read(name, _encode_dossier(lines, name))
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE squad_members SET role = NULL")
+    game.activate()
+    assert "companion" in {known.kind for known in companions(game.ledger).values()}
+    [(abel,)] = rows(game.db, "SELECT id FROM squad_members WHERE fName = 'Abel'")
+    assert companions(game.ledger)[abel].kind == "companion"
+    game.db.close()
+    game.open()
+    if not same:
+        lines[47] = "7"
+    game.read(name, _encode_dossier(lines, name))
+    assert abel not in companions(game.ledger)
+    game.db.close()
+
+
+def test_a_story_that_begins_among_two_seaters_has_the_observers(tmp_path):
+    game = Game(tmp_path)
+    lines = _physical_lines()
+    lines[113] = _member("Lieutenant", "Abel", "Fictional", observer=True)
+    game.read("Pilot1Dossier.txt", _encode_dossier(lines, "Pilot1Dossier.txt"))
+    game.log(flight(1).replace("SE.5a", "F.E.2b"))
+    game.activate()
+    assert [known.known_at_activation for known in companions(game.ledger).values()
+            if known.kind == "observer"] == [True]
+    before = game.ledger
+    game.log(flight(1).replace("SE.5a", "F.E.2b"))
+    assert game.ledger == before
+    game.db.close()

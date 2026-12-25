@@ -461,7 +461,6 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
     for event in current_events(ledger):
         if event.event_type == "encounter_resolved":
             answered.setdefault(event.facts.get("speaker", ""), event.effective_at)
-    two_seaters = first_two_seater(evidence.single_missions(), start)
     observers: dict[str, _Person] = {}
     created: dict[str, str] = {}
     for person, records in seen.items():
@@ -469,7 +468,7 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
         begins = max(start, first)
         observer = any(record.observer for _, record in records)
         if observer:
-            joined = max(two_seaters, begins) if two_seaters else ""
+            joined = first_two_seater(evidence.single_missions(), begins)
             if person in answered and (not joined or answered[person] < joined):
                 joined = begins
             if not joined:

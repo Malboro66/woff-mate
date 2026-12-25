@@ -216,7 +216,11 @@ class WingmanRepository(BaseRepository):
         fields = self._authoritative_fields(wingman)
         if not fields:
             return 0
-        assignments = ", ".join(f"{field} = ?" for field in fields)
+        # A role still unknown is left to learn_roles, which tells the squadron story of it.
+        assignments = ", ".join(
+            "role = CASE WHEN role IS NULL THEN NULL ELSE ? END" if field == "role" else f"{field} = ?"
+            for field in fields
+        )
         values = [getattr(wingman, field) for field in fields]
         cursor.execute(
             f"UPDATE squad_members SET {assignments} WHERE id = ?",

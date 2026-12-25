@@ -86,8 +86,8 @@ story only while the squadron flies two-seaters.
 |---|---|
 | Who | A man in the observer records of the Dossier |
 | What the squadron flies | What the pilot flew on his last mission up to that date, a deduction. The two-seaters are the aircraft of the game with a gun for an observer, without the airships. |
-| When he enters | At activation if the squadron flies two-seaters, otherwise on the first date with a mission in one. Never before a Dossier lists him. |
-| Present | In service, while the squadron flies two-seaters |
+| When he enters | When a Dossier lists him, or at activation, if the squadron flies two-seaters then. Otherwise on the next date with a mission in one. |
+| Present | In service, while the squadron flies two-seaters. Otherwise he hears of nothing, and nothing changes his regard. |
 | Relationships | Only his toward the pilot, as for a flight companion |
 | Familiarity | Starts at 20 if he was known at activation, otherwise at 0. +1 for each day in the squadron together. No shared missions, because the game never says who flew with whom. |
 | Encounters | Those of a flier, except 5 and 17. `mission.log` never names him, and he does not choose where the machine goes. |

@@ -384,7 +384,7 @@ class P0Window(QMainWindow):
         self._image_ratio = 0.0
         # Page parts that change their layout with the content width.
         self._page_parts: list[Adaptive] = []
-        self._known_waiting: tuple[PilotId | None, set[str]] = (None, set())  # Who waited when last drawn.
+        self._known_waiting: dict[PilotId, set[str]] = {}  # Who waited in each career when last drawn.
         self._story_place: object = None  # The page and career of the open card or answer.
         self._told = False  # Whether Operations shows a card of the squadron story.
         # The selected mission belongs to the active career, not to one page.
@@ -716,6 +716,7 @@ class P0Window(QMainWindow):
         self._flights = flights
         if not isinstance(log, MissionsSnapshot) or not log.missions or log.missions[0].mission_id != mission:
             return True  # Not the newest flight of its career.
+        self._known_waiting.setdefault(owner, set())  # Whoever waits after this flight is news.
         self.career.setCurrentIndex(place)
         self.navigate("MIS-01")
         self._open_report(mission)
@@ -1362,15 +1363,19 @@ class P0Window(QMainWindow):
 
     def _tell_who_waits(self) -> None:
         """Mark Operations while somebody waits, and call for the player when somebody new does."""
-        career, waiting = self.active_career_id, self._waiting(self._story())
+        career, story = self.active_career_id, self._story()
+        waiting = self._waiting(story)
         button, title = self.nav_buttons["OPR-01"], next(name for key, name, _ in SCREENS if key == "OPR-01")
         names = ", ".join(f"{encounter.name} wants a word" for encounter in waiting)
         button.setText(f"{title} ({len(waiting)})" if waiting else title)
         button.setAccessibleName(f"{title}. {names}" if waiting else title)
         button.setToolTip(names)
+        if career is None or story is None or story.state is StoryState.UNREADABLE:
+            return  # A failed reading forgets nobody.
         keys = {encounter.key for encounter in waiting}
-        known, self._known_waiting = self._known_waiting, (career, keys)
-        if known[0] == career and keys - known[1]:
+        known = self._known_waiting.get(career)
+        self._known_waiting[career] = keys
+        if known is not None and keys - known:
             QApplication.alert(self)  # The taskbar button asks for attention until the window is used.
             self._announce(names, urgent=False)
 

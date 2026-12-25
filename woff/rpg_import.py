@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from .database import DatabaseManager
 from .models import WoFFClaimConfirmation, WoFFMission, WoFFVictory
+from .normalization import normalize_date
 from .parsers.pilot_data_parser import WoFFPilotDataParser
 from .repositories.career_reader import CareerReader
 from .repositories.rpg_world import latest_campaign_date
@@ -91,8 +92,20 @@ class RpgImport:
             world = self._db.rpg_worlds.create(
                 pilot_id, latest, nation.nation_raw if nation else "", self._now()
             )
+            flown = max((
+                (day, str(time or ""), str(aircraft))
+                for stated, time, aircraft in connection.execute(
+                    "SELECT date, time, aircraft FROM missions WHERE pilotId = ? AND aircraft <> ''", (pilot_id,))
+                if (day := normalize_date(str(stated or "")))
+            ), default=None)
+
+            def read(evidence: Evidence) -> None:
+                # What the squadron flies today says whether its observers take part.
+                if flown is not None:
+                    evidence.read_log([MissionRecord(*flown)])
+
             self._db.rpg_worlds.update(
-                pilot_id, None, self._draw, self._now(),
+                pilot_id, read, self._draw, self._now(),
                 (*self._career_names(connection, pilot_id), *squadron_names),
             )
         return world
