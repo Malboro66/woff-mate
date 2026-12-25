@@ -102,6 +102,7 @@ class TestLatestMissionIntegration(unittest.TestCase):
         self.db_path = tmp.name
         self.db = DatabaseManager(self.db_path)
         self.engine = MagicMock(spec=CampaignEngine)
+        self.engine.rpg = MagicMock()
         self.engine.process_mission_end.return_value = True
         self.engine.record_mission_diaries.return_value = True
         self.processor = FileProcessor(self.db, self.engine)

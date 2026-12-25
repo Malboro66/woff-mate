@@ -1183,6 +1183,7 @@ def test_mission_retry_uses_persisted_natural_identity_and_acknowledges_once(
     class RecoveringEngine:
         def __init__(self):
             self.calls = []
+            self.rpg = real_engine.rpg
 
         def process_mission_end(self, pilot_id, mission_id):
             self.calls.append((pilot_id, mission_id))

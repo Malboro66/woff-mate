@@ -47,7 +47,7 @@ class StoredCareer:
         if begin:
             self.world = db.rpg_worlds.create(pilot, day(activation), "RFC", "import")
 
-    def update(self, read: Callable[[Evidence], None] = lambda evidence: None) -> list:
+    def update(self, read: Callable[[Evidence], None] | None = None) -> list:
         return self.db.rpg_worlds.update(self.pilot, read, self.draw, "import")
 
     def log(self, *records) -> list:

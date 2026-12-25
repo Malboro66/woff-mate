@@ -27,6 +27,17 @@ log = logging.getLogger("WoFFWatch")
 
 STATUS_LENGTH = 500  # Characters of a mission report that may state how the flight ended.
 
+_LANDED_HOME = "final status: you landed at your home field"
+_NEVER_GOING = (
+    "final status: you landed on the ground - but you never really got going",
+    "final status: still at home field - you never really got going",
+)
+_OBSERVED_OUTCOMES = (
+    _LANDED_HOME, *_NEVER_GOING,
+    "final status: you were shot down", "final status: you were forced to land",
+)
+
+
 class WoFFPilotDataParser:
     def __init__(self):
         self.pilot: WoFFPilot | None = None
@@ -90,16 +101,13 @@ class WoFFPilotDataParser:
             )
         if shot_down:
             return "Shot Down"
-        if opening.startswith("final status: you landed at your home field"):
+        if opening.startswith(_LANDED_HOME):
             return "Completed"
         # The commander's report may describe another airman's crash.
         crashed = "crash" in re.split(
             r"kommandant report|c\.o\. report", opening, maxsplit=1
         )[0]
-        if opening.startswith((
-            "final status: you landed on the ground - but you never really got going",
-            "final status: still at home field - you never really got going",
-        )):
+        if opening.startswith(_NEVER_GOING):
             return "Crash Landing — Survived" if crashed else "Never Got Going"
         own_fate = (
             re.split(r"[.!]", opening, maxsplit=1)[0]
@@ -116,6 +124,14 @@ class WoFFPilotDataParser:
         if "crash" in opening:
             return "Crash Landing — Survived"
         return "Completed"
+
+    @staticmethod
+    def _read_outcome(mission: WoFFMission, marker: str, notes: str) -> None:
+        """Tell a result that the report states from one given for lack of evidence."""
+        opening = notes.casefold()
+        reported = opening.startswith(_OBSERVED_OUTCOMES)
+        mission.resultStated = reported or marker.casefold() == "died in line of duty"
+        mission.landedHome = opening.startswith(_LANDED_HOME) if reported else None
 
     @staticmethod
     def _reports_damage(notes: str) -> bool:
@@ -414,6 +430,7 @@ class WoFFPilotDataParser:
                     status = m.notes[:STATUS_LENGTH]
                     m.damageReceived = self._reports_damage(status)
                     m.result = self._mission_result(parts[9], status)
+                    self._read_outcome(m, parts[9], status)
                     self.missions.append(m)
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1

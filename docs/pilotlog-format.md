@@ -122,7 +122,7 @@ older entries may have been edited by the user. A mission result never changes t
 ## Formation outcome
 
 Three facts are read from the whole report. They were
-observed in one real report, and they are not stored yet:
+observed in one real report, and they are stored only for a career with the social RPG:
 
 | Fact | Exact wording |
 |---|---|
@@ -148,7 +148,7 @@ The record starts with the date and time of the confirmation. After the signatur
 repeats the claim, in the order of PilotClaims: mission date and time, region, base,
 mission type, aircraft, a number, enemy aircraft and the player's text, which ends with
 `Status : Confirmed`. The parser keeps both dates and times, the aircraft and the enemy
-aircraft in `confirmations`. They are not stored yet. A record without that ending, with
+aircraft in `confirmations`, stored only for a career with the social RPG. A record without that ending, with
 an invalid date, dated before its mission, or without an aircraft gives no confirmation.
 It is logged without its text and is not a rejected record. Victory parsing and
 the separate claims parser are outside the historical PilotLog format change.

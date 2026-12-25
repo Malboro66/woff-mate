@@ -8,8 +8,10 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Callable, Iterable, Sequence
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 from itertools import groupby
 from typing import Any
 
@@ -50,6 +52,7 @@ def _bool(value: int | None) -> bool | None:
     return None if value is None else bool(value)
 
 
+@lru_cache(maxsize=4096)
 def _tuples(text: str) -> tuple:
     """A JSON array as nested tuples, the form that events use."""
     def convert(value: object) -> object:
@@ -104,25 +107,31 @@ class RpgWorldRepository(BaseRepository):
     def update(
         self,
         pilot_id: str,
-        read: Callable[[Evidence], None],
+        read: Callable[[Evidence], None] | None,
         draw: Draw,
         recorded_at: str,
         taken_names: tuple[str, ...] = (),
     ) -> list[Event]:
         """Add what the files state, and bring the events and the states up to date.
 
-        ``read`` adds the new readings to the evidence. The Dossiers come from their own
-        table. A world of another ruleset only keeps the evidence: its story waits until
+        ``read`` adds the new readings to the evidence, and nothing is calculated again
+        when they state nothing new. The Dossiers come from their own table: whoever adds
+        one there calls this in the same transaction, with ``None`` for ``read``.
+
+        A world of another ruleset only keeps the evidence: its story waits until
         :meth:`adopt_ruleset`.
         """
         with self._db.transaction(immediate=True):
             stored = self._required(pilot_id, taken_names)
             evidence = self.evidence(stored.world)
-            dossiers = len(evidence.dossiers)
-            read(evidence)
-            if len(evidence.dossiers) != dossiers:
-                raise ValueError("a Dossier is read from dossier_records, never given here")
-            self._save_evidence(stored.world.world_id, evidence)
+            if read is not None:
+                before = deepcopy(evidence)
+                read(evidence)
+                if evidence.dossiers != before.dossiers:
+                    raise ValueError("a Dossier is read from dossier_records, never given here")
+                if evidence == before and stored.projected_at is not None:
+                    return []
+                self._save_evidence(stored.world.world_id, evidence)
             if stored.ruleset_version != RULESET_VERSION:
                 return []
             return self._advance(stored.world, evidence, draw, recorded_at)
