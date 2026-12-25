@@ -83,11 +83,14 @@ else:
         print(f"  pilotId={r['pilotId']} | Fatigue={r['fatigue']} | Morale={r['morale']} | "
               f"Stress={r['stress']} | Updated={r['last_updated']}")
 
-        story = story_lines(conn, r['pilotId'])
-        if story is not None:
-            print("    Replaced on screen by the squadron story:")
-            for caption, words in story:
-                print(f"      {caption}: {words}")
+# A career with a squadron story shows it on screen in place of the values above.
+c.execute("SELECT id FROM pilots ORDER BY id")
+for p in c.fetchall():
+    story = story_lines(conn, p['id'])
+    if story is not None:
+        print(f"  Squadron story of pilotId={p['id']}")
+        for caption, words in story:
+            print(f"    {caption}: {words}")
 
 # ── 5. DIÁRIO ──
 print("\n" + "═" * 60)

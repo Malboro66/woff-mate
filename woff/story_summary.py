@@ -1,6 +1,7 @@
 """The social RPG of a stored career as short lines of words, for the terminal. It only reads."""
 from __future__ import annotations
 
+import logging
 import sqlite3
 
 from .repositories.career_reader import CareerReader
@@ -11,12 +12,32 @@ from .rpg_social import regard_band
 from .rpg_story import Standing, standings
 from .rpg_traits import held_traits
 
+log = logging.getLogger("WoFFWatch")
+_UNREADABLE = [("Story", "could not be read. Your records were not changed.")]
 _STATES = (("Body", "fatigue"), ("Spirits", "morale"), ("Nerves", "stress"))
 _ORIGIN = " (created by WoFF Mate)"
 
 
 def story_lines(connection: sqlite3.Connection, pilot_id: str) -> list[tuple[str, str]] | None:
-    """Captions and words, or None for a career without the social RPG."""
+    """Captions and words, or None for a career without the social RPG.
+
+    Everything is read in one transaction, so an import in progress is never half shown.
+    """
+    own_transaction = not connection.in_transaction
+    try:
+        if own_transaction:
+            connection.execute("BEGIN")
+        return _told(connection, pilot_id)
+    except (sqlite3.Error, LookupError, StopIteration, TypeError, ValueError) as error:
+        # The values could hold a simulated number, so only the kind of error is written.
+        log.warning("the squadron story could not be read: %s", type(error).__name__)
+        return _UNREADABLE
+    finally:
+        if own_transaction and connection.in_transaction:
+            connection.rollback()
+
+
+def _told(connection: sqlite3.Connection, pilot_id: str) -> list[tuple[str, str]] | None:
     reader = CareerReader(connection)
     world = reader.story_world(pilot_id) if reader.has_stories() else None
     if world is None:
