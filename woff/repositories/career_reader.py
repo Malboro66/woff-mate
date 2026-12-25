@@ -8,6 +8,18 @@ from .wingman import WingmanRepository
 Row = dict[str, object]
 
 
+def _same_flight(told: str, flown: str) -> str:
+    """SQL: whether a row of mission.log is of a stored mission, both at the same moment.
+
+    PilotLog writes `Airco DH.2` and `RFC-11` where mission.log writes `DH2_Sqd`
+    and `RFC-11-B`, the squadron with the letter of the flight. One of them agreeing is enough.
+    """
+    return f"""({told}.aircraft = {flown}.aircraft OR ({flown}.squadron <> '' AND (
+        {told}.squadron = {flown}.squadron
+        OR ({told}.squadron GLOB '*-[A-Z]'
+            AND substr({told}.squadron, 1, length({told}.squadron) - 2) = {flown}.squadron))))"""
+
+
 class CareerReader:
     """Plain rows from an open connection. Nothing here writes, migrates or repairs."""
 
@@ -65,30 +77,44 @@ class CareerReader:
             pilot_id, mission_id)
 
     def mission_companions(self, mission_id: str) -> list[Row]:
-        """Nothing while two stored missions, or two squadrons, could be the flight of mission.log."""
-        if not self._has_table("mission_companions"):
+        return self._of_flight("mission_companions", mission_id, "position")
+
+    def mission_plan(self, mission_id: str) -> list[Row]:
+        return self._of_flight("mission_plans", mission_id, "squadron")
+
+    def mission_route(self, mission_id: str) -> list[Row]:
+        return self._of_flight("mission_route_points", mission_id, "position")
+
+    def _of_flight(self, table: str, mission_id: str, order: str) -> list[Row]:
+        """Nothing while two stored missions, or two flights of mission.log, could be the same one."""
+        if not self._has_table(table):
             return []
+        # Every flight has a plan, also one without companions or route. One read by an
+        # earlier version may have only its companions.
+        rivals = [name for name in sorted({table, "mission_companions", "mission_plans"}) if self._has_table(name)]
+        unrivalled = " ".join(f"""AND NOT EXISTS (
+                SELECT 1 FROM {name} AS rival
+                WHERE rival.date = kept.date AND rival.time = kept.time
+                  AND (rival.aircraft <> kept.aircraft OR rival.squadron <> kept.squadron)
+                  AND {_same_flight("rival", "flown")})""" for name in rivals)
         return self._rows(
-            """
-            SELECT companion.name, companion.companionAircraft
-            FROM missions AS flown JOIN mission_companions AS companion
-              ON companion.date = flown.date AND companion.time = flown.time
-             AND companion.aircraft = flown.aircraft
+            f"""
+            SELECT kept.*
+            FROM missions AS flown JOIN {table} AS kept
+              ON kept.date = flown.date AND kept.time = flown.time AND {_same_flight("kept", "flown")}
             WHERE flown.id = ? AND NOT EXISTS (
                 SELECT 1 FROM missions AS other
                 WHERE other.id <> flown.id AND other.date = flown.date AND other.time = flown.time
-                  AND other.aircraft = flown.aircraft COLLATE NOCASE)
-              AND NOT EXISTS (
-                SELECT 1 FROM mission_companions AS rival
-                WHERE rival.date = companion.date AND rival.time = companion.time
-                  AND rival.aircraft = companion.aircraft AND rival.squadron <> companion.squadron)
-            ORDER BY companion.position
+                  AND {_same_flight("kept", "other")})
+              {unrivalled}
+            ORDER BY kept.{order}
             """, mission_id)
 
     def mission_records(self, pilot_id: str) -> list[Row]:
-        """Companions of every career: a short table, and the rows name none."""
-        companions = self._rows("SELECT * FROM mission_companions") if self._has_table("mission_companions") else []
-        return (companions + self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
+        """What mission.log gave, of every career: short tables, and the rows name none."""
+        kept = [row for table in ("mission_companions", "mission_plans", "mission_route_points")
+                if self._has_table(table) for row in self._rows(f"SELECT * FROM {table}")]
+        return (kept + self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
                 + self._rows("SELECT * FROM victories WHERE pilotId = ? ORDER BY id", pilot_id))
 
     def claims(self, pilot_id: str) -> list[Row]:

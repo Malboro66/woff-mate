@@ -270,6 +270,8 @@ assert refresh() and 'Written after the landing.' in said()
 change(path, "INSERT INTO mission_companions "
              "VALUES ('1917-04-01', '06:30', 'Fictional Bomber', '', 0, 'Fictional Cedar', NULL)")
 assert refresh() and {'Flew with you', 'Fictional Cedar'} <= set(said())
+change(path, "INSERT INTO mission_plans VALUES ('1917-04-01', '06:30', 'Fictional Bomber', '', 'Fictional orders.', NULL)")
+assert refresh() and {'Your orders', 'Fictional orders.'} <= set(said())
 away = path.rename(path.with_name('away.db')); w.show_feed(CampaignFeed.RETRYING)
 assert 'Written after the landing.' not in said()
 away.rename(path); w.show_feed(CampaignFeed.WATCHING)

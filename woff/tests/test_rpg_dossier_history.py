@@ -266,7 +266,7 @@ def test_an_application_that_supports_36_refuses_the_new_database(
     path = tmp_path / "future.sqlite"
     DatabaseManager(str(path)).close()
     monkeypatch.setattr(database_module, "SCHEMA_VERSION", "3.6")
-    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.9"):
+    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.10"):
         DatabaseManager(str(path))
 
 
