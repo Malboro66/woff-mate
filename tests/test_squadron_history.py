@@ -184,6 +184,9 @@ def test_a_dead_pilot_is_seen_on_the_last_flight_and_others_today(tmp_path: Path
     assert queries.squadron_day(owner) == ("Cedar 9", date(1917, 4, 3), "Cedar 9")
     change(path, "UPDATE pilots SET status = 'Deceased'")
     assert queries.squadron_day(owner) == ("Cedar 9", date(1917, 4, 3), "Cedar 9")
+    change(path, "UPDATE missions SET squadron = '' WHERE date = '1917-04-03'")
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3), "Birch 7")
+    change(path, "UPDATE missions SET squadron = 'Cedar 9' WHERE date = '1917-04-03'")
     change(path, "UPDATE pilots SET startDate = NULL, status = 'Active'")
     assert queries.squadron_day(owner) == ("Cedar 9", date(1917, 4, 3), "Cedar 9")
     assert queries.squadron_day(PilotId("career-aster-2")) is None
