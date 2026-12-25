@@ -378,7 +378,7 @@ class StoryMemory:
 
 @dataclass(frozen=True)
 class CompanionStory:
-    """One companion in service with the pilot, or one of the two fictional ground crew."""
+    """One companion in service with the pilot, one of the ground crew, or a man of his flights."""
 
     owner: StoryOwner
     person: str
@@ -390,10 +390,29 @@ class CompanionStory:
     memories: tuple[StoryMemory, ...] = ()
     dead: bool = False
     frozen_on: date | None = None  # When his relationship with the pilot stopped changing.
+    from_flights: bool = False  # Known only by name, from the formations of mission.log.
+    absent: bool = False  # He has not flown with the pilot lately.
 
     @property
     def fictional(self) -> bool:
         return bool(self.role)
+
+
+@dataclass(frozen=True)
+class StoryEncounter:
+    """A companion who waits for an answer, or who had one. The window chooses his lines."""
+
+    owner: StoryOwner
+    key: str
+    person: str
+    name: str
+    role: str  # As in ``CompanionStory``.
+    encounter: int
+    opening: int  # 2 when he had already asked once.
+    about: str = ""  # The man whom the opening names.
+    closed: tuple[str, str, str] = ("", "", "")  # The mark that closes each answer now.
+    answer: int = 0
+    own_way: bool = False  # Whether the answer met his character.
 
 
 @dataclass(frozen=True)
@@ -408,9 +427,10 @@ class CareerStory:
     changes: tuple[StoryChange, ...] = ()
     traits: tuple[HeldTrait, ...] = ()
     companions: tuple[CompanionStory, ...] = ()
+    encounters: tuple[StoryEncounter, ...] = ()  # Those open to an answer and those answered.
 
     def __post_init__(self) -> None:
-        parts = [*self.changes, *self.traits, *self.companions]
+        parts = [*self.changes, *self.traits, *self.companions, *self.encounters]
         if self.condition is not None:
             parts.append(self.condition)
         if any(part.owner != self.owner for part in parts):

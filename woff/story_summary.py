@@ -60,7 +60,7 @@ def _told(connection: sqlite3.Connection, pilot_id: str) -> list[tuple[str, str]
     for person, companion in sorted(companions(ledger, today).items()):
         if standing.get(person, Standing()).status == "killed":
             continue
-        name = f"{companion.name}{_ORIGIN}" if companion.fictional else names.get(person, "")
+        name = f"{companion.name}{_ORIGIN}" if companion.fictional else names.get(person, companion.name)
         if name:
             lines.append((name, f"{regard_band(values[person, pilot, 'regard']).lower()} toward the pilot"))
     return lines

@@ -17,6 +17,7 @@ from .career_views import (
     StoryBand,
     StoryCause,
     StoryChange,
+    StoryEncounter,
     StoryMemory,
     StoryOwner,
     StoryState,
@@ -25,14 +26,18 @@ from .career_views import (
 from .repositories.career_reader import CareerReader, Row
 from .rpg_companions import Companion, companions, familiarity_band, level
 from .rpg_condition import CAREER_ENDED, band, project_condition
+from .rpg_encounters import ANSWERED, OPEN, closed_by, offers
 from .rpg_events import (
     RULESET_VERSION,
     career_events,
     normalize_service_status,
+    unmarked,
 )
+from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
 from .rpg_ground_crew import GROUND_CREW, MECHANIC
 from .rpg_social import RESTING_REGARD, Memory, memory_band, project_social, regard_band
 from .rpg_story import (
+    ENCOUNTER,
     Cause,
     Standing,
     TracedChange,
@@ -111,15 +116,22 @@ class _Telling:
         self._standings = standings(self._pilot, self._events)
         self._held = held_traits(self._ledger, self._today)
         self._people = companions(self._ledger, self._today)
-        self._names = {person: made.name for person, made in self._people.items() if made.fictional}
+        self._names = {person: made.name for person, made in self._people.items() if made.name}
         for row in reader.names(self._career):
-            self._names[str(row["id"])] = " ".join(f"{row['fName'] or ''} {row['sName'] or ''}".split())
+            self._names[str(row["id"])] = unmarked(" ".join(f"{row['fName'] or ''} {row['sName'] or ''}".split()))
+        flown = flights_together(self._events)
+        self._flying = {
+            person: is_present(made.until, flown.get(person, ()), self._today)
+            for person, made in self._people.items()
+            # From the day when a Dossier details his name, the man of the Dossier takes his place.
+            if made.kind == FLIGHT_COMPANION and not (made.until and self._today >= made.until)}
 
     def story(self) -> CareerStory:
         ended = self._standing(self._pilot).status in CAREER_ENDED
         shown = [str(row["id"]) for row in self._reader.members(self._career)]
+        flying = sorted(self._flying, key=lambda person: (not self._flying[person], self._names[person], person))
         told = [self._companion(self._people[person])
-                for person in (*shown, *GROUND_CREW) if person in self._people]
+                for person in (*shown, *GROUND_CREW, *flying) if person in self._people]
         return CareerStory(
             self._owner.career,
             StoryState.ENDED if ended else StoryState.NEWER_RULES if self._older_rules else StoryState.ACTIVE,
@@ -128,20 +140,48 @@ class _Telling:
             () if ended else self._changes(told),
             tuple(HeldTrait(self._owner, trait, date.fromisoformat(event.effective_at))
                   for trait, event in sorted(self._held.items(), key=lambda item: item[1].effective_at)),
-            tuple(told))
+            tuple(told), self._encounters())
+
+    def _encounters(self) -> tuple[StoryEncounter, ...]:
+        """The answers are of the rules of this application, so an older story shows none."""
+        if not self._own_rules:
+            return ()
+        condition = project_condition(self._ledger, self._today).condition
+        answers = {event.facts["offer"]: event.facts for event in self._events
+                   if event.event_type == "encounter_resolved" and "offer" in event.facts}
+        found = []
+        for offer, state in offers(self._ledger, self._today):
+            name, about = self._names.get(offer.speaker, ""), self._names.get(offer.about, "")
+            if state not in {OPEN, ANSWERED}:
+                continue
+            if not name or (offer.about and not about):
+                log.warning("encounter left out, because its person has no name: %s", offer.encounter)
+                continue
+            one, two, three = (closed_by(offer.encounter, number, condition) for number in (1, 2, 3))
+            given = answers.get(offer.key, {})
+            found.append(StoryEncounter(
+                self._owner, offer.key, offer.speaker, name, self._role(offer.speaker), offer.encounter,
+                offer.opening, about, (one, two, three), given.get("answer", 0), bool(given.get("own_way"))))
+        return tuple(found)
+
+    @staticmethod
+    def _role(person: str) -> str:
+        return "" if person not in GROUND_CREW else "mechanic" if person == MECHANIC else "adjutant"
 
     def _standing(self, person: str) -> Standing:
         return self._standings.get(person, Standing())
 
-    def _causes(self, causes: Sequence[Cause]) -> tuple[StoryCause, ...]:
-        return tuple(shown for cause in causes if (shown := self._shown(cause)) is not None)
+    def _causes(self, causes: Sequence[Cause], owner: str = "") -> tuple[StoryCause, ...]:
+        return tuple(shown for cause in causes if (shown := self._shown(cause, owner)) is not None)
 
-    def _shown(self, cause: Cause) -> StoryCause | None:
+    def _shown(self, cause: Cause, owner: str = "") -> StoryCause | None:
+        """``owner`` is the companion whose regard moved. He may have heard of a talk with another."""
         about = "" if cause.person in {"", self._pilot} else self._names.get(cause.person, "")
         if cause.person not in {"", self._pilot} and not about:
             log.warning("story cause left out, because its person has no name: %s", cause.kind)
             return None
-        return StoryCause(cause.kind, cause.raised, date.fromisoformat(cause.date) if cause.date else None,
+        kind = "overheard" if cause.kind == ENCOUNTER and owner and cause.person != owner else cause.kind
+        return StoryCause(kind, cause.raised, date.fromisoformat(cause.date) if cause.date else None,
                           about, cause.trait, cause.held, cause.count)
 
     def _condition(self) -> PilotCondition:
@@ -157,7 +197,7 @@ class _Telling:
 
     def _companion(self, person: Companion) -> CompanionStory:
         identity, standing = person.person, self._standing(person.person)
-        role = ("" if not person.fictional else "mechanic" if identity == MECHANIC else "adjutant")
+        role = self._role(identity)
         dead = standing.status == "killed"
         if dead and standing.first_known:
             return CompanionStory(self._owner, identity, self._names.get(identity, ""), dead=True)
@@ -169,7 +209,8 @@ class _Telling:
             self._regard(person),
             familiarity_band(self._familiarity(identity)),
             () if dead else self._memories(identity), dead,
-            date.fromisoformat(min(ends)) if ends else None)
+            date.fromisoformat(min(ends)) if ends else None,
+            identity in self._flying, not self._flying.get(identity, True))
 
     def _familiarity(self, person: str) -> int:
         one, other = sorted((person, self._pilot))
@@ -186,7 +227,7 @@ class _Telling:
         return StoryBand(word, self._causes(band_causes(
             word, trace, self._by_id, _REGARD_CAUSES,
             influences=self._trace.get((person.person, self._pilot, "resting regard"), ()),
-            held=self._held, by_kind=True)))
+            held=self._held, by_kind=True), person.person))
 
     def _memories(self, person: str) -> tuple[StoryMemory, ...]:
         kept = [
@@ -207,8 +248,14 @@ class _Telling:
             if not about and memory.person not in {person, self._pilot}:
                 log.warning("story memory left out, because its person has no name: %s", memory.kind)
                 continue
-            told.append(StoryMemory(memory.kind, about, date.fromisoformat(memory.date), memory_band(strength)))
+            kind = "overheard" if self._overheard(memory) else memory.kind
+            told.append(StoryMemory(kind, about, date.fromisoformat(memory.date), memory_band(strength)))
         return tuple(told[:_MEMORIES])
+
+    def _overheard(self, memory: Memory) -> bool:
+        return memory.kind == ENCOUNTER and any(
+            event.event_key == memory.event_key and event.facts["speaker"] != memory.owner
+            for event in self._events)
 
     # ── Since the last flight ──
 
@@ -257,5 +304,5 @@ class _Telling:
             if word != companion.regard.band:
                 cause = moving_cause(was, self._values[place], self._since(place, first), self._by_id, by_kind=True)
                 found.append(StoryChange(self._owner, StorySubject.REGARD, word, companion.regard.band,
-                                         self._shown(cause), companion.person))
+                                         self._shown(cause, companion.person), companion.person))
         return found
