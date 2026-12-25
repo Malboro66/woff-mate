@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- Reports, in the experimental window, opens "Career Book": choose the chapters and save the career as a PDF, in A4 and ready to print, with cover, service record, missions and diary, claims, figures and, for a pilot who died, a memorial. The book is saved on your computer and nothing is sent.
 - Reports, in the experimental window, opens "Among the Aces": your place by confirmed victories among the historical aces of your nation or of all nations, on the day of your campaign, and who is next ahead of you. Only aces whose victories the game dates are counted.
 - The squadron story has encounters: twenty situations in which a companion talks to you, with two or three answers that change his regard, your condition and what he remembers. The men who fly beside you on three dates inside 30 days become companions too. In the window, Operations says who wants a word, his page asks and answers, and Squadron lists the men who fly with you. The database moves to schema 3.14. A story that began before keeps its rules until you accept the new ones.
 - The Pilot Dossier of the experimental window opens a service record: the squadrons of the career, newest first, with base, dates, missions and confirmed victories, and under each one the enlistment, the aircraft allocated to you, promotions, decorations and the end of the service.

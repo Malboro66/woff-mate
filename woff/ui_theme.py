@@ -157,6 +157,8 @@ QPushButton#scope:checked {{ border: {focus}px solid {c["color.accent.brass"]};
   min-height: {s["size.control"] - 2 * focus}px; padding: 0 {pad_x - focus + hairline}px;
   font-weight: {TYPE["type.body-strong"].weight}; }}
 QPushButton#scope:checked:focus {{ border-color: {c["color.focus.outer"]}; }}
+QPushButton#primary:enabled {{ background: {c["color.accent.brass"]}; color: {ink};
+  font-weight: {TYPE["type.body-strong"].weight}; }}
 QComboBox {{ background: {c["color.shell.aviation"]}; }}
 QComboBox::drop-down {{ border: 0; width: {s["space.8"]}px; }}
 QComboBox QAbstractItemView {{ background: {c["color.surface.felt"]}; color: {on_dark}; }}
@@ -215,4 +217,32 @@ QTableView QScrollBar:vertical {{ background: {c["color.surface.paper"]}; }}
 QTableView QScrollBar::handle:vertical {{ background: {muted_ink}; border-color: {c["color.surface.paper"]}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
+"""
+
+
+# The career book, on white paper: units of 1/96 inch.
+PRINT_SIZES = {"name": 46, "lost": 32, "chapter": 30, "service": 20, "line": 18, "section": 18, "body": 16,
+               "label": 14, "foot": 13}
+
+
+def print_stylesheet() -> str:
+    """Return the rich-text style of the printed pages."""
+    ink, muted, rule = (COLORS[name] for name in ("color.text.ink", "color.text.muted-ink", "color.border.paper"))
+    size = PRINT_SIZES
+    return f"""
+body {{ color: {ink}; font-size: {size["body"]}px; }}
+h1 {{ font-size: {size["chapter"]}px; font-weight: 600; margin: 24px 0 18px 0; }}
+h2 {{ font-size: {size["section"]}px; font-weight: 600; margin: 22px 0 4px 0; }}
+h6 {{ font-size: {size["label"]}px; font-weight: 400; color: {muted}; margin: 0 0 8px 0; }}
+p {{ margin: 0 0 8px 0; line-height: 140%; }}
+p.label {{ font-size: {size["label"]}px; color: {muted}; margin: 8px 0 2px 0; }}
+p.name {{ font-size: {size["name"]}px; font-weight: 600; }}
+p.lost {{ font-size: {size["lost"]}px; font-weight: 600; }}
+p.service {{ font-size: {size["service"]}px; }}
+p.line {{ font-size: {size["line"]}px; }}
+p.farewell {{ color: {muted}; }}
+table {{ margin: 10px 0 14px 0; }}
+th {{ font-size: {size["label"]}px; font-weight: 400; color: {muted}; text-align: left;
+  border-bottom: 2px solid {muted}; }}
+td {{ border-bottom: 1px solid {rule}; }}
 """
