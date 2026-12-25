@@ -39,7 +39,6 @@ from .identity import (
     WingmanIdentityResolutionError,
     pilot_slot,
 )
-from .maps import VICTORY_TYPE_MAP
 from .models import (
     FlightPlan,
     MissionCompanion,
@@ -1976,11 +1975,10 @@ class DatabaseManager:
                 unit, airman, witness = "", "", witness or held
             else:
                 unit, airman = enemy_parts
-                # Without its end the text was either a known type, stored in place of the words, or cut
-                # at a semicolon, which moved these fields. The file gives the moved ones again.
-                if not whole and (told not in VICTORY_TYPE_MAP.values() or not unit.strip()
-                                  or unit.strip().endswith(",")):
-                    unit = airman = ""
+                if not whole or airman.strip() and not unit.strip():
+                    # A semicolon in the player's words cut the text and moved these fields, or a known
+                    # type replaced the text and cannot tell. The file gives them again.
+                    account = witness = unit = airman = ""
             cursor.execute(
                 "UPDATE victories SET account=?, witnesses=?, enemyUnit=?, enemyAirman=? WHERE id=?",
                 (account, witness, unit.strip(), airman.strip(), victory_id))

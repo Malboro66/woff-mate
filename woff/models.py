@@ -207,6 +207,7 @@ class WoFFVictory:
     account:     str  = ""  # The player's own words.
     enemyUnit:   str  = ""
     enemyAirman: str  = ""
+    formerWitnesses: str = ""  # What versions before schema 3.12 read as the witness; never stored.
 
 @dataclass
 class WoFFDecoration:

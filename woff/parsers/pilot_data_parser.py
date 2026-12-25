@@ -73,16 +73,20 @@ class WoFFPilotDataParser:
         self.observed_records = 0
 
     @staticmethod
-    def _normalized_fields(line: str) -> list[str]:
+    def _raw_fields(line: str) -> list[str]:
         """Split a record while preserving internal empty fields.
 
         A terminal semicolon creates exactly one synthetic empty field.  Remove
         that field only; an empty field immediately before it remains intact.
         """
-        parts = [part.strip() for part in line.split(";")]
-        if parts and parts[-1] == "":
+        parts = line.split(";")
+        if not parts[-1].strip():
             parts.pop()
         return parts
+
+    @classmethod
+    def _normalized_fields(cls, line: str) -> list[str]:
+        return [part.strip() for part in cls._raw_fields(line)]
 
     @staticmethod
     def _mission_result(marker: str, notes: str) -> str:
@@ -202,7 +206,7 @@ class WoFFPilotDataParser:
             return None
         return WoFFClaimConfirmation(
             mission_date, mission_time, claim[8], claim[10], date, time,
-            split_claim_text(cls._claim_text(line.split(";")[16:])[0])[0],
+            split_claim_text(cls._claim_text(cls._raw_fields(line)[16:])[0])[0],
         )
 
     @staticmethod
@@ -531,7 +535,7 @@ class WoFFPilotDataParser:
                     v.aircraft = parts[8]
                     v.enemyType = parts[10]
                     v.victoryType = normalize_victory_type(parts[11])
-                    told, enemy = self._claim_text(line.split(";")[11:])
+                    told, enemy = self._claim_text(self._raw_fields(line)[11:])
                     v.account, v.witnesses = split_claim_text(told)
                     confirmation = parse_confirmation(told, embedded_marker=True)
                     v.confirmed = confirmation.authoritative_value
@@ -545,6 +549,8 @@ class WoFFPilotDataParser:
                     if len(enemy) > 8:
                         v.enemyUnit = enemy[6]
                         v.enemyAirman = f"{enemy[7]} {enemy[8]}".strip()
+                    if len(parts) > 20:
+                        v.formerWitnesses = f"{parts[18]} - {parts[19]} {parts[20]}".strip()
                     self.victories.append(v)
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1

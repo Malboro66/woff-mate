@@ -159,7 +159,7 @@ def _victory_row(cursor: sqlite3.Cursor, victory_id: str) -> dict[str, Any] | No
 def _names_the_enemy(witnesses: str, incoming: WoFFVictory) -> bool:
     """Until schema 3.12 a PilotClaims record gave its enemy as the witness, also to a
     victory of another file that had none."""
-    return bool(incoming.enemyUnit) and witnesses == f"{incoming.enemyUnit} - {incoming.enemyAirman}".strip()
+    return bool(witnesses) and witnesses == incoming.formerWitnesses
 
 
 def _victory_match_score(
