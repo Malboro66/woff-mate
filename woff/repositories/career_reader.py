@@ -89,8 +89,9 @@ class CareerReader:
         """Nothing while two stored missions, or two flights of mission.log, could be the same one."""
         if not self._has_table(table):
             return []
-        # Every flight has a plan, also one without companions or route.
-        rivals = [name for name in {table, "mission_plans"} if self._has_table(name)]
+        # Every flight has a plan, also one without companions or route. One read by an
+        # earlier version may have only its companions.
+        rivals = [name for name in sorted({table, "mission_companions", "mission_plans"}) if self._has_table(name)]
         unrivalled = " ".join(f"""AND NOT EXISTS (
                 SELECT 1 FROM {name} AS rival
                 WHERE rival.date = kept.date AND rival.time = kept.time

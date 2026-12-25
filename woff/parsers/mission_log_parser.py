@@ -130,6 +130,16 @@ def split_mission_document(content: str) -> tuple[str, str]:
     return document[:root_end].decode("utf-8"), document[root_end:].decode("utf-8")
 
 
+_WAYPOINTS = {kind.casefold(): kind for kind in (
+    "Takeoff", "Altitude", "Chevron", "Turn", "SearchIntercept", "SearchBombing", "Loiter", "AllWeapons",
+    "StartLoop", "EndLoop", "Landing")}
+
+
+def _waypoint(raw: str) -> str:
+    """One spelling for each kind of point; an unknown one stays as written."""
+    return _WAYPOINTS.get(raw.strip().casefold(), raw.strip())
+
+
 def _metres(raw: str) -> int | None:
     """No height beyond any aircraft: a damaged value must not cost the rest of the flight."""
     try:
@@ -142,7 +152,7 @@ def _metres(raw: str) -> int | None:
 def _stay(kind: str, raw: str) -> int | None:
     """Only a patrol lasts; at the other points the time may be a moment."""
     stay = re.fullmatch(r"(\d{1,2}):([0-5]\d)", raw.strip())
-    if kind.strip() != "Loiter" or stay is None:
+    if kind != "Loiter" or stay is None:
         return None
     return int(stay[1]) * 60 + int(stay[2]) or None
 
@@ -309,8 +319,8 @@ class WoFFMissionLogParser:
                             "raw_lon": lon_raw
                         })
                         self.route.append(RoutePoint(
-                            wp_type.strip(), _metres(alt) if "Alt" in wp.attrib else None,
-                            _stay(wp_type, wp.get("Time", "")), lat_dec, lon_dec))
+                            _waypoint(wp_type), _metres(alt) if "Alt" in wp.attrib else None,
+                            _stay(_waypoint(wp_type), wp.get("Time", "")), lat_dec, lon_dec))
                 break # Já processámos a formação do jogador, podemos sair do ciclo
 
         # 4. Extrair Debriefing do texto pós-XML
