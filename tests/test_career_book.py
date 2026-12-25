@@ -64,6 +64,56 @@ assert not any(word in only for word in ("The whole report.", "Service record", 
 """)
 
 
+def test_a_flight_stored_during_the_reading_is_in_the_book(tmp_path: Path) -> None:
+    career_database(tmp_path)
+    _run(tmp_path, """
+import sqlite3
+def store(number):
+    db = sqlite3.connect(folder / "careers.db")
+    db.execute("INSERT INTO missions (id, pilotId, date, time, missionType, aircraft) SELECT ?, pilotId, date, ?, "
+               "missionType, aircraft FROM missions WHERE id = 'm-1'", (f"new-{number}", f"09:{number:02}"))
+    db.commit(); db.close()
+class Busy:
+    left = 1
+    def __getattr__(self, name): return getattr(live, name)
+    def figures(self, owner):
+        if self.left:
+            self.left -= 1; store(self.left)
+        return live.figures(owner)
+source = Busy()
+source.left = 2
+career = read_career(source, PilotId(OWNER), whole=True)
+assert len(career.missions) == career.figures.recorded == 5
+class Corrected:
+    asked = 0
+    def __getattr__(self, name): return getattr(live, name)
+    def mission_report(self, owner, mission):
+        report = live.mission_report(owner, mission)
+        self.asked += 1
+        if self.asked == 1:  # The end of a long report arrives after its first part was read.
+            db = sqlite3.connect(folder / "careers.db")
+            db.execute("UPDATE missions SET notes = 'C.O. Report: the new text.'"); db.commit(); db.close()
+        return report
+career = read_career(Corrected(), PilotId(OWNER), whole=True)
+assert len({report.paragraphs for report in career.reports.values()}) == 1, career.reports
+source.left = 40
+assert read_career(source, PilotId(OWNER), whole=True) is None  # Never two moments in one book.
+""")
+
+
+def test_a_failure_while_the_book_is_written_keeps_the_old_file_and_the_program(tmp_path: Path) -> None:
+    career_database(tmp_path)
+    _run(tmp_path, """
+from woff.p0_desktop import book_pdf
+career = read_career(live, PilotId(OWNER), whole=True)
+(folder / "book.pdf").write_text("old")
+def fail(claims): raise RuntimeError("broken")
+book_pdf._claims = fail
+assert not write_book(str(folder / "book.pdf"), career, frozenset({Chapter.COVER, Chapter.CLAIMS}))
+assert (folder / "book.pdf").read_text() == "old"
+""")
+
+
 def test_a_pilot_who_died_has_the_memorial_as_the_last_page(tmp_path: Path) -> None:
     path = career_database(tmp_path)
     change(path, "UPDATE pilots SET status = 'Deceased' WHERE id = ?", OWNER)

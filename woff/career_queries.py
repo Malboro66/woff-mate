@@ -19,6 +19,7 @@ from .career_selection import list_careers
 from .career_views import (
     DEAD,
     AcePilot,
+    CampaignMap,
     CareerFigures,
     CareerMember,
     CareerNotes,
@@ -29,6 +30,8 @@ from .career_views import (
     Companion,
     Decoration,
     FlightGroup,
+    MapFlight,
+    MapPlace,
     Memorial,
     MissionClaim,
     MissionReport,
@@ -40,7 +43,12 @@ from .career_views import (
     StoryState,
 )
 from .nation import NationService
-from .normalization import normalize_date, normalize_status, normalize_time
+from .normalization import (
+    normalize_date,
+    normalize_place,
+    normalize_status,
+    normalize_time,
+)
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
 from .rpg_ranks import is_promotion
@@ -344,6 +352,12 @@ def _statistics(owner: PilotId, pilot: Row, reader: CareerReader) -> PilotStatis
                 else FieldValue.unavailable(_UNKNOWN)),
         confirmed_victories=_number(pilot["killsCount"]),
         skill=_number(pilot["skill"]), reputation=_number(pilot["reputation"]))
+
+
+def _place(latitude: object, longitude: object) -> MapPlace | None:
+    """The place that PilotLog writes in its own notation."""
+    place = normalize_place(str(latitude or ""), str(longitude or ""))
+    return MapPlace(*place) if place is not None else None
 
 
 def _day_seen(pilot: Row, missions: Sequence[Row]) -> tuple[date | None, bool]:
@@ -677,6 +691,28 @@ class CareerQueries:
                 tuple(PlannedPoint(str(point["kind"]), _number(point["altitude"]).value,
                                    _number(point["minutes"]).value)
                       for point in reader.mission_route(mission.value)))
+
+        return self._fact(read)
+
+    def campaign_map(self, owner: PilotId) -> CampaignMap | None:
+        """The flights with the place of their target; None when they cannot be read."""
+        def read(reader: CareerReader) -> CampaignMap:
+            rows = [row for row in reader.mission_places(owner.value)
+                    if _moment(row["date"], row["time"]) is not None]
+            routed = reader.routed_flights()
+            flights = []
+            for row in rows:
+                place = _place(row.get("targetLatitude"), row.get("targetLongitude"))
+                if place is None:
+                    continue
+                route = (reader.mission_route(str(row["id"])) if (row["date"], row["time"]) in routed else [])
+                flights.append(MapFlight(
+                    MissionId(str(row["id"])), date.fromisoformat(_date(row["date"])),
+                    _text(row.get("targetName")), place, _minutes([row]),
+                    _text(row.get("aerodrome")).value or "", _text(row["sector"]).value or "",
+                    tuple(MapPlace(point["latitude"], point["longitude"]) for point in route
+                          if isinstance(point["latitude"], float) and isinstance(point["longitude"], float))))
+            return CampaignMap(tuple(flights), len(rows))
 
         return self._fact(read)
 

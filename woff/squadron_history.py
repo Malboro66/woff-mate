@@ -147,9 +147,9 @@ def _rank(path: Path, identifier: str, on: date) -> str:
     return _shown(max(held)[2]) if held else ""
 
 
-def read_bitmap(path: Path) -> bytes:
+def read_bitmap(path: Path, limit: int = _MAX_BYTES) -> bytes:
     """A whole bitmap; Qt would show the missing part of a shortened one as if it were a picture."""
-    data = _read(path)
+    data = _read(path, limit)
     if len(data) < 54 or not data.startswith(b"BM"):
         raise ValueError("unsupported picture")
     start, _, width, height, _, bits, compression = struct.unpack_from("<IIiiHHI", data, 10)
@@ -209,6 +209,7 @@ class SquadronHistory:
     def __init__(self, campaign_data: Path) -> None:
         self._folder = campaign_data
         self._read_files: dict[Path, list[list[str]]] = {}
+        self._strangers: set[tuple[str, ...]] | None = None
         self._victories: dict[str, tuple[date, ...]] = {}  # A ranking asks for hundreds of these files.
 
     def period(self, squadron: str, on: date, flown: str = "") -> SquadronPeriod | SquadronGap:
@@ -295,13 +296,17 @@ class SquadronHistory:
 
     def _scored(self, ace: list[str], on: date) -> int | None:
         """Victories dated up to that day, the day included; None without a readable dated list."""
-        days = self._victories.get(ace[9])
+        days = self._list(ace[9]) if tuple(ace) not in self._namesakes() else None
+        return sum(day <= on for day in days) if days is not None else None
+
+    def _list(self, name: str) -> tuple[date, ...] | None:
+        days = self._victories.get(name)
         if days is None:
-            days = self._from_file("Aces", ace[9], _victory_days)
+            days = self._from_file("Aces", name, _victory_days)
             if days is None:
                 return None  # Asked again the next time: the file may only be busy.
-            self._victories[ace[9]] = days
-        return sum(day <= on for day in days)
+            self._victories[name] = days
+        return days
 
     def _rank(self, ace: list[str], on: date) -> str:
         """The rank of that day where the files date it, otherwise the one for the whole war."""
@@ -325,6 +330,35 @@ class SquadronHistory:
                                  key=lambda ace: -len(ace[2]))[:1]
             scores += [(victories, code, ace) for ace in sharing if (victories := self._scored(ace, on))]
         return scores
+
+    def _namesakes(self) -> set[tuple[str, ...]]:
+        """The aces who name the list of a namesake of another nation, told by the total that each one states."""
+        if self._strangers is not None:
+            return self._strangers
+        sharing: dict[str, list[tuple[str, list[str]]]] = {}
+        complete = True
+        for nation in _ACE_NATIONS.values():
+            try:
+                for ace in _ace_records(self._folder / f"{nation}Aces.txt"):
+                    sharing.setdefault(ace[9].casefold(), []).append((nation, ace))
+            except (OSError, *_UNSUPPORTED):
+                complete = False  # Asked again the next time; who needs this nation reports it.
+        strangers: set[tuple[str, ...]] = set()
+        for shared in sharing.values():
+            aces = [ace for _, ace in shared]
+            if (len({nation for nation, _ in shared}) > 1 and len({ace[11] for ace in aces}) > 1
+                    and len({_full_name(ace).casefold() for ace in aces}) > 1):
+                days = self._list(aces[0][9])
+                complete = complete and (days is not None or not self._named(aces[0][9]))
+                owners = [ace for ace in aces if days is not None and ace[11].isdecimal() and int(ace[11]) == len(days)]
+                strangers |= {tuple(ace) for ace in aces if owners and ace not in owners}
+        if complete:
+            self._strangers = strangers
+        return strangers
+
+    def _named(self, name: str) -> bool:
+        """Whether the game has that list; many records name a placeholder."""
+        return bool(_FILE_NAME.fullmatch(name)) and (self._folder / "Aces" / name).is_file()
 
     def ace_standing(self, pilot: AcePilot, all_nations: bool) -> AceStanding | None:
         """Where the career's pilot stands among the aces; None when the game's files cannot be read."""

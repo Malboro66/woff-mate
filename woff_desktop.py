@@ -13,9 +13,11 @@ from collections.abc import Mapping
 from dataclasses import fields
 from pathlib import Path
 
+from woff.campaign_map import CampaignGeography
 from woff.career_queries import CONTRACT, CareerQueries
 from woff.career_views import (
     AceStanding,
+    CampaignMap,
     CareerFigures,
     CareerNotes,
     CareerStory,
@@ -50,10 +52,12 @@ class DatabasePresentation:
     """What the window asks for, answered by the application queries on every request."""
 
     def __init__(self, queries: CareerQueries, history: SquadronHistory | None = None,
-                 pictures: PilotPictures | None = None) -> None:
+                 pictures: PilotPictures | None = None,
+                 geography: CampaignGeography | None = None) -> None:
         self._queries = queries
         self._history = history
         self._pictures = pictures
+        self._geography = geography
         self.careers = self._stored_careers()
 
     def _stored_careers(self) -> tuple[CareerOption, ...]:
@@ -107,6 +111,13 @@ class DatabasePresentation:
             return SquadronGap.NO_SQUADRON_OR_DATE
         return self._history.ace_standing(pilot, all_nations) or SquadronGap.UNREADABLE
 
+    def campaign_map(self, career_id: PilotId) -> CampaignMap | None:
+        career = self._queries.campaign_map(career_id)
+        return self._geography.complete(career) if career is not None and self._geography is not None else career
+
+    def map_picture(self) -> bytes | None:
+        return self._geography.picture() if self._geography is not None else None
+
     def story(self, career_id: PilotId) -> CareerStory | None:
         return self._queries.story(career_id)
 
@@ -117,6 +128,9 @@ class DatabasePresentation:
 
     def flights(self) -> Mapping[MissionId, PilotId] | None:
         return self._queries.flights()
+
+    def mission_records(self, career_id: PilotId) -> object:
+        return self._queries.mission_records(career_id)
 
     def mission_report(self, career_id: PilotId, mission_id: MissionId) -> MissionReport | None:
         return self._queries.mission_report(career_id, mission_id)
@@ -167,7 +181,8 @@ def database_presentation(path: str, game: Path | None) -> DatabasePresentation:
     """The careers of one database, with what the installed game adds to them."""
     return DatabasePresentation(
         CareerQueries(lambda: connect_db(path)), SquadronHistory(game) if game is not None else None,
-        PilotPictures(game) if game is not None else None)
+        PilotPictures(game) if game is not None else None,
+        CampaignGeography(game) if game is not None else None)
 
 
 def _no_reports(career_id: PilotId | None) -> ReportsView:

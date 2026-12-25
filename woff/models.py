@@ -124,6 +124,9 @@ class WoFFMission:
     aerodrome:      str  = ""  # Where the flight took off.
     targetType:     str  = ""  # The simulator's own word, such as "railyards".
     targetName:     str  = ""
+    # In the notation of the simulator, such as "N49*53'43.7182"; both or neither.
+    targetLatitude: str  = ""
+    targetLongitude: str = ""
     # Transient source text used to reconcile identities produced by older
     # normalizers. It is intentionally not part of the database schema.
     rawMissionType: str  = ""

@@ -245,6 +245,46 @@ class AceStanding:
     fallen: bool = False
 
 
+@dataclass(frozen=True)
+class MapPlace:
+    """Decimal degrees, north and east positive."""
+
+    latitude: float
+    longitude: float
+
+
+@dataclass(frozen=True)
+class FrontLine:
+    """The front as the simulator draws it from one day on."""
+
+    since: date
+    points: tuple[MapPlace, ...]
+
+
+@dataclass(frozen=True)
+class MapFlight:
+    """One flight whose target has a recorded place."""
+
+    mission_id: MissionId
+    on: date
+    target: FieldValue[str]
+    place: MapPlace
+    minutes: FieldValue[int]
+    aerodrome: str  # Empty when the record does not say.
+    sector: str
+    route: tuple[MapPlace, ...]  # As planned; empty without a stored one.
+    airfield: MapPlace | None = None  # From the installed game, as the front.
+    front: FrontLine | None = None
+
+
+@dataclass(frozen=True)
+class CampaignMap:
+    """The flights of a career that have a place, oldest first."""
+
+    flights: tuple[MapFlight, ...]
+    missions: int  # Every recorded one with a date.
+
+
 class CampaignFeed(Enum):
     """Where the careers on screen come from while the window is open."""
 

@@ -1,6 +1,7 @@
 """The career book: one stored career as an A4 document, written to a PDF file."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -39,6 +40,8 @@ from .formatting import date_text, day_text, duration_text, field_text, moment_t
 from .painting import heading_families
 from .reports import epitaph
 from .service_record import span
+
+log = logging.getLogger("WoFFWatch")
 
 # The page in points of 1/96 inch, the unit of the text sizes below.
 _WIDTH, _HEIGHT, _MARGIN = 794, 1123, 76
@@ -416,22 +419,29 @@ def write_book(path: str, career: CareerRecord, chapters: frozenset[Chapter]) ->
     if not painter.begin(writer):
         file.cancelWriting()
         return False
-    painter.scale(_DOTS / 96, _DOTS / 96)
-    press = _Press(writer, painter, career.pilot)
-    if Chapter.COVER in chapters:
-        photo = QImage.fromData(career.photo) if career.photo else QImage()
-        press.plate(_cover(career), None if photo.isNull() else photo)
-    told: dict[Chapter, Callable[[], list[str]]] = {
-        Chapter.SERVICE: lambda: [_service(career)],
-        Chapter.FLIGHTS: lambda: _flights(career, Chapter.REPORTS in chapters),
-        Chapter.CLAIMS: lambda: [_claims(career.claims)], Chapter.FIGURES: lambda: [_figures(career.figures)]}
-    for chapter, tell in told.items():
-        if chapter in chapters:
-            parts = [f"<h1>{escape(chapter.title)}</h1>", *tell()]
-            for start in range(0, len(parts), _AT_ONCE):
-                # The figures are short, so they may share the page of the claims.
-                press.flow("".join(parts[start:start + _AT_ONCE]),
-                           turn=not start and chapter is not Chapter.FIGURES)
-    if career.memorial is not None:
-        press.plate(_farewell(career.memorial))
+    try:
+        painter.scale(_DOTS / 96, _DOTS / 96)
+        press = _Press(writer, painter, career.pilot)
+        if Chapter.COVER in chapters:
+            photo = QImage.fromData(career.photo) if career.photo else QImage()
+            press.plate(_cover(career), None if photo.isNull() else photo)
+        told: dict[Chapter, Callable[[], list[str]]] = {
+            Chapter.SERVICE: lambda: [_service(career)],
+            Chapter.FLIGHTS: lambda: _flights(career, Chapter.REPORTS in chapters),
+            Chapter.CLAIMS: lambda: [_claims(career.claims)], Chapter.FIGURES: lambda: [_figures(career.figures)]}
+        for chapter, tell in told.items():
+            if chapter in chapters:
+                parts = [f"<h1>{escape(chapter.title)}</h1>", *tell()]
+                for start in range(0, len(parts), _AT_ONCE):
+                    # The figures are short, so they may share the page of the claims.
+                    press.flow("".join(parts[start:start + _AT_ONCE]),
+                               turn=not start and chapter is not Chapter.FIGURES)
+        if career.memorial is not None:
+            press.plate(_farewell(career.memorial))
+    except (ArithmeticError, AttributeError, LookupError, RuntimeError, TypeError, ValueError) as error:
+        # Its values could hold the player's words, so only the kind of error is written.
+        log.error("the career book could not be written: %s", type(error).__name__)
+        painter.end()  # Qt stops the whole program when a file goes away while it is painted on.
+        file.cancelWriting()
+        return False
     return painter.end() and file.commit()
