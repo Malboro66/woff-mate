@@ -4,7 +4,7 @@ This guide describes the existing migration safeguards and an offline manual rec
 
 ## Schema compatibility
 
-Current schema: `3.11`, sourced from `woff.version.SCHEMA_VERSION`.
+Current schema: `3.12`, sourced from `woff.version.SCHEMA_VERSION`.
 
 Schema versions use `MAJOR.MINOR`:
 
@@ -12,10 +12,31 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, and `3.10` to `3.11` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, `3.10`, and `3.11` to `3.12` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
+
+## Schema 3.12 claims book
+
+Schema **3.12** adds the columns `account`, `enemyUnit` and `enemyAirman` to `victories`,
+and the table `claim_confirmations`.
+
+- `account` holds the player's own words. The game stores them in one text with the witness and
+  the decision. `witnesses` now holds that witness.
+- Until 3.11, `witnesses` of a PilotClaims row held the enemy's unit and airman by mistake. The
+  migration moves them to the new columns, and takes the words and the witness from the stored text when
+  it is there. Rows of other sources are not changed.
+- A semicolon in the player's words had moved the fields that 3.11 read. The migration keeps what was
+  stored, and the next reading of the claims file recognizes that old text and replaces it.
+  A victory of another file that had received the enemy as its witness is corrected the same way.
+- `claim_confirmations` has one row for each confirmation that PilotLog reports, with its date.
+  PilotLog may be read before PilotClaims, so a row repeats the claim instead of naming its ID;
+  `position` counts equal claims of one mission. A reader gives a date to equal claims only
+  when all of them were confirmed on the same day. The game's files examined do not date a rejection.
+
+A validated backup is made before the change. A binary that supports only an
+earlier schema rejects a 3.12 database before any write.
 
 ## Schema 3.11 social RPG tables
 

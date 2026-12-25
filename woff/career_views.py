@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
 
-from .ui_contracts import FieldValue, PilotId
+from .ui_contracts import FieldValue, MissionId, PilotId
 
 
 @dataclass(frozen=True)
@@ -88,6 +88,30 @@ class Memorial:
 class MissionClaim:
     enemy: FieldValue[str]
     confirmed: bool | None  # None without a readable decision.
+
+
+@dataclass(frozen=True)
+class ClaimRecord:
+    """One victory that the pilot claimed, and what headquarters answered."""
+
+    claim_id: str
+    claimed_at: FieldValue[datetime]
+    enemy: FieldValue[str]
+    confirmed: bool | None  # None without a readable decision.
+    answered_on: FieldValue[datetime]  # The game dates only the confirmations.
+    witness: FieldValue[str]
+    aircraft: FieldValue[str]
+    region: FieldValue[str]
+    enemy_unit: FieldValue[str]
+    account: FieldValue[str]  # The player's own words.
+    mission_id: MissionId | None  # None when the mission log cannot show the flight.
+    timed: bool = True  # False when only the day of the claim is recorded.
+
+
+@dataclass(frozen=True)
+class ClaimsBook:
+    claims: tuple[ClaimRecord, ...]  # Newest first.
+    complete: bool  # Whether the records cover the counters of the Dossier.
 
 
 @dataclass(frozen=True)

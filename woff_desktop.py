@@ -18,6 +18,7 @@ from woff.career_views import (
     CareerFigures,
     CareerNotes,
     CareerStory,
+    ClaimsBook,
     DossierPictures,
     Memorial,
     MissionReport,
@@ -88,6 +89,9 @@ class DatabasePresentation:
 
     def memorial(self, career_id: PilotId) -> Memorial | None:
         return self._queries.memorial(career_id)
+
+    def claims_book(self, career_id: PilotId) -> ClaimsBook | None:
+        return self._queries.claims_book(career_id)
 
     def story(self, career_id: PilotId) -> CareerStory | None:
         return self._queries.story(career_id)

@@ -4,6 +4,8 @@ The wording is the one observed in a real log. Every record is synthetic.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from ..models import WoFFClaimConfirmation
@@ -84,7 +86,7 @@ def _confirmation(
 
 
 EXPECTED = WoFFClaimConfirmation(
-    "1916-09-20", "06:02", "Albatros DI", "SPAD VII", "1916-09-23", "05:40"
+    "1916-09-20", "06:02", "Albatros DI", "SPAD VII", "1916-09-23", "05:40", "He fell."
 )
 
 
@@ -119,14 +121,16 @@ def test_the_key_is_the_one_of_the_mission_and_of_the_claim(tmp_path) -> None:
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "account"),
     [
-        "He fell; I saw it; twice. Status : Confirmed ",
-        "I wrote Status : Rejected; but they came back. Status : Confirmed",
+        ("He fell; I saw it; twice. Status : Confirmed ", "He fell; I saw it; twice."),
+        ("I wrote Status : Rejected; but they came back. Status : Confirmed",
+         "I wrote Status : Rejected; but they came back."),
     ],
 )
-def test_the_players_own_text_does_not_hide_the_decision(tmp_path, text) -> None:
-    assert _parse(tmp_path, "1\n" + _confirmation(text=text)).confirmations == [EXPECTED]
+def test_the_players_own_text_does_not_hide_the_decision(tmp_path, text, account) -> None:
+    assert _parse(tmp_path, "1\n" + _confirmation(text=text)).confirmations == [
+        replace(EXPECTED, account=account)]
 
 
 @pytest.mark.parametrize(

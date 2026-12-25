@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- The experimental window has a claims book, opened from the Pilot Dossier or from a mission report: every victory claimed, the answer, the day of each confirmation, the witness, the enemy unit and your own account.
 - The squadron story, in the window that `WoFF Mate.cmd` opens. For a career where you press "Begin the story", your companions, a mechanic and an adjutant remember what happens and form their own opinion of you, your pilot tires and recovers, and he can earn a reputation. Everything is shown in words, with its causes, apart from the game's records. It is off until you begin it, counts only the missions after that day, and cannot be stopped in this version.
 - The mission report of the experimental window shows your orders, the planned route and the weather of the flight. The game keeps them only until the next flight, so they appear from now on, starting with the last flight, when the game's `Logs` folder is in `watch_paths`.
 - With `WoFF Mate.cmd` open while you play, the report of the mission you have just flown opens by itself, in the career that flew it. It never moves a window that you are using.
@@ -26,7 +27,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
-- The database moves to schema 3.11 on first start, after a backup, and older versions of the application no longer open it.
+- The database moves to schema 3.12 on first start, after a backup, and older versions of the application no longer open it.
 - Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).
@@ -40,6 +41,8 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The witness of a claim is the one named in the player's words. Before, the enemy's unit and airman were stored as the witness. Stored claims are corrected when the database is updated.
+- A claim whose text has semicolons keeps its decision and its whole text.
 - The Squadron view finds the squadrons of British, French, Belgian and American careers, with the emblem, the base, the aircraft and the historical pilots. Before, only German squadrons and some Belgian ones were found.
 - Careers in the numbered RFC squadrons are imported, also after they become RAF in April 1918. Only 2, 13 and 16 RFC were recognized, and the Dossier of any other one was refused.
 - The mission report finds the airmen, the orders, the route and the weather of a flight also when the game's two files name its aircraft or squadron differently, as in British careers. What was already stored appears without another flight.

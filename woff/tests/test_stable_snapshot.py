@@ -687,6 +687,7 @@ def test_unresolved_identity_does_not_acknowledge_coalesced_generation(monkeypat
             self.pilot = pilot
             self.missions = [MagicMock(date="1917-01-01", time="08:00", id="m1")]
             self.victories = [MagicMock()]
+            self.confirmations = []
 
         def parse_bytes(self, data, name, *, require_verified_layout=False):
             return True
@@ -790,6 +791,7 @@ def test_merge_rejection_never_acknowledges_any_ingestion_route(
             self.missions = []
             self.victories = []
             self.decorations = []
+            self.confirmations = []
             self.wingmen = []
 
         def parse_bytes(self, data, name, *, require_verified_layout=False):
@@ -844,6 +846,7 @@ def test_merge_rejection_retries_same_generation_then_acknowledges_once(monkeypa
             self.pilot = pilot
             self.missions = [mission]
             self.victories = [MagicMock()]
+            self.confirmations = []
 
         def parse_bytes(self, data, name, *, require_verified_layout=False):
             return True
@@ -897,6 +900,7 @@ def test_explicit_derived_failure_does_not_acknowledge_generation(monkeypatch):
             self.missions = [mission]
             self.victories = []
             self.decorations = []
+            self.confirmations = []
 
         def parse_bytes(self, data, name, *, require_verified_layout=False):
             return True
@@ -970,6 +974,7 @@ def test_dossier_rejection_rolls_back_derived_effects_and_retry_commits_once(
             self.pilot = new_pilot
             self.wingmen = [new_wingman]
             self.decorations = []
+            self.confirmations = []
 
         def parse_bytes(self, data, name, *, require_verified_layout=False):
             parser_calls.append((data, name))
@@ -1099,6 +1104,7 @@ def test_incoming_dossier_date_preserves_pre_merge_wingman_event(
             self.pilot = new_pilot
             self.wingmen = [new_wingman]
             self.decorations = []
+            self.confirmations = []
 
         def parse_bytes(self, data, name, *, require_verified_layout=False):
             return True
@@ -1173,6 +1179,7 @@ def test_mission_retry_uses_persisted_natural_identity_and_acknowledges_once(
             self.missions = [mission]
             self.victories = []
             self.decorations = []
+            self.confirmations = []
 
         def parse_bytes(self, data, name, *, require_verified_layout=False):
             return True

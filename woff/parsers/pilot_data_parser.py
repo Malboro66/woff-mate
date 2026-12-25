@@ -21,6 +21,7 @@ from ..normalization import (
     normalize_time,
     normalize_victory_type,
     parse_confirmation,
+    split_claim_text,
 )
 
 log = logging.getLogger("WoFFWatch")
@@ -72,16 +73,20 @@ class WoFFPilotDataParser:
         self.observed_records = 0
 
     @staticmethod
-    def _normalized_fields(line: str) -> list[str]:
+    def _raw_fields(line: str) -> list[str]:
         """Split a record while preserving internal empty fields.
 
         A terminal semicolon creates exactly one synthetic empty field.  Remove
         that field only; an empty field immediately before it remains intact.
         """
-        parts = [part.strip() for part in line.split(";")]
-        if parts and parts[-1] == "":
+        parts = line.split(";")
+        if not parts[-1].strip():
             parts.pop()
         return parts
+
+    @classmethod
+    def _normalized_fields(cls, line: str) -> list[str]:
+        return [part.strip() for part in cls._raw_fields(line)]
 
     @staticmethod
     def _mission_result(marker: str, notes: str) -> str:
@@ -159,13 +164,25 @@ class WoFFPilotDataParser:
         return tuple(field.casefold() for field in parts) == cls._ZERO_CLAIMS_HEADER
 
     @staticmethod
+    def _claim_text(fields: list[str]) -> tuple[str, list[str]]:
+        """The text of a claim, as the player typed it, and the fields after it.
+
+        The player's own words may hold semicolons. The game ends the text with the
+        witness and its decision, so the last field with one of them closes it.
+        """
+        ends = [index for index, part in enumerate(fields) if re.search(
+            r"\bwitnessed by:|\bstatus\s*:\s*\w+\s*\Z", part, re.I)]
+        end = ends[-1] + 1 if ends else 1
+        return ";".join(fields[:end]).strip(), [part.strip() for part in fields[end:]]
+
+    @staticmethod
     def _has_claim_confirmation_signature(parts: list[str]) -> bool:
         return len(parts) > 5 and parts[5].lower().startswith(
             "confirmation received of claim submitted on:"
         )
 
     @classmethod
-    def _claim_confirmation(cls, parts: list[str]) -> WoFFClaimConfirmation | None:
+    def _claim_confirmation(cls, parts: list[str], line: str) -> WoFFClaimConfirmation | None:
         """Read a confirmation record, or nothing when any of it is in doubt.
 
         After its own date, the record repeats the claim: mission date and time,
@@ -188,7 +205,8 @@ class WoFFPilotDataParser:
         if not claim[8] or not claim[10] or (date, time) < (mission_date, mission_time):
             return None
         return WoFFClaimConfirmation(
-            mission_date, mission_time, claim[8], claim[10], date, time
+            mission_date, mission_time, claim[8], claim[10], date, time,
+            split_claim_text(cls._claim_text(cls._raw_fields(line)[16:])[0])[0],
         )
 
     @staticmethod
@@ -387,7 +405,7 @@ class WoFFPilotDataParser:
                             len(parts),
                             "claim confirmation has fewer than 26 fields",
                         )
-                    elif confirmation := self._claim_confirmation(parts):
+                    elif confirmation := self._claim_confirmation(parts, line):
                         self.confirmations.append(confirmation)
                     else:
                         log.warning(
@@ -517,9 +535,9 @@ class WoFFPilotDataParser:
                     v.aircraft = parts[8]
                     v.enemyType = parts[10]
                     v.victoryType = normalize_victory_type(parts[11])
-                    confirmation = parse_confirmation(
-                        parts[11], embedded_marker=True
-                    )
+                    told, enemy = self._claim_text(self._raw_fields(line)[11:])
+                    v.account, v.witnesses = split_claim_text(told)
+                    confirmation = parse_confirmation(told, embedded_marker=True)
                     v.confirmed = confirmation.authoritative_value
                     if confirmation is ConfirmationState.UNKNOWN:
                         log.warning(
@@ -528,8 +546,11 @@ class WoFFPilotDataParser:
                             os.path.basename(path),
                             line_number,
                         )
+                    if len(enemy) > 8:
+                        v.enemyUnit = enemy[6]
+                        v.enemyAirman = f"{enemy[7]} {enemy[8]}".strip()
                     if len(parts) > 20:
-                        v.witnesses = f"{parts[18]} - {parts[19]} {parts[20]}".strip()
+                        v.formerWitnesses = f"{parts[18]} - {parts[19]} {parts[20]}".strip()
                     self.victories.append(v)
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1

@@ -71,6 +71,9 @@ _VICTORY_COLUMNS = (
     "sector",
     "aircraft",
     "source_file",
+    "account",
+    "enemyUnit",
+    "enemyAirman",
 )
 _VICTORY_TEXT_FIELDS = (
     "date",
@@ -82,6 +85,9 @@ _VICTORY_TEXT_FIELDS = (
     "notes",
     "sector",
     "aircraft",
+    "account",
+    "enemyUnit",
+    "enemyAirman",
 )
 _VICTORY_MATCH_FIELDS = (
     "victoryType",
@@ -90,6 +96,9 @@ _VICTORY_MATCH_FIELDS = (
     "notes",
     "sector",
     "aircraft",
+    "account",
+    "enemyUnit",
+    "enemyAirman",
 )
 _SOURCE_RECORD_KEY = re.compile(
     r"source-v1:([0-9a-f]{64}):[0-9a-f]{64}\Z"
@@ -147,6 +156,25 @@ def _victory_row(cursor: sqlite3.Cursor, victory_id: str) -> dict[str, Any] | No
     return {field: value for field, value in zip(_VICTORY_COLUMNS, row)}
 
 
+def _enemy_text(unit: object, airman: object) -> str:
+    """The enemy as versions before schema 3.12 wrote it, in the place of the witness."""
+    return " ".join(f"{unit or ''} - {airman or ''}".split())
+
+
+def _misread_fields(stored: dict[str, Any], incoming: WoFFVictory) -> tuple[str, ...]:
+    """The stored fields that an earlier version took from the wrong place of this same record."""
+    former = " ".join(incoming.formerWitnesses.split())
+    if not former:
+        return ()
+    if " ".join(str(stored.get("witnesses") or "").split()) == former:
+        return ("witnesses",)  # In a victory of another file, which the migration leaves alone.
+    # The migration separates that text. After a semicolon in the player's words it held other fields.
+    held = _enemy_text(stored.get("enemyUnit"), stored.get("enemyAirman"))
+    if held == former != _enemy_text(incoming.enemyUnit, incoming.enemyAirman) and held != "-":
+        return ("witnesses", "account", "enemyUnit", "enemyAirman")
+    return ()
+
+
 def _victory_match_score(
     stored: dict[str, Any],
     incoming: WoFFVictory,
@@ -177,6 +205,7 @@ def _victory_match_score(
         return None
     if stored_mission and incoming_mission:
         score += 1
+    misread = _misread_fields(stored, incoming)
     for field in _VICTORY_MATCH_FIELDS:
         stored_value = str(stored.get(field) or "").strip()
         incoming_value = str(getattr(incoming, field) or "").strip()
@@ -184,6 +213,8 @@ def _victory_match_score(
             continue
         if stored_value != incoming_value:
             if field == "victoryType" and allow_legacy_victory_type:
+                continue
+            if field in misread:
                 continue
             return None
         score += 1
@@ -227,9 +258,13 @@ def _victory_merge_updates(
     stored_priority = record_source_priority(stored_source)
     incoming_priority = record_source_priority(incoming_source)
 
+    misread = _misread_fields(stored, incoming)
     for field in _VICTORY_TEXT_FIELDS:
         stored_value = str(stored.get(field) or "").strip()
         incoming_value = str(getattr(incoming, field) or "").strip()
+        if field in misread:
+            updates[field] = incoming_value
+            continue
         if not incoming_value or incoming_value == stored_value:
             continue
         if not stored_value:
@@ -576,7 +611,7 @@ def _missions_started_with(
     ]
 
 
-def _is_pilot_claims(source_file: object) -> bool:
+def is_pilot_claims(source_file: object) -> bool:
     return bool(_PILOT_CLAIMS_SOURCE.fullmatch(str(source_file or "").strip()))
 
 
@@ -660,7 +695,7 @@ class MissionRepository(BaseRepository):
 
         if not victory.date:
             return "", False
-        if _is_pilot_claims(victory.source_file):
+        if is_pilot_claims(victory.source_file):
             started = _missions_started_with(
                 cursor, pilot_id, victory.date, victory.time, victory.aircraft
             )
@@ -773,7 +808,7 @@ class MissionRepository(BaseRepository):
             """,
             (pilot_id,),
         ).fetchall():
-            if not _is_pilot_claims(source_file):
+            if not is_pilot_claims(source_file):
                 continue
             started = _missions_started_with(cursor, pilot_id, date, time, aircraft)
             if len(started) == 1:
@@ -974,8 +1009,8 @@ class MissionRepository(BaseRepository):
                 INSERT INTO victories (
                     id, pilotId, date, time, missionId, enemyType, victoryType,
                     location, confirmed, witnesses, notes, sector, aircraft,
-                    source_file
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    source_file, account, enemyUnit, enemyAirman
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                 (
                     victory.id,
@@ -992,6 +1027,9 @@ class MissionRepository(BaseRepository):
                     victory.sector,
                     victory.aircraft,
                     victory.source_file,
+                    victory.account,
+                    victory.enemyUnit,
+                    victory.enemyAirman,
                 ),
             )
             self._attach_victory_alias(

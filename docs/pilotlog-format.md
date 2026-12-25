@@ -148,10 +148,15 @@ The record starts with the date and time of the confirmation. After the signatur
 repeats the claim, in the order of PilotClaims: mission date and time, region, base,
 mission type, aircraft, a number, enemy aircraft and the player's text, which ends with
 `Status : Confirmed`. The parser keeps both dates and times, the aircraft and the enemy
-aircraft in `confirmations`, stored only for a career with the social RPG. A record without that ending, with
+aircraft and the player's words in `confirmations`, stored in `claim_confirmations`. A record without that ending, with
 an invalid date, dated before its mission, or without an aircraft gives no confirmation.
 It is logged without its text and is not a rejected record. Victory parsing and
 the separate claims parser are outside the historical PilotLog format change.
+
+In PilotClaims the same text is field 11: the player's words, `Witnessed by: <witness>` and
+`Status : <decision>`. The words may hold semicolons, so the last field with the witness or the decision
+closes the text. The seventh field after it is the enemy's unit, and the next two are the nation and name of
+its airman. This was seen in two real records of one career.
 
 The separate PilotClaims parser treats confirmation as independent source
 evidence. A verified trailing `Confirmed` marker is authoritative positive and

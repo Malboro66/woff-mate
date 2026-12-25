@@ -761,7 +761,7 @@ def test_theme_holds_every_documented_token_without_loading_a_toolkit() -> None:
     documented = (ROOT / 'docs/ui/ui-v2-visual-system.md').read_text(encoding='utf-8')
     added = (ROOT / 'docs/ui/operations-room-screens.md').read_text(encoding='utf-8')
     colors = dict(re.findall(r'^\| `(color\.[a-z.-]+)` \| `(#[0-9A-F]{6})`', documented + added, re.M))
-    assert len(colors) == 22 and dict(ui_theme.COLORS) == colors
+    assert len(colors) == 24 and dict(ui_theme.COLORS) == colors
     sizes = {name: int(value) for name, value in
              re.findall(r'`((?:space|radius|border|elevation)\.[a-z0-9.]+)=(\d+)`', documented)}
     assert len(sizes) == 16
