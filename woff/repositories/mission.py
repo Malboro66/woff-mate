@@ -354,9 +354,12 @@ _MISSION_TEXT_FIELDS = (
     "aerodrome",
     "targetType",
     "targetName",
+    "targetLatitude",
+    "targetLongitude",
 )
 # Read by the mission report only: no diary entry and no pilot state depends on them.
-_MISSION_REPORT_FIELDS = frozenset({"aerodrome", "targetType", "targetName"})
+_MISSION_REPORT_FIELDS = frozenset({
+    "aerodrome", "targetType", "targetName", "targetLatitude", "targetLongitude"})
 _MISSION_INTEGER_FIELDS = ("enemyContacts", "claimsCount")
 _MISSION_BOOLEAN_FIELDS = ("damageReceived", "woundsReceived")
 _DEFAULT_TEXT_VALUES = {
@@ -1220,14 +1223,16 @@ class MissionRepository(BaseRepository):
                     id, pilotId, date, time, missionType, aircraft, duration,
                     altitude, sector, squadron, weather, enemyContacts,
                     claimsCount, result, damageReceived, woundsReceived, notes,
-                    source_file, aerodrome, targetType, targetName
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    source_file, aerodrome, targetType, targetName,
+                    targetLatitude, targetLongitude
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (
                 m.id, m.pilotId, m.date, m.time, m.missionType, m.aircraft,
                 m.duration, m.altitude, m.sector, m.squadron, m.weather,
                 m.enemyContacts, m.claimsCount, m.result,
                 m.damageReceived, m.woundsReceived, m.notes,
-                m.source_file, m.aerodrome, m.targetType, m.targetName
+                m.source_file, m.aerodrome, m.targetType, m.targetName,
+                m.targetLatitude, m.targetLongitude
             ))
             inserted_m += 1
             inserted_mission_ids.add(str(m.id))

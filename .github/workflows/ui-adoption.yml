@@ -95,7 +95,7 @@ jobs:
         run: |
           # Off screen, Qt finds the fonts of Windows only when told where they are.
           if [ "$RUNNER_OS" = Windows ]; then export QT_QPA_FONTDIR='C:\Windows\Fonts'; fi
-          python -m pytest tests/test_career_queries.py tests/test_claims_page.py tests/test_service_record_page.py tests/test_ace_standing.py -q
+          python -m pytest tests/test_career_queries.py tests/test_claims_page.py tests/test_service_record_page.py tests/test_ace_standing.py tests/test_campaign_map.py -q
       - name: Career book (printed with the fonts of the system)
         if: always()
         shell: bash

@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- Missions, in the experimental window, opens "Campaign Map": the target of each flight on the simulator's own map, with your airfield, the planned route and the front line of the day. The target's position is stored from now on, and is added to earlier missions when the game's log is read again. Free and test flights have none.
 - Reports, in the experimental window, opens "Career Book": choose the chapters and save the career as a PDF, in A4 and ready to print, with cover, service record, missions and diary, claims, figures and, for a pilot who died, a memorial. The book is saved on your computer and nothing is sent.
 - Reports, in the experimental window, opens "Among the Aces": your place by confirmed victories among the historical aces of your nation or of all nations, on the day of your campaign, and who is next ahead of you. Only aces whose victories the game dates are counted.
 - The Pilot Dossier of the experimental window opens a service record: the squadrons of the career, newest first, with base, dates, missions and confirmed victories, and under each one the enlistment, the aircraft allocated to you, promotions, decorations and the end of the service.
@@ -30,7 +31,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
-- The database moves to schema 3.13 on first start, after a backup, and older versions of the application no longer open it.
+- The database moves to schema 3.15 on first start, after a backup, and older versions of the application no longer open it.
 - Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).

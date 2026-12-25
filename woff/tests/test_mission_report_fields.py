@@ -18,7 +18,7 @@ TAIL = "The formation returned together. " * 30
 LINE = ("10/;10/;1917;8h;18;Flanders;SampleBase;Railyard Attack;Sopwith Camel;;13;100;camel;Sample Squadron;"
         "railyards;Sample Junction;N50*00'00.0000;E2*00'00.0000;;"
         f"Final Status: You landed at your home field. {TAIL}The crash was elsewhere.;")
-NEW_COLUMNS = ("aerodrome", "targetType", "targetName")
+NEW_COLUMNS = ("aerodrome", "targetType", "targetName", "targetLatitude", "targetLongitude")
 
 
 def _parsed() -> WoFFPilotDataParser:
@@ -61,6 +61,36 @@ def test_the_log_gives_target_airfield_and_the_whole_report() -> None:
         "SampleBase", "railyards", "Sample Junction")
     assert len(mission.notes) > 900 and "The crash was elsewhere." in mission.notes
     assert mission.result == "Completed"
+
+
+@pytest.mark.parametrize(("line", "place"), [
+    (LINE, ("N50*00'00.0000", "E2*00'00.0000")),
+    (LINE.replace("E2*00'00.0000", ""), ("", "")),
+    (LINE.replace("N50*00'00.0000", "somewhere"), ("", "")),
+])
+def test_the_log_gives_both_coordinates_of_the_target_or_neither(
+        tmp_path: Path, line: str, place: tuple[str, str]) -> None:
+    parser = WoFFPilotDataParser()
+    assert parser.parse_bytes(f"1\n{line}\n".encode("cp1252"), "Pilot1Log.txt")
+    [mission] = parser.missions
+    assert (mission.targetLatitude, mission.targetLongitude) == place
+
+
+def test_a_flight_of_schema_3_13_gets_its_place_and_is_not_corrected(tmp_path: Path) -> None:
+    path = tmp_path / "careers.db"
+    db = DatabaseManager(str(path))
+    _import(db)
+    db.close()
+    with closing(sqlite3.connect(path)) as connection, connection:
+        for column in NEW_COLUMNS[3:]:
+            connection.execute(f"ALTER TABLE missions DROP COLUMN {column}")
+        connection.execute("UPDATE meta SET value = '3.13' WHERE key = 'schema_version'")
+    db = DatabaseManager(str(path))
+    assert _import(db)[1] == frozenset()
+    db.close()
+    with closing(sqlite3.connect(path)) as connection:
+        assert connection.execute("SELECT targetLatitude, targetLongitude FROM missions").fetchall() == [
+            ("N50*00'00.0000", "E2*00'00.0000")]
 
 
 def test_reading_an_earlier_mission_again_completes_it_and_keeps_the_diary(tmp_path: Path) -> None:
