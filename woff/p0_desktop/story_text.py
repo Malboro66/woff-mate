@@ -118,7 +118,10 @@ def condition_sentence(cause: StoryCause) -> str | None:
     day = day_text(cause.on) if cause.on is not None else ""
     if cause.kind == "flights" and day:
         return f"You flew on {day}." if cause.count == 1 else f"{cause.count} flights since {day}."
-    return _filled(_CONDITION, cause.kind, day, cause.person)
+    # His origin goes with the name wherever it appears.
+    origin = _ROLES.get(cause.role, "")
+    name = f"{cause.person} ({origin[0].lower()}{origin[1:]})" if origin else cause.person
+    return _filled(_CONDITION, cause.kind, day, name)
 
 
 def regard_sentence(cause: StoryCause) -> str | None:

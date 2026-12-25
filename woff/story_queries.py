@@ -182,7 +182,8 @@ class _Telling:
             return None
         kind = "overheard" if cause.kind == ENCOUNTER and owner and cause.person != owner else cause.kind
         return StoryCause(kind, cause.raised, date.fromisoformat(cause.date) if cause.date else None,
-                          about, cause.trait, cause.held, cause.count)
+                          about, cause.trait, cause.held,
+                          self._role(cause.person), cause.count)
 
     def _condition(self) -> PilotCondition:
         def told(state: str) -> StoryBand:
@@ -241,14 +242,14 @@ class _Telling:
         seen: set[tuple[str, str, str]] = set()
         for strength, memory in strengths:
             about = "" if memory.person in {person, self._pilot} else self._names.get(memory.person, "")
-            same = memory.kind, memory.person, memory.date
+            kind = "overheard" if self._overheard(memory) else memory.kind
+            same = kind, memory.person, memory.date
             if strength <= 0 or same in seen:
                 continue  # Two victories confirmed on one day would be told with the same words.
             seen.add(same)
             if not about and memory.person not in {person, self._pilot}:
                 log.warning("story memory left out, because its person has no name: %s", memory.kind)
                 continue
-            kind = "overheard" if self._overheard(memory) else memory.kind
             told.append(StoryMemory(kind, about, date.fromisoformat(memory.date), memory_band(strength)))
         return tuple(told[:_MEMORIES])
 

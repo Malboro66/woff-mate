@@ -324,6 +324,7 @@ class StoryCause:
     person: str = ""
     trait: str = ""
     held: bool = False
+    role: str = ""  # Of the person, when WoFF Mate created him: as in ``CompanionStory``.
     count: int = 1  # How many flights, the first one on that date.
 
 

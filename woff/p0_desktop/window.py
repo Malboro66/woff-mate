@@ -253,6 +253,7 @@ class _Talk:
     key: str
     result: Future[bool]
     worked: bool | None = None
+    told: bool = False  # Whether his page already showed what came of it.
 
 
 def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
@@ -720,11 +721,11 @@ class P0Window(QMainWindow):
             focused.clearFocus()  # Or the heading would take it, and a screen reader would say so.
         table = self._mission_table()
         top = table.first_shown() if table is not None else None
-        opened = self._report_id, self._claims, self._service, self._aces
+        opened = self._report_id, self._claims, self._service, self._aces, self._encounter
         self._render(focus=False, speak=speak)
         if self.current_snapshot is not None and not _has_payload(self.current_snapshot):
             # The database did not answer; the report or the book returns when it does.
-            self._report_id, self._claims, self._service, self._aces = opened
+            self._report_id, self._claims, self._service, self._aces, self._encounter = opened
         table = self._mission_table()
         if table is not None:
             table.show_first(top)
@@ -1128,7 +1129,7 @@ class P0Window(QMainWindow):
                 return ServiceRecordPage(self._live.service_record(self.active_career_id),
                                          lambda: self._close_book(_OPEN_SERVICE))
         encounter, self._encounter = self._encounter, None
-        if encounter is not None and snapshot.envelope.state is ScreenState.READY:
+        if encounter is not None and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY):
             page = self._encounter_page(encounter)
             if page is not None:
                 return page
@@ -1260,12 +1261,15 @@ class P0Window(QMainWindow):
         if encounter is None or self._actions is None:
             return None  # It closed since.
         own = talk if talk is not None and (talk.career, talk.key) == (self.active_career_id, key) else None
+        if own is not None and own.worked is not None:
+            own.told = True
+        # One answer is kept at a time, so nobody else takes one meanwhile.
         return EncounterPage(encounter, partial(self._give_answer, key), self._leave_encounter,
-                             own is not None and own.worked is None, own is not None and own.worked is False)
+                             talk is not None and talk.worked is None, own is not None and own.worked is False)
 
     def _open_encounter(self, key: str) -> None:
-        if self._talk is not None and self._talk.worked is not None:
-            self._talk = None  # A failure is told only once.
+        if self._talk is not None and self._talk.told:
+            self._talk = None  # A failure is told on one visit.
         self._encounter = key
         self._render(focus=True)
         self._scroll_to_top()
@@ -1289,8 +1293,8 @@ class P0Window(QMainWindow):
             return
         talk.worked = talk.result.exception() is None and talk.result.result()
         page = self.page.findChild(EncounterPage)
-        if page is not None and (talk.career, talk.key) == (self.active_career_id, page.key):
-            self._show_encounter(talk.key)
+        if page is not None:
+            self._show_encounter(page.key)
 
     def _show_encounter(self, key: str) -> None:
         self._encounter = key
@@ -1298,6 +1302,8 @@ class P0Window(QMainWindow):
         page = self.page.findChild(EncounterPage)
         if page is not None:
             self._arrive(page.said or page)
+        else:
+            self._focus_heading()  # He no longer waits.
 
     def _open_companion(self, person: str) -> None:
         if self.destination != "SQD-01":

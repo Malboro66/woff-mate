@@ -505,6 +505,24 @@ def test_a_talk_is_told_to_the_man_who_only_heard_of_it(game, monkeypatch):
     assert kinds == {"mechanic": ["encounter"], "adjutant": ["overheard"]}
 
 
+def test_two_talks_of_one_day_are_two_memories_of_the_adjutant(game, monkeypatch):
+    places = iter(((0, 5000, 0), (0, 9999, 0)))
+    game.engine.rpg._draw = lambda key, count, highest: (
+        list(next(places)) if ":encounter:" in key else catalogue_draw(key, count, highest))
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1))
+    game.log(flight(1), flight(3))
+    game.log(flight(1), flight(3), flight(5))
+    waiting = told(game).encounters
+    assert [one.encounter for one in waiting] == [18, 20]
+    game.engine.rpg.answer(game.pilot, waiting[0].key, 1)
+    game.engine.rpg.answer(game.pilot, waiting[1].key, 3)
+    story = told(game)
+    adjutant = next(one for one in story.companions if one.role == "adjutant")
+    assert {memory.kind for memory in adjutant.memories} == {"overheard", "encounter"}
+
+
 def test_the_men_of_the_flights_are_told_apart_from_the_squadron(game):
     game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
     game.dossier(0, member(A))

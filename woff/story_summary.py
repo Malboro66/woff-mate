@@ -58,7 +58,7 @@ def _told(connection: sqlite3.Connection, pilot_id: str) -> list[tuple[str, str]
     names = {str(row["id"]): " ".join(f"{row['fName'] or ''} {row['sName'] or ''}".split())
              for row in reader.names(pilot_id)}
     for person, companion in sorted(companions(ledger, today).items()):
-        if standing.get(person, Standing()).status == "killed":
+        if standing.get(person, Standing()).status == "killed" or companion.until and today >= companion.until:
             continue
         name = f"{companion.name}{_ORIGIN}" if companion.fictional else names.get(person, companion.name)
         if name:

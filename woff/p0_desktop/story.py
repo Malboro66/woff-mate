@@ -414,7 +414,7 @@ class EncounterPage(QWidget):
             sheet.add(self.said)
         else:
             self._offer(sheet, encounter, lines.answers, answer, working)
-        if failed:
+        if failed and not encounter.answer:
             self.said = outcome("Your answer was not kept. Your records were not changed.")
             sheet.add(self.said)
         if encounter.answer:

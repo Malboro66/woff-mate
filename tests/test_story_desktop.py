@@ -311,8 +311,37 @@ until(lambda: any('let you down' in t for t in said())); assert 'let you down' i
 assert failure not in said() and '\\u201cI trust your work.\\u201d' in said()
 press('Go on'); assert not w.page.findChildren(EncounterPage)
 w.navigate('OPR-01'); assert not cards(WaitingCard)
+# His origin goes with his name in the causes too.
+from woff.p0_desktop.story_text import condition_sentence
+assert condition_sentence(StoryCause('encounter', True, date(1916, 9, 2), 'Tom Birch', role='mechanic')) == (
+    'You talked with Tom Birch (your mechanic, created by WoFF Mate) on 2 Sep 1916.')
 # A window that only reads offers no conversation.
 plain = P0Window(live=source); plain.show(); app.processEvents(); assert not plain.page.findChildren(WaitingCard)
+''')
+
+
+def test_an_answer_in_progress_and_what_came_of_it_are_never_lost(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+from concurrent.futures import Future
+kept = []
+def keep(self, career, key, number): kept.append(Future()); return kept[-1]
+Service.answer = keep
+one, two = [StoryEncounter(o, k, crew[0].person, crew[0].name, 'mechanic', 4, 1) for k in 'ab']
+story = replace(whole, encounters=(one, two)); source.story = lambda career: story
+def page(): return w.page.findChildren(EncounterPage)[0]
+failure = 'Your answer was not kept. Your records were not changed.'
+w._open_encounter('a'); page().answers[0].click(); app.processEvents()
+# While one answer is kept, nobody else takes one; then he does.
+w._open_encounter('b'); assert not any(b.isEnabled() for b in page().answers)
+w.navigate('SQD-01'); kept[0].set_result(False); until(lambda: w._talk.worked is False)
+w._open_encounter('a'); assert failure in said() and page().answers[0].isEnabled()
+press('Not now'); w._open_encounter('a'); assert failure not in said()
+# Another window answered first: only his reply is told.
+page().answers[0].click(); story = replace(whole, encounters=(replace(one, answer=2), two))
+kept[1].set_result(False); until(lambda: 'Go on' in buttons()); assert failure not in said()
+# An offer that closed meanwhile leads back to the page below.
+w._open_encounter('b'); page().answers[0].click(); story = replace(whole, encounters=())
+kept[2].set_result(False); until(lambda: not w.page.findChildren(EncounterPage)); assert focused() == 'Operations page heading'
 ''')
 
 
