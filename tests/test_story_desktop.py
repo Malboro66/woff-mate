@@ -1,0 +1,298 @@
+"""The squadron story on the screens of the career window, over an invented career."""
+from __future__ import annotations
+
+import importlib.util
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.skipif(importlib.util.find_spec("PySide6") is None, reason="Optional toolkit unavailable")
+if sys.platform == "win32":
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ["SystemRoot"], "Fonts"))
+
+# One window over the files of a game, with the real service behind its two buttons.
+START = '''
+import re, sqlite3, sys, time
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+from woff.career_views import *
+from woff.p0_desktop.story import *
+from woff.p0_desktop.squadron import SquadronRoster
+from woff.p0_desktop.story_text import FOOTNOTE, TOWARD_NOTE, SCALES
+from woff.p0_desktop.window import P0Window
+from woff.rpg_import import RpgImport
+from woff.story_service import StoryService
+from woff.tests.test_rpg_import import A, B, FLIGHTS, SHOT, Game, flight, member
+from woff.ui_contracts import PilotId
+from woff_desktop import database_presentation
+app = QApplication([])
+game = Game(Path(sys.argv[1])); game.dossier(0, member(A), member(B)); path = game.database_path
+source = database_presentation(path, None)
+class Service(StoryService): pass
+actions = Service(path, lambda db: RpgImport(db, game.draw, lambda: game.clock))
+w = P0Window(live=source, story_actions=actions); w.show()
+def said(part=None):
+    app.processEvents()
+    return [l.text() for l in (part or w.page).findChildren(QLabel) if l.isVisibleTo(w) and l.text()]
+def buttons(): app.processEvents(); return [b.text() for b in w.page.findChildren(QPushButton) if b.isVisibleTo(w)]
+def press(caption):
+    app.processEvents()
+    next(b for b in w.page.findChildren(QPushButton) if b.isVisibleTo(w) and caption in b.text()).click(); app.processEvents()
+def until(done):
+    end = time.monotonic() + 20
+    while not done(): app.processEvents(); time.sleep(.005); assert time.monotonic() < end
+def refresh(): assert source.read_careers(); w.refresh(); app.processEvents()
+def cards(kind=RuledCard): app.processEvents(); return [c for c in w.page.findChildren(kind) if c.isVisibleTo(w)]
+def focused(): one = w.focusWidget(); return one.accessibleName() or one.text()
+career = w.active_career_id
+def worlds():
+    with sqlite3.connect(path) as db: return db.execute('SELECT COUNT(*) FROM rpg_worlds').fetchone()[0]
+'''
+
+
+def _window(tmp_path: Path, script: str) -> None:
+    done = subprocess.run(
+        [sys.executable, "-c", START + script, str(tmp_path)], cwd=ROOT, capture_output=True, text=True,
+        timeout=120, env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(ROOT)})
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_the_story_begins_only_with_the_press_and_says_what_came_of_it(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+assert 'read-only' not in w.windowTitle()
+[card] = cards(); assert card.accessibleName() == 'Begin the squadron story'
+text = ' '.join(said(card))
+assert 'After 1 Sep 1916,' in text and 'Once begun, the story stays with this career.' in text
+assert FOOTNOTE not in text  # It speaks of the story itself.
+# Closed by the player, it does not return by itself; the dossier keeps a link.
+press('Not now'); assert not cards(), said(); assert focused() == 'Operations page heading'
+w.navigate('DOS-01'); assert 'Begin the squadron story' in buttons() and not cards(ChoiceCard)
+press('Begin the squadron story'); assert cards(ChoiceCard) and worlds() == 0
+again = P0Window(live=source, story_actions=Service(path)); again.show(); app.processEvents()
+assert not again.page.findChildren(RuledCard); again.close()
+# A failure keeps the card, with the focus on what happened.
+whole = RpgImport.activate
+def fails(self, *_): raise sqlite3.OperationalError('injected')
+RpgImport.activate = fails
+press('Begin the story'); assert 'Beginning\\u2026' in buttons()
+assert not any(b.isEnabled() for c in cards(ChoiceCard) for b in c.findChildren(QPushButton))
+failure = 'The story did not begin. Your records were not changed.'
+until(lambda: failure in said()); assert focused() == failure and worlds() == 0
+# Read or not, an answer that came on another page waits for the reader.
+w.navigate('SQD-01'); w.navigate('DOS-01'); assert failure not in said()
+press('Begin the squadron story'); press('Begin the story'); w.navigate('SQD-01')
+until(lambda: w._work[career].worked is not None); assert not cards()
+w.navigate('DOS-01'); assert failure in said()
+RpgImport.activate = whole
+press('Begin the story'); done = 'The story has begun. Missions after 1 Sep 1916 will count.'
+until(lambda: done in said()); assert focused() == done and worlds() == 1
+assert not cards(ChoiceCard)
+w.navigate('OPR-01'); w.navigate('DOS-01'); assert done not in said()
+[card] = cards(DossierStoryCard); assert said(card).count(FOOTNOTE) == 1
+w.navigate('OPR-01'); assert not cards()  # Nothing was flown yet.
+''')
+
+
+def test_without_the_story_the_window_only_offers_it(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+def screen(window, name):
+    window.navigate(name); app.processEvents()
+    return [l.text() for l in window.page.findChildren(QLabel) if not isinstance(l.window(), RuledCard)]
+plain = P0Window(live=source); plain.show()  # The window that cannot write offers nothing.
+assert 'read-only' in plain.windowTitle()
+for name in ('OPR-01', 'DOS-01', 'SQD-01'):
+    offered = {t for c in (w.navigate(name) or cards()) for t in said(c)}
+    assert [t for t in screen(w, name) if t not in offered] == screen(plain, name), name
+    assert not plain.page.findChildren(RuledCard)
+w.navigate('SQD-01'); assert not cards() and 'Toward you' not in said() and TOWARD_NOTE not in said()
+kinds = {StoryState.NO_DATE: 'The squadron story can begin after WoFF Mate reads a campaign date for this pilot.',
+         StoryState.ENDED_BEFORE: None}
+for state, sentence in kinds.items():
+    source.story = lambda career, state=state: CareerStory(career, state)
+    for name in ('OPR-01', 'DOS-01', 'SQD-01'):
+        w.navigate(name)
+        assert [t for c in cards() for t in said(c)] == ([sentence] if sentence and name == 'DOS-01' else []), name
+# A story of another career is never drawn.
+source.story = lambda career: CareerStory(PilotId('another'), StoryState.CAN_BEGIN, date(1917, 1, 1))
+w.navigate('OPR-01'); assert not cards()
+''')
+
+
+def test_a_flight_changes_the_three_screens(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+actions.begin(career.value).result(20)
+game.log(*FLIGHTS); refresh()
+[card] = cards(SinceCard); text = said(card)
+assert text[0] == 'Since your last flight' and text.count(FOOTNOTE) == 1
+assert text[text.index('Your nerves are uneasy') + 1] == 'You were shot down on 4 Sep 1916. Before, you were calm.'
+press('See how you are bearing up'); assert w.destination == 'DOS-01'
+[card] = cards(DossierStoryCard)
+scales = {s.accessibleName(): s for s in card.findChildren(Scale)}
+assert 'Nerves: Uneasy. Second of four, from Calm to Overwrought.' in scales and len(scales) == 3
+assert 'You were shot down on 4 Sep 1916.' in said(card) and 'What you are known for' not in said(card)
+# The squadron: what each one thinks, and pages that open and close on the same name.
+w.navigate('SQD-01'); text = said()
+assert TOWARD_NOTE in text and 'Toward you' in text
+roster, = w.page.findChildren(SquadronRoster); crew, = cards(GroundCrewCard)
+assert len(roster.companions) == 2 and len(crew.names) == 2
+origins = [t for t in said(crew) if 'created by WoFF Mate' in t]
+assert origins == ['Your mechanic, created by WoFF Mate', 'Squadron adjutant, created by WoFF Mate']
+people = {b.text() for b in crew.names.values()}
+assert not people & {b.text() for b in roster.companions.values()} and not people & set(said(roster))
+press('Alex Able'); page, = w.page.findChildren(CompanionPage)
+assert app.focusWidget() is page and w.page.findChildren(SquadronRoster) == []
+text = said(page); assert text.count(FOOTNOTE) == 1 and 'The day you were shot down' in text
+assert text[text.index('The day you were shot down') + 1] == '4 Sep 1916'
+press('Back to the squadron'); assert focused() == 'Page of Alex Able'
+name = next(b.text() for b in cards(GroundCrewCard)[0].names.values()); press(name)
+page, = w.page.findChildren(CompanionPage); assert 'Your mechanic, created by WoFF Mate' in said(page)
+assert said(page).count(FOOTNOTE) == 1
+press('Back to the squadron'); assert focused().startswith(f'Page of {name}')
+# Killed: no word in the list, and a page that says until when. The end of the career ends the condition.
+game.dossier(10, member(A), member(B, 'Killed')); refresh(); w.navigate('SQD-01')
+story = source.story(career); blair = next(c for c in story.companions if c.dead)
+roster, = w.page.findChildren(SquadronRoster); assert blair.person in roster.companions
+assert len([l for l in roster.findChildren(QLabel) if l.accessibleName().startswith('Toward you: ')]) == 1
+press('Blair Baker'); text = said(); assert 'Toward you, until 11 Sep 1916' in text
+assert not any('You know' in t or 'remembers' in t for t in text)
+game.dossier(12, member(A), status='Killed'); refresh()
+w.navigate('OPR-01'); assert not cards()
+w.navigate('DOS-01'); assert not cards()  # He was known for nothing.
+''')
+
+
+# Every part that the rules can give, with nothing calculated.
+RICH = '''
+actions.begin(career.value).result(20); game.log(*FLIGHTS); refresh()
+whole = source.story(career); o = whole.owner; when = date(1917, 4, 13)
+def cause(kind, up=True, **more): return StoryCause(kind, up, more.pop('on', when), **more)
+crew = [c for c in whole.companions if c.fictional]; real = [c for c in whole.companions if not c.fictional]
+changes = [StoryChange(o, StorySubject.TRAIT, '', 'Ace', cause('trait gained', trait='Ace')),
+           StoryChange(o, StorySubject.TRAIT, 'Braggart', ''),
+           StoryChange(o, StorySubject.STRESS, 'Calm', 'Strained', cause('shot down')),
+           StoryChange(o, StorySubject.REGARD, 'Neutral', 'Friendly', cause('pilot shot down'), real[0].person),
+           StoryChange(o, StorySubject.REGARD, 'Neutral', 'Cold', cause('recovery', False), crew[0].person)]
+friendly = StoryBand('Friendly', (cause('companion killed', person='Edward Marsh'), cause('pilot shot down'),
+                                  cause('trait', trait='Ace', held=True)))
+cold = StoryBand('Cold', (cause('trait', False, trait='Braggart'), cause('invented kind', False)))
+def tell(count=5, **more):
+    story = replace(whole, changes=tuple(changes[:count]),
+                    traits=tuple(HeldTrait(o, t, when) for t in ('Veteran', 'Ace', 'Hardened')),
+                    companions=(replace(real[0], name='Alex Able', regard=friendly, descriptors=('Reserved', 'Methodical')),
+                                replace(real[1], name='Alex Able', regard=cold), *crew))
+    source.story = lambda career: replace(story, **more)
+'''
+
+
+def test_the_changes_are_three_and_the_rest_on_request(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+for count, more in ((0, None), (3, None), (4, 'See 1 more change'), (5, 'See 2 more changes')):
+    tell(count); w.navigate('OPR-01')
+    assert bool(cards(SinceCard)) == bool(count)
+    assert [b for b in buttons() if b.startswith('See ') and 'more' in b] == ([more] if more else [])
+text = said(cards(SinceCard)[0])
+assert 'Reputation lost: Braggart' in text and 'New reputation: Ace' in text and not any('Alex' in b for b in buttons())
+press('See 2 more changes'); assert cards(SinceCard)[0].hasFocus()
+text = said(cards(SinceCard)[0]); assert 'Your mechanic, created by WoFF Mate' in text
+assert 'This changed with time. Before, he was neutral toward you.' in text
+press('Alex Able is friendly now'); assert w.destination == 'SQD-01'
+text = said(w.page.findChildren(CompanionPage)[0])
+assert 'Reserved and methodical.' in text and 'Why he is friendly' in text
+assert text[text.index('Why he is friendly') + 1:][:3] == [
+    'You both lost Edward Marsh.', 'You were shot down and survived.', 'Your reputation counts with him: Ace.']
+# Two companions of one name: each keeps his own regard. A kind without a sentence is left out.
+w._open_companion(real[1].person); text = said(w.page.findChildren(CompanionPage)[0])
+assert text[text.index('Why he is cold') + 1] == 'Your past reputation still weighs: Braggart.'
+assert not any('invented' in t for t in text)
+w.navigate('SQD-01'); roster, = w.page.findChildren(SquadronRoster)
+words = [l.text() for l in roster.findChildren(QLabel) if l.accessibleName().startswith('Toward you: ')]
+assert words == ['Friendly', 'Cold']
+# After the end of the career the reputation stays.
+tell(0, condition=None, state=StoryState.ENDED); w.navigate('DOS-01')
+text = said(cards(DossierStoryCard)[0]); assert text[0] == 'What you were known for' and 'Ace' in text
+assert not cards(DossierStoryCard)[0].findChildren(Scale)
+''')
+
+
+def test_no_number_of_the_simulation_and_no_horizontal_scrolling(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+tell()
+def spoken():
+    parts = [w.page, *w.page.findChildren(QWidget)]
+    return [t for p in parts for t in (getattr(p, 'text', str)(), p.accessibleName(), p.accessibleDescription(), p.toolTip()) if t]
+for size in ((1440, 900), (1056, 700), (680, 520)):
+    w.resize(*size)
+    for name in ('OPR-01', 'DOS-01', 'SQD-01', real[0].person, crew[0].person):
+        w._open_companion(name) if name not in ('OPR-01', 'DOS-01', 'SQD-01') else w.navigate(name)
+        if name == 'OPR-01': press('See 2 more changes')
+        app.processEvents(); assert w.scroll_area.horizontalScrollBar().maximum() == 0, (size, name)
+        for card in cards():
+            for part in (card, *card.findChildren(QWidget)):
+                for t in (getattr(part, 'text', str)(), part.accessibleName(), part.toolTip()):
+                    t = re.sub(r'\\b\\d{1,2} [A-Z][a-z]{2} \\d{4}|^\\d+ flights since|^See \\d+ more', '', t or '')
+                    assert not re.search(r'\\d', t), t
+            for label in card.findChildren(RuledText):  # On the lines, and never cut.
+                if label.isVisibleTo(w): assert label.height() % 28 == 0 and label.width() >= label.minimumSizeHint().width()
+        # Whatever stands on the paper keeps the distance of its lines.
+        for card in cards():
+            for label in card.findChildren(RuledText):
+                if label.isVisibleTo(w) and not card.findChildren(ChoiceCard):
+                    top = label.mapTo(card, label.rect().topLeft()).y(); assert (top - 24) % 28 == 0, (name, size, label.text(), top)
+w.resize(1440, 900)
+# Exactly one word is marked in each scale, in the fixed order.
+for state, words in SCALES.items():
+    for word in words:
+        scale = Scale('State', words, word); assert scale.words == words and scale.words.count(scale.current) == 1
+        for width in (60, 150, 600): assert [p[0] for p in scale.places(width)] == list(words)
+''')
+
+
+def test_a_story_that_cannot_be_read_leaves_the_records(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+good = source.story
+source.story = lambda career: CareerStory(career, StoryState.UNREADABLE)
+line = 'The squadron story could not be read. Your records were not changed.'
+for name, record in (('OPR-01', 'Career identity'), ('DOS-01', 'Career identity'), ('SQD-01', 'Squadron members')):
+    w.navigate(name); text = said(); assert text.count(line) == 1 and record in text and 'Try again' in buttons()
+source.story = good; w.navigate('OPR-01'); source.story = lambda career: CareerStory(career, StoryState.UNREADABLE)
+w.navigate('OPR-01'); source.story = good; press('Try again'); assert cards(SinceCard) and line not in said()
+''')
+
+
+def test_newer_rules_are_offered_and_can_be_refused(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+answers = []
+def use(self, career, names):
+    from concurrent.futures import Future
+    answers.append(Future()); return answers[-1]
+Service.use_new_rules = use
+tell(0, state=StoryState.NEWER_RULES); w.navigate('OPR-01')
+[card] = cards(ChoiceCard); assert card.accessibleName() == 'The squadron story has new rules'
+press('Use the new rules'); assert len(answers) == 1 and 'Changing\\u2026' in buttons()
+w.navigate('SQD-01'); w.navigate('OPR-01'); assert 'Changing\\u2026' in buttons()  # Still in progress.
+answers[0].set_result(False); failure = 'The rules were not changed. Your story is as it was.'
+until(lambda: failure in said()); assert focused() == failure
+press('Keep the current rules'); assert not cards(ChoiceCard)
+w.navigate('DOS-01'); press('Use the new story rules'); press('Use the new rules')
+tell(0); answers[1].set_result(True); done = 'Your story now uses the new rules.'
+until(lambda: done in said()); assert focused() == done
+''')
+
+
+def test_text_on_ruled_paper_has_enough_contrast() -> None:
+    from woff.ui_theme import COLORS
+
+    def light(color: str) -> float:
+        parts = [int(COLORS[color][start:start + 2], 16) / 255 for start in (1, 3, 5)]
+        linear = [part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in parts]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    for ink in ("color.text.ink", "color.text.muted-ink"):
+        for paper in ("color.surface.paper-raised", "color.decor.rule"):
+            assert (light(paper) + 0.05) / (light(ink) + 0.05) >= 4.5, (ink, paper)

@@ -1,12 +1,12 @@
 # Social RPG on the career window
 
-Status: Approved by the maintainer on 2026-12-24. Specification only
+Status: Approved by the maintainer on 2026-12-24. Built as step 11 of the [plan](../architecture/rpg-first-version-plan.md)
 
 Date: 2026-12-24
 
-Scope: specification only. It says how the first version of the
+Scope: it says how the first version of the
 [RPG domain contract](../architecture/rpg-domain-contract.md) appears in the
-[career window](career-desktop.md). It authorizes no code, schema migration or issue, and it
+[career window](career-desktop.md). By itself it authorizes no code, schema migration or issue, and it
 approves no Product Gate. It covers the first use of the social RPG, which is the step that
 adds activation, states, companions and Traits to the screen. Conversations are a later step,
 and section 9 only reserves their place.
@@ -97,7 +97,9 @@ for. Names are indicative.
 
 ## 4. Beginning the story
 
-**Question:** what is this, and do I want it? **Where:** Operations, below the statistics.
+**Question:** what is this, and do I want it? **Where:** Operations, below the statistics. Only
+`woff_mate.py` shows it. `woff_desktop.py` stays read-only, so it shows a story that has begun
+and offers neither this card nor the one of section 8.
 
 ```text
 ( ruled paper )
@@ -130,7 +132,8 @@ says so before the press.
 - Beginning needs one press. It does not change any imported record.
 - Nothing begins without the press. Opening the window, importing a mission or closing the card
   never activates a career.
-- The choice `Not now` is a preference of the window. It is not an RPG event.
+- The choice `Not now` is a preference of the window, kept in a small file beside the database. It
+  is not an RPG event.
 - `{date}` is the activation date. A mission on that date itself does not count.
 
 ## 5. Operations: since your last flight
@@ -251,9 +254,10 @@ and has the same link `Back to the squadron`. In order:
    paper for everyone, and starts with the descriptors: `Reserved and methodical.` With one,
    `Reserved.` With none, nothing.
 2. `Toward you`, with the scale in words of section 6.
-3. Familiarity as a sentence: `You barely know each other.`, `You know each other.` or
+3. While the relationship can still change, familiarity as a sentence: `You barely know each other.`, `You know each other.` or
    `You know each other well.`
-4. `Why he is {friendly}`: at most three causes. Without a cause, the heading is absent.
+4. `Why he is {friendly}`: at most three causes. Without a cause, the heading is absent. Once the
+   relationship has stopped changing, `Why he was {friendly}`.
 5. `What he remembers`: at most three memories, strongest first, with `Vivid`, `Clear` or
    `Faint`. A forgotten memory never appears. For a dead companion the block is absent.
 6. The line of section 2.
@@ -263,8 +267,8 @@ change his regard, the cause is `Your reputation counts with him: {Ace}.` or
 `Your reputation counts against you: {Braggart}.` If the pilot no longer holds the Trait but its effect
 remains, the cause is `Your past reputation still weighs: {Braggart}.`
 
-When the content is 1056 wide or more, the page may stand beside the list, as drawn. Below
-that, it replaces the list, as the historical profile does.
+The page replaces the list at every width, as the historical profile does. The scale of a pilot
+whose career ended has the same heading as that of a dead companion: `Toward you, until {date}`.
 
 ## 8. Moving to newer rules
 
@@ -279,7 +283,9 @@ When a newer ruleset exists for an active career, Operations shows a card on rul
 | It failed | `The rules were not changed. Your story is as it was.` |
 
 `Keep the current rules` closes the card until another ruleset appears. The Dossier then keeps the
-link `Use the new story rules`. The change never happens by itself.
+link `Use the new story rules`. The change never happens by itself. While it is made, the first
+button reads `Changing…`. Until then the screens show the stored states, without
+`Since your last flight`, because the day before cannot be calculated with other rules.
 
 ## 9. Conversations
 
@@ -325,6 +331,8 @@ was first known, so their sentence says `by {date}` and never `on {date}`.
 - The date of a memory appears after its text, in muted ink: `13 Apr 1917` for the day the pilot was
   shot down, and `known by 28 Mar 1917` for the others.
 - Dates follow the format of the window, `13 Apr 1917`.
+- `{n}` counts every flight since that date, also one that did not change that state.
+- Causes or memories that would read the same are told once.
 - A kind without a sentence is a defect. The window leaves that cause out and logs the kind. It
   never shows an internal name.
 
@@ -392,8 +400,8 @@ Captures use an invented career. No capture with real data enters the repository
 | Point | Who decides |
 |---|---|
 | Titles and names of the ground crew for each service. "Mechanic" and "adjutant" are used here in English. The titles and names are in [RPG Ground Crew](../architecture/rpg-ground-crew.md). | Approved by the maintainer on 2026-12-24 |
-| The window is read-only today. The two actions that write need Gates A and B or an explicit exception. | Maintainer |
+| The two actions that write need Gates A and B or an explicit exception. | The maintainer gave the exception on 2026-12-24, for step 11 of the plan only. Neither gate is approved. |
 | Pronouns in the sentences follow the contract, which calls companions "he". | Maintainer |
-| Reading these screens with a screen reader and in high contrast on Windows was not tested. | Check during implementation |
+| Reading these screens with a screen reader and in high contrast on Windows was not tested. | Check in the playtest |
 
 The War Diary, Missions, Reports and `woff-query` do not change with this document.

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from concurrent.futures import Future
+from dataclasses import dataclass
 from functools import partial
 from typing import Protocol
 
@@ -45,6 +47,7 @@ from ..career_views import (
     CampaignFeed,
     CareerFigures,
     CareerNotes,
+    CareerStory,
     Decoration,
     DossierPictures,
     HistoricalPilot,
@@ -52,6 +55,7 @@ from ..career_views import (
     MissionReport,
     SquadronGap,
     SquadronPeriod,
+    StoryState,
 )
 from ..ui_contracts import (
     DiaryEntryId,
@@ -74,6 +78,7 @@ from .fixtures import SCREENS, CareerOption, FixturePresentation, ReportsView, S
 from .formatting import (
     coverage_text,
     date_text,
+    day_text,
     observed_text,
     slot_text,
     squadron_history_card,
@@ -96,6 +101,20 @@ from .overview import (
 from .painting import ASSETS, heading_families, svg_pixmap
 from .reports import MemorialCard, statistics_report
 from .squadron import PilotProfile, SquadronBanner, SquadronRoster
+from .story import (
+    ChoiceCard,
+    CompanionPage,
+    DossierStoryCard,
+    GroundCrewCard,
+    OutcomeCard,
+    SinceCard,
+    begin_card,
+    link_card,
+    no_date_card,
+    rules_card,
+    unreadable_card,
+)
+from .story_text import TOWARD_NOTE
 from .widgets import (
     Adaptive,
     Columns,
@@ -164,6 +183,36 @@ class LivePresentation(Presentation, Protocol):
     def pictures(self, career_id: PilotId) -> DossierPictures: ...
 
     def medal_card(self, career_id: PilotId, medal: str) -> bytes | None: ...
+
+    def story(self, career_id: PilotId) -> CareerStory | None: ...
+
+    def squadron_names(self, career_id: PilotId) -> tuple[str, ...]: ...
+
+
+class StoryActions(Protocol):
+    """The only two actions that write, and the choices that the window remembers."""
+
+    def begin(self, career: str, squadron_names: tuple[str, ...]) -> Future[bool]: ...
+
+    def use_new_rules(self, career: str, squadron_names: tuple[str, ...]) -> Future[bool]: ...
+
+    def postponed(self, career: str) -> bool: ...
+
+    def postpone(self, career: str) -> None: ...
+
+    def keeps_rules(self, career: str) -> bool: ...
+
+    def keep_rules(self, career: str) -> None: ...
+
+
+@dataclass
+class _StoryWork:
+    """One press of a story button: in progress while the result has no answer."""
+
+    begins: bool  # Otherwise it moves the story to newer rules.
+    result: Future[bool]
+    worked: bool | None = None
+    told: bool = False  # Whether a page already showed what came of it.
 
 
 def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
@@ -248,9 +297,16 @@ class _ResizeWatch(QObject):
 
 class P0Window(QMainWindow):
     def __init__(self, fixtures: Presentation | None = None,
-                 live: LivePresentation | None = None) -> None:
+                 live: LivePresentation | None = None, story_actions: StoryActions | None = None) -> None:
         super().__init__()
         self._live = live
+        self._actions = story_actions
+        self._work: dict[PilotId, _StoryWork] = {}
+        self._story_choice = False  # Whether the dossier shows the card that its link opens.
+        # The next page shows this companion of the squadron story; every later one, the list.
+        self._companion_id: str | None = None
+        self._answered = QTimer(self, interval=100)
+        self._answered.timeout.connect(self._read_answers)
         self.fixtures: Presentation = live or fixtures or FixturePresentation()
         self.active_career_id: PilotId | None = self.fixtures.careers[0].pilot_id
         self._feed = CampaignFeed.CLOSED
@@ -269,6 +325,8 @@ class P0Window(QMainWindow):
         self._image_ratio = 0.0
         # Page parts that change their layout with the content width.
         self._page_parts: list[Adaptive] = []
+        self._story_place: object = None  # The page and career of the open card or answer.
+        self._told = False  # Whether Operations shows a card of the squadron story.
         # The selected mission belongs to the active career, not to one page.
         self._mission_id: MissionId | None = None
         self._diary_page = 0
@@ -289,7 +347,8 @@ class P0Window(QMainWindow):
         self._resized = QTimer(self, singleShot=True, interval=0)
         self._resized.timeout.connect(self._keep_row_on_screen)
         self.setWindowTitle("WoFF Mate — Synthetic P0" if live is None else
-                            "WoFF Mate — Experimental, read-only")
+                            "WoFF Mate — Experimental, read-only" if story_actions is None else
+                            "WoFF Mate — Experimental")
         self.setWindowIcon(QIcon(str(ASSETS / "branding/woff_mate_app.ico")))
         self.resize(1440, 900)
         self.setMinimumSize(680, 520)
@@ -840,6 +899,7 @@ class P0Window(QMainWindow):
         self._remember_scroll()
         restore_focus = self._page_has_focus()
         self._clear_page()
+        self._follow_story()
         case_id, snapshot = self.fixtures.snapshot(self.destination, self.active_career_id, self.fixture_state)
         self.current_snapshot = snapshot
         self.current_case_id = case_id
@@ -877,6 +937,7 @@ class P0Window(QMainWindow):
             self._arrival = detail
             self._place(detail)
         elif retained:
+            self._told = False
             self._content(snapshot, requested, lost)
         if notice is not None and notice.actions:
             self._place(action_row(notice.actions, self._run_action, self._page_image))
@@ -884,7 +945,7 @@ class P0Window(QMainWindow):
         self.page_layout.addStretch(0 if retained and detail is None and self.destination == "MIS-01" else 1)
         if envelope.state is ScreenState.ERROR:
             self.page.drawing = COLORS["color.border.dark"]
-        elif self.destination == "OPR-01" and envelope.state is ScreenState.READY:
+        elif self.destination == "OPR-01" and envelope.state is ScreenState.READY and not self._told:
             self.page.drawing = COLORS["color.decor.line"]
         self._adapt_page()
         # A detail never leaves its scroll position to the page that it replaces.
@@ -975,6 +1036,11 @@ class P0Window(QMainWindow):
         report_id, self._report_id = self._report_id, None
         if report_id is not None and isinstance(snapshot, MissionsSnapshot):
             return self._mission_report(snapshot, report_id)
+        companion_id, self._companion_id = self._companion_id, None
+        if companion_id is not None and isinstance(snapshot, SquadronSnapshot):
+            page = self._companion_page(companion_id)
+            if page is not None:
+                return page
         profile = self._squadron_profile(snapshot)
         if profile is not None and isinstance(self._period, SquadronPeriod):
             return PilotProfile(
@@ -1029,6 +1095,159 @@ class P0Window(QMainWindow):
             name = roster.names.get(pilot_id)
             if name is not None:
                 self._arrive(name)
+
+    # ── The squadron story ──
+
+    def _story(self) -> CareerStory | None:
+        """The story of the career on screen; one of another career is never drawn."""
+        if self._live is None or self.active_career_id is None:
+            return None
+        story = self._live.story(self.active_career_id)
+        return story if story is not None and story.career == self.active_career_id else None
+
+    def _companion_page(self, person: str) -> CompanionPage | None:
+        story, notes = self._story(), self._notes()
+        companion = next((one for one in story.companions if one.person == person), None) if story else None
+        if companion is None:
+            return None
+        members = (notes.members if notes is not None else None) or ()
+        rank = next((member.rank for member in members if member.member_id == person), "")
+        return CompanionPage(companion, rank, lambda: self._close_companion(person))
+
+    def _open_companion(self, person: str) -> None:
+        if self.destination != "SQD-01":
+            self.navigate("SQD-01")
+        self._companion_id = person
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _close_companion(self, person: str) -> None:
+        """Back to the list, on the name that was selected."""
+        self._render(focus=True)
+        for roster in self.page.findChildren(SquadronRoster):
+            if person in roster.companions:
+                self._arrive(roster.companions[person])
+        for crew in self.page.findChildren(GroundCrewCard):
+            if person in crew.names:
+                self._arrive(crew.names[person])
+
+    def _follow_story(self) -> None:
+        """An open card, or what came of a press, stays only while its page does."""
+        place = self.destination, self.active_career_id
+        if place != self._story_place:
+            self._story_place = place
+            self._leave_story()
+
+    def _leave_story(self) -> None:
+        """What came of an earlier press is told on one visit, the first after the answer."""
+        self._story_choice = False
+        self._work = {career: work for career, work in self._work.items()
+                      if work.worked is None or not work.told}
+
+    def _story_offer(self, story: CareerStory, dossier: bool) -> QWidget | None:
+        """The card with which a story begins or changes its rules, or what came of it."""
+        career, actions = story.career, self._actions
+        if actions is None:
+            return None
+        work = self._work.get(career)
+        if work is not None and work.worked is not None:
+            work.told = True
+        if work is not None and work.worked:
+            day = f" Missions after {day_text(story.begins_after)} will count." if story.begins_after else ""
+            return OutcomeCard(f"The story has begun.{day}" if work.begins else
+                               "Your story now uses the new rules.")
+        working, failed = work is not None and work.worked is None, work is not None and work.worked is False
+        begins = work.begins if work is not None else story.state is StoryState.CAN_BEGIN
+        if begins and (working or story.state is StoryState.CAN_BEGIN):
+            closed, caption = actions.postponed(career.value), "Begin the squadron story"
+            made = begin_card(story, self._begin_story, self._decline_story, working, failed)
+        elif not begins and (working or story.state is StoryState.NEWER_RULES):
+            closed, caption = actions.keeps_rules(career.value), "Use the new story rules"
+            made = rules_card(self._change_rules, self._decline_rules, working, failed)
+        else:
+            return None
+        if work is None and closed != dossier:
+            return None  # The card is in Operations, until the player closes it there.
+        if work is None and dossier and not self._story_choice:
+            return link_card(caption, self._open_choice)
+        return made
+
+    def _open_choice(self) -> None:
+        self._story_choice = True
+        self._render(focus=False)
+        for made in self.page.findChildren(ChoiceCard):
+            made.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+            self._arrive(made)
+
+    def _begin_story(self) -> None:
+        if self._actions is not None:
+            self._start_work(True, self._actions.begin)
+
+    def _change_rules(self) -> None:
+        if self._actions is not None:
+            self._start_work(False, self._actions.use_new_rules)
+
+    def _start_work(self, begins: bool, action: Callable[[str, tuple[str, ...]], Future[bool]]) -> None:
+        career = self.active_career_id
+        running = self._work.get(career) if career is not None else None
+        if career is None or self._live is None or (running is not None and running.worked is None):
+            return
+        self._work[career] = _StoryWork(begins, action(career.value, self._live.squadron_names(career)))
+        self._answered.start()
+        self._render(focus=False)
+
+    def _read_answers(self) -> None:
+        for career, work in self._work.items():
+            if work.worked is not None or not work.result.done():
+                continue
+            work.worked = work.result.exception() is None and work.result.result()
+            if career == self.active_career_id and self.destination in ("OPR-01", "DOS-01"):
+                self._render(focus=False)
+                self._show_answer()
+        if all(work.worked is not None for work in self._work.values()):
+            self._answered.stop()
+
+    def _show_answer(self) -> None:
+        for done in self.page.findChildren(OutcomeCard):
+            self._arrive(done.said)
+        for made in self.page.findChildren(ChoiceCard):
+            if made.failure is not None:
+                self._arrive(made.failure)
+
+    def _decline_story(self) -> None:
+        if self._actions is not None and self.active_career_id is not None:
+            self._actions.postpone(self.active_career_id.value)
+            self._close_choice()
+
+    def _decline_rules(self) -> None:
+        if self._actions is not None and self.active_career_id is not None:
+            self._actions.keep_rules(self.active_career_id.value)
+            self._close_choice()
+
+    def _close_choice(self) -> None:
+        self._leave_story()
+        self._render(focus=False)
+        self._focus_heading()
+
+    def _place_story(self, dossier: bool) -> bool:
+        """The story cards of Operations or of the Pilot Dossier; whether there is any."""
+        story = self._story()
+        if story is None:
+            return False
+        if story.state is StoryState.UNREADABLE:
+            self._place(unreadable_card(self._retry))
+            return True
+        cards: list[QWidget | None] = [self._story_offer(story, dossier)]
+        if dossier and story.state is StoryState.NO_DATE and self._actions is not None:
+            cards.append(no_date_card())
+        if dossier and (story.condition is not None or story.traits):
+            cards.append(DossierStoryCard(story.condition, story.traits))
+        if not dossier and story.changes:
+            cards.append(SinceCard(story, lambda: self.navigate("DOS-01"), self._open_companion))
+        shown = [made for made in cards if made is not None]
+        for made in shown:
+            self._place(made)
+        return bool(shown)
 
     def _open_card(self, award: Decoration) -> None:
         self._award = award
@@ -1117,6 +1336,7 @@ class P0Window(QMainWindow):
                 self._place(OperationsCard(snapshot, self._open_mission, lambda: self.navigate("MIS-01")))
             if snapshot.statistics is not None and not empty:
                 self._place(operations_statistics(snapshot.statistics))
+            self._told = snapshot.envelope.state is ScreenState.READY and self._place_story(dossier=False)
         elif isinstance(snapshot, PilotDossierSnapshot):
             pictures = (self._live.pictures(self.active_career_id)
                         if self._live is not None and self.active_career_id is not None else DossierPictures(None, {}))
@@ -1131,6 +1351,8 @@ class P0Window(QMainWindow):
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if snapshot.envelope.state is ScreenState.READY:
+                self._place_story(dossier=True)
+            if snapshot.envelope.state is ScreenState.READY:
                 self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission,
                                            self._decorations(pictures)))
         elif isinstance(snapshot, MissionsSnapshot):
@@ -1144,8 +1366,18 @@ class P0Window(QMainWindow):
                     self._place(SquadronBanner(_field_text(snapshot.squadron.display_name),
                                                period if isinstance(period, SquadronPeriod) else None,
                                                self._page_image))
-                self._place(SquadronRoster(*squadron_roster(notes.members if notes else None, period),
-                                           self._open_profile))
+                story = self._story()
+                told = story if story is not None and story.is_told else None
+                rows, remarks = squadron_roster(notes.members if notes else None, period, told)
+                if told is not None:
+                    remarks.append(TOWARD_NOTE)
+                self._place(SquadronRoster(rows, remarks, self._open_profile,
+                                           self._open_companion if told is not None else None))
+                if told is not None:
+                    self._place(GroundCrewCard([one for one in told.companions if one.fictional],
+                                               self._open_companion))
+                elif story is not None and story.state is StoryState.UNREADABLE:
+                    self._place(unreadable_card(self._retry))
                 self._card(*squadron_history_card(period))
                 return
             if snapshot.squadron:

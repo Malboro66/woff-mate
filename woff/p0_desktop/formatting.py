@@ -6,7 +6,13 @@ from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from typing import NamedTuple
 
-from ..career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
+from ..career_views import (
+    CareerMember,
+    CareerStory,
+    HistoricalPilot,
+    SquadronGap,
+    SquadronPeriod,
+)
 from ..nation import NationServicePresentation
 from ..ui_contracts import (
     Completeness,
@@ -176,9 +182,11 @@ class RosterRow(NamedTuple):
     victories: str
     about: str
     pilot_id: str | None = None  # Only a historical pilot has a profile to open.
+    companion_id: str | None = None  # Only a companion of the squadron story has a page.
+    toward: str = ""  # What he thinks of the pilot, in the squadron story.
 
 
-def _career_row(member: CareerMember) -> RosterRow:
+def _career_row(member: CareerMember, story: CareerStory | None) -> RosterRow:
     about = ["Your pilot" if member.is_own_pilot else "Companion in your career",
              member.status or "Status not available"]
     missions = member.missions.value
@@ -188,8 +196,12 @@ def _career_row(member: CareerMember) -> RosterRow:
         about.append(f"Born {date_text(member.born_on)}")
     if member.biography:
         about.append(member.biography.rstrip("."))
+    told = next((companion for companion in story.companions if companion.person == member.member_id),
+                None) if story is not None and member.member_id else None
+    toward = told.regard.band if told is not None and told.regard is not None and not told.dead else ""
     return RosterRow(member.name or "Name not available", member.rank or "Not available",
-                     field_text(member.confirmed_victories), ". ".join(about) + ".")
+                     field_text(member.confirmed_victories), ". ".join(about) + ".",
+                     companion_id=told.person if told is not None else None, toward=toward)
 
 
 def victories_text(pilot: HistoricalPilot) -> str:
@@ -201,10 +213,10 @@ def _historical_row(pilot: HistoricalPilot) -> RosterRow:
                      "Historical pilot.", pilot.identifier)
 
 
-def squadron_roster(members: Sequence[CareerMember] | None, period: SquadronPeriod | SquadronGap
-                    ) -> tuple[list[RosterRow], list[str]]:
+def squadron_roster(members: Sequence[CareerMember] | None, period: SquadronPeriod | SquadronGap,
+                    story: CareerStory | None = None) -> tuple[list[RosterRow], list[str]]:
     """Everyone known in the squadron, the career first, and what the list cannot say."""
-    rows = [_career_row(member) for member in members or ()]
+    rows = [_career_row(member, story) for member in members or ()]
     notes = []
     if members is None:
         notes.append("The members of this career could not be read.")

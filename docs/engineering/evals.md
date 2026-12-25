@@ -908,6 +908,8 @@ They have no issue, so they have no entry in the graph's eval registry, which ne
 | 8 | `SOC` 47 to 61, with an invented encounter payload in 53, and the properties of the Traits | `woff/tests/test_rpg_traits.py` |
 | 9 | `EVT` 18 and 20, `SOC` 64, `CON` 4, 11 and 13, and the migration to schema 3.11 | `woff/tests/test_rpg_world.py` |
 | 10 | `EVT` 1, 4, 19 and 20, `CON` 1 to 3, 5 to 10, 12, 14 and 15, through the complete import | `woff/tests/test_rpg_import.py` |
+| 11 | `S1` to `S17` of the [screen specification](../ui/rpg-story-screens.md#13-acceptance-criteria): causes, states, the two actions and their failures, and the sentences | `woff/tests/test_rpg_story.py` |
+| 11 | The same criteria on the screens, in three window sizes | `tests/test_story_desktop.py` |
 
 ### Implemented confirmation and duration semantic evals
 
