@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import combinations
 
 from .rpg_events import GROUND_CREW, Event, career_events
 
@@ -87,30 +88,43 @@ def companions(ledger: Iterable[Event], until: str = "") -> dict[str, Companion]
     }
 
 
+def familiarities(ledger: Iterable[Event], until: str = "") -> dict[tuple[str, str], int]:
+    """How well each two people know each other, by pair in alphabetical order."""
+    pilot, events = career_events(ledger, until)
+    known = {
+        event.aggregate_id: event.facts["known_at_activation"]
+        for event in events if event.event_type == "character_created"
+    }
+    if pilot:
+        known[pilot] = True
+    days: dict[str, int] = {}
+    missions: dict[str, int] = {}
+    for event in events:
+        for kind, totals, fact in (
+            ("days_together", days, "days"), ("shared_missions", missions, "missions")
+        ):
+            if event.event_type == kind:
+                pair = event.aggregate_id
+                totals[pair] = totals.get(pair, 0) + event.facts[fact]
+    result = {}
+    for one, other in combinations(sorted(known), 2):
+        start = KNOWN_AT_ACTIVATION if known[one] and known[other] else 0
+        relationship = f"{one}|{other}"
+        together = min(days.get(relationship, 0), DAYS_STOP_AT - start)
+        result[one, other] = min(100, start + together + missions.get(relationship, 0))
+    return result
+
+
 def familiarity(ledger: Iterable[Event], one: str, other: str, until: str = "") -> int:
     """How well two people know each other, the same in both directions.
 
     One of them may be the career pilot. The other, or both, are companions.
     """
-    pilot, events = career_events(ledger, until)
-    people = {
-        event.aggregate_id: event.facts["known_at_activation"]
-        for event in events if event.event_type == "character_created"
-    }
-    pair = {one, other}
-    if len(pair) != 2 or not pair <= {*people, pilot}:
-        raise ValueError("familiarity needs two different people of this world")
-    start = KNOWN_AT_ACTIVATION if all(people.get(person, True) for person in pair) else 0
-    relationship = "|".join(sorted(pair))
-    days = missions = 0
-    for event in events:
-        if event.aggregate_type != "relationship" or event.aggregate_id != relationship:
-            continue
-        if event.event_type == "days_together":
-            days += event.facts["days"]
-        elif event.event_type == "shared_missions":
-            missions += event.facts["missions"]
-    return min(100, start + min(days, DAYS_STOP_AT - start) + missions)
+    first, second = sorted((one, other))
+    try:
+        return familiarities(ledger, until)[first, second]
+    except KeyError:
+        raise ValueError("familiarity needs two different people of this world") from None
 
 
 def familiarity_band(value: int) -> str:

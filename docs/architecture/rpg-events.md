@@ -13,7 +13,8 @@ It authorizes no production code or schema migration.
 
 The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
 only, and those for `trait_changed` in `woff/rpg_traits.py`. Nothing in the application uses
-them yet. `encounter_resolved` belongs to a later step of the
+them yet. The tables are in `woff/repositories/rpg_tables.py` and are read and written by
+`woff/repositories/rpg_world.py`. `encounter_resolved` belongs to a later step of the
 [first version plan](rpg-first-version-plan.md).
 
 ## Current identities
@@ -206,6 +207,9 @@ gives to claims.
 - `event_id` is unique. Adding an existing one is a mistake, not a second consequence.
 - A new `ruleset_version` never rewrites old events. The version in use is recorded, and
   changing the rules of an existing world is an explicit migration.
+- Until that migration, an update of the world keeps only the new evidence. Its events and
+  states wait, because the application has the numbers of one ruleset only. The version that
+  brings a second ruleset must decide whether it also keeps the numbers of the first.
 - If the database is lost, the draws, the names of the ground crew and the encounters are
   lost with it. The game files cannot restore them, so backups must include the ledger.
 
@@ -260,30 +264,30 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
   import must then leave the result of the mission record empty, or a report read in part
   would correct a known result.
 - Migration of the claim identity in use today is a separate decision.
-- The size of the ledger must be measured again when its tables exist. See
-  [Estimated size](#estimated-size).
 - If one of several equal claims or confirmations disappears from a file, or a later reading
   has them in another order, their numbers change. A decision or its date can then pass from
   one to another, or be counted twice. No file examined shows this.
 
 ## Estimated size
 
-Measured on 2026-12-24 with an invented career of 500 missions in about two years, a Dossier
-after each mission, 193 claims, and everyone in service. This is the largest number of
-events, because each Dossier closes an interval for every pair of people. The events were
-saved in a temporary SQLite database in memory, with an index on the event key.
+Measured on 2026-12-25 in the tables of schema 3.11, with an invented career of 500 missions in
+about two years, a Dossier after each mission, 200 claims, and everyone in service. This is the
+largest number of events, because each Dossier closes an interval for every pair of people. The
+size includes evidence, events and projections, but not the Dossier tables. The time is that of
+one more mission, on the machine of the tests.
 
-| Companions in the Dossier | Events | Size | Time to calculate and compare all events |
+| Companions in the Dossier | Events | Size | Time of one update |
 |---:|---:|---:|---:|
-| 0 | 2,389 | 1.6 MB | 0.04 s |
-| 1, as in the one real career | 4,388 | 3.0 MB | 0.10 s |
-| 5 | 17,374 | 13.3 MB | 0.47 s |
-| 10 | 44,834 | 36.6 MB | 1.16 s |
+| 0 | 2,400 | 2.7 MB | 0.3 s |
+| 1, as in the one real career | 4,403 | 4.2 MB | 0.8 s |
+| 5 | 17,415 | 13.8 MB | 1.6 s |
+| 10 | 44,930 | 34.5 MB | 3.4 s |
 
 - Most of it is `days_together`: 68% of the events with one companion and 87% with ten,
   because the pairs grow with the square of the people.
-- Corrections and Traits are not in these numbers. Neither are the evidence
-  records and the projections.
+- Corrections are not in these numbers.
 - With one companion the size is not a problem. If a career with many companions appears,
   joining consecutive intervals of the same pair is the first thing to consider. It would
-  change the identity of `days_together`, so it must be decided before the tables of step 9.
+  change the identity of `days_together`, so stored events would need a migration.
+- An update holds the write lock of the database. Step 10 must keep it well below the 5
+  seconds that another connection waits.

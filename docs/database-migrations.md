@@ -4,7 +4,7 @@ This guide describes the existing migration safeguards and an offline manual rec
 
 ## Schema compatibility
 
-Current schema: `3.9`, sourced from `woff.version.SCHEMA_VERSION`.
+Current schema: `3.11`, sourced from `woff.version.SCHEMA_VERSION`.
 
 Schema versions use `MAJOR.MINOR`:
 
@@ -12,10 +12,38 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, and `3.8` to `3.9` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, and `3.9` to `3.11` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
+
+## Schema 3.11 social RPG tables
+
+Schema **3.11** adds eight tables and changes no existing one. They stay empty until a
+career is activated, and nothing in the application activates one yet. They are step 9 of
+the [RPG first version plan](architecture/rpg-first-version-plan.md). The number 3.10 is
+reserved for another change in progress.
+
+| Table | One row for | Kind |
+|---|---|---|
+| `rpg_worlds` | One career with a story: activation date, nation and ruleset | World |
+| `rpg_mission_records`, `rpg_claim_records`, `rpg_confirmation_records` | One record that the pilot's files stated | Evidence |
+| `rpg_events` | One revision of one event, with its draws | Ledger |
+| `rpg_states` | One current value of one person, or of one person toward another | Projection |
+| `rpg_memories` | One memory of one companion | Projection |
+| `rpg_changes` | One line of the trace: what changed a value, by how much and why | Projection |
+
+- Every row belongs to one world. The Dossiers of the career stay in `dossier_records`.
+- Rows of `rpg_events` are only added. A correction is a new revision.
+- The projections can be deleted. They are calculated again from `rpg_events`.
+- Evidence, events and projections of one update are saved in one transaction.
+- The draws, the names of the ground crew and the encounters exist only here. The game files
+  cannot restore them, so keep the backups.
+- The tables are described once, in `woff/repositories/rpg_tables.py`, for their creation and
+  for the certification of the schema.
+
+A validated backup is made before the change. A binary that supports only an
+earlier schema rejects a 3.11 database before any write.
 
 ## Schema 3.9 mission companions
 
