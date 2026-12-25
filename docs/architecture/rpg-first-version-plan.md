@@ -33,7 +33,7 @@ This describes `main` at `d7da552`.
 | Stable identity of missions and claims | Current identities can change, as [Current identities](rpg-events.md#current-identities) explains |
 | Event ledger, worlds and projections | Do not exist |
 | Order of ranks in each service | Does not exist. The parser knows which ranks are valid, not which is higher. |
-| Definition of encounters | Does not exist. The contract lists them as undefined. |
+| Definition of encounters | Does not exist. The contract lists them as undefined. Step 13 drafts it. |
 
 ## Steps
 
@@ -87,9 +87,13 @@ move that step 11 offers.
 
 | Step | Content | Visible change | After |
 |---:|---|---|---|
-| 13 | Definition of encounters: when they happen, who takes part, choices, effects, repetition and evaluation cases. Good Comrade and Aloof need 10 choices, so encounters must be able to repeat. Document only, with its own approval. | None | None |
-| 14 | Rules and storage of encounters, including the player's choice and the Traits Good Comrade and Aloof. A new ruleset, and a schema change if step 13 needs one. | None | 10, 13 |
-| 15 | 6 to 8 encounters with their text, on screen | Yes | 11, 14 |
+| 13 | Definition of encounters: when they happen, who takes part, choices, effects, repetition and evaluation cases. Good Comrade and Aloof need 10 choices, so encounters must be able to repeat. Document only, with its own approval. The draft is [RPG Encounters](rpg-encounters.md). | None | None |
+| 14 | Rules and storage of encounters, including the player's choice, the men who fly with the pilot and the Traits Good Comrade and Aloof. A new ruleset and a schema change. It begins by counting, in a real database, how often a name returns in the formation. | None | 10, 13 |
+| 15 | The 20 encounters with their text, on screen | Yes | 11, 14 |
+
+On 2026-12-25 the maintainer accepted step 13 before step 12, the men who fly with the pilot as
+companions, about 20 encounters, and a condition that changes them. Step 12 comes later, because it
+changes nothing in the window.
 
 A second playtest follows step 15. The Full Application Review, the demonstration and the
 SEC-GATE record that [Product Gate C](../engineering/product-milestones.md) requires come
