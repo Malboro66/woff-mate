@@ -28,7 +28,7 @@ def story_lines(connection: sqlite3.Connection, pilot_id: str) -> list[tuple[str
         if own_transaction:
             connection.execute("BEGIN")
         return _told(connection, pilot_id)
-    except (sqlite3.Error, LookupError, StopIteration, TypeError, ValueError) as error:
+    except (sqlite3.Error, LookupError, RecursionError, StopIteration, TypeError, ValueError) as error:
         # The values could hold a simulated number, so only the kind of error is written.
         log.warning("the squadron story could not be read: %s", type(error).__name__)
         return _UNREADABLE
