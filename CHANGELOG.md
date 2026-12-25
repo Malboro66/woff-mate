@@ -46,6 +46,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The claims book fits a narrow window without scrolling sideways, whatever the font of the system.
 - A claims book, or a medal, opened while "Begin the story" is still working no longer closes by itself.
 - The witness of a claim is the one named in the player's words. Before, the enemy's unit and airman were stored as the witness. Stored claims are corrected when the database is updated.
 - A claim whose text has semicolons keeps its decision and its whole text.

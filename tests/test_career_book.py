@@ -36,7 +36,7 @@ def pages(path):
 def _run(tmp_path: Path, code: str) -> None:
     result = subprocess.run(
         [sys.executable, "-c", _START + code, str(tmp_path / "careers.db"), str(tmp_path)], cwd=ROOT,
-        capture_output=True, text=True, timeout=120, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        capture_output=True, text=True, timeout=120, env={"QT_QPA_PLATFORM": "offscreen", **os.environ})
     assert result.returncode == 0, result.stderr
 
 

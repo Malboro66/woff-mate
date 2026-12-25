@@ -220,5 +220,5 @@ def test_the_page_opens_from_the_reports_and_returns(tmp_path: Path, game: Path)
     change(path, "UPDATE pilots SET rank = 'Lieutenant'")
     result = subprocess.run(
         [sys.executable, "-c", _CODE, str(path), str(game)], cwd=ROOT, capture_output=True, text=True, timeout=60,
-        env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(ROOT)})
+        env={"QT_QPA_PLATFORM": "offscreen", **os.environ, "PYTHONPATH": str(ROOT)})
     assert result.returncode == 0, result.stderr

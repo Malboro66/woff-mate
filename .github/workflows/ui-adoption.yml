@@ -91,7 +91,8 @@ jobs:
         if: always()
         shell: bash
         env:
-          QT_QPA_PLATFORM: offscreen
+          # Without a desktop, Qt has no fonts on Windows: pages and printed text would not be the real ones.
+          QT_QPA_PLATFORM: ${{ runner.os == 'Windows' && 'windows' || 'offscreen' }}
         run: python -m pytest tests/test_career_queries.py tests/test_claims_page.py tests/test_service_record_page.py tests/test_ace_standing.py tests/test_career_book.py -q
       - name: Single program (background import, refresh and double-click file)
         if: always()
