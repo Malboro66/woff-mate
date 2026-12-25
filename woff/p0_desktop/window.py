@@ -1046,16 +1046,18 @@ class P0Window(QMainWindow):
             self._arrival = log.table
 
     def _book_buttons(self) -> QWidget:
-        row = QWidget()
-        line = QHBoxLayout(row)
-        line.setContentsMargins(0, 0, 0, 0)
-        line.setSpacing(SIZES["space.4"])
+        """Side by side, or one below the other when the window is narrow."""
+        parts: list[tuple[QWidget, int]] = []
         for caption, opened in ((_OPEN_SERVICE, self._open_service), (_OPEN_CLAIMS, self._open_claims)):
             button = QPushButton(caption)
             button.clicked.connect(lambda checked=False, opened=opened: opened())
+            row = QWidget()
+            line = QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
             line.addWidget(button)
-        line.addStretch(1)
-        return row
+            line.addStretch(1)
+            parts.append((row, 0))
+        return Columns([*parts, (QWidget(), 1)], gap="space.4")
 
     def _latest_mission(self, dossier: PilotDossierSnapshot) -> MissionSummary | None:
         """The dossier has no missions; use the overview only when both describe this career."""

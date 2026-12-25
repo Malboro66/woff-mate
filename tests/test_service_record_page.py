@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _CODE = """
 import sqlite3, sys
 from concurrent.futures import Future
+from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from woff.career_queries import CareerQueries
 from woff.p0_desktop.claims import ClaimsBookPage
@@ -56,9 +57,11 @@ w._live._queries._connect = connect; w.refresh(); assert page() is not None
 
 buttons()['Back to the dossier'].click(); shown = said()
 assert 'Pilot Dossier' in shown and page() is None and buttons()[OPEN].hasFocus()
-for width in (680, 1440):
+for width in (640, 1440):
     w.resize(width, 900); said()
     assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
+    ways = [buttons()[name].mapTo(w.page, QPoint()) for name in (OPEN, 'Open the claims book')]
+    assert (ways[0].x() == ways[1].x()) == (width == 640) and (ways[0].y() == ways[1].y()) == (width == 1440), ways
 
 # The answer to "Begin the story" does not close a book that was opened meanwhile.
 for name, book in ((OPEN, ServiceRecordPage), ('Open the claims book', ClaimsBookPage)):
