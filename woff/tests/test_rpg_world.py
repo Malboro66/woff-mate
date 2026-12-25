@@ -14,7 +14,7 @@ from ..database import DatabaseManager
 from ..repositories import rpg_world as rpg_world_module
 from ..repositories.rpg_tables import PROJECTIONS, RPG_TABLES
 from ..rpg_companions import companions, familiarity
-from ..rpg_events import DossierRecord, Evidence
+from ..rpg_events import RULESET_VERSION, DossierRecord, Evidence, FlightRecord
 from ..rpg_ground_crew import GROUND_CREW, MECHANIC, crew_list
 from .rpg_career import (
     PILOT,
@@ -195,7 +195,7 @@ def test_the_database_gives_back_the_evidence_and_the_events(db, seed):
     """The same career in memory and in the database, reopened after each reading."""
     stored = StoredCareer(db)
     memory = Career(stored.world.world_id, nation="RFC")
-    memory.draw = drawn_by_key
+    memory.draw, memory.encounters = drawn_by_key, True
     for method, records in random_career(seed):
         expected = getattr(memory, method)(*records)
         added = getattr(stored, method)(*records)
@@ -272,6 +272,7 @@ def test_evt_20_a_failure_saves_nothing(db, table):
     def read(evidence: Evidence) -> None:
         evidence.read_log([mission(12, result="Shot Down")], [confirmation(12, 13)])
         evidence.read_claims([claim(12, False)])
+        evidence.flights[day(12), "10:00", "nieuport 11"] = FlightRecord("RFC-11", (("Cy Cole", False),))
 
     with pytest.raises(sqlite3.IntegrityError, match="injected failure"):
         career.update(read)
@@ -347,7 +348,7 @@ def test_con_11_the_trace_of_the_morale(db):
         "claim submitted", "shot down", "recovery", "claim confirmed", "companion killed",
     }
     for when, rule, _, ruleset, event_type, effective_at in trace:
-        assert ruleset == 1
+        assert ruleset == RULESET_VERSION
         assert (event_type, effective_at) == ((None, None) if rule == "recovery" else (
             event_type, when
         ))
@@ -357,7 +358,7 @@ def test_con_11_the_trace_of_the_morale(db):
 def test_con_13_newer_rules_wait_for_an_explicit_move(db, monkeypatch):
     career = played(db)
     before = contents(db)
-    monkeypatch.setattr(rpg_world_module, "RULESET_VERSION", 2)
+    monkeypatch.setattr(rpg_world_module, "RULESET_VERSION", RULESET_VERSION + 1)
     monkeypatch.setitem(rpg_condition.EFFECTS, "mission flown", (30, 0, 0))
 
     assert career.log(mission(12)) == []
@@ -375,10 +376,10 @@ def test_con_13_newer_rules_wait_for_an_explicit_move(db, monkeypatch):
     # The flight of the same date, with the number of the new rules.
     assert career.value("fatigue") == 30
     stored = db.rpg_worlds.find(PILOT)
-    assert stored is not None and stored.ruleset_version == 2
+    assert stored is not None and stored.ruleset_version == RULESET_VERSION + 1
     assert db.rpg_worlds.adopt_ruleset(PILOT, catalogue_draw, "import") == []
 
-    monkeypatch.setattr(rpg_world_module, "RULESET_VERSION", 1)
+    monkeypatch.setattr(rpg_world_module, "RULESET_VERSION", RULESET_VERSION)
     with pytest.raises(ValueError, match="newer rules"):
         db.rpg_worlds.adopt_ruleset(PILOT, catalogue_draw, "import")
 
@@ -386,7 +387,7 @@ def test_con_13_newer_rules_wait_for_an_explicit_move(db, monkeypatch):
 def test_a_failed_move_keeps_the_old_rules(db, monkeypatch):
     played(db)
     before = contents(db)
-    monkeypatch.setattr(rpg_world_module, "RULESET_VERSION", 2)
+    monkeypatch.setattr(rpg_world_module, "RULESET_VERSION", RULESET_VERSION + 1)
     monkeypatch.setitem(rpg_condition.EFFECTS, "mission flown", (30, 0, 0))
 
     def fail(*_: object) -> None:
@@ -511,7 +512,7 @@ def test_an_application_that_supports_310_refuses_the_new_database(tmp_path, mon
     path = tmp_path / "career.sqlite"
     DatabaseManager(str(path)).close()
     monkeypatch.setattr(database_module, "SCHEMA_VERSION", "3.10")
-    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.13"):
+    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.14"):
         DatabaseManager(str(path))
 
 
