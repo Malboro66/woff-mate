@@ -354,7 +354,8 @@ class P0Window(QMainWindow):
         self._story_choice = False  # Whether the dossier shows the card that its link opens.
         # The next page shows this companion of the squadron story; every later one, the list.
         self._companion_id: str | None = None
-        self._encounter: str | None = None  # The next page is this encounter; every later one, the page below.
+        # The next page of this destination is this encounter; every later one, the page below.
+        self._encounter: tuple[str, str] | None = None
         self._talk: _Talk | None = None
         self._answered = QTimer(self, interval=100)
         self._answered.timeout.connect(self._read_answers)
@@ -723,7 +724,7 @@ class P0Window(QMainWindow):
             elif (aces := self.page.findChild(AcesPage)) is not None:
                 self._aces = aces.all_nations
             elif (encounter := self.page.findChild(EncounterPage)) is not None:
-                self._encounter = encounter.key
+                self._encounter = self.destination, encounter.key
             elif (making := self.page.findChild(CareerBookPage)) is not None:
                 self._book = making.place
             else:
@@ -1128,6 +1129,7 @@ class P0Window(QMainWindow):
         service, self._service = self._service, False
         aces, self._aces = self._aces, None
         book, self._book = self._book, None
+        encounter, self._encounter = self._encounter, None
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
             if aces is not None:
@@ -1147,9 +1149,10 @@ class P0Window(QMainWindow):
             if service:
                 return ServiceRecordPage(self._live.service_record(self.active_career_id),
                                          lambda: self._close_book(_OPEN_SERVICE))
-        encounter, self._encounter = self._encounter, None
-        if encounter is not None and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY):
-            page = self._encounter_page(encounter)
+        # Kept while the database did not answer, it returns only where it was open.
+        if (encounter is not None and encounter[0] == self.destination
+                and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY)):
+            page = self._encounter_page(encounter[1])
             if page is not None:
                 return page
         companion_id, self._companion_id = self._companion_id, None
@@ -1337,7 +1340,7 @@ class P0Window(QMainWindow):
     def _open_encounter(self, key: str) -> None:
         if self._talk is not None and self._talk.told:
             self._talk = None  # A failure is told on one visit.
-        self._encounter = key
+        self._encounter = self.destination, key
         self._render(focus=True)
         self._scroll_to_top()
 
@@ -1364,7 +1367,7 @@ class P0Window(QMainWindow):
             self._show_encounter(page.key)
 
     def _show_encounter(self, key: str) -> None:
-        self._encounter = key
+        self._encounter = self.destination, key
         self._render(focus=False)
         page = self.page.findChild(EncounterPage)
         if page is not None:

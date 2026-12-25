@@ -339,6 +339,10 @@ press('Not now'); w._open_encounter('a'); assert failure not in said()
 # Another window answered first: only his reply is told.
 page().answers[0].click(); story = replace(whole, encounters=(replace(one, answer=2), two))
 kept[1].set_result(False); until(lambda: 'Go on' in buttons()); assert failure not in said()
+# Kept while the database does not answer, a page returns only where it was open.
+w.navigate('SQD-01'); w._encounter = 'OPR-01', 'b'; w.navigate('MIS-01')
+assert not w.page.findChildren(EncounterPage)
+w.navigate('SQD-01'); assert not w.page.findChildren(EncounterPage)
 # An offer that closed meanwhile leads back to the page below.
 w._open_encounter('b'); page().answers[0].click(); story = replace(whole, encounters=())
 kept[2].set_result(False); until(lambda: not w.page.findChildren(EncounterPage)); assert focused() == 'Squadron page heading', focused()
