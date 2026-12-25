@@ -56,8 +56,10 @@ from .repositories import (
     MissionRepository,
     PilotRepository,
     RpgRepository,
+    RpgWorldRepository,
     WingmanRepository,
 )
+from .repositories.rpg_tables import RPG_TABLES
 from .version import SCHEMA_VERSION, __version__
 
 log = logging.getLogger("WoFFWatch")
@@ -311,6 +313,14 @@ SCHEMA_FOREIGN_KEYS = {
     "wingmen_personalities": {("wingmanId", "squad_members", "id")},
     "wingmen_memory": {("wingmanId", "squad_members", "id")},
 }
+for _name, _table in RPG_TABLES.items():
+    SCHEMA_TABLES[_name] = _table.types()
+    SCHEMA_REQUIRED_NOT_NULL[_name] = _table.not_null()
+    SCHEMA_REQUIRED_NULLABLE[_name] = _table.nullable()
+    SCHEMA_PRIMARY_KEYS[_name] = _table.key
+    if _table.unique:
+        SCHEMA_UNIQUES[_name] = [_table.unique]
+    SCHEMA_FOREIGN_KEYS[_name] = _table.foreign_keys()
 
 
 class DatabaseManager:
@@ -366,6 +376,7 @@ class DatabaseManager:
         self._pilots = PilotRepository(self)
         self._missions = MissionRepository(self)
         self._rpg = RpgRepository(self)
+        self.rpg_worlds = RpgWorldRepository(self)
         self._wingmen = WingmanRepository(self)
         self._dossiers = DossierRecordRepository(self)
         self._companions = MissionCompanionRepository(self)
@@ -785,6 +796,9 @@ class DatabaseManager:
                     FOREIGN KEY(wingmanId) REFERENCES squad_members(id)
                 )
             """)
+
+            for name, table in RPG_TABLES.items():
+                cursor.execute(table.create_sql(name))
 
             log.info(f"SQLite database ready: {self.db_path}")
         except Exception:

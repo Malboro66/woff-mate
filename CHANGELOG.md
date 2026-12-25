@@ -25,7 +25,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
-- The database moves to schema 3.10 on first start, after a backup, and older versions of the application no longer open it.
+- The database moves to schema 3.11 on first start, after a backup, and older versions of the application no longer open it.
 - Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).

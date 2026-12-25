@@ -15,6 +15,7 @@ from .flight_plan import FlightPlanRepository
 from .mission import MissionRepository
 from .pilot import PilotRepository
 from .rpg import RpgRepository
+from .rpg_world import RpgWorldRepository
 from .wingman import WingmanRepository
 
 __all__ = [
@@ -24,5 +25,6 @@ __all__ = [
     "MissionCompanionRepository",
     "MissionRepository",
     "RpgRepository",
+    "RpgWorldRepository",
     "WingmanRepository",
 ]

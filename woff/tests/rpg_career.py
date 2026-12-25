@@ -192,3 +192,37 @@ def remembered(state: SocialState, owner: str = "A") -> list[tuple[str, int]]:
         (memory.kind, memory.strength(state.date))
         for memory in state.memories if memory.owner == owner
     ]
+
+
+def random_career(seed: int) -> list[tuple[str, tuple]]:
+    chance = random.Random(seed)
+    steps: list[tuple[str, tuple]] = []
+    for number in range(1, 28):
+        if chance.random() < 0.6:
+            result = chance.choice(["Completed", "Completed", "Shot Down"])
+            steps.append(("log", (mission(number, result=result),)))
+            # Only a dated decision is independent of the order of the readings.
+            if chance.random() < 0.5:
+                steps.append(("claims", (claim(number),)))
+                steps.append(("log", (
+                    mission(number, result=result), confirmation(number, number + 1)
+                )))
+    for number in range(0, 28, 3):
+        people = [
+            companion(
+                name,
+                chance.choice(["In Service", "In Service", "Wounded", None]),
+                rank=chance.choice(["Lieutenant", "Captain", ""]),
+            )
+            for name in "ABC" if chance.random() < 0.8
+        ]
+        pilot = {
+            "status": chance.choice(["In Service", "In Service", "Wounded", "Prisoner of War"]),
+            "rank": chance.choice(["Lieutenant", "Captain", None]),
+        }
+        if number == 21:
+            people.append(companion("D", "Killed"))
+        elif number < 21:
+            people.append(companion("D"))
+        steps.append(("dossiers", (dossier(number, *people, missions=number, **pilot),)))
+    return steps

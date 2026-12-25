@@ -138,7 +138,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 | Risk | What reduces it |
 |---|---|
 | After a schema change, an older version of the application no longer opens the database | Two known schema changes, and perhaps a third in step 14, each with a backup |
-| The ledger grows too much in a long career | Step 4 [estimated it](rpg-events.md#estimated-size) with an invented career of 500 missions: 3 MB with one companion, 37 MB with ten. Step 9 measures it. |
+| The ledger grows too much in a long career | Step 9 [measured it](rpg-events.md#estimated-size) with an invented career of 500 missions: 4 MB with one companion, 35 MB with ten. |
 | Rebuilding makes each import slow | Step 10 measures the import with the same career |
 | The real Dossier details one companion | The ground crew, and a complete experience that never depends on a second companion |
 | The wording of a report was never observed | It stays unknown and produces nothing. New wording needs a real example. |
@@ -149,7 +149,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
    in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
-2. **Authorization of code: steps 1 to 8, on 2026-12-24.** The other steps still need the
+2. **Authorization of code: steps 1 to 9, on 2026-12-24.** The other steps still need the
    maintainer's authorization before they start. Every step is a draft pull request, and
    merging it needs approval too.
 3. **Building before Gate C: authorized on 2026-12-24.** The
