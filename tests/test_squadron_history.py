@@ -219,6 +219,13 @@ def test_a_pilot_who_has_not_flown_since_joining_has_the_squadron_of_the_service
     assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20), "Cedar 9")  # Older than the flights.
     joined("1917-04-10", "Esc 57", 2)
     assert queries.squadron_day(owner) == ("Esc 57", date(1917, 4, 20), "Esc 57")
+    change(path, "DELETE FROM service_records WHERE date = '1917-04-10'")
+    for hour, file in (("04:00", "Cedar 9"), ("20:00", "Esc IX")):  # On the day of the last flight, before and after it.
+        joined("1917-04-03", "Esc IX", 3)
+        change(path, "UPDATE service_records SET time = ? WHERE position = 3", hour)
+        assert queries.squadron_day(owner) == (
+            file if file == "Esc IX" else "Cedar Squadron", date(1917, 4, 20), file)
+        change(path, "DELETE FROM service_records WHERE position = 3")
     change(path, "DROP TABLE service_records")
     assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20), "Cedar 9")
 
