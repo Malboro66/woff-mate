@@ -11,6 +11,7 @@ from ..campaign_engine import CampaignEngine
 from ..database import DatabaseManager
 from ..models import WoFFPilot
 from ..parsers.pilot_data_parser import WoFFPilotDataParser
+from ..repositories.mission import _mission_merge_updates
 from ..version import SCHEMA_VERSION
 from .identity_support import dossier_evidence
 
@@ -67,6 +68,8 @@ def test_the_log_gives_target_airfield_and_the_whole_report() -> None:
     (LINE, ("N50*00'00.0000", "E2*00'00.0000")),
     (LINE.replace("E2*00'00.0000", ""), ("", "")),
     (LINE.replace("N50*00'00.0000", "somewhere"), ("", "")),
+    (LINE.replace("N50*00'00.0000", "E50*00'00.0000"), ("", "")),
+    (LINE.replace("N50*00'00.0000", "N95*00'00.0000"), ("", "")),
 ])
 def test_the_log_gives_both_coordinates_of_the_target_or_neither(
         tmp_path: Path, line: str, place: tuple[str, str]) -> None:
@@ -115,6 +118,26 @@ def test_reading_an_earlier_mission_again_completes_it_and_keeps_the_diary(tmp_p
     assert "The crash was elsewhere." in str(row[3])
     with closing(sqlite3.connect(path)) as connection:
         assert connection.execute("SELECT narrative FROM diary_entries").fetchall() == [("My own words.",)]
+
+
+def test_a_position_never_stays_with_another_target(tmp_path: Path) -> None:
+    path = tmp_path / "careers.db"
+    db = DatabaseManager(str(path))
+    _import(db)
+    db.close()
+    with closing(sqlite3.connect(path)) as connection:
+        connection.row_factory = sqlite3.Row
+        stored = dict(connection.execute("SELECT * FROM missions").fetchone())
+    [mission] = _parsed().missions
+    assert not {"targetName", *NEW_COLUMNS[3:]} & _mission_merge_updates(stored, mission).keys()
+    mission.targetName, mission.targetLatitude, mission.targetLongitude = "Other Junction", "", ""
+    updates = _mission_merge_updates(stored, mission)
+    assert (updates["targetName"], updates["targetLatitude"], updates["targetLongitude"]) == ("Other Junction", "", "")
+    stored.update(updates)
+    assert not _mission_merge_updates(stored, mission)
+    # Without a name there is nothing to say that the position is of the stored target.
+    mission.targetName, mission.targetLatitude, mission.targetLongitude = "", "N51*00'00.0000", "E3*00'00.0000"
+    assert not _mission_merge_updates(stored, mission)
 
 
 def test_a_new_result_still_counts_as_an_update(tmp_path: Path) -> None:

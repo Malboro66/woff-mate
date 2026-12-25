@@ -44,8 +44,8 @@ from .career_views import (
 )
 from .nation import NationService
 from .normalization import (
-    normalize_coordinates,
     normalize_date,
+    normalize_place,
     normalize_status,
     normalize_time,
 )
@@ -356,8 +356,8 @@ def _statistics(owner: PilotId, pilot: Row, reader: CareerReader) -> PilotStatis
 
 def _place(latitude: object, longitude: object) -> MapPlace | None:
     """The place that PilotLog writes in its own notation."""
-    north, east = normalize_coordinates(str(latitude or "")), normalize_coordinates(str(longitude or ""))
-    return MapPlace(north, east) if north is not None and east is not None else None
+    place = normalize_place(str(latitude or ""), str(longitude or ""))
+    return MapPlace(*place) if place is not None else None
 
 
 def _day_seen(pilot: Row, missions: Sequence[Row]) -> tuple[date | None, bool]:

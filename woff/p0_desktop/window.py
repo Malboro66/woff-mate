@@ -731,6 +731,9 @@ class P0Window(QMainWindow):
         table = self._mission_table()
         if table is not None:
             table.show_first(top)
+        chart = self.page.findChild(CampaignMapPage)
+        if chart is not None:
+            chart.return_to_place()
         if control is not None:
             same = [widget for widget in self.page.findChildren(control[0])
                     if widget.isVisibleTo(self) and self._control(widget) == control]

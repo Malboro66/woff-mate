@@ -108,6 +108,7 @@ class MapPlaceShown(NamedTuple):
     flight: MissionId | None = None
     view: MapView | None = None
     picture: MapPicture | None = None
+    scrolled: int = 0
 
 
 def _star(size: float) -> QPolygonF:
@@ -450,7 +451,7 @@ class CampaignMapPage(QWidget):
         if not self.flights:
             layout.addWidget(text(
                 "The flights could not be read. Your records were not changed." if career is None else
-                "No flight of this career has a recorded target yet. "
+                "No flight of this career has a recorded target position yet. "
                 "Free and test flights have none; a mission with a target appears here after you fly it."))
             layout.addStretch(1)
             return
@@ -474,11 +475,18 @@ class CampaignMapPage(QWidget):
         self._selected = chosen
         self.adapt(MEDIUM)
 
+    def return_to_place(self) -> None:
+        """Scroll the list as it was; called once the page is in the window."""
+        if self.canvas is not None:
+            self.list.doItemsLayout()
+            self.list.verticalScrollBar().setValue(self._asked.scrolled)
+
     @property
     def place(self) -> MapPlaceShown:
         if self.canvas is None:
             return self._asked
-        return MapPlaceShown(self.flights[self.list.currentRow()].mission_id, self.canvas.placed, self._picture)
+        return MapPlaceShown(self.flights[self.list.currentRow()].mission_id, self.canvas.placed, self._picture,
+                             self.list.verticalScrollBar().value())
 
     def _map(self, canvas: MapCanvas) -> QWidget:
         side = QWidget()
@@ -546,7 +554,7 @@ class CampaignMapPage(QWidget):
         shown = len(self.flights)
         if shown < missions:
             column.addWidget(text(f"{shown} of {missions} missions {'is' if shown == 1 else 'are'} shown. "
-                                  f"The {'other has' if missions - shown == 1 else 'others have'} no recorded target.",
+                                  f"The {'other has' if missions - shown == 1 else 'others have'} no recorded target position.",
                                   "paperMuted"))
         return panel
 
@@ -562,11 +570,12 @@ class CampaignMapPage(QWidget):
         when = moment_text(mission.occurred_at)
         self._when.setText(when if flight.minutes.value is None else f"{when}, {duration_text(flight.minutes)}")
         self._keys["airfield"].setVisible(flight.airfield is not None)
-        self._keys["route"].setVisible(bool(flight.route))
+        self._keys["route"].setVisible(len(flight.route) > 1)
         self._keys["front"].setVisible(flight.front is not None)
         if flight.front is not None:
             self._keys["front"].meaning.setText(_front_text(flight.front))
-        self.canvas.choose(row, reveal=self.canvas.placed is not None)
+        # While the page is being made the map has no size yet, so nothing can be said to be out of sight.
+        self.canvas.choose(row, reveal=self._selected is not None and self.canvas.placed is not None)
         if self._selected is not None:
             self._selected(flight.mission_id)
 

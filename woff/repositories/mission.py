@@ -424,6 +424,15 @@ def _mission_merge_updates(
         if incoming_is_authoritative:
             updates[field] = incoming_value
 
+    # A position belongs to the target that was read with it.
+    target = str(updates.get("targetName", stored.get("targetName")) or "").strip()
+    place = ("targetLatitude", "targetLongitude")
+    if target != str(incoming.targetName or "").strip():
+        for field in place:
+            updates.pop(field, None)
+    elif "targetName" in updates and not incoming.targetLatitude:
+        updates.update({field: "" for field in place if stored.get(field)})
+
     for field in _MISSION_INTEGER_FIELDS:
         stored_value = int(stored.get(field) or 0)
         incoming_value = int(getattr(incoming, field) or 0)

@@ -17,9 +17,9 @@ from ..models import (
 )
 from ..normalization import (
     ConfirmationState,
-    normalize_coordinates,
     normalize_date,
     normalize_mission_type,
+    normalize_place,
     normalize_time,
     normalize_victory_type,
     parse_confirmation,
@@ -448,7 +448,7 @@ class WoFFPilotDataParser:
                     m.aerodrome = parts[6]
                     m.targetType = parts[14]
                     m.targetName = parts[15]
-                    if None not in (normalize_coordinates(parts[16]), normalize_coordinates(parts[17])):
+                    if normalize_place(parts[16], parts[17]) is not None:
                         m.targetLatitude, m.targetLongitude = parts[16], parts[17]
                     m.notes = ";".join(parts[19:])
                     self._read_formation(m, m.notes)

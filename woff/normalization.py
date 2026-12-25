@@ -343,3 +343,12 @@ def normalize_coordinates(raw: str) -> float | None:
     except ValueError as e:
         log.warning(f"Could not convert coordinate '{raw}': {e}")
         return None
+
+
+def normalize_place(latitude: str, longitude: str) -> tuple[float, float] | None:
+    """Both coordinates in degrees; None unless each one is on its own axis and exists on Earth."""
+    north, east = normalize_coordinates(latitude), normalize_coordinates(longitude)
+    if (north is None or east is None or abs(north) > 90 or abs(east) > 180
+            or latitude.strip()[0].upper() not in "NS" or longitude.strip()[0].upper() not in "EW"):
+        return None
+    return north, east

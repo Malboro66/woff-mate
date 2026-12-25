@@ -23,7 +23,7 @@ Schema **3.15** adds `targetLatitude` and `targetLongitude` to `missions`, both 
 existing column. Schema 3.14 is reserved for the encounters of the social RPG.
 
 - They hold the coordinates of the target as PilotLog writes them, such as `N49*53'43.7182`. A record
-  with only one readable coordinate stores neither. Free and test flights have no target.
+  with only one readable coordinate stores neither, and neither does one with exchanged axes. Free and test flights have no target.
 - Both are empty after the migration. They are filled when PilotLog is read again, which happens when
   the application starts. That completes a mission and never counts as a correction of it.
 

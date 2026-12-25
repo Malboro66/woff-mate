@@ -103,6 +103,25 @@ def test_a_damaged_list_of_airfields_hides_only_its_own_and_is_asked_again(game:
     assert geography.complete(career).flights[0].airfield == HOME
 
 
+@pytest.mark.parametrize("damage", ["cut", "unlike", "missing"])
+def test_an_airfield_of_the_same_name_in_another_region_never_takes_its_place(game: Path, damage: str) -> None:
+    path = game / "Targets/EntenteAirfieldsFlanders.txt"
+    text = path.read_text()
+    path.write_text(text[:-12] if damage == "cut" else text.replace("EOR", "???"))
+    if damage == "missing":
+        path.unlink()
+    assert _completed(game, _flight(date(1917, 2, 1), field="Twice", sector="Flanders")).airfield is None
+
+
+@pytest.mark.parametrize("points", [
+    _front(("N51*0'0.0", "E03*0'0.0"), ("N50*0'0.0", "E03*0'0.0"), ("N49*0'0.0", "E03*0'0.0"))[:-20],
+    _front(("N51*0'0.0", "E03*0'0.0"), ("N50*0'0.0", "E03*0'0.0")).replace("</F", "<Point Lat='x'/></F"),
+    _front(("E03*0'0.0", "N51*0'0.0"), ("E03*0'0.0", "N50*0'0.0"))])
+def test_a_front_line_with_a_gap_or_changed_axes_is_not_shown(game: Path, points: str) -> None:
+    (game.parent.parent / "missions/frontlineperiod/FrontlinesP4_1917.txt").write_text(points)
+    assert _completed(game, _flight(date(1917, 2, 1))).front is None
+
+
 def test_a_route_that_comes_home_also_starts_there(game: Path) -> None:
     near, day = MapPlace(50.05, 2.55), date(1917, 2, 1)
     assert _completed(game, _flight(day, route=(near, TARGET, HOME))).route == (HOME, near, TARGET, HOME)
@@ -197,7 +216,7 @@ assert w.heading.text() == 'Campaign Map' and page().list.count() == 2
 assert page().list.currentRow() == 1 and w._mission_id.value == 'm-3'  # Not on the map: nothing is selected for it.
 shown = said()
 assert {'Your airfield', 'Target', 'Front line, from April 1917', 'Target: Fictional Bridge',
-        '2 of 3 missions are shown. The other has no recorded target.'} <= set(shown), shown
+        '2 of 3 missions are shown. The other has no recorded target position.'} <= set(shown), shown
 assert 'Planned route' not in shown and page()._picture
 page().choose(0); app.processEvents()
 assert 'Planned route' in said() and w._mission_id.value == 'm-1'
@@ -231,12 +250,35 @@ for width in (680, 1000):
 ''')
 
 
+def test_a_refresh_moves_neither_the_map_nor_the_list(tmp_path: Path, game: Path) -> None:
+    pytest.importorskip("PySide6")
+    path = career_database(tmp_path)
+    _targets(path)
+    for number in range(40):
+        change(path, "INSERT INTO missions (id, pilotId, date, time, missionType, aircraft, targetLatitude, "
+                     "targetLongitude) SELECT ?, pilotId, date, ?, missionType, aircraft, targetLatitude, "
+                     "targetLongitude FROM missions WHERE id = 'm-1'", f"more-{number}", f"08:{number:02}")
+    _run(path, game, '''
+press('See your flights on the map'); page().choose(0); app.processEvents()
+def again():
+    view, row = page().canvas.view, page().list.verticalScrollBar().value()
+    w._redraw(speak=False); app.processEvents()
+    assert page().canvas.view == view, (view, page().canvas.view)
+    assert page().list.verticalScrollBar().value() == row
+page().list.verticalScrollBar().setValue(900); assert page().list.verticalScrollBar().value() == 900
+again()
+at, view = position(page().flights[0].place), page().canvas.view
+for away in (page().canvas.width() / 2 - 60, 3000):  # Near the edge, and out of sight.
+    page().canvas._show(view._replace(x=at.x() - away / view.scale, y=at.y())); again()
+''')
+
+
 def test_the_map_works_without_the_game_and_without_targets(tmp_path: Path) -> None:
     pytest.importorskip("PySide6")
     path = career_database(tmp_path)
     _run(path, "", '''
 press('See your flights on the map')
-assert page().canvas is None and any('has a recorded target yet' in line for line in said()), said()
+assert page().canvas is None and any('has a recorded target position yet' in line for line in said()), said()
 w._redraw(speak=False); assert page() is not None
 press('Back to missions'); assert page() is None
 ''')

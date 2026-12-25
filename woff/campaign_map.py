@@ -14,7 +14,7 @@ from html import unescape
 from pathlib import Path
 
 from .career_views import CampaignMap, FrontLine, MapPlace
-from .normalization import normalize_coordinates
+from .normalization import normalize_place
 from .squadron_history import read_bitmap
 
 log = logging.getLogger("WoFFWatch")
@@ -37,8 +37,8 @@ def _text(path: Path) -> str:
 
 
 def _place(latitude: str, longitude: str) -> MapPlace | None:
-    north, east = normalize_coordinates(unescape(latitude)), normalize_coordinates(unescape(longitude))
-    return MapPlace(north, east) if north is not None and east is not None else None
+    place = normalize_place(unescape(latitude), unescape(longitude))
+    return MapPlace(*place) if place is not None else None
 
 
 def _close(one: MapPlace, other: MapPlace, within: float = _SAME_PLACE) -> bool:
@@ -49,11 +49,11 @@ def _close(one: MapPlace, other: MapPlace, within: float = _SAME_PLACE) -> bool:
 def _airfields_of(path: Path) -> list[tuple[str, MapPlace]]:
     """Names and places. The header counts the records and the lines of each one."""
     lines = [line.strip() for line in _text(path).splitlines()]
-    size = int(lines[1])
-    if size < 4:
+    count, size = int(lines[0]), int(lines[1])
+    if size < 4 or len(lines) < 2 + count * size:
         raise ValueError("unsupported layout")
     found = []
-    for start in range(2, len(lines) - size + 1, size):
+    for start in range(2, 2 + count * size, size):
         record = lines[start:start + size]
         if record[-1] != "EOR":
             raise ValueError("unsupported layout")
@@ -103,10 +103,9 @@ class CampaignGeography:
         return known
 
     def _airfield(self, known: _Airfields, name: str, sector: str) -> MapPlace | None:
-        """The airfield of that name, in the region of the flight when several regions have one."""
-        listed = known.get(name.strip().casefold(), [])
-        here = [place for file, place in listed if sector and file.endswith(sector.strip().casefold())]
-        places = here or [place for _, place in listed]
+        """The airfield of that name in the region of the flight; one of another region is never taken for it."""
+        places = [place for file, place in known.get(name.strip().casefold(), [])
+                  if file.endswith(sector.strip().casefold())]
         if not places or not all(_close(one, places[0]) for one in places):
             return None
         return places[0]
@@ -131,7 +130,10 @@ class CampaignGeography:
             return None
         if path not in self._lines:
             try:
-                points = [_place(*point) for point in _POINT.findall(_text(path))]
+                written = _text(path)
+                points = [_place(*point) for point in _POINT.findall(written)]
+                if "</FrontLine>" not in written or len(points) != written.count("<Point"):
+                    points = []  # A line with a gap would show a front that never was.
             except (OSError, ValueError):
                 points = []
             if len(points) < 2 or None in points:
@@ -147,7 +149,8 @@ class CampaignGeography:
         for flight in career.flights:
             airfield, route = self._airfield(known, flight.aerodrome, flight.sector), flight.route
             # The game's route often starts at its first point in the air. One that ends at home started there.
-            if airfield is not None and len(route) > 1 and _close(route[-1], airfield) and not _close(route[0], airfield, _ON_THE_FIELD):
+            if (airfield is not None and len(route) > 1 and _close(route[-1], airfield)
+                    and not _close(route[0], airfield, _ON_THE_FIELD)):
                 route = (airfield, *route)
             flights.append(replace(flight, route=route, airfield=airfield, front=self._front(periods, flight.on)))
         return replace(career, flights=tuple(flights))
