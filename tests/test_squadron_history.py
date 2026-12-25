@@ -22,7 +22,7 @@ import woff_desktop
 from woff.career_queries import CareerQueries, _last_squadron
 from woff.career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
 from woff.p0_desktop.formatting import squadron_history_card, squadron_roster
-from woff.squadron_history import SquadronHistory, find_campaign_data
+from woff.squadron_history import SquadronHistory, _victory_days, find_campaign_data
 from woff.ui_contracts import FieldValue, PilotId, UnavailableReason
 from woff_query import connect_db
 
@@ -254,6 +254,12 @@ def test_an_unusable_game_folder_name_is_explained(
 def test_unreadable_victories_stay_unknown(game: Path, content: str) -> None:
     (game / "Aces" / "AlderKill.txt").write_text(content)
     assert _found(SquadronHistory(game)).pilots == (_alder(None),)
+
+
+def test_a_victory_with_an_impossible_date_counts_from_the_day_of_the_next_one(tmp_path: Path) -> None:
+    victory_file(tmp_path, "AlderKill.txt", [("01", "10", "1917"), ("01", "17", "1917"), ("21", "10", "1917")])
+    assert _victory_days(tmp_path / "Aces" / "AlderKill.txt") == (
+        date(1917, 10, 1), date(1917, 10, 21), date(1917, 10, 21))
 
 
 def test_victories_need_every_stated_record_and_a_real_date(game: Path) -> None:

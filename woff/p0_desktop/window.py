@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..career_views import (
+    AceStanding,
     CampaignFeed,
     CareerFigures,
     CareerNotes,
@@ -76,6 +77,7 @@ from ..ui_contracts import (
     WarningCode,
 )
 from ..ui_theme import COLORS, SIZES, stylesheet
+from .aces import AcesPage
 from .claims import ClaimsBookPage
 from .fixtures import SCREENS, CareerOption, FixturePresentation, ReportsView, Snapshot
 from .formatting import (
@@ -142,7 +144,8 @@ class _ClaimsPlace(NamedTuple):
 
 _OPEN_CLAIMS = "Open the claims book"
 _OPEN_SERVICE = "Open the service record"
-_BOOKS = (ClaimsBookPage, ServiceRecordPage)  # Pages of the dossier with their own heading.
+_OPEN_ACES = "See your place among the aces"
+_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage)  # Pages with their own heading.
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
 _PURPOSES = {
     "OPR-01": "Where this career stands.",
@@ -191,6 +194,8 @@ class LivePresentation(Presentation, Protocol):
     def claims_book(self, career_id: PilotId) -> ClaimsBook | None: ...
 
     def service_record(self, career_id: PilotId) -> ServiceRecord | None: ...
+
+    def ace_standing(self, career_id: PilotId, all_nations: bool) -> AceStanding | SquadronGap: ...
 
     def facts(self, career_id: PilotId) -> object: ...
 
@@ -358,6 +363,8 @@ class P0Window(QMainWindow):
         self._claims: _ClaimsPlace | None = None
         # Or the service record.
         self._service = False
+        # Or, over the reports, the aces: of the pilot's nation, or of all when it is True.
+        self._aces: bool | None = None
         self._period: SquadronPeriod | SquadronGap = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
         self._requested: _Record | None = None
@@ -682,6 +689,8 @@ class P0Window(QMainWindow):
                 self._claims = _ClaimsPlace(book.claim_id) if book.claim_id else _ClaimsPlace(*book.asked)
             elif self.page.findChild(ServiceRecordPage) is not None:
                 self._service = True
+            elif (aces := self.page.findChild(AcesPage)) is not None:
+                self._aces = aces.all_nations
             else:
                 return  # A medal or a historical pilot; the way back reads the page again.
         focused = self.focusWidget() if self._page_has_focus() else None
@@ -690,11 +699,11 @@ class P0Window(QMainWindow):
             focused.clearFocus()  # Or the heading would take it, and a screen reader would say so.
         table = self._mission_table()
         top = table.first_shown() if table is not None else None
-        reading, claims, service = self._report_id, self._claims, self._service
+        opened = self._report_id, self._claims, self._service, self._aces
         self._render(focus=False, speak=speak)
         if self.current_snapshot is not None and not _has_payload(self.current_snapshot):
             # The database did not answer; the report or the book returns when it does.
-            self._report_id, self._claims, self._service = reading, claims, service
+            self._report_id, self._claims, self._service, self._aces = opened
         table = self._mission_table()
         if table is not None:
             table.show_first(top)
@@ -810,7 +819,7 @@ class P0Window(QMainWindow):
         self.current_case_id = ""
         self._rendered = None
         self._scroll_offsets.clear()
-        self._mission_id = self._report_id = self._claims = None
+        self._mission_id = self._report_id = self._claims = self._aces = None
         self._service = False
         self._diary_page = 0
         self.active_career_id = selected
@@ -1081,6 +1090,11 @@ class P0Window(QMainWindow):
         report_id, self._report_id = self._report_id, None
         claims, self._claims = self._claims, None
         service, self._service = self._service, False
+        aces, self._aces = self._aces, None
+        if (aces is not None and self._live is not None and self.active_career_id is not None
+                and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
+            return AcesPage(self._live.ace_standing(self.active_career_id, aces), aces,
+                            self._choose_aces, lambda: self._close_book(_OPEN_ACES))
         if report_id is not None and isinstance(snapshot, MissionsSnapshot):
             return self._mission_report(snapshot, report_id)
         if (self._live is not None and self.active_career_id is not None
@@ -1145,8 +1159,21 @@ class P0Window(QMainWindow):
         self.navigate("DOS-01")
         self._scroll_to_top()
 
+    def _open_aces(self) -> None:
+        self._aces = False
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _choose_aces(self, all_nations: bool) -> None:
+        """The other list, with the focus on the button that asked for it."""
+        self._aces = all_nations
+        self._render(focus=False)
+        page = self.page.findChild(AcesPage)
+        if page is not None:
+            self._arrive(page.scopes[all_nations])
+
     def _close_book(self, opened_by: str) -> None:
-        """Back to the dossier, on the button that opened the book."""
+        """Back to the page below, on the button that opened the book."""
         self._render(focus=True)
         for button in self.page.findChildren(QPushButton):
             if button.text() == opened_by:
@@ -1486,7 +1513,16 @@ class P0Window(QMainWindow):
             if figures is None:
                 self._place(text("Could not be read. Your records were not changed."))
             else:
-                for part in statistics_report(figures):
+                parts = statistics_report(figures)
+                button = QPushButton(_OPEN_ACES)
+                button.clicked.connect(lambda: self._open_aces())
+                row = QWidget()
+                line = QHBoxLayout(row)
+                line.setContentsMargins(0, 0, 0, 0)
+                line.addWidget(button)
+                line.addStretch(1)
+                # After the claims, and before the tables of the missions.
+                for part in (*parts[:-2], row, *parts[-2:]):
                     self._place(part)
         elif isinstance(snapshot, ReportsView):
             for report in snapshot.reports:
