@@ -17,7 +17,9 @@ from typing import TypeVar
 
 from .career_selection import list_careers
 from .career_views import (
+    DEAD,
     AcePilot,
+    CampaignMap,
     CareerFigures,
     CareerMember,
     CareerNotes,
@@ -28,6 +30,8 @@ from .career_views import (
     Companion,
     Decoration,
     FlightGroup,
+    MapFlight,
+    MapPlace,
     Memorial,
     MissionClaim,
     MissionReport,
@@ -39,7 +43,12 @@ from .career_views import (
     StoryState,
 )
 from .nation import NationService
-from .normalization import normalize_date, normalize_status, normalize_time
+from .normalization import (
+    normalize_date,
+    normalize_place,
+    normalize_status,
+    normalize_time,
+)
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
 from .rpg_ranks import is_promotion
@@ -84,7 +93,6 @@ RECENT_MISSIONS = 5
 _ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
 _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
-_DEAD = {"Deceased", "Dead", "KIA"}
 _SERVICE_ENDED = {"KIA", "PoW", "MIA", "Invalided Out", "Survived War"}  # As normalize_status writes them.
 _DEATH_RESULTS = ("died in line of duty", "kia")
 # The sentences of PilotSquads seen in real files.
@@ -346,18 +354,24 @@ def _statistics(owner: PilotId, pilot: Row, reader: CareerReader) -> PilotStatis
         skill=_number(pilot["skill"]), reputation=_number(pilot["reputation"]))
 
 
+def _place(latitude: object, longitude: object) -> MapPlace | None:
+    """The place that PilotLog writes in its own notation."""
+    place = normalize_place(str(latitude or ""), str(longitude or ""))
+    return MapPlace(*place) if place is not None else None
+
+
 def _day_seen(pilot: Row, missions: Sequence[Row]) -> tuple[date | None, bool]:
     """The day on which the career stands, and whether its last flight states it."""
     flown = max((_date(row["date"]) for row in missions), default="")
     today = _date(pilot["startDate"])
-    if flown and (pilot["status"] in _DEAD or flown > today):
+    if flown and (pilot["status"] in DEAD or flown > today):
         return date.fromisoformat(flown), True
     return (date.fromisoformat(today) if today else None), False
 
 
 def _memorial(pilot: Row, missions: Sequence[Row], medals: Sequence[Row]) -> Memorial | None:
     """The service of a pilot who died; None for any other status."""
-    if pilot["status"] not in _DEAD:
+    if pilot["status"] not in DEAD:
         return None
     flights = sorted((row for row in missions if _date(row["date"])),
                      key=lambda row: (_date(row["date"]), _moment(row["date"], row["time"]) is not None,
@@ -680,6 +694,28 @@ class CareerQueries:
 
         return self._fact(read)
 
+    def campaign_map(self, owner: PilotId) -> CampaignMap | None:
+        """The flights with the place of their target; None when they cannot be read."""
+        def read(reader: CareerReader) -> CampaignMap:
+            rows = [row for row in reader.mission_places(owner.value)
+                    if _moment(row["date"], row["time"]) is not None]
+            routed = reader.routed_flights()
+            flights = []
+            for row in rows:
+                place = _place(row.get("targetLatitude"), row.get("targetLongitude"))
+                if place is None:
+                    continue
+                route = (reader.mission_route(str(row["id"])) if (row["date"], row["time"]) in routed else [])
+                flights.append(MapFlight(
+                    MissionId(str(row["id"])), date.fromisoformat(_date(row["date"])),
+                    _text(row.get("targetName")), place, _minutes([row]),
+                    _text(row.get("aerodrome")).value or "", _text(row["sector"]).value or "",
+                    tuple(MapPlace(point["latitude"], point["longitude"]) for point in route
+                          if isinstance(point["latitude"], float) and isinstance(point["longitude"], float))))
+            return CampaignMap(tuple(flights), len(rows))
+
+        return self._fact(read)
+
     def claims_book(self, owner: PilotId) -> ClaimsBook | None:
         """Every recorded claim of this career, newest first; None when they cannot be read."""
         def read(reader: CareerReader) -> ClaimsBook | None:
@@ -780,7 +816,7 @@ class CareerQueries:
             if pilot is None or day is None:
                 return None
             return AcePilot(_text(pilot["name"]).value or "Your pilot", _text(pilot["rank"]).value or "",
-                            str(pilot["nation"] or ""), _number(pilot["killsCount"]).value, day, pilot["status"] in _DEAD)
+                            str(pilot["nation"] or ""), _number(pilot["killsCount"]).value, day, pilot["status"] in DEAD)
 
         return self._fact(read)
 

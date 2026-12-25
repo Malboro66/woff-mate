@@ -37,6 +37,7 @@ from .painting import ASSETS, DRAWING_MINIMUM, PaperCard, draw_biplane, svg_pixm
 # Content widths, in logical pixels, where a layout changes.
 MEDIUM = 1056
 NARROW = 720
+NARROW_NAME = 16  # Characters in a line of one beside other columns in a narrow window.
 _NAME_WIDTH = 30  # Characters in a line of a name button, which does not wrap by itself.
 _WORD_LIMIT = 4 * SIZES["space.8"]  # Longer words may break instead of widening a column.
 
@@ -134,12 +135,17 @@ class NameButton(QPushButton):
     """A name that opens a record; it looks like text and turns bold under the pointer."""
 
     def __init__(self, name: str, spoken: str, action: Callable[[], None]) -> None:
-        super().__init__(fill(name.replace("&", "&&"), _NAME_WIDTH))
+        super().__init__()
+        self._name = name.replace("&", "&&")
+        self.wrap()
         self.setObjectName("name")
         self.setAccessibleName(spoken)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.clicked.connect(lambda: action())
+
+    def wrap(self, characters: int = _NAME_WIDTH) -> None:
+        self.setText(fill(self._name, characters))
 
     def sizeHint(self) -> QSize:
         """Leave room for the bold name, so that nothing moves under the pointer."""
