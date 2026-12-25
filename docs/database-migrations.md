@@ -27,6 +27,9 @@ and the table `claim_confirmations`.
 - Until 3.11, `witnesses` of a PilotClaims row held the enemy's unit and airman by mistake. The
   migration moves them to the new columns, and takes the words and the witness from the stored text when
   it is there. Rows of other sources are not changed.
+- A semicolon in the player's words had moved the fields that 3.11 read. The migration keeps what was
+  stored, and the next reading of the claims file recognizes that old text and replaces it.
+  A victory of another file that had received the enemy as its witness is corrected the same way.
 - `claim_confirmations` has one row for each confirmation that PilotLog reports, with its date.
   PilotLog may be read before PilotClaims, so a row repeats the claim instead of naming its ID;
   `position` counts equal claims of one mission. A reader gives a date to equal claims only

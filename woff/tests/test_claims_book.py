@@ -158,14 +158,12 @@ def test_a_database_not_migrated_yet_still_opens_the_book(campaign: ClaimCampaig
 
 
 @pytest.mark.parametrize("told, held, expected", [
-    ("He fell", "- Jasta 11-A German Otto", ("", "", "")),  # Cut at a semicolon: every field moved.
-    ("He fell", "albdiii_ac1, - Jasta 11-A", ("", "", "")),
-    ("Destroyed — In Flames", "AlbDIII - albdiii_ac1,", ("", "", "")),
-    ("I wrote Status : Rejected", "- Jasta 11-A German Otto", ("", "", "")),
+    ("He fell", "- Jasta 11-A German Otto", ("", "", "Jasta 11-A German Otto")),  # Cut at a semicolon.
+    ("Destroyed — In Flames", "Jasta 11-A - German Otto Sample (HA)", ("", "Jasta 11-A", "German Otto Sample (HA)")),
     ("He fell. Witnessed by: Nobody", "Jasta 11-A -", ("Nobody", "Jasta 11-A", "")),
     ("He fell. Witnessed by: Nobody", "-", ("Nobody", "", "")),
 ])
-def test_the_migration_keeps_only_the_enemy_that_it_can_read(
+def test_the_migration_loses_nothing_of_the_enemy(
         campaign: ClaimCampaign, told: str, held: str, expected: tuple[str, str, str]) -> None:  # noqa: F811
     campaign.import_missions(5)
     campaign.import_claims(_claim(6))
@@ -187,7 +185,8 @@ def _former_witnesses(record: str) -> str:
 _RECORDS = [
     _claim(6), _claim(6, "He fell; twice."), _claim(6, "He fell; a; b."), _claim(6, "In flames; a; b; c."),
     _claim(6, "In flames; a; b; c; d; e; f."), _claim(6, "I wrote Status : Rejected; yes."),
-    _claim(6).replace("Jasta 11-A", ""), _claim(6).replace("German Otto", ""),
+    _claim(6, "In flames."), _claim(6, "Seen; witnessed by: many; yes."), _claim(6, "In flames, confirmed; a; b; c."),
+    _claim(6, "In flames; x", witness=""), _claim(6).replace("Jasta 11-A", ""), _claim(6).replace("German Otto", ""),
 ]
 
 
@@ -200,7 +199,7 @@ def test_a_claim_of_an_earlier_version_is_corrected_and_never_stored_twice(
     campaign.import_claims(record)
     columns = "SELECT witnesses, IFNULL(enemyUnit, ''), enemyAirman, confirmed, account FROM victories"
     expected = campaign.rows(columns)
-    assert expected[0][0] == "Nobody"
+    assert expected[0][0] in ("Nobody", "")
     campaign.database.close()
     path = Path(campaign.database_path)
     _as_schema_311(path)
@@ -220,3 +219,26 @@ def test_a_record_cut_before_the_name_gives_no_airman(tmp_path: Path) -> None:
     parser = WoFFPilotDataParser()
     parser.parse(str(path))
     assert [claim.enemyAirman for claim in parser.victories] == [""]
+
+
+@pytest.mark.parametrize("known", [True, False])
+@pytest.mark.parametrize("words", ["He fell.", "In flames."])
+def test_two_claims_of_one_minute_stay_two_after_the_migration(
+        campaign: ClaimCampaign, words: str, known: bool) -> None:  # noqa: F811
+    records = _claim(6, words), _claim(6, words, airman="German Emil")
+    campaign.import_missions(5)
+    campaign.import_claims(*records)
+    columns = "SELECT witnesses, enemyUnit, enemyAirman, confirmed, account FROM victories ORDER BY enemyAirman"
+    expected = campaign.rows(columns)
+    assert len(expected) == 2
+    campaign.database.close()
+    path = Path(campaign.database_path)
+    _as_schema_311(path)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE victories SET victoryType = ?",
+                           (normalize_victory_type(records[0].split(";")[11]),))
+        if not known:
+            connection.execute("DELETE FROM victory_source_records")
+    campaign.open()
+    campaign.import_claims(*records)
+    assert campaign.rows(columns) == expected

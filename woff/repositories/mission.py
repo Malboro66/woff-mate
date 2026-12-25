@@ -156,10 +156,23 @@ def _victory_row(cursor: sqlite3.Cursor, victory_id: str) -> dict[str, Any] | No
     return {field: value for field, value in zip(_VICTORY_COLUMNS, row)}
 
 
-def _names_the_enemy(witnesses: str, incoming: WoFFVictory) -> bool:
-    """Until schema 3.12 a PilotClaims record gave its enemy as the witness, also to a
-    victory of another file that had none."""
-    return bool(witnesses) and witnesses == incoming.formerWitnesses
+def _enemy_text(unit: object, airman: object) -> str:
+    """The enemy as versions before schema 3.12 wrote it, in the place of the witness."""
+    return " ".join(f"{unit or ''} - {airman or ''}".split())
+
+
+def _misread_fields(stored: dict[str, Any], incoming: WoFFVictory) -> tuple[str, ...]:
+    """The stored fields that an earlier version took from the wrong place of this same record."""
+    former = " ".join(incoming.formerWitnesses.split())
+    if not former:
+        return ()
+    if " ".join(str(stored.get("witnesses") or "").split()) == former:
+        return ("witnesses",)  # In a victory of another file, which the migration leaves alone.
+    # The migration separates that text. After a semicolon in the player's words it held other fields.
+    held = _enemy_text(stored.get("enemyUnit"), stored.get("enemyAirman"))
+    if held == former != _enemy_text(incoming.enemyUnit, incoming.enemyAirman) and held != "-":
+        return ("witnesses", "account", "enemyUnit", "enemyAirman")
+    return ()
 
 
 def _victory_match_score(
@@ -192,6 +205,7 @@ def _victory_match_score(
         return None
     if stored_mission and incoming_mission:
         score += 1
+    misread = _misread_fields(stored, incoming)
     for field in _VICTORY_MATCH_FIELDS:
         stored_value = str(stored.get(field) or "").strip()
         incoming_value = str(getattr(incoming, field) or "").strip()
@@ -200,7 +214,7 @@ def _victory_match_score(
         if stored_value != incoming_value:
             if field == "victoryType" and allow_legacy_victory_type:
                 continue
-            if field == "witnesses" and _names_the_enemy(stored_value, incoming):
+            if field in misread:
                 continue
             return None
         score += 1
@@ -244,12 +258,16 @@ def _victory_merge_updates(
     stored_priority = record_source_priority(stored_source)
     incoming_priority = record_source_priority(incoming_source)
 
+    misread = _misread_fields(stored, incoming)
     for field in _VICTORY_TEXT_FIELDS:
         stored_value = str(stored.get(field) or "").strip()
         incoming_value = str(getattr(incoming, field) or "").strip()
+        if field in misread:
+            updates[field] = incoming_value
+            continue
         if not incoming_value or incoming_value == stored_value:
             continue
-        if not stored_value or (field == "witnesses" and _names_the_enemy(stored_value, incoming)):
+        if not stored_value:
             updates[field] = incoming_value
         elif (
             incoming_priority > stored_priority
