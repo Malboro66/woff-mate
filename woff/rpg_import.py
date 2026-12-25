@@ -28,6 +28,7 @@ from .rpg_events import (
     World,
     mission_key,
     plain_name,
+    unmarked,
 )
 from .rpg_formation import whole_squadron
 
@@ -133,8 +134,14 @@ class RpgImport:
 
     def flight_recorded(self, day: str, time: str) -> None:
         """Call it after mission.log is stored. The file names no career."""
+        errors = []
         for pilot_id in self._db.rpg_worlds.careers_flying(day, time):
-            self._update(pilot_id, lambda evidence: None)
+            try:
+                self._update(pilot_id, lambda evidence: None)
+            except Exception as error:  # noqa: BLE001 - one career never stops the others
+                errors.append(error)
+        if errors:
+            raise errors[0]
 
     def answer(self, pilot_id: str, offer: str, number: int) -> None:
         """Keep the final answer of the player to an open encounter."""
@@ -145,37 +152,52 @@ class RpgImport:
             stored = self._db.rpg_worlds.find(pilot_id)
             if stored is None:
                 return
-            flights = self._new_flights(connection, stored.world)
+            flights, unclear = self._new_flights(connection, stored.world)
 
             def read_all(evidence: Evidence) -> None:
                 if read is not None:
                     read(evidence)
                 evidence.flights.update(flights)
+                for key in unclear:
+                    del evidence.flights[key]
 
             self._db.rpg_worlds.update(
-                pilot_id, read_all if read is not None or flights else None, self._draw, self._now()
+                pilot_id, read_all if read is not None or flights or unclear else None, self._draw, self._now()
             )
 
-    def _new_flights(self, connection: sqlite3.Connection, world: World) -> dict[MissionKey, FlightRecord]:
-        """The formations of the career that its evidence does not have yet, as they are now.
+    def _new_flights(
+        self, connection: sqlite3.Connection, world: World
+    ) -> tuple[dict[MissionKey, FlightRecord], list[MissionKey]]:
+        """The formations that the evidence does not have yet, and those that no longer count.
 
         A name is only used after the files of the game say whether it is that of a real pilot.
+        A formation that is known only grows: other names at the same moment are of a flight
+        whose career is not known yet, and when it is, the flight counts for nobody.
         """
-        if self.real_pilots is None:
-            return {}
         reader = CareerReader(connection)
         known = self._db.rpg_worlds.flights(world.world_id)
-        found = {}
+        found: dict[MissionKey, FlightRecord] = {}
+        unclear = []
         for mission in self._db.rpg_worlds.missions_with_formation(world):
-            rows = [row for row in reader.mission_companions(mission[0]) if row["name"]]
-            names = [str(row["name"]) for row in rows]
+            rows = reader.mission_companions(mission[0])
             key = mission_key(*mission[1:])
-            if not names or key in known and [name for name, _ in known[key].airmen] == names:
+            if not rows:
+                if key in known:
+                    unclear.append(key)
+                continue
+            written = [str(row["name"]) for row in rows if row["name"]]
+            names = [unmarked(name) for name in written]
+            if not names or self.real_pilots is None or key in known and not (
+                {name for name, _ in known[key].airmen} < set(names)
+            ):
                 continue
             squadron = str(rows[0]["squadron"])
             real = {plain_name(name) for name in self.real_pilots(whole_squadron(squadron))}
             if real:
                 found[key] = FlightRecord(
-                    squadron, tuple((name, plain_name(name) in real) for name in names)
+                    squadron, tuple(
+                        (name, name != as_written or plain_name(name) in real)
+                        for name, as_written in zip(names, written, strict=True)
+                    )
                 )
-        return found
+        return found, unclear

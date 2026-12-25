@@ -22,6 +22,7 @@ from woff.rpg_encounters import (
     resolve,
 )
 from woff.rpg_events import FlightRecord
+from woff.rpg_formation import companions_in_flight
 from woff.rpg_ground_crew import ADJUTANT, MECHANIC
 from woff.rpg_traits import held_traits, reconcile_traits
 
@@ -145,6 +146,37 @@ def test_enc_6_a_fifth_man_waits_for_a_place():
     assert "Eli East" not in talks.airmen()
     talks.fly(18, "Eli East")
     assert talks.airmen()["Eli East"] == day(18)
+
+
+def test_a_dossier_opens_no_place_in_the_past():
+    talks = career()
+    four = ("Dan Dell", "Cy Cole", "Ben Bell", "Abe Ames")
+    for number in range(1, 7):
+        talks.fly(number, *four, *(("Eli East",) if number > 3 else ()))
+    talks.fly(18, *four)
+    talks.evidence.names["A"] = "Abe Ames"
+    talks.dossiers(dossier(20, companion("A")))
+    assert set(talks.airmen()) == set(four)
+
+
+def test_flights_that_no_longer_count_make_no_companion():
+    talks = career()
+    for number in (1, 2, 3):
+        talks.fly(number, "Cy Cole")
+    talks.evidence.flights.clear()
+    talks.update()
+    assert talks.airmen() == {}
+    for number in (4, 5, 6):
+        talks.fly(number, "Cy Cole")
+    assert talks.airmen() == {"Cy Cole": day(6)}
+
+
+def test_two_men_with_the_name_of_one_who_flew():
+    talks = career()
+    talks.fly(1, "Cy Cole")
+    talks.evidence.names.update(A="Cy Cole", B="CY COLE", C="Dan Dell")
+    [flew] = companions_in_flight(talks.world, talks.evidence, {day(1)}).values()
+    assert {"A", "B"} <= flew and "C" not in flew
 
 
 def test_enc_7_and_29_presence_and_familiarity():
@@ -289,7 +321,7 @@ def test_enc_18_an_offer_closes_after_fourteen_days():
 
 def test_enc_19_a_fourth_offer_closes_the_oldest():
     talks = career()
-    talks.chance = (0, 0, 0)
+    talks.chance = (0, 3000, 0)
     talks.fly(1, result=DOWN)
     for number in (2, 4, 5, 7, 8, 10):
         talks.fly(number)
@@ -311,6 +343,20 @@ def test_a_closed_offer_never_opens_again():
     talks.fly(1, result="Completed")
     talks.fly(1, result=DOWN)
     assert talks.last(1)[1] == CLOSED
+
+
+@pytest.mark.parametrize(("companion_status", "pilot_status"), [
+    ("Killed", "In Service"), ("In Service", "Prisoner of War"),
+])
+def test_an_offer_closed_by_a_status_never_opens_again(companion_status, pilot_status):
+    talks = with_dossier()
+    talks.chance = (0, 3000, 0)
+    talks.fly(1)
+    assert talks.last(1)[0].speaker == "A" and talks.last(1)[1] == OPEN
+    talks.dossiers(dossier(4, companion("A", companion_status), status=pilot_status, missions=1))
+    assert talks.last(4)[1] == CLOSED
+    talks.dossiers(dossier(4, companion("A"), missions=2))
+    assert talks.last(4)[1] == CLOSED
 
 
 def test_enc_22_ten_answers_make_a_trait():

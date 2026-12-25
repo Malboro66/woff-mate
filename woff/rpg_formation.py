@@ -96,7 +96,8 @@ def _detailed(evidence: Evidence) -> dict[str, str]:
 def formation_drafts(world: World, evidence: Evidence, ledger: Iterable[Event]) -> list[Draft]:
     """The flight companions and their flights with the pilot, for the same reconciliation.
 
-    Whoever is already in the ledger stays, on the date of his creation.
+    Whoever is already in the ledger stays, on the date of his creation, unless the flights
+    that made him a companion no longer count and the player never answered him.
     """
     detailed = _detailed(evidence)
     missions = evidence.single_missions()
@@ -107,9 +108,14 @@ def formation_drafts(world: World, evidence: Evidence, ledger: Iterable[Event]) 
         for name in _named(flight):
             person = _person(world, flight.squadron, name)
             known.setdefault(person, _Airman(" ".join(name.split()))).flights.append(key)
-    for event in current_events(ledger):
+    events = current_events(ledger)
+    answered = {event.facts.get("speaker") for event in events if event.event_type == "encounter_resolved"}
+    for event in events:
         if event.event_type == "character_created" and event.facts["kind"] == FLIGHT_COMPANION:
-            airman = known.setdefault(event.aggregate_id, _Airman(event.facts["name"]))
+            person = event.aggregate_id
+            airman = known.setdefault(person, _Airman(event.facts["name"]))
+            if person not in answered and len(airman.dates(event.effective_at)) < FLIGHTS_NEEDED:
+                continue
             airman.name, airman.created = event.facts["name"], event.effective_at
     _create(known, detailed)
 
@@ -139,7 +145,7 @@ def formation_drafts(world: World, evidence: Evidence, ledger: Iterable[Event]) 
     return drafts
 
 
-def _create(known: Mapping[str, _Airman], detailed: Collection[str]) -> None:
+def _create(known: Mapping[str, _Airman], detailed: Mapping[str, str]) -> None:
     """Give a creation date to each new man, while there is a place for him."""
     days = sorted({flight[0] for airman in known.values() for flight in airman.flights})
     qualified: dict[str, str] = {}
@@ -162,18 +168,21 @@ def _create(known: Mapping[str, _Airman], detailed: Collection[str]) -> None:
             known[person].created = day
 
 
-def _present(airman: _Airman, detailed: Collection[str], day: str) -> bool:
-    if not airman.created or airman.created > day or plain_name(airman.name) in detailed:
+def _present(airman: _Airman, detailed: Mapping[str, str], day: str) -> bool:
+    if not airman.created or airman.created > day:
         return False
     flown = [airman.created, *(f[0] for f in airman.flights if f[0] >= airman.created)]
-    return is_present("", flown, day)
+    return is_present(detailed.get(plain_name(airman.name), ""), flown, day)
 
 
 def companions_in_flight(
     world: World, evidence: Evidence, dates: Collection[str]
 ) -> dict[str, set[str]]:
     """Who flew on each date, for the dates on which the names of every formation are known."""
-    people = {plain_name(name): person for person, name in evidence.names.items()}
+    # The formation does not say which of two men with one name flew, so it counts for both.
+    people: dict[str, list[str]] = {}
+    for person, name in evidence.names.items():
+        people.setdefault(plain_name(name), []).append(person)
     keys: dict[str, list[Sequence[str]]] = {}
     for key in evidence.single_missions():
         if key[0] in dates:
@@ -185,7 +194,6 @@ def companions_in_flight(
             continue
         found[day] = {
             person for flight in flights if flight is not None for name, _ in flight.airmen
-            for person in (_person(world, flight.squadron, name), people.get(plain_name(name)))
-            if person
+            for person in (_person(world, flight.squadron, name), *people.get(plain_name(name), ()))
         }
     return found

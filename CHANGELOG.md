@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- The squadron story has encounters: twenty situations in which a companion talks to you, with two or three answers that change his regard, your condition and what he remembers. The men who fly beside you on three dates inside 30 days become companions too. These are the rules and their storage (schema 3.14); a story that began before keeps its rules until you accept the new ones.
 - The Pilot Dossier of the experimental window opens a service record: the squadrons of the career, newest first, with base, dates, missions and confirmed victories, and under each one the enlistment, the aircraft allocated to you, promotions, decorations and the end of the service.
 - The experimental window has a claims book, opened from the Pilot Dossier or from a mission report: every victory claimed, the answer, the day of each confirmation, the witness, the enemy unit and your own account.
 - The squadron story, in the window that `WoFF Mate.cmd` opens. For a career where you press "Begin the story", your companions, a mechanic and an adjutant remember what happens and form their own opinion of you, your pilot tires and recovers, and he can earn a reputation. Everything is shown in words, with its causes, apart from the game's records. It is off until you begin it, counts only the missions after that day, and cannot be stopped in this version.

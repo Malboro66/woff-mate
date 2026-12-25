@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field, replace
@@ -121,12 +122,17 @@ class FlightRecord:
 
     squadron: str
     airmen: tuple[tuple[str, bool], ...] = ()
-    """Each name, and whether the game's files of real pilots have it."""
+    """Each name, and whether mission.log or the game's files say that he is a real pilot."""
 
 
 def plain_name(value: str) -> str:
     """A name as it is compared, without the differences of case and spaces."""
-    return " ".join(_text(value).split())
+    return " ".join(_text(unmarked(value)).split())
+
+
+def unmarked(name: str) -> str:
+    """A name without the mark that mission.log gives to a historical pilot."""
+    return re.sub(r"\s*\(HA\)\s*$", "", name, flags=re.IGNORECASE)
 
 
 def _text(value: str) -> str:

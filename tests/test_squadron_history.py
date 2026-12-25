@@ -234,6 +234,25 @@ def test_pilots_beyond_the_stated_count_are_named_and_shared_identifiers_are_not
     assert ([pilot.name for pilot in found.pilots], found.unnamed_pilots) == (["Fictional Beech"], 1)
 
 
+def test_every_pilot_of_the_nation_is_named_also_with_a_shared_identifier(game: Path) -> None:
+    names = game / "TestlandAces.txt"
+    lines = names.read_text().splitlines()
+    names.write_text("\n".join([*lines, *ace_record("TestAce2", "Beech"), *ace_record("TestAce2", "Elm"), "EOF"]))
+    history = SquadronHistory(game)
+    assert {"Fictional Alder", "Fictional Beech", "Fictional Elm"} <= set(history.pilot_names("Cedar 9"))
+    names.write_text("unsupported")
+    assert history.pilot_names("Cedar 9") == ()
+
+
+@pytest.mark.parametrize("damage", [lambda path: path.write_text("unsupported"), Path.unlink])
+def test_a_squadron_with_the_same_number_never_answers_for_another(game: Path, damage) -> None:
+    squadron_file(game, "Birch 9.txt", [period(("01", "03", "1917"), ("31", "03", "1917"), short="Birch 9")])
+    history = SquadronHistory(game)
+    assert history.pilot_names("Cedar 9")
+    damage(game / "Squadrons" / "Cedar 9.txt")
+    assert history.pilot_names("Cedar 9") == ()
+
+
 def test_the_folder_comes_from_the_watched_paths_of_the_config(game: Path, tmp_path: Path) -> None:
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"watch_paths": [str(game / "Pilots")]}))

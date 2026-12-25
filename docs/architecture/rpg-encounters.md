@@ -38,7 +38,8 @@ mission report.
 | Present | He flew with the pilot in the last 14 campaign days |
 
 - Which career a flight belongs to is decided by the rule that the mission report already uses. An
-  ambiguous flight counts for nobody.
+  ambiguous flight counts for nobody. A flight that becomes ambiguous later stops counting. A man
+  whose three flights stop counting is withdrawn, unless the player already answered him.
 - Two airmen with the same name in one formation are not counted for that flight.
 - **Historical pilots are excluded.** An airman whose name ends with `(HA)` in `mission.log`, or is in the
   game's ace files for the country, never becomes a companion, because the application would then put invented words in the
