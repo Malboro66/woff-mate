@@ -104,6 +104,7 @@ class ClaimRecord:
     enemy_unit: FieldValue[str]
     account: FieldValue[str]  # The player's own words.
     mission_id: MissionId | None  # None when the mission log cannot show the flight.
+    timed: bool = True  # False when only the day of the claim is recorded.
 
 
 @dataclass(frozen=True)

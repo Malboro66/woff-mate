@@ -156,6 +156,12 @@ def _victory_row(cursor: sqlite3.Cursor, victory_id: str) -> dict[str, Any] | No
     return {field: value for field, value in zip(_VICTORY_COLUMNS, row)}
 
 
+def _names_the_enemy(witnesses: str, incoming: WoFFVictory) -> bool:
+    """Until schema 3.12 a PilotClaims record gave its enemy as the witness, also to a
+    victory of another file that had none."""
+    return bool(incoming.enemyUnit) and witnesses == f"{incoming.enemyUnit} - {incoming.enemyAirman}".strip()
+
+
 def _victory_match_score(
     stored: dict[str, Any],
     incoming: WoFFVictory,
@@ -193,6 +199,8 @@ def _victory_match_score(
             continue
         if stored_value != incoming_value:
             if field == "victoryType" and allow_legacy_victory_type:
+                continue
+            if field == "witnesses" and _names_the_enemy(stored_value, incoming):
                 continue
             return None
         score += 1
@@ -241,7 +249,7 @@ def _victory_merge_updates(
         incoming_value = str(getattr(incoming, field) or "").strip()
         if not incoming_value or incoming_value == stored_value:
             continue
-        if not stored_value:
+        if not stored_value or (field == "witnesses" and _names_the_enemy(stored_value, incoming)):
             updates[field] = incoming_value
         elif (
             incoming_priority > stored_priority

@@ -40,7 +40,7 @@ assert {'Claimed on 1 Apr 1917 at 06:30', 'On 3 Apr 1917, 2 days after the claim
         'Jasta 0', 'It fell beside the road.'} <= set(shown), shown
 assert buttons()['Fictional Roland'].isChecked() and 'Headquarters has not answered.' not in shown
 buttons()['Fictional Balloon'].click(); shown = said()
-assert {'Rejected', 'The date was not recorded.', 'Not recorded'} <= set(shown), shown
+assert {'Rejected', 'Claimed on 30 Mar 1917', 'The date was not recorded.', 'Not recorded'} <= set(shown), shown
 assert 'Open mission report' not in buttons()  # This claim has no recorded mission.
 
 for width in (680, 1000, 1440):
@@ -58,6 +58,14 @@ def fail(): raise sqlite3.OperationalError('locked')
 w._live._queries._connect = fail; w.refresh(); assert book() is None
 w._live._queries._connect = connect; w.refresh()
 assert book() is not None and 'It fell beside the road.' in said()
+
+# The chosen claim also outlasts a failure of the book alone, but not a change of career.
+read, w._live.claims_book = w._live.claims_book, lambda career: None
+w._redraw(speak=False); w._redraw(speak=False); assert 'It fell beside the road.' not in said()
+w._live.claims_book = read; w._redraw(speak=False); assert 'It fell beside the road.' in said()
+w._live._queries._connect = fail; w.refresh(); w._live._queries._connect = connect
+w.career.setCurrentIndex(1); said(); assert book() is None
+w.career.setCurrentIndex(0); said(); buttons()['Open the claims book'].click(); buttons()['Fictional Roland'].click(); said()
 
 buttons()['Open mission report'].click(); shown = said()
 assert w.destination == 'MIS-01' and 'Dawn Patrol' in shown and 'Claims from this mission' in shown

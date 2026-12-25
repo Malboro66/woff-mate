@@ -65,7 +65,7 @@ def test_a_claim_tells_the_witness_from_the_enemy(tmp_path: Path, words: str) ->
     parser = WoFFPilotDataParser()
     assert parser.parse(str(path))
     [claim] = parser.victories
-    assert claim.account == words.replace("; ", ";")
+    assert claim.account == words
     assert (claim.witnesses, claim.enemyUnit, claim.enemyAirman, claim.confirmed) == (
         "Capt. Model", "Jasta 11-A", "German Otto Sample (HA)", True)
 
@@ -154,3 +154,56 @@ def test_a_database_not_migrated_yet_still_opens_the_book(campaign: ClaimCampaig
     _as_schema_311(Path(campaign.database_path))
     [claim] = _book(campaign).claims
     assert claim.confirmed is True and claim.enemy_unit.value is None and claim.answered_on.value is None
+    assert claim.witness.value is None  # That database holds the enemy there.
+
+
+@pytest.mark.parametrize("told, held, expected", [
+    ("He fell", "- Jasta 11-A German Otto", ("", "", "")),  # Cut at a semicolon: every field moved.
+    ("He fell", "albdiii_ac1, - Jasta 11-A", ("", "", "")),
+    ("Destroyed — In Flames", "Jasta 11-A - German Otto Sample (HA)", ("", "Jasta 11-A", "German Otto Sample (HA)")),
+    ("He fell. Witnessed by: Nobody", "Jasta 11-A -", ("Nobody", "Jasta 11-A", "")),
+    ("He fell. Witnessed by: Nobody", "-", ("Nobody", "", "")),
+])
+def test_the_migration_keeps_only_the_enemy_that_it_can_read(
+        campaign: ClaimCampaign, told: str, held: str, expected: tuple[str, str, str]) -> None:  # noqa: F811
+    campaign.import_missions(5)
+    campaign.import_claims(_claim(6))
+    campaign.database.close()
+    path = Path(campaign.database_path)
+    _as_schema_311(path)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE victories SET victoryType = ?, witnesses = ?", (told, held))
+    DatabaseManager(str(path)).close()
+    assert campaign.rows("SELECT witnesses, enemyUnit, enemyAirman FROM victories") == [expected]
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_a_claim_of_an_earlier_version_is_never_stored_twice(campaign: ClaimCampaign, known: bool) -> None:  # noqa: F811
+    record = _claim(6, "He fell; twice.")
+    campaign.import_missions(5)
+    campaign.import_claims(record)
+    campaign.database.close()
+    path = Path(campaign.database_path)
+    _as_schema_311(path)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE victories SET victoryType = 'He fell', confirmed = NULL, "
+                           "witnesses = '- Jasta 11-A German Otto'")
+        if not known:
+            connection.execute("DELETE FROM victory_source_records")
+    campaign.open()
+    campaign.import_claims(record)
+    assert campaign.rows("SELECT witnesses, enemyUnit, confirmed, account FROM victories") == [
+        ("Nobody", "Jasta 11-A", 1, "He fell; twice.")]
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_the_enemy_stops_being_the_witness_of_a_victory_from_another_file(
+        campaign: ClaimCampaign, known: bool) -> None:  # noqa: F811
+    campaign.import_missions(5)
+    campaign.import_claims(_claim(6))
+    campaign.change("UPDATE victories SET source_file = 'career.xml', account = '', enemyUnit = '', enemyAirman = '', "
+                    "witnesses = 'Jasta 11-A - German Otto Sample (HA)'")
+    if not known:
+        campaign.change("DELETE FROM victory_source_records")
+    campaign.import_claims(_claim(6))
+    assert campaign.rows("SELECT witnesses, enemyUnit FROM victories") == [("Nobody", "Jasta 11-A")]

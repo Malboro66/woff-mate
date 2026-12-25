@@ -167,7 +167,8 @@ class _Claim(PaperCard):
         layout = QVBoxLayout(self)
         pad(layout)
         layout.setSpacing(SIZES["space.3"])
-        layout.addWidget(text(f"Claimed on {moment_text(claim.claimed_at)}"
+        claimed = (moment_text if claim.timed else date_text)(claim.claimed_at)
+        layout.addWidget(text(f"Claimed on {claimed}"
                               if claim.claimed_at.value is not None else "Date not recorded", "paperMuted"))
         layout.addWidget(text(_enemy(claim), "paperHeading"))
         said, tone, _ = _ANSWERS[claim.confirmed]
@@ -214,6 +215,7 @@ class ClaimsBookPage(QWidget):
         super().__init__()
         self._open_report = open_report
         self.claim_id: str | None = None
+        self.asked = chosen, mission  # Kept for when a book that could not be read returns.
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SIZES["space.6"])

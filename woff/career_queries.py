@@ -33,6 +33,7 @@ from .career_views import (
 from .nation import NationService
 from .normalization import normalize_date, normalize_time
 from .repositories.career_reader import CareerReader, Row
+from .repositories.mission import is_pilot_claims
 from .ui_contracts import (
     Completeness,
     ContractVersion,
@@ -534,9 +535,12 @@ class CareerQueries:
                 claims.append(ClaimRecord(
                     str(row["id"]), FieldValue.known(moment) if moment is not None else _day(row["date"]),
                     _text(row["enemyType"]), decisions.get(row["confirmed"]), answers.get(row["id"], unknown),
-                    _text(row["witnesses"]), _text(row.get("aircraft")), _text(row.get("sector")),
+                    # Until schema 3.12 this column named the enemy of a PilotClaims record.
+                    _text(row["witnesses"] if "enemyUnit" in row or not is_pilot_claims(row["source_file"])
+                          else None), _text(row.get("aircraft")), _text(row.get("sector")),
                     _text(row.get("enemyUnit")), _text(row.get("account")),
-                    MissionId(str(row["missionId"])) if row["missionId"] in listed else None))
+                    MissionId(str(row["missionId"])) if row["missionId"] in listed else None,
+                    timed=moment is not None))
             claims.sort(key=lambda claim: str(claim.claimed_at.value or ""), reverse=True)
             return ClaimsBook(tuple(claims), _claims_are_complete(pilot, rows))
 

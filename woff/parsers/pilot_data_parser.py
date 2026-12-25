@@ -161,15 +161,15 @@ class WoFFPilotDataParser:
 
     @staticmethod
     def _claim_text(fields: list[str]) -> tuple[str, list[str]]:
-        """The text of a claim and the fields after it.
+        """The text of a claim, as the player typed it, and the fields after it.
 
         The player's own words may hold semicolons. The game ends the text with the
         witness and its decision, so the last field with one of them closes it.
         """
         ends = [index for index, part in enumerate(fields) if re.search(
-            r"\bwitnessed by:|\bstatus\s*:\s*\w+\Z", part, re.I)]
+            r"\bwitnessed by:|\bstatus\s*:\s*\w+\s*\Z", part, re.I)]
         end = ends[-1] + 1 if ends else 1
-        return ";".join(fields[:end]), fields[end:]
+        return ";".join(fields[:end]).strip(), [part.strip() for part in fields[end:]]
 
     @staticmethod
     def _has_claim_confirmation_signature(parts: list[str]) -> bool:
@@ -178,7 +178,7 @@ class WoFFPilotDataParser:
         )
 
     @classmethod
-    def _claim_confirmation(cls, parts: list[str]) -> WoFFClaimConfirmation | None:
+    def _claim_confirmation(cls, parts: list[str], line: str) -> WoFFClaimConfirmation | None:
         """Read a confirmation record, or nothing when any of it is in doubt.
 
         After its own date, the record repeats the claim: mission date and time,
@@ -202,7 +202,7 @@ class WoFFPilotDataParser:
             return None
         return WoFFClaimConfirmation(
             mission_date, mission_time, claim[8], claim[10], date, time,
-            split_claim_text(cls._claim_text(claim[11:])[0])[0],
+            split_claim_text(cls._claim_text(line.split(";")[16:])[0])[0],
         )
 
     @staticmethod
@@ -401,7 +401,7 @@ class WoFFPilotDataParser:
                             len(parts),
                             "claim confirmation has fewer than 26 fields",
                         )
-                    elif confirmation := self._claim_confirmation(parts):
+                    elif confirmation := self._claim_confirmation(parts, line):
                         self.confirmations.append(confirmation)
                     else:
                         log.warning(
@@ -531,7 +531,7 @@ class WoFFPilotDataParser:
                     v.aircraft = parts[8]
                     v.enemyType = parts[10]
                     v.victoryType = normalize_victory_type(parts[11])
-                    told, enemy = self._claim_text(parts[11:])
+                    told, enemy = self._claim_text(line.split(";")[11:])
                     v.account, v.witnesses = split_claim_text(told)
                     confirmation = parse_confirmation(told, embedded_marker=True)
                     v.confirmed = confirmation.authoritative_value

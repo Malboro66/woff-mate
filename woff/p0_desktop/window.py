@@ -612,7 +612,7 @@ class P0Window(QMainWindow):
             if report is not None:
                 self._requested = self._report_id = report.mission_id
             elif book is not None:
-                self._claims = _ClaimsPlace(book.claim_id)
+                self._claims = _ClaimsPlace(book.claim_id) if book.claim_id else _ClaimsPlace(*book.asked)
             else:
                 return  # A medal or a historical pilot; the way back reads the page again.
         focused = self.focusWidget() if self._page_has_focus() else None
@@ -741,7 +741,7 @@ class P0Window(QMainWindow):
         self.current_case_id = ""
         self._rendered = None
         self._scroll_offsets.clear()
-        self._mission_id = None
+        self._mission_id = self._report_id = self._claims = None
         self._diary_page = 0
         self.active_career_id = selected
         self.fixture_state = "ready"

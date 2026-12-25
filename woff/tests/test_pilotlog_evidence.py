@@ -123,9 +123,9 @@ def test_the_key_is_the_one_of_the_mission_and_of_the_claim(tmp_path) -> None:
 @pytest.mark.parametrize(
     ("text", "account"),
     [
-        ("He fell; I saw it; twice. Status : Confirmed ", "He fell;I saw it;twice."),
+        ("He fell; I saw it; twice. Status : Confirmed ", "He fell; I saw it; twice."),
         ("I wrote Status : Rejected; but they came back. Status : Confirmed",
-         "I wrote Status : Rejected;but they came back."),
+         "I wrote Status : Rejected; but they came back."),
     ],
 )
 def test_the_players_own_text_does_not_hide_the_decision(tmp_path, text, account) -> None:

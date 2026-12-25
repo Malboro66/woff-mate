@@ -39,6 +39,7 @@ from .identity import (
     WingmanIdentityResolutionError,
     pilot_slot,
 )
+from .maps import VICTORY_TYPE_MAP
 from .models import (
     FlightPlan,
     MissionCompanion,
@@ -1967,11 +1968,19 @@ class DatabaseManager:
             if not is_pilot_claims(source):
                 continue
             told, held = str(told or ""), str(enemy or "")
-            account, witness = split_claim_text(told) if "witnessed by:" in told.casefold() else ("", "")
+            whole = re.search(r"\bwitnessed by:|\bstatus\s*:\s*\w+\s*\Z", told, re.I) is not None
+            account, witness = split_claim_text(told) if whole else ("", "")
             # The text was "<unit> - <nation and airman>"; anything else came from another place.
-            unit, mark, airman = held.partition("- ")
-            if not mark:
-                unit, witness = "", witness or held
+            enemy_parts = re.split(r"(?:^|\s)-(?:\s|$)", held, maxsplit=1)
+            if len(enemy_parts) == 1:
+                unit, airman, witness = "", "", witness or held
+            else:
+                unit, airman = enemy_parts
+                # Without its end the text was either a known type, stored in place of the words, or cut
+                # at a semicolon, which moved these fields. The file gives the moved ones again.
+                if not whole and (told not in VICTORY_TYPE_MAP.values() or not unit.strip()
+                                  or unit.strip().endswith(",")):
+                    unit = airman = ""
             cursor.execute(
                 "UPDATE victories SET account=?, witnesses=?, enemyUnit=?, enemyAirman=? WHERE id=?",
                 (account, witness, unit.strip(), airman.strip(), victory_id))
