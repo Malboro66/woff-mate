@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import sqlite3
 
+from ..rpg_events import Event
+from .rpg_world import Row as StoredRow
+from .rpg_world import latest_campaign_date, read_ledger, world_rows
 from .wingman import WingmanRepository
 
 Row = dict[str, object]
@@ -151,3 +154,35 @@ class CareerReader:
             SELECT 1 FROM meta JOIN pilot_slot_bindings AS binding ON binding.dossier_digest = meta.value
             WHERE meta.key = ? AND binding.pilotId = ?
             """, "dossier_partial_digest:" + pilot_id, pilot_id))
+
+    def has_stories(self) -> bool:
+        return self._has_table("rpg_worlds")
+
+    def story_world(self, pilot_id: str) -> Row | None:
+        """The Campaign World of this career, and how many events it has."""
+        rows = self._rows(
+            """
+            SELECT id, activation, rulesetVersion, projectedAt,
+                   (SELECT COUNT(*) FROM rpg_events WHERE worldId = rpg_worlds.id) AS events
+            FROM rpg_worlds WHERE pilotId = ?
+            """, pilot_id)
+        return rows[0] if rows else None
+
+    def story_events(self, world_id: str) -> list[Event]:
+        return read_ledger(self._connection, world_id)
+
+    def story_rows(self, table: str, world_id: str, order: str) -> list[StoredRow]:
+        return world_rows(self._connection, table, world_id, order)
+
+    def latest_campaign_date(self, pilot_id: str) -> str:
+        return latest_campaign_date(self._connection, pilot_id)
+
+    def dossier_status(self, pilot_id: str) -> str:
+        """What the latest dated Dossier states about the pilot."""
+        rows = self._rows("SELECT status FROM dossier_records WHERE pilotId = ? AND status <> '' "
+                          "ORDER BY campaign_date DESC, id DESC LIMIT 1", pilot_id)
+        return str(rows[0]["status"]) if rows else ""
+
+    def names(self, pilot_id: str) -> list[Row]:
+        """Everybody whom a Dossier of this career ever detailed, also who left the squadron."""
+        return self._rows("SELECT id, fName, sName FROM squad_members WHERE pilotId = ? ORDER BY id", pilot_id)

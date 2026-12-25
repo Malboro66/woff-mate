@@ -36,6 +36,8 @@ python woff_desktop.py --config config.json
 - `woff/repositories/career_reader.py` holds the SQL. It only reads.
 - `woff/career_queries.py` turns rows into the snapshots of `woff/ui_contracts.py`. Each request opens the database, reads one consistent generation and closes it.
 - `woff/career_views.py` carries mission reports, decorations and squadron members, which the closed contracts have no field for.
+- `woff/story_queries.py` turns the stored social RPG of a career into the words and causes that the window shows. It writes nothing. `woff/story_service.py` holds the only two actions of the window that write: beginning the story of a career, and moving it to newer rules after a backup. Each one opens the database for itself, in another thread. Only `woff_mate.py` offers them.
+- `Not now` and `Keep the current rules` are remembered in `<database>.choices.json`, beside the database. Deleting the file only makes the cards return.
 - `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and their victories, ranks, photos and biographies in `CampaignData\Aces`. It only reads; nothing is stored or copied.
 - `woff/pilot_pictures.py` reads the photo and the medal pictures when the Pilot Dossier opens, and the card of a medal when its caption is clicked. It lists the game folders and compares names, so stored text never becomes a path. The other views never read game files.
 
@@ -80,8 +82,12 @@ The game identifies a squadron by the name of its file (`RFC-11`, `Esc 57`, `94t
 
 ## Not included
 
-Editing and any control of the game are outside this window. The social RPG has a [screen specification](rpg-story-screens.md) and no screen code.
+Editing and any control of the game are outside this window. The conversations of the social RPG do not exist yet.
+
+## The squadron story
+
+The social RPG appears inside Operations, Pilot Dossier and Squadron, on ruled paper, as the [screen specification](rpg-story-screens.md) says. It is off for every career until the player presses `Begin the story`. `woff_desktop.py` shows a story that has begun and cannot begin one.
 
 ## Checks
 
-`tests/test_career_queries.py` covers the queries with a fictional database: homonyms, unknown values, failures, and an unchanged database file. `tests/test_p0_desktop.py` opens the window over the same database. `tests/test_woff_mate.py` covers the background import, the refresh and the double-click file.
+`tests/test_career_queries.py` covers the queries with a fictional database: homonyms, unknown values, failures, and an unchanged database file. `tests/test_p0_desktop.py` opens the window over the same database. `tests/test_woff_mate.py` covers the background import, the refresh and the double-click file. `tests/test_story_desktop.py` covers the squadron story on the screens.

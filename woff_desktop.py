@@ -17,6 +17,7 @@ from woff.career_queries import CONTRACT, CareerQueries
 from woff.career_views import (
     CareerFigures,
     CareerNotes,
+    CareerStory,
     DossierPictures,
     Memorial,
     MissionReport,
@@ -74,7 +75,7 @@ class DatabasePresentation:
             self._queries.squadron, self._queries.diary)]
         return (self.careers, self.notes(career_id), self._queries.picture_keys(career_id),
                 self._queries.squadron_day(career_id), self.figures(career_id), self.memorial(career_id),
-                self._queries.mission_records(career_id),
+                self._queries.mission_records(career_id), self.story(career_id),
                 [(view.envelope.state, view.envelope.reason, view.envelope.warnings,
                   [getattr(view, field.name) for field in fields(view) if field.name != "envelope"])
                  for view in views])
@@ -87,6 +88,14 @@ class DatabasePresentation:
 
     def memorial(self, career_id: PilotId) -> Memorial | None:
         return self._queries.memorial(career_id)
+
+    def story(self, career_id: PilotId) -> CareerStory | None:
+        return self._queries.story(career_id)
+
+    def squadron_names(self, career_id: PilotId) -> tuple[str, ...]:
+        """The pilots whom the game knows in the service of this career."""
+        seen = self._queries.squadron_day(career_id) if self._history is not None else None
+        return self._history.pilot_names(seen[0], seen[2]) if self._history is not None and seen else ()
 
     def flights(self) -> Mapping[MissionId, PilotId] | None:
         return self._queries.flights()

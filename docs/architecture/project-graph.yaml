@@ -50,6 +50,7 @@ modules:
       - woff/rpg_ground_crew.py
       - woff/rpg_ranks.py
       - woff/rpg_social.py
+      - woff/rpg_story.py
       - woff/rpg_system.py
       - woff/rpg_traits.py
     may_depend_on:
@@ -115,6 +116,7 @@ modules:
       - woff/campaign_engine.py
       - woff/handler.py
       - woff/rpg_import.py
+      - woff/story_service.py
       - woff/woff_watchdog.py
     may_depend_on:
       - foundation
@@ -168,6 +170,7 @@ modules:
     responsibility: Read-only screen snapshots of stored careers for the experimental desktop; no ingestion, writes or toolkit.
     paths:
       - woff/career_queries.py
+      - woff/story_queries.py
     may_depend_on:
       - foundation
       - domain

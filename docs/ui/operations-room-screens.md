@@ -41,6 +41,8 @@ Put every token in **`woff/ui_theme.py`**, module `presentation` in `docs/archit
 | `color.border.control` | `#7E8C84` | Buttons and selectors on felt or shell. |
 | `color.selection.paper` | `#7D5A18` | Selected-row marker; same value as `color.focus.inner`. |
 | `color.decor.line` | `#5E6E65` | Biplane on Operations. In `error` use `color.border.dark`. |
+| `color.decor.rule` | `#DED3BA` | Lines of the ruled paper, in the [squadron story](rpg-story-screens.md) only. |
+| `size.rule` | 28 | Distance between those lines. |
 | `border.marker` | 3 | Left edge of navigation, notices and the selected row. |
 | `size.control`, `size.nav`, `size.row` | 40, 44, 48 | Minimum heights. |
 

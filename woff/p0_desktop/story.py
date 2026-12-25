@@ -1,0 +1,507 @@
+"""The squadron story on ruled paper: its cards, and the page of a companion.
+
+Specification: docs/ui/rpg-story-screens.md. Everything here is already decided by the views.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFontMetrics,
+    QGuiApplication,
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QTextBlockFormat,
+    QTextCursor,
+    QTextDocument,
+)
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..career_views import (
+    CareerStory,
+    CompanionStory,
+    HeldTrait,
+    PilotCondition,
+    StoryBand,
+    StoryChange,
+)
+from ..ui_theme import COLORS, SIZES
+from .formatting import day_text
+from .painting import PaperCard, theme_font
+from .story_text import (
+    FOOTNOTE,
+    NO_DATE,
+    SCALES,
+    UNREADABLE,
+    change_lines,
+    condition_sentence,
+    descriptors_text,
+    familiarity_text,
+    memory_lines,
+    regard_sentence,
+    role_text,
+    scale_name,
+    trait_sentence,
+)
+from .widgets import MEDIUM, Columns, Field, NameButton, Prose, link, pad, text
+
+RULE = SIZES["size.rule"]
+SHOWN_CHANGES = 3
+_BLANK = SIZES["space.3"]
+
+
+def _high_contrast() -> bool:
+    hints = QGuiApplication.styleHints()  # Without a name, it would be gone before the answer.
+    return hints.accessibility().contrastPreference() == Qt.ContrastPreference.HighContrast
+
+
+class RuledText(Prose):
+    """Wrapped text whose lines stand on the lines of the paper."""
+
+    def __init__(self, value: str, style: str) -> None:
+        super().__init__(value)
+        self.setObjectName(style)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setWordWrap(True)
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+
+    def _break_words(self) -> bool:
+        changed = super()._break_words()
+        document = self.findChild(QTextDocument)
+        if document is None or document.firstBlock().blockFormat().lineHeight() == RULE:
+            return changed
+        lines = QTextBlockFormat()
+        lines.setLineHeight(RULE, QTextBlockFormat.LineHeightTypes.FixedHeight.value)
+        cursor = QTextCursor(document)
+        cursor.select(QTextCursor.SelectionType.Document)
+        cursor.mergeBlockFormat(lines)
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        """Whole lines of the paper, whatever the font needs."""
+        return max(1, round(super().heightForWidth(width) / RULE)) * RULE
+
+    def sizeHint(self) -> QSize:
+        hint = super().sizeHint()
+        return QSize(hint.width(), self.heightForWidth(hint.width()))
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(super().minimumSizeHint().width(), RULE)
+
+
+def ruled(value: str, style: str = "paper") -> RuledText:
+    return RuledText(value, style)
+
+
+def _on_line(button: QPushButton) -> QWidget:
+    """A link or a name in a place as high as its lines; the theme decides the height of the button itself."""
+    height = RULE * (button.text().count("\n") + 1)
+    button.setMaximumHeight(height)
+    place = QWidget()
+    place.setFixedHeight(height)
+    layout = QHBoxLayout(place)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(button)
+    layout.addStretch(1)
+    return place
+
+
+def _empty_line() -> QWidget:
+    line = QWidget()
+    line.setFixedHeight(RULE)
+    return line
+
+
+class RuledColumns(Columns):
+    """Columns that leave one empty line between their parts when they are stacked."""
+
+    def __init__(self, parts: Sequence[tuple[QWidget, int]], below: int, columns: int = 0) -> None:
+        """With fewer parts than ``columns``, the places that are left stay empty."""
+        self._empty = [QWidget() for _ in range(columns - len(parts))]
+        super().__init__([*parts, *((place, 1) for place in self._empty)], below=below)
+
+    def adapt(self, width: int) -> None:
+        super().adapt(width)
+        stacked = width < self._below
+        self._box.setSpacing(RULE if stacked else SIZES["space.6"])
+        for place in self._empty:
+            place.setVisible(not stacked)
+
+
+def _stack(*parts: QWidget | None) -> QWidget:
+    column = QWidget()
+    layout = QVBoxLayout(column)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(0)
+    for part in parts:
+        if part is not None:
+            layout.addWidget(part)
+    layout.addStretch(1)
+    return column
+
+
+class RuledCard(PaperCard):
+    """A page of the notebook. It says that this is the WoFF Mate story and not the game record."""
+
+    def __init__(self, title: str, heading: bool = True) -> None:
+        super().__init__()
+        self.setObjectName("ruled")
+        self.setAccessibleName(title)
+        self._sheet = QVBoxLayout(self)
+        pad(self._sheet)
+        self._sheet.setSpacing(0)
+        self._columns: list[Columns] = []
+        if heading:
+            self.add(ruled(title, "paperTitle"))
+
+    def add(self, part: QWidget) -> None:
+        self._sheet.addWidget(part)
+        if isinstance(part, Columns):
+            self._columns.append(part)
+
+    def blank(self) -> None:
+        self._sheet.addSpacing(RULE)
+
+    def footnote(self) -> None:
+        self.add(ruled(FOOTNOTE, "paperMuted"))
+
+    def adapt(self, width: int) -> None:
+        for part in self._columns:
+            part.adapt(width)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        focused = self.hasFocus()
+        width = SIZES["border.focus" if focused else "border.hairline"]
+        inset, radius = width / 2, SIZES["radius.card"]
+        painter = QPainter(self)
+        painter.setBrush(QColor(COLORS["color.surface.paper-raised"]))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(COLORS["color.focus.inner" if focused else "color.border.paper"]), width))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(inset, inset, -inset, -inset), radius, radius)
+        if not _high_contrast():
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+            line = QColor(COLORS["color.decor.rule"])
+            for y in range(SIZES["space.6"] + RULE - 1, self.height() - width, RULE):
+                painter.fillRect(width, y, self.width() - 2 * width, SIZES["border.hairline"], line)
+        painter.end()
+
+
+class Scale(QLabel):
+    """All the words of a state in their order, with the current one marked. It is one item to read."""
+
+    def __init__(self, caption: str, words: tuple[str, ...], current: str) -> None:
+        super().__init__()
+        self.words, self.current = words, current
+        self.setAccessibleName(scale_name(caption, words, current))
+        self._marked = theme_font("type.heading-2", heading=True)
+        self._quiet = theme_font("type.small")
+        policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def _width(self, word: str) -> int:
+        return QFontMetrics(self._marked if word == self.current else self._quiet).horizontalAdvance(word)
+
+    def places(self, width: int) -> list[tuple[str, int, int]]:
+        """Each word with its position and line; a line breaks only between words."""
+        found, x, line = [], 0, 0
+        for word in self.words:
+            if x and x + self._width(word) > width:
+                x, line = 0, line + 1
+            found.append((word, x, line))
+            x += self._width(word) + _BLANK
+        return found
+
+    def heightForWidth(self, width: int) -> int:
+        return (self.places(width)[-1][2] + 1) * RULE
+
+    def sizeHint(self) -> QSize:
+        width = sum(self._width(word) + _BLANK for word in self.words)
+        return QSize(width, RULE)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(max(self._width(word) for word in self.words), RULE)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        for word, x, line in self.places(self.width()):
+            marked = word == self.current
+            painter.setFont(self._marked if marked else self._quiet)
+            painter.setPen(QColor(COLORS["color.text.ink" if marked else "color.text.muted-ink"]))
+            bottom = (line + 1) * RULE
+            painter.drawText(QPointF(x, bottom - SIZES["space.2"]), word)
+            if marked:
+                painter.fillRect(x, bottom - SIZES["space.1"], self._width(word), SIZES["border.marker"],
+                                 QColor(COLORS["color.selection.paper"]))
+        painter.end()
+
+
+def _sentences(lines: Sequence[str | None], style: str = "paper") -> list[QWidget]:
+    return [ruled(line, style) for line in lines if line]
+
+
+# ── Beginning the story, and moving it to newer rules ──
+
+
+class ChoiceCard(RuledCard):
+    """An explanation with two buttons, and what came of an earlier press."""
+
+    def __init__(self, title: str, lines: Sequence[str], accept: str, decline: str,
+                 on_accept: Callable[[], None], on_decline: Callable[[], None],
+                 working: str = "", failure: str = "") -> None:
+        super().__init__(title)
+        for line in lines:
+            self.add(ruled(line))
+        self.failure = outcome(failure) if failure else None
+        if self.failure is not None:
+            self.add(self.failure)
+        row = QWidget()
+        row.setFixedHeight(2 * RULE)
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SIZES["space.3"])
+        for caption, action in ((working or accept, on_accept), (decline, on_decline)):
+            button = QPushButton(caption)
+            button.setEnabled(not working)
+            button.clicked.connect(lambda checked=False, run=action: run())
+            layout.addWidget(button)
+        layout.addStretch(1)
+        self.add(row)
+
+
+def outcome(said: str) -> RuledText:
+    """What came of a press. It takes the focus once; Tab goes on from it."""
+    label = ruled(said, "paperStrong")
+    label.setAccessibleName(said)
+    label.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+    return label
+
+
+class OutcomeCard(RuledCard):
+    def __init__(self, said: str) -> None:
+        super().__init__("The squadron story", heading=False)
+        self.said = outcome(said)
+        self.add(self.said)
+
+
+def begin_card(story: CareerStory, begin: Callable[[], None], decline: Callable[[], None],
+               working: bool, failed: bool) -> ChoiceCard:
+    day = day_text(story.begins_after) if story.begins_after is not None else ""
+    return ChoiceCard(
+        "Begin the squadron story",
+        [f"After {day}, your companions remember what happens and form their own opinion of you. Your "
+         "mechanic and the squadron adjutant join them. WoFF Mate creates those two, because the game does "
+         "not record ground crew.",
+         "Missions up to that date stay in your record, but nobody will remember them.",
+         "Once begun, the story stays with this career."],
+        "Begin the story", "Not now", begin, decline, "Beginning…" if working else "",
+        "The story did not begin. Your records were not changed." if failed else "")
+
+
+def rules_card(accept: Callable[[], None], decline: Callable[[], None], working: bool, failed: bool) -> ChoiceCard:
+    return ChoiceCard(
+        "The squadron story has new rules",
+        ["WoFF Mate can replay your story with them. What happened stays the same, but your condition and "
+         "what your companions think of you may change. A backup is made first."],
+        "Use the new rules", "Keep the current rules", accept, decline, "Changing…" if working else "",
+        "The rules were not changed. Your story is as it was." if failed else "")
+
+
+def unreadable_card(retry: Callable[[], None]) -> RuledCard:
+    sheet = RuledCard("The squadron story", heading=False)
+    sheet.add(ruled(UNREADABLE))
+    sheet.add(_on_line(link("Try again", retry)))
+    return sheet
+
+
+def link_card(caption: str, action: Callable[[], None]) -> RuledCard:
+    sheet = RuledCard("The squadron story", heading=False)
+    sheet.add(_on_line(link(caption, action)))
+    return sheet
+
+
+def no_date_card() -> RuledCard:
+    sheet = RuledCard("The squadron story", heading=False)
+    sheet.add(ruled(NO_DATE))
+    return sheet
+
+
+# ── Operations ──
+
+
+class SinceCard(RuledCard):
+    """What the last flying day changed: at most three changes, and the rest on request."""
+
+    def __init__(self, story: CareerStory, open_dossier: Callable[[], None],
+                 open_companion: Callable[[str], None]) -> None:
+        super().__init__("Since your last flight")
+        people = {companion.person: companion for companion in story.companions}
+
+        def told(change: StoryChange) -> QWidget:
+            companion = people.get(change.person)
+            title, said = change_lines(change, companion.name if companion is not None else "")
+            head: QWidget = ruled(title, "paperStrong")
+            if companion is not None:
+                person = companion.person
+                name = NameButton(title, f"{title}. Page of {companion.name}", lambda: open_companion(person))
+                name.setProperty("strong", "true")
+                head = _on_line(name)
+            role = (ruled(role_text(companion), "paperMuted")
+                    if companion is not None and companion.fictional else None)
+            return _stack(head, role, ruled(said) if said else None)
+
+        def row(changes: Sequence[StoryChange]) -> RuledColumns:
+            return RuledColumns([(told(change), 1) for change in changes], MEDIUM, SHOWN_CHANGES)
+
+        self.add(row(story.changes[:SHOWN_CHANGES]))
+        rest = story.changes[SHOWN_CHANGES:]
+        self._rest = [part for start in range(0, len(rest), SHOWN_CHANGES)
+                      for part in (_empty_line(), row(rest[start:start + SHOWN_CHANGES]))]
+        for part in self._rest:
+            self.add(part)
+            part.hide()
+        self.blank()
+        if rest:
+            noun = "change" if len(rest) == 1 else "changes"
+            self._more = _on_line(link(f"See {len(rest)} more {noun}", self._open_rest))
+            self.add(self._more)
+        self.add(_on_line(link("See how you are bearing up", open_dossier)))
+        self.footnote()
+
+    def _open_rest(self) -> None:
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
+        self._more.hide()
+        for part in self._rest:
+            part.show()
+
+
+# ── Pilot Dossier ──
+
+
+class DossierStoryCard(RuledCard):
+    """The condition of the pilot, while there is one to follow, and what he is known for."""
+
+    def __init__(self, condition: PilotCondition | None, traits: Sequence[HeldTrait]) -> None:
+        known = "What you are known for" if condition is not None else "What you were known for"
+        super().__init__("How you are bearing up" if condition is not None else known)
+        if condition is not None:
+            states = (("Body", "fatigue", condition.fatigue), ("Spirits", "morale", condition.morale),
+                      ("Nerves", "stress", condition.stress))
+            self.add(RuledColumns([(self._state(*state), 1) for state in states], below=MEDIUM))
+            if traits:
+                self.blank()
+                self.add(ruled(known, "paperTitle"))
+        for start in range(0, len(traits), 2):
+            if start:
+                self.blank()
+            pair = [(_stack(ruled(trait.trait, "paperStrong"), *_sentences([trait_sentence(trait)])), 1)
+                    for trait in traits[start:start + 2]]
+            self.add(RuledColumns(pair, MEDIUM, 2))
+        self.blank()
+        self.footnote()
+
+    @staticmethod
+    def _state(caption: str, state: str, shown: StoryBand) -> QWidget:
+        return _stack(ruled(caption, "paperMuted"), Scale(caption, SCALES[state], shown.band),
+                      *_sentences([condition_sentence(cause) for cause in shown.causes]))
+
+
+# ── Squadron ──
+
+
+class GroundCrewCard(RuledCard):
+    """The two people whom WoFF Mate created. They are in no list or count of the game's people."""
+
+    def __init__(self, crew: Sequence[CompanionStory], open_page: Callable[[str], None]) -> None:
+        super().__init__("Ground crew")
+        self.names: dict[str, QPushButton] = {}
+        for companion in crew:
+            person = companion.person
+            name = NameButton(companion.name, f"Page of {companion.name}, {role_text(companion)}",
+                              lambda person=person: open_page(person))
+            self.names[person] = name
+            toward = ruled(companion.regard.band if companion.regard is not None else "")
+            toward.setAccessibleName(f"Toward you: {toward.text()}")
+            self.add(RuledColumns([(_stack(_on_line(name), ruled(role_text(companion), "paperMuted")), 3),
+                                   (_stack(toward), 2)], below=0))
+        self.blank()
+        self.footnote()
+
+
+class CompanionPage(QWidget):
+    """Who one companion is to the pilot. Name and rank of a real one stay on plain paper."""
+
+    def __init__(self, companion: CompanionStory, rank: str, close: Callable[[], None]) -> None:
+        super().__init__()
+        self.setAccessibleName(f"Page of {companion.name}")
+        # A one-time target when the page opens; Tab goes on to the link below.
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SIZES["space.6"])
+        sheet = RuledCard(f"{companion.name} and you", heading=False)
+        back = link("Back to the squadron", close)
+        if companion.fictional:
+            sheet.add(_on_line(back))
+            sheet.add(ruled(companion.name, "paperHeading"))
+            sheet.add(ruled(role_text(companion), "paperMuted"))
+        else:
+            record = PaperCard()
+            inside = QVBoxLayout(record)
+            pad(inside)
+            inside.setSpacing(SIZES["space.2"])
+            inside.addWidget(back)
+            inside.addWidget(text(companion.name, "paperDisplay"))
+            inside.addWidget(Field("Rank", rank or "Not available"))
+            layout.addWidget(record)
+        self._sheet = sheet
+        if companion.regard is None:
+            sheet.hide()
+            sheet.setParent(self)
+            return
+        self._tell(sheet, companion, companion.regard)
+        layout.addWidget(sheet)
+
+    def adapt(self, width: int) -> None:
+        self._sheet.adapt(width)
+
+    @staticmethod
+    def _tell(sheet: RuledCard, companion: CompanionStory, regard: StoryBand) -> None:
+        over = companion.frozen_on is not None
+        described = descriptors_text(companion)
+        if described:
+            sheet.add(ruled(described))
+            sheet.blank()
+        sheet.add(ruled(f"Toward you, until {day_text(companion.frozen_on)}"
+                        if companion.frozen_on is not None else "Toward you", "paperTitle"))
+        sheet.add(Scale("Toward you", SCALES["regard"], regard.band))
+        if not over:
+            sheet.add(ruled(familiarity_text(companion)))
+        causes = [said for cause in regard.causes if (said := regard_sentence(cause))]
+        if causes:
+            sheet.blank()
+            sheet.add(ruled(f"Why he {'was' if over else 'is'} {regard.band.lower()}", "paperTitle"))
+            for said in causes:
+                sheet.add(ruled(said))
+        memories = [(lines, memory.band) for memory in companion.memories
+                    if (lines := memory_lines(memory)) is not None]
+        if memories:
+            sheet.blank()
+            sheet.add(ruled("What he remembers", "paperTitle"))
+            for (said, known), strength in memories:
+                sheet.add(RuledColumns([(_stack(ruled(said), ruled(known, "paperMuted")), 3),
+                                        (_stack(ruled(strength)), 1)], below=0))
+        sheet.blank()
+        sheet.footnote()
+

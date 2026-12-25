@@ -19,6 +19,7 @@ from woff.career_views import CampaignFeed
 from woff.command_contract import ExitCode, emit_diagnostic
 from woff.config import InvalidConfigurationError, WatchdogConfig, load_config
 from woff.squadron_history import find_campaign_data
+from woff.story_service import StoryService
 from woff_desktop import DatabasePresentation, database_presentation
 from woff_query import connect_db
 
@@ -59,6 +60,7 @@ class Program(QObject):
         self._changes = StoredChanges(lambda: connect_db(database))
         self._due = 0  # Ticks since the oldest change that is not on screen yet.
         self._presentation: DatabasePresentation | None = None
+        self._stories: StoryService | None = None
         self.window: P0Window | None = None
         self.waiting = QLabel(_WAITING[CampaignFeed.READING])
         self.waiting.setObjectName("waiting")
@@ -84,6 +86,8 @@ class Program(QObject):
     def close(self) -> None:
         self._timer.stop()
         self._changes.close()
+        if self._stories is not None:
+            self._stories.close()
 
     def _open(self) -> None:
         self._changes.seen()  # What is stored from now on must reach the window.
@@ -97,7 +101,8 @@ class Program(QObject):
                                  else _WAITING[feed])
             return
         self._presentation = presentation
-        self.window = P0Window(live=presentation)
+        self._stories = StoryService(self._database)
+        self.window = P0Window(live=presentation, story_actions=self._stories)
         self.window.show_feed(feed)
         self.window.fit_to_screen()
         self.window.show()

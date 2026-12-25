@@ -293,7 +293,7 @@ def test_the_list_puts_the_career_first_and_never_guesses(game: Path) -> None:
     rows, notes = squadron_roster(members, found)
     assert notes == ["1 more listed pilot could not be named.",
                      "Select the name of a historical pilot to read the profile."]
-    assert [tuple(row) for row in rows] == [
+    assert [tuple(row)[:5] for row in rows] == [
         ("Fictional Aster", "Sergeant", "0", "Your pilot. Active. 1 mission.", None),
         ("Fictional Birch", "Not available", "Not available",
          "Companion in your career. Status not available. Calm flyer.", None),

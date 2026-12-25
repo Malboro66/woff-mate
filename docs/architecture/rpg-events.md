@@ -14,7 +14,7 @@ It authorizes no production code or schema migration.
 The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
 only, and those for `trait_changed` in `woff/rpg_traits.py`. The tables are in `woff/repositories/rpg_tables.py` and are read and written by
 `woff/repositories/rpg_world.py`. `woff/rpg_import.py` activates a career and updates its
-world in the transaction of each import. No screen offers the activation yet, so every career
+world in the transaction of each import. The player activates it in the career window, so every other career
 is without it. `encounter_resolved` belongs to a later step of the
 [first version plan](rpg-first-version-plan.md).
 

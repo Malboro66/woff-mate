@@ -103,8 +103,9 @@ class Memory:
 class SocialChange:
     """One line of the trace.
 
-    The amounts of a state add up to the difference between its first and its latest
-    stored value. The return to rest since then is calculated when it is read.
+    The amounts of a state add up to the difference between its latest stored value and the
+    one that it has without any event or Trait. The return to rest since then is calculated
+    when it is read.
     """
 
     date: str
@@ -311,6 +312,15 @@ class SocialState:
         self._heard[person] = self._held()
         toward_pilot = self._regards[person, self.pilot]
         toward_pilot.influence = self._influence(companion)
+        for trait, amount in toward_pilot.influence.items():
+            if amount:
+                event_id, basis = self._cause(trait, person, known=False)
+                self.changes += [
+                    SocialChange(
+                        self.date, trait, person, state, amount, self.pilot, event_id, basis
+                    )
+                    for state in ("resting regard", "regard")
+                ]
         toward_pilot.resting += sum(toward_pilot.influence.values())
         toward_pilot.value = toward_pilot.resting
         self.companions[person] = companion

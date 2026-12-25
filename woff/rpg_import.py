@@ -8,13 +8,14 @@ affected.
 from __future__ import annotations
 
 import random
+import sqlite3
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 
 from .database import DatabaseManager
 from .models import WoFFClaimConfirmation, WoFFMission, WoFFVictory
-from .normalization import normalize_date
 from .parsers.pilot_data_parser import WoFFPilotDataParser
+from .repositories.rpg_world import latest_campaign_date
 from .rpg_events import (
     ClaimRecord,
     ConfirmationRecord,
@@ -73,33 +74,37 @@ class RpgImport:
         the squadron files of the game.
         """
         with self._db.transaction(immediate=True) as connection:
-            latest = max((
-                normalize_date(str(stated or "")) or "" for [stated] in connection.execute(
-                    "SELECT campaign_date FROM dossier_records WHERE pilotId = :pilot "
-                    "UNION SELECT startDate FROM pilots WHERE id = :pilot "
-                    "UNION SELECT date FROM missions WHERE pilotId = :pilot "
-                    "UNION SELECT date FROM victories WHERE pilotId = :pilot",
-                    {"pilot": pilot_id},
-                )
-            ), default="")
+            latest = latest_campaign_date(connection, pilot_id)
             if not latest:
                 raise ValueError("this career has no known campaign date")
-            names = [
-                name for [name] in connection.execute(
-                    "SELECT name FROM pilots WHERE id = :pilot "
-                    "UNION ALL SELECT fName || ' ' || sName FROM squad_members "
-                    "WHERE pilotId = :pilot AND fName IS NOT NULL AND sName IS NOT NULL",
-                    {"pilot": pilot_id},
-                )
-            ]
             nation = self._db.get_pilot_nation_service(pilot_id)
             world = self._db.rpg_worlds.create(
                 pilot_id, latest, nation.nation_raw if nation else "", self._now()
             )
             self._db.rpg_worlds.update(
-                pilot_id, None, self._draw, self._now(), (*names, *squadron_names)
+                pilot_id, None, self._draw, self._now(),
+                (*self._career_names(connection, pilot_id), *squadron_names),
             )
         return world
+
+    def adopt_ruleset(self, pilot_id: str, squadron_names: Iterable[str] = ()) -> None:
+        """Move an active career to the rules of this application."""
+        with self._db.transaction(immediate=True) as connection:
+            self._db.rpg_worlds.adopt_ruleset(
+                pilot_id, self._draw, self._now(),
+                (*self._career_names(connection, pilot_id), *squadron_names),
+            )
+
+    @staticmethod
+    def _career_names(connection: sqlite3.Connection, pilot_id: str) -> list[str]:
+        return [
+            name for [name] in connection.execute(
+                "SELECT name FROM pilots WHERE id = :pilot "
+                "UNION ALL SELECT fName || ' ' || sName FROM squad_members "
+                "WHERE pilotId = :pilot AND fName IS NOT NULL AND sName IS NOT NULL",
+                {"pilot": pilot_id},
+            )
+        ]
 
     def dossier_added(self, pilot_id: str) -> None:
         """Call it in the transaction that adds a row to ``dossier_records``."""

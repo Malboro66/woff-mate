@@ -149,7 +149,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
    in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
-2. **Authorization of code: steps 1 to 10, on 2026-12-24.** The other steps still need the
+2. **Authorization of code: steps 1 to 11, on 2026-12-24.** The other steps still need the
    maintainer's authorization before they start. Every step is a draft pull request, and
    merging it needs approval too.
 3. **Building before Gate C: authorized on 2026-12-24.** The
@@ -157,8 +157,9 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
    implementing the social RPG needs Gate C, and Gate C needs a finished version to
    demonstrate. The maintainer authorized building it first. Gate C stays unapproved and then
    judges whether the social core is coherent and testable. Public release stays with Gate D.
-   Steps 11 and 15 write real data from the window, which still needs Gates A and B or an
-   explicit exception.
+   Steps 11 and 15 write real data from the window, which needs Gates A and B or an explicit
+   exception. On 2026-12-24 the maintainer gave the exception for step 11 only. It approves
+   neither gate, and step 15 still needs its own.
 4. **Text of the encounters: decided on 2026-12-24.** Claude writes it and the maintainer
    reviews it before it enters the application. The application does not generate it.
 5. **Historical sources.** Those for the order of ranks are in [RPG Rank Order](rpg-rank-order.md),
