@@ -209,6 +209,7 @@ class SquadronHistory:
     def __init__(self, campaign_data: Path) -> None:
         self._folder = campaign_data
         self._read_files: dict[Path, list[list[str]]] = {}
+        self._strangers: set[tuple[str, ...]] | None = None
         self._victories: dict[str, tuple[date, ...]] = {}  # A ranking asks for hundreds of these files.
 
     def period(self, squadron: str, on: date, flown: str = "") -> SquadronPeriod | SquadronGap:
@@ -293,7 +294,7 @@ class SquadronHistory:
 
     def _scored(self, ace: list[str], on: date) -> int | None:
         """Victories dated up to that day, the day included; None without a readable dated list."""
-        days = self._list(ace[9])
+        days = self._list(ace[9]) if tuple(ace) not in self._namesakes() else None
         return sum(day <= on for day in days) if days is not None else None
 
     def _list(self, name: str) -> tuple[date, ...] | None:
@@ -328,22 +329,34 @@ class SquadronHistory:
             scores += [(victories, code, ace) for ace in sharing if (victories := self._scored(ace, on))]
         return scores
 
-    def _strangers(self) -> set[tuple[str, ...]]:
+    def _namesakes(self) -> set[tuple[str, ...]]:
         """The aces who name the list of a namesake of another nation, told by the total that each one states."""
-        sharing: dict[str, list[list[str]]] = {}
+        if self._strangers is not None:
+            return self._strangers
+        sharing: dict[str, list[tuple[str, list[str]]]] = {}
+        complete = True
         for nation in _ACE_NATIONS.values():
             try:
                 for ace in _ace_records(self._folder / f"{nation}Aces.txt"):
-                    sharing.setdefault(ace[9].casefold(), []).append(ace)
+                    sharing.setdefault(ace[9].casefold(), []).append((nation, ace))
             except (OSError, *_UNSUPPORTED):
-                continue  # The nations that are asked for report this themselves.
-        strangers = set()
-        for aces in sharing.values():
-            if len({ace[11] for ace in aces}) > 1 and len({_full_name(ace).casefold() for ace in aces}) > 1:
+                complete = False  # Asked again the next time; who needs this nation reports it.
+        strangers: set[tuple[str, ...]] = set()
+        for shared in sharing.values():
+            aces = [ace for _, ace in shared]
+            if (len({nation for nation, _ in shared}) > 1 and len({ace[11] for ace in aces}) > 1
+                    and len({_full_name(ace).casefold() for ace in aces}) > 1):
                 days = self._list(aces[0][9])
+                complete = complete and (days is not None or not self._named(aces[0][9]))
                 owners = [ace for ace in aces if days is not None and ace[11].isdecimal() and int(ace[11]) == len(days)]
                 strangers |= {tuple(ace) for ace in aces if owners and ace not in owners}
+        if complete:
+            self._strangers = strangers
         return strangers
+
+    def _named(self, name: str) -> bool:
+        """Whether the game has that list; many records name a placeholder."""
+        return bool(_FILE_NAME.fullmatch(name)) and (self._folder / "Aces" / name).is_file()
 
     def ace_standing(self, pilot: AcePilot, all_nations: bool) -> AceStanding | None:
         """Where the career's pilot stands among the aces; None when the game's files cannot be read."""
@@ -352,9 +365,7 @@ class SquadronHistory:
         try:
             # The pilot's own nation first: an airman whom two nations claim counts there.
             nations = sorted(_ACE_NATIONS, key=lambda one: one is not code) if every or code is None else [code]
-            strangers = self._strangers()
-            scores = [score for nation in nations for score in self._nation_scores(nation, pilot.on)
-                      if tuple(score[2]) not in strangers]
+            scores = [score for nation in nations for score in self._nation_scores(nation, pilot.on)]
         except (OSError, *_UNSUPPORTED):
             log.warning("ace-standing unavailable: unreadable-or-unsupported")
             return None
@@ -423,8 +434,7 @@ class SquadronHistory:
                     log.warning("squadron-history names skipped: unreadable-or-unsupported")
                     return ()
                 if records:
-                    return tuple(" ".join(f"{ace[1]} {ace[2]}".split())
-                                 for ace in self._nation_records(records[0]))
+                    return tuple(map(_full_name, self._nation_records(records[0])))
         except OSError:
             log.warning("squadron-history unavailable: inaccessible-folder")
         return ()

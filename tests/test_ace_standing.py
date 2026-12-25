@@ -105,6 +105,22 @@ def test_the_list_of_a_namesake_abroad_counts_for_the_ace_whose_total_it_has(gam
             (1, "Fictional Fichte", 9), (2, "Roy Ash", 5)]
 
 
+def test_the_list_of_a_namesake_is_not_shown_in_the_squadron_either(game: Path) -> None:
+    roy, alfred = _ace("Ash"), _ace("Ash")
+    roy[11], alfred[1], alfred[11] = "06", "Alfred", "04"
+    _nation(game, "Britain", [roy])
+    _nation(game, "Germany", [alfred])
+    history = SquadronHistory(game)
+    assert (history._scored(roy, ON), history._scored(alfred, ON)) == (5, None)
+
+
+def test_pilots_of_one_nation_who_share_a_list_are_told_apart_by_its_name_only(game: Path) -> None:
+    ash, oak = _ace("Ash"), _ace("Oak", file="AshKill.txt")
+    ash[11], oak[11] = "02", "06"  # As in the real files: the total that fits is the other pilot's.
+    _nation(game, "Britain", [ash, oak])
+    assert _names(_standing(game, None)) == [(1, "Fictional Ash", 5)]
+
+
 def test_two_airmen_with_one_identifier_both_count_and_a_repeated_record_counts_once(game: Path) -> None:
     ash, birch = _ace("Ash"), _ace("Birch")
     birch[0] = ash[0]

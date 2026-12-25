@@ -84,6 +84,18 @@ source = Busy()
 source.left = 2
 career = read_career(source, PilotId(OWNER), whole=True)
 assert len(career.missions) == career.figures.recorded == 5
+class Corrected:
+    asked = 0
+    def __getattr__(self, name): return getattr(live, name)
+    def mission_report(self, owner, mission):
+        report = live.mission_report(owner, mission)
+        self.asked += 1
+        if self.asked == 1:  # The end of a long report arrives after its first part was read.
+            db = sqlite3.connect(folder / "careers.db")
+            db.execute("UPDATE missions SET notes = 'C.O. Report: the new text.'"); db.commit(); db.close()
+        return report
+career = read_career(Corrected(), PilotId(OWNER), whole=True)
+assert len({report.paragraphs for report in career.reports.values()}) == 1, career.reports
 source.left = 40
 assert read_career(source, PilotId(OWNER), whole=True) is None  # Never two moments in one book.
 """)
@@ -97,9 +109,7 @@ career = read_career(live, PilotId(OWNER), whole=True)
 (folder / "book.pdf").write_text("old")
 def fail(claims): raise RuntimeError("broken")
 book_pdf._claims = fail
-try: write_book(str(folder / "book.pdf"), career, frozenset({Chapter.COVER, Chapter.CLAIMS}))
-except RuntimeError: pass
-else: raise AssertionError
+assert not write_book(str(folder / "book.pdf"), career, frozenset({Chapter.COVER, Chapter.CLAIMS}))
 assert (folder / "book.pdf").read_text() == "old"
 """)
 
