@@ -141,7 +141,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 | Risk | What reduces it |
 |---|---|
-| After a schema change, an older version of the application no longer opens the database | Two known schema changes, and perhaps a third in step 14, each with a backup |
+| After a schema change, an older version of the application no longer opens the database | Two schema changes, and a third in step 14, each with a backup |
 | The ledger grows too much in a long career | Step 9 [measured it](rpg-events.md#estimated-size) with an invented career of 500 missions: 4 MB with one companion, 35 MB with ten. |
 | Rebuilding makes each import slow | Step 10 [measured it](rpg-events.md#estimated-size) with the same career: 0.4 s for a new mission with one companion, 3.1 s with ten. A file with nothing new calculates nothing. |
 | The real Dossier details one companion | The ground crew, and a complete experience that never depends on a second companion |

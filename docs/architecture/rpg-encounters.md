@@ -33,7 +33,7 @@ mission report.
 | Identity | The career, the squadron and the full name. Squadron and name are trimmed and case-folded, and the letter of the flight is removed, so `RFC-11-A` and `RFC-11-B` are one squadron. |
 | Class | A probable deduction. The game gives him no birth date or number, so the match is by name. |
 | When he becomes a companion | On the third campaign date, inside 30 days, on which he flew with the pilot after activation |
-| How many | At most four who are present at the same time. The earliest to qualify comes first, then alphabetical order. A fifth waits for a place. |
+| How many | At most four who are present at the same time. The earliest to qualify comes first, then alphabetical order. A fifth waits for a place. The limit is only for creating: if an absent man flies again, five may be present. |
 | Present | He flew with the pilot in the last 14 campaign days |
 
 - Which career a flight belongs to is decided by the rule that the mission report already uses. An
@@ -41,10 +41,12 @@ mission report.
 - Two airmen with the same name in one formation are not counted for that flight.
 - **Historical pilots are excluded.** An airman whose name is in the game's ace files for the
   country never becomes a companion, because the application would then put invented words in the
-  mouth of a real person. He still appears in the mission report. While those files cannot be read,
-  nobody qualifies.
+  mouth of a real person. He still appears in the mission report. The flight record keeps the
+  result of this check. If the files cannot be read, the flight waits, without counting, until an import can read them.
 - An airman with the name of a companion that the Dossier details in the same squadron is not
   created again.
+- Once created, he stays. Files that later cannot be read, or a Dossier that later details a man of
+  the same name, do not withdraw him.
 - **He is never dead, wounded or transferred.** An airman who stops appearing is only absent. No
   text says why.
 - When the pilot changes squadron, the men of the old one become absent after 14 days.
@@ -61,6 +63,7 @@ He has Personality, Values, Memories and a relationship with the pilot, by the
 | Familiarity | Starts at 0. +1 for each flight together after he is created. No total of days. |
 | Learning of an event | While present, in place of the status `in service` |
 | Status, rank and promotion | Unknown, so no rule about them applies |
+| The death of somebody else | He remembers it with the base strength, and his Values do not change, because he has no regard for the dead man |
 
 One relationship each, without a total of days, keeps the ledger small: `days_together` is most of
 its [estimated size](rpg-events.md#estimated-size).
@@ -74,8 +77,8 @@ repeated names in a real database. The numbers 3, 30, 14 and 4 are adjusted to w
 
 ## When an encounter happens
 
-After each import, the rules look at every campaign date with a counted mission, in order. The state
-used is the one at the end of that date.
+After each import, the rules consider every campaign date with a counted mission that was not
+considered yet, in order. The state used is the one at the end of that date. A date is considered once.
 
 1. Nothing is offered if the career ended, if the pilot is wounded, on leave or a prisoner, or if the last offer
    was on the previous date with a mission or less than 2 campaign days before.
@@ -95,9 +98,12 @@ Order of the groups: what happened, a new comrade, what he remembers, how you ar
 - An offer stays open for 14 campaign days, and at most three are open. A fourth closes the oldest.
 - The player may leave an encounter and return. An offer that closes without an answer changes
   nothing, is not remembered and does not count for a Trait.
+- An offer also closes when the career ends, the pilot is a prisoner, or the companion is known to
+  be dead or no longer in service. A flight companion who is only absent does not close it.
 - An answer is final. Its campaign date is the latest known one when the player gives it.
-- Which answers are available is decided when the encounter is opened.
-- An offer is never made for a date before that of an existing offer. Late evidence can therefore
+- Which answers are available is decided each time the encounter is opened, until it is answered.
+  A pilot who has rested finds the closed answer open again.
+- No date is considered if it is before one that already was. Late evidence can therefore
   change states, but it does not insert an encounter in the past.
 - If the evidence of an open offer is withdrawn, the offer closes. An answered one stays, because
   the player lived it.
@@ -109,7 +115,7 @@ Order of the groups: what happened, a new comrade, what he remembers, how you ar
 | Class | Each answer is supportive, neutral or dismissive. Only this feeds Good Comrade and Aloof. |
 | Regard | As listed, from -8 to +8, plus the exception of the encounter. The approved limit of 8 still holds. |
 | Familiarity | +3 for any answer |
-| Memory | Strength 60 for the answers marked M. Others leave none. |
+| Memory | Strength 60 for the answers marked M, with the pilot as its subject. Others leave none. |
 | Fatigue, morale and stress | As listed, from -10 to +10 for each |
 
 The class is not shown. The player sees the words and, afterwards, the usual causes in words.
@@ -133,11 +139,13 @@ maintainer to review. `{name}` is replaced when the encounter is offered.
 
 ### What happened
 
-The event must be later than the previous date with a counted mission, up to the date being looked
-at. A status, a rank or a claim decision between two missions is therefore not lost. In this order:
+An event serves once, and waits up to 14 campaign days for a date on which an encounter can be
+offered. The game's files are read one by one, so a Dossier may state a death after its date was
+considered. The encounter then comes with the next mission. Only encounter 5 cannot wait, because
+it speaks of the same night. In this order:
 
 **1. The empty bed.** A Dossier companion is known to have been killed. With: a flier, or the adjutant if there is none.
-"{name} is gone. Somebody has to write to his people."
+"{name} is gone. Somebody has to write the letter."
 
 | Answer | Class | Regard | Pilot | Marks |
 |---|---|---:|---|---|
@@ -148,13 +156,13 @@ at. A status, a rank or a claim decision between two missions is therefore not l
 Exception: with low Priority, the third answer is -8. If the adjutant is speaking, the second reads
 "It is your duty, I think."
 
-**2. Back on the field.** The pilot's status changes from wounded to in service. With: the mechanic.
-"They told me you were coming back. I kept your place in the shed."
+**2. Back on the field.** The pilot's status changed from wounded to in service, and he has flown again. With: the mechanic.
+"It is good to have you back. I kept your place in the shed."
 
 | Answer | Class | Regard | Pilot | Marks |
 |---|---|---:|---|---|
 | "Show me everything that has changed." | S | +6 | F +5, m +5 | E |
-| "Good. When can I fly?" | N | +1 | | |
+| "Good. What is ready to fly?" | N | +1 | | |
 | "I hope the engine was better kept than I was." | D | -4 | | |
 
 Exception: with high Discipline, the second answer is +3.
@@ -256,11 +264,11 @@ Exception: with low Warmth, the second answer is +3.
 Exception: with high Boldness, the third answer is -4, because he respects plain speech.
 
 **11. As you told me.** After any answer in "If it comes to a fight" (17). With: the same flier.
-"I have been flying as you told me. Is it still what you want?"
+"You told me what you wanted of me in a fight. Is it still what you want?"
 
 | Answer | Class | Regard | Pilot | Marks |
 |---|---|---:|---|---|
-| "Yes, and you do it well." | S | +5 | m +3 | |
+| "Yes, and I trust you with it." | S | +5 | m +3 | |
 | "Tell me what you would change." | N | +3 | | O |
 | "I had forgotten I said it." | D | -6 | | |
 
@@ -386,12 +394,12 @@ Exception: with high Credit, the second answer is 0.
 
 | Type | Key after the world and type | Produced from | Payload |
 |---|---|---|---|
-| `encounter_offered` | Campaign date | The rules of this document | Encounter, participants, the event or answer behind it, and three draws. It is also stored when the draw brings no encounter. |
+| `encounter_considered` | Campaign date | The rules of this document | Three draws, and the encounter with its participants and the event or answer behind it, or none. Only one with an encounter is an offer. A date that rule 1 excludes stores nothing. |
 | `encounter_resolved` | The key of the offer | The player's answer | Answer, class (`choice`: `supportive`, `neutral` or `dismissive`), effects on people and on the pilot, familiarity |
 
 - `character_created` gains the kind `flight companion`. His flights come from a new evidence record
   with the date, time, aircraft and names of the formation. This is a schema change, in the next free version.
-- `encounter_offered` is the last event of its date. `encounter_resolved` keeps its approved place.
+- `encounter_considered` is the last event of its date. `encounter_resolved` keeps its approved place.
 - Like an answer, an offer depends on when the files were read: three open offers at most, and none
   in the past. These are exceptions to the rule that the order of the imports never matters. They
   are stored, so rebuilding gives the same result.
@@ -408,7 +416,9 @@ Approving this document approves these changes. Step 14 writes them in the defin
 | A deduction cannot set identity (`RPG-INFER-001`) | One exception, for flight companions. It never changes a roster, status, claim or any game record. |
 | Historical pilots own nothing | Unchanged, and a new rule protects it in the formation |
 | Fatigue, morale and stress have a closed list of causes | An answer is a new cause |
-| An encounter sets regard and memory | It also adds 3 of familiarity |
+| Identity never attaches to a display name (`RPG-IDENTITY-001`), and display names are never part of an event key | The same exception, for flight companions only |
+| `trait_changed` is always the last event of its date | `encounter_considered` comes after it |
+| The order of the imports matters only in the exceptions listed with the events | The date on which something was considered, and the offers that were open, are new exceptions |
 | Encounters are undefined | This document |
 
 ## Balance check
@@ -421,12 +431,12 @@ measurement. Encounters 1 and 2 were left out, and every answer was worth 6, 0 o
 
 | Pace and answers | Encounters in 50 missions, median (10th to 90th percentile) | In the first 25 | Share that repeats an earlier one | Careers where somebody left `Neutral` by mission 25 |
 |---|---|---|---|---:|
-| Usual sector, one mission every 3 days, mixed | 22 (20 to 23) | 11 (10 to 12) | 40% (33 to 45) | 65% |
-| Usual sector, one a day, mixed | 21 (19 to 22) | 11 (10 to 12) | 29% (22 to 33) | 85% |
-| Heavy losses, one every 3 days, mixed | 22 (20 to 24) | 11 (10 to 12) | 42% (36 to 48) | 61% |
-| Heavy losses, one a day, mixed | 22 (20 to 23) | 11 (10 to 12) | 30% (25 to 35) | 79% |
-| Usual sector, one every 3 days, always supportive | 22 (20 to 23) | 11 (10 to 12) | 41% (33 to 46) | 98% |
-| Usual sector, one a day, always supportive | 21 (19 to 22) | 11 (10 to 12) | 29% (24 to 33) | 100% |
+| Usual sector, one mission every 3 days, mixed | 22 (20 to 24) | 11 (10 to 12) | 41% (35 to 46) | 59% |
+| Usual sector, one a day, mixed | 21 (20 to 23) | 11 (10 to 12) | 30% (25 to 35) | 83% |
+| Heavy losses, one every 3 days, mixed | 22 (21 to 24) | 11 (10 to 12) | 43% (38 to 50) | 63% |
+| Heavy losses, one a day, mixed | 22 (21 to 24) | 11 (10 to 12) | 32% (29 to 36) | 78% |
+| Usual sector, one every 3 days, always supportive | 22 (20 to 24) | 11 (10 to 12) | 41% (36 to 48) | 97% |
+| Usual sector, one a day, always supportive | 22 (20 to 23) | 11 (10 to 12) | 30% (25 to 35) | 100% |
 
 - Ten answers, the number that Good Comrade and Aloof need, come at about mission 25.
 
@@ -456,7 +466,7 @@ before and the draws bring no everyday encounter.
 | 10 | Case 9 | Answer S | Regard of the mechanic 59: 50, +3 for the shoot-down and +6. Familiarity +3, pilot F +5 and s -5 |
 | 11 | Case 9 with high Discipline | Answer N | Regard 52: 50, +3 and -1 |
 | 12 | Fatigue is Exhausted | Encounter 4 is opened | Answer S is closed, with its reason. N and D are open. |
-| 13 | Case 9 | A mission on the next day, shot down | Nothing is offered |
+| 13 | Case 9 | A mission on the next day, with a confirmed claim | Nothing is offered. Encounter 6 waits, and comes with a mission 2 days later. |
 | 14 | Encounter 4 was offered | A shoot-down 29 days and 25 missions later | Encounter 4 is not a candidate |
 | 15 | Encounter 4 was offered | A shoot-down 40 days and 19 missions later | Encounter 4 is not a candidate |
 | 16 | Answer D in encounter 4, and a mission 3 days later without an offer | 5 days after the answer, a date with a mission | Encounter 10 is offered, with the mechanic |
@@ -470,6 +480,8 @@ before and the draws bring no everyday encounter.
 | 24 | A stored world | It is rebuilt | The same offers, answers and states, without a new draw |
 | 25 | A closed answer | The player tries it | It is refused, and nothing changes |
 | 26 | Encounter 18, answer S | The effects | Mechanic 56, adjutant 46 |
+| 27 | A date was considered without an encounter | A Dossier read later states that a companion was killed on it | Encounter 1 is offered on the next date with a mission |
+| 28 | An open offer from a Dossier companion | He is known to be dead | The offer closes |
 
 ## Open points for the maintainer
 
