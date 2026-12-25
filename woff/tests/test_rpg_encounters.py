@@ -14,6 +14,7 @@ from woff.rpg_encounters import (
     HIGHEST_DRAW,
     IN_A_FIGHT,
     MARKS,
+    NEW_COMRADE,
     OPEN,
     SUSPENDED,
     Offer,
@@ -357,6 +358,58 @@ def test_an_offer_closed_by_a_status_never_opens_again(companion_status, pilot_s
     assert talks.last(4)[1] == CLOSED
     talks.dossiers(dossier(4, companion("A"), missions=2))
     assert talks.last(4)[1] == CLOSED
+
+
+def test_a_status_before_the_offer_closes_it_for_good():
+    talks = with_dossier()
+    talks.chance = (0, 3000, 0)
+    talks.fly(5)
+    assert talks.last(5)[0].speaker == "A" and talks.last(5)[1] == OPEN
+    talks.dossiers(dossier(3, companion("A", "Killed"), missions=1))
+    assert talks.last(5)[1] == CLOSED
+    talks.dossiers(dossier(3, companion("A"), missions=2))
+    assert talks.last(5)[1] == CLOSED
+
+
+def test_a_status_that_had_passed_before_the_offer_closes_nothing():
+    talks = with_dossier()
+    talks.chance = (0, 3000, 0)
+    talks.dossiers(dossier(4, companion("A"), missions=2))
+    talks.fly(5)
+    talks.dossiers(dossier(4, companion("A"), missions=2), dossier(2, companion("A", "On Leave"), missions=1))
+    assert talks.last(5)[1] == OPEN
+
+
+def test_a_corrected_death_does_not_open_the_offer_again():
+    talks = hard_landing()
+    talks.log(mission(3, result="Pilot died"))
+    assert talks.last(3)[1] == CLOSED
+    talks.log(mission(3, result="Completed"))
+    assert talks.last(3)[1] == CLOSED
+
+
+def test_a_man_who_qualifies_again_speaks_in_a_new_offer():
+    talks = career()
+    for number in (1, 2, 3, 4):
+        talks.fly(number, "Cy Cole")
+    first, state = talks.last(4)
+    assert (first.encounter, state) == (NEW_COMRADE, OPEN)
+    del talks.evidence.flights[day(1), "10:00", "nieuport 11"], talks.evidence.flights[day(2), "10:00", "nieuport 11"]
+    talks.update()
+    assert talks.last(4)[1] == CLOSED
+    for number in (7, 8, 9, 10):
+        talks.fly(number, "Cy Cole")
+    found = offers(talks.ledger, day(10))
+    assert [state for offer, state in found if offer.key == first.key] == [CLOSED]
+    assert found[-1][0].encounter == NEW_COMRADE and found[-1][1] == OPEN
+
+
+def test_enc_32_one_flight_with_the_mark_is_enough():
+    talks = career()
+    for number in (1, 2, 3):
+        talks.fly(number, "Cy Cole")
+    talks.fly(4, "Cy Cole", historical=("Cy Cole",))
+    assert talks.airmen() == {}
 
 
 def test_enc_22_ten_answers_make_a_trait():

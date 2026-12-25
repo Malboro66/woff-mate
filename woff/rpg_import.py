@@ -145,7 +145,10 @@ class RpgImport:
 
     def answer(self, pilot_id: str, offer: str, number: int) -> None:
         """Keep the final answer of the player to an open encounter."""
-        self._db.rpg_worlds.answer(pilot_id, offer, number, self._now())
+        with self._db.transaction(immediate=True):
+            # Another career may have made one of the flights ambiguous since the last import.
+            self._update(pilot_id, lambda evidence: None)
+            self._db.rpg_worlds.answer(pilot_id, offer, number, self._now())
 
     def _update(self, pilot_id: str, read: Callable[[Evidence], None] | None) -> None:
         with self._db.transaction(immediate=True) as connection:
@@ -159,7 +162,7 @@ class RpgImport:
                     read(evidence)
                 evidence.flights.update(flights)
                 for key in unclear:
-                    del evidence.flights[key]
+                    evidence.flights.pop(key, None)  # Two missions may have one key.
 
             self._db.rpg_worlds.update(
                 pilot_id, read_all if read is not None or flights or unclear else None, self._draw, self._now()

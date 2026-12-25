@@ -273,7 +273,7 @@ class _Campaign:
                 for person in self._speakers(encounter, day, formations)
             ]
         if encounter == NEW_COMRADE:
-            spoken = {offer.speaker for offer in self.offers}
+            spoken = {offer.speaker for offer in self.offers if not self._withdrawn(offer)}
             created = {
                 event.aggregate_id: event.event_key for event in self.events
                 if event.event_type == "character_created"
@@ -357,18 +357,38 @@ class _Campaign:
 
     def _left(self, offer: Offer, day: str) -> bool:
         """Whether the career ended or the companion left since the offer, even for a while."""
-        def stated(person: str) -> list[str]:
-            # A file read later may correct a status, but the offer that it closed stays closed.
-            return [self.status(person, day), *(
-                event.facts["after"] for event in [*self.events, *self.ledger[self._made(offer):]]
-                if not event.withdrawn and event.event_type == "status_changed" and event.aggregate_id == person
-                and offer.date <= event.effective_at <= day
-            )]
+        # A file read later may correct what closed the offer, but the offer stays closed.
+        later = [
+            event for event in self.ledger[self._made(offer):]
+            if event.effective_at <= day and not event.withdrawn
+        ]
 
-        if not CAREER_ENDED.isdisjoint(stated(self.pilot)):
+        def stated(person: str) -> list[str]:
+            """His status now, those since the offer, and one read later that counted on its date."""
+            def changes(events: Iterable[Event]) -> list[Event]:
+                return [event for event in events
+                        if event.event_type == "status_changed" and event.aggregate_id == person]
+
+            since = [event for event in changes([*self.events, *later])
+                     if offer.date <= event.effective_at <= day]
+            before = [event for event in changes(self.ledger)
+                      if not event.withdrawn and event.effective_at < offer.date]
+            latest = max((event.effective_at for event in before), default="")
+            since += [event for event in changes(later) if event.effective_at == latest]
+            return [self.status(person, day), *(event.facts["after"] for event in since)]
+
+        fell = any(event.event_type == "mission_flown" and died(event) for event in later)
+        if fell or not CAREER_ENDED.isdisjoint(stated(self.pilot)) or self._withdrawn(offer):
             return True
         follows_status = self.people[offer.speaker].kind == "companion"
         return follows_status and any(status != IN_SERVICE for status in stated(offer.speaker))
+
+    def _withdrawn(self, offer: Offer) -> bool:
+        """Whether the flights that made the speaker a companion once stopped counting."""
+        return any(
+            event.withdrawn and event.event_type == "character_created"
+            and event.aggregate_id == offer.speaker for event in self.ledger[self._made(offer):]
+        )
 
     def _made(self, offer: Offer) -> int:
         return next(index for index, event in enumerate(self.ledger) if event.event_key == offer.key)
