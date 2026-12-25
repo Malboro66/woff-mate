@@ -341,7 +341,7 @@ page().answers[0].click(); story = replace(whole, encounters=(replace(one, answe
 kept[1].set_result(False); until(lambda: 'Go on' in buttons()); assert failure not in said()
 # An offer that closed meanwhile leads back to the page below.
 w._open_encounter('b'); page().answers[0].click(); story = replace(whole, encounters=())
-kept[2].set_result(False); until(lambda: not w.page.findChildren(EncounterPage)); assert focused() == 'Operations page heading'
+kept[2].set_result(False); until(lambda: not w.page.findChildren(EncounterPage)); assert focused() == 'Squadron page heading', focused()
 ''')
 
 
