@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..career_views import MissionClaim, MissionReport, PlannedPoint
+from ..career_views import Companion, MissionClaim, MissionReport, PlannedPoint
 from ..ui_contracts import DiaryEntryId, FieldValue, MissionId, MissionSummary
 from ..ui_theme import SIZES
 from .formatting import duration_text, field_text, moment_text
@@ -156,9 +156,12 @@ def _planned(route: Iterable[PlannedPoint]) -> list[tuple[str, str]]:
     return lines
 
 
-def _pairs(title: str, pairs: Iterable[tuple[str, str]], more: QWidget | None = None) -> PaperCard:
+def _pairs(title: str, pairs: Iterable[tuple[str, str]], more: QWidget | None = None,
+           note: str = "") -> PaperCard:
     """One line for each pair: what it is about, then what the record says; and what follows them."""
     sheet, layout = _sheet(title)
+    if note:
+        layout.addWidget(text(note, "paperMuted"))
     for subject, detail in pairs:
         row = QFrame()
         row.setObjectName("field")
@@ -178,6 +181,10 @@ def _pairs(title: str, pairs: Iterable[tuple[str, str]], more: QWidget | None = 
     if more is not None:
         layout.addWidget(more)
     return sheet
+
+
+def _airmen(title: str, airmen: Iterable[Companion], note: str) -> PaperCard:
+    return _pairs(title, ((_recorded(airman.name), _recorded(airman.aircraft)) for airman in airmen), note=note)
 
 
 class MissionReportPage(QWidget):
@@ -218,8 +225,11 @@ class MissionReportPage(QWidget):
         if planned := _planned(report.route):
             column.addWidget(_pairs("Planned route", planned))
         if report.companions:
-            column.addWidget(_pairs("Flew with you", (
-                (_recorded(airman.name), _recorded(airman.aircraft)) for airman in report.companions)))
+            column.addWidget(_airmen("Flew with you", report.companions,
+                                     f"{report.flight} Flight" if report.flight else ""))
+        for flight in report.other_flights:
+            column.addWidget(_airmen("Also flying from your squadron", flight.airmen,
+                                     f"{flight.letter} Flight, on the same mission"))
         if report.claims:
             column.addWidget(_pairs("Claims from this mission", (
                 (_recorded(claim.enemy), _decision(claim)) for claim in report.claims),
