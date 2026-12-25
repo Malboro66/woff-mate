@@ -1,15 +1,12 @@
 """Cases ``SOC`` of Values, Regard and Memory. All data is invented."""
 from __future__ import annotations
 
-import json
 import random
-from datetime import date, timedelta
 
 import pytest
 
 from woff.rpg_companions import companions, familiarity
 from woff.rpg_condition import project_condition
-from woff.rpg_events import Event, derive, event_id, event_key
 from woff.rpg_ground_crew import ADJUTANT, MECHANIC
 from woff.rpg_social import (
     MEMORIES,
@@ -22,69 +19,17 @@ from woff.rpg_social import (
 
 from .rpg_career import (
     PILOT,
-    Career,
+    Mess,
     claim,
     companion,
     confirmation,
     day,
     dossier,
-    drawn_by_key,
+    in_mess,
+    killed_on,
     mission,
+    remembered,
 )
-
-SCORES = ("sociability", "warmth", "discipline", "boldness", "priority", "credit")
-
-
-def later(number: int) -> str:
-    """A campaign date any number of days after day 0."""
-    return (date.fromisoformat(day(0)) + timedelta(days=number)).isoformat()
-
-
-class Mess(Career):
-    """A career in which everybody has 50 in every score that is not given."""
-
-    def __init__(self, scores: dict[str, dict[str, int]] | None = None, **world) -> None:
-        super().__init__(**world)
-        self.scores = scores or {}
-
-    def draw(self, key: str, count: int, highest: int) -> list[int]:
-        if count != 2 * len(SCORES):
-            return drawn_by_key(key, count, highest)
-        people = {
-            event_key(self.world.world_id, draft.event_type, draft.parts): draft.aggregate[1]
-            for draft in derive(self.world, self.evidence)
-        }
-        wanted = self.scores.get(people[key], {})
-        values = [wanted.get(name, 50) for name in SCORES]
-        return [part for value in values for part in (value // 2, value - value // 2)]
-
-    def encounter(self, number: int, owner: str, person: str, regard: int = 0, **effect) -> None:
-        """An encounter of the date. Its payload is only what this step needs."""
-        rest = regard
-        while rest or effect:
-            amount = max(-8, min(8, rest))
-            rest -= amount
-            self.resolve(number, [{"owner": owner, "person": person, "regard": amount, **effect}])
-            effect = {}
-
-    def resolve(self, number: int, effects: list[dict]) -> None:
-        parts = (f"encounter-{len(self.ledger)}",)
-        key = event_key(self.world.world_id, "encounter_resolved", parts)
-        self.ledger.append(Event(
-            event_id(key, 1), key, 1, False, self.world.world_id, "encounter", parts[0],
-            "encounter_resolved", json.dumps({"effects": effects}), day(number), "",
-            "test", "rule", (), (), parts,
-        ))
-
-    def on(self, number: int) -> SocialState:
-        return project_social(self.ledger, later(number))
-
-
-def in_mess(**scores: dict[str, int]) -> Mess:
-    """P, A and B are in the Dossier of day 0, the activation date."""
-    career = Mess(scores)
-    career.dossiers(dossier(0, companion("A"), companion("B")))
-    return career
 
 
 def after_claim(confirmed: bool = True, **scores: dict[str, int]) -> Mess:
@@ -98,18 +43,6 @@ def after_claim(confirmed: bool = True, **scores: dict[str, int]) -> Mess:
 def shot_down_on(career: Mess, number: int) -> Mess:
     career.log(mission(number, result="Shot Down"))
     return career
-
-
-def killed_on(career: Mess, number: int, *names: str, **values) -> Mess:
-    career.dossiers(dossier(number, *(companion(name, "Killed") for name in names), **values))
-    return career
-
-
-def remembered(state: SocialState, owner: str = "A") -> list[tuple[str, int]]:
-    return [
-        (memory.kind, memory.strength(state.date))
-        for memory in state.memories if memory.owner == owner
-    ]
 
 
 def test_soc_05_06_regard_starts_at_rest():
