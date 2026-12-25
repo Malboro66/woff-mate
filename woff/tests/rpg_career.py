@@ -86,14 +86,18 @@ class Career:
             self.world, self.evidence, self.ledger
         )
 
+    def recorded_at(self) -> str:
+        return "import"
+
     def update(self) -> list[Event]:
-        added = reconcile(self.world, self.ledger, self.drafts(), self.draw, "import")
+        recorded_at = self.recorded_at()
+        added = reconcile(self.world, self.ledger, self.drafts(), self.draw, recorded_at)
         self.ledger += added
-        traits = reconcile_traits(self.world, self.ledger, "import")
+        traits = reconcile_traits(self.world, self.ledger, recorded_at)
         self.ledger += traits
         if self.encounters:
             offered = consider(
-                self.world, self.ledger, self.draw, "import",
+                self.world, self.ledger, self.draw, recorded_at,
                 companions_in_flight(self.world, self.evidence, {key[0] for key in self.evidence.flights}),
             )
             self.ledger += offered

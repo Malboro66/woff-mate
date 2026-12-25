@@ -145,10 +145,10 @@ class RpgImport:
 
     def answer(self, pilot_id: str, offer: str, number: int) -> None:
         """Keep the final answer of the player to an open encounter."""
-        with self._db.transaction(immediate=True):
-            # Another career may have made one of the flights ambiguous since the last import.
-            self._update(pilot_id, lambda evidence: None)
-            self._db.rpg_worlds.answer(pilot_id, offer, number, self._now())
+        # Another career may have made a flight ambiguous since the last import. What that
+        # changes is kept also when it closes the encounter.
+        self._update(pilot_id, lambda evidence: None)
+        self._db.rpg_worlds.answer(pilot_id, offer, number, self._now())
 
     def _update(self, pilot_id: str, read: Callable[[Evidence], None] | None) -> None:
         with self._db.transaction(immediate=True) as connection:
