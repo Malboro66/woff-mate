@@ -8,6 +8,8 @@ from enum import Enum
 
 from .ui_contracts import FieldValue, MissionId, PilotId
 
+DEAD = frozenset({"Deceased", "Dead", "KIA"})  # The statuses of a pilot who died.
+
 
 @dataclass(frozen=True)
 class Decoration:

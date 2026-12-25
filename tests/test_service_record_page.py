@@ -93,5 +93,5 @@ def test_service_record_opens_shows_each_squadron_and_returns(tmp_path: Path) ->
                OWNER, date, base, squadron, name, event, position)
     result = subprocess.run(
         [sys.executable, "-c", _CODE, str(path)], cwd=ROOT, capture_output=True, text=True, timeout=60,
-        env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": str(ROOT)})
+        env={"QT_QPA_PLATFORM": "offscreen", **os.environ, "PYTHONPATH": str(ROOT)})
     assert result.returncode == 0, result.stderr
