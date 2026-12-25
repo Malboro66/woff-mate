@@ -185,6 +185,20 @@ class WoFFClaimConfirmation:
     time: str = ""
     account: str = ""
 
+@dataclass(frozen=True)
+class WoFFServiceRecord:
+    """One record of PilotSquads: where the pilot served, and what the game says happened."""
+
+    date: str
+    time: str
+    region: str
+    aerodrome: str
+    squadron: str  # The game's own identifier, such as `RFC-11`.
+    aircraft: str
+    event: str  # The game's sentence.
+    squadronName: str
+
+
 @dataclass
 class WoFFVictory:
     id:          str  = field(default_factory=_uid)

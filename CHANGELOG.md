@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- The Pilot Dossier of the experimental window opens a service record: the squadrons of the career, newest first, with base, dates, missions and confirmed victories, and under each one the enlistment, the aircraft allocated to you, promotions, decorations and the end of the service.
 - The experimental window has a claims book, opened from the Pilot Dossier or from a mission report: every victory claimed, the answer, the day of each confirmation, the witness, the enemy unit and your own account.
 - The squadron story, in the window that `WoFF Mate.cmd` opens. For a career where you press "Begin the story", your companions, a mechanic and an adjutant remember what happens and form their own opinion of you, your pilot tires and recovers, and he can earn a reputation. Everything is shown in words, with its causes, apart from the game's records. It is off until you begin it, counts only the missions after that day, and cannot be stopped in this version.
 - The mission report of the experimental window shows your orders, the planned route and the weather of the flight. The game keeps them only until the next flight, so they appear from now on, starting with the last flight, when the game's `Logs` folder is in `watch_paths`.
@@ -27,7 +28,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
-- The database moves to schema 3.12 on first start, after a backup, and older versions of the application no longer open it.
+- The database moves to schema 3.13 on first start, after a backup, and older versions of the application no longer open it.
 - Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).
@@ -41,6 +42,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- A claims book, or a medal, opened while "Begin the story" is still working no longer closes by itself.
 - The witness of a claim is the one named in the player's words. Before, the enemy's unit and airman were stored as the witness. Stored claims are corrected when the database is updated.
 - A claim whose text has semicolons keeps its decision and its whole text.
 - The Squadron view finds the squadrons of British, French, Belgian and American careers, with the emblem, the base, the aircraft and the historical pilots. Before, only German squadrons and some Belgian ones were found.

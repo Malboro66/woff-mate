@@ -46,6 +46,7 @@ from .models import (
     WoFFDecoration,
     WoFFMission,
     WoFFPilot,
+    WoFFServiceRecord,
     WoFFVictory,
     WoFFWingman,
 )
@@ -60,6 +61,7 @@ from .repositories import (
     PilotRepository,
     RpgRepository,
     RpgWorldRepository,
+    ServiceRecordRepository,
     WingmanRepository,
 )
 from .repositories.mission import is_pilot_claims
@@ -181,6 +183,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "missions": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionType": "TEXT", "aircraft": "TEXT", "duration": "TEXT", "altitude": "TEXT", "sector": "TEXT", "squadron": "TEXT", "weather": "TEXT", "enemyContacts": "INTEGER", "claimsCount": "INTEGER", "result": "TEXT", "damageReceived": "INTEGER", "woundsReceived": "INTEGER", "notes": "TEXT", "source_file": "TEXT", "aerodrome": "TEXT", "targetType": "TEXT", "targetName": "TEXT"},
     "victories": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionId": "TEXT", "enemyType": "TEXT", "victoryType": "TEXT", "location": "TEXT", "confirmed": "INTEGER", "witnesses": "TEXT", "notes": "TEXT", "sector": "TEXT", "aircraft": "TEXT", "source_file": "TEXT", "account": "TEXT", "enemyUnit": "TEXT", "enemyAirman": "TEXT"},
     "claim_confirmations": {"pilotId": "TEXT", "missionDate": "TEXT", "missionTime": "TEXT", "aircraft": "TEXT", "enemyType": "TEXT", "account": "TEXT", "position": "INTEGER", "date": "TEXT", "time": "TEXT"},
+    "service_records": {"pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "region": "TEXT", "aerodrome": "TEXT", "squadron": "TEXT", "squadronName": "TEXT", "aircraft": "TEXT", "event": "TEXT", "position": "INTEGER"},
     "victory_source_records": {"pilotId": "TEXT", "source_record_key": "TEXT", "victoryId": "TEXT"},
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
     "squad_members": {"id": "TEXT", "pilotId": "TEXT", "rank": "TEXT", "fName": "TEXT", "sName": "TEXT", "skill": "INTEGER", "morale": "INTEGER", "status": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "bio": "TEXT", "birthDate": "TEXT", "evidenceDate": "TEXT", "evidenceLocation": "TEXT"},
@@ -207,6 +210,8 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "dossier_record_members": ("recordId", "wingmanId"),
     "claim_confirmations": ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account",
                             "position", "date", "time"),
+    "service_records": ("pilotId", "date", "time", "region", "aerodrome", "squadron", "squadronName",
+                        "aircraft", "event", "position"),
     "mission_companions": ("date", "time", "aircraft", "squadron", "position"),
     "mission_plans": ("date", "time", "aircraft", "squadron"),
     "mission_route_points": ("date", "time", "aircraft", "squadron", "position", "kind"),
@@ -292,6 +297,8 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         if table == "mission_plans"
         else ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account", "position")
         if table == "claim_confirmations"
+        else ("pilotId", "position")
+        if table == "service_records"
         else ("id",)
     )
     for table in SCHEMA_TABLES
@@ -308,6 +315,7 @@ SCHEMA_FOREIGN_KEYS = {
     "missions": {("pilotId", "pilots", "id")},
     "victories": {("pilotId", "pilots", "id")},
     "claim_confirmations": {("pilotId", "pilots", "id")},
+    "service_records": {("pilotId", "pilots", "id")},
     "victory_source_records": {
         ("pilotId", "pilots", "id"),
         ("victoryId", "victories", "id"),
@@ -393,6 +401,7 @@ class DatabaseManager:
         self._companions = MissionCompanionRepository(self)
         self._plans = FlightPlanRepository(self)
         self._confirmations = ClaimConfirmationRepository(self)
+        self._service = ServiceRecordRepository(self)
 
     def _read_schema_version(self) -> str | None:
         """Read schema metadata without creating or changing the database."""
@@ -656,6 +665,22 @@ class DatabaseManager:
                     date TEXT NOT NULL,
                     time TEXT NOT NULL,
                     PRIMARY KEY(pilotId, missionDate, missionTime, aircraft, enemyType, account, position),
+                    FOREIGN KEY(pilotId) REFERENCES pilots(id)
+                )
+            """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS service_records (
+                    pilotId TEXT NOT NULL,
+                    date TEXT NOT NULL,
+                    time TEXT NOT NULL,
+                    region TEXT NOT NULL,
+                    aerodrome TEXT NOT NULL,
+                    squadron TEXT NOT NULL,
+                    squadronName TEXT NOT NULL,
+                    aircraft TEXT NOT NULL,
+                    event TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    PRIMARY KEY(pilotId, position),
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
             """)
@@ -3302,6 +3327,10 @@ class DatabaseManager:
     def record_confirmations(self, pilot_id: str, confirmations: Sequence[WoFFClaimConfirmation]) -> None:
         """Keep when each claim of the career was confirmed."""
         self._confirmations.record(pilot_id, confirmations)
+
+    def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
+        """Keep every squadron, base and aircraft that the game lists for this career."""
+        self._service.record(pilot_id, records)
 
     def _encode_dossier_roster_members(
         self, pilot_id: str, wingmen: Sequence[DossierWingmanState]
