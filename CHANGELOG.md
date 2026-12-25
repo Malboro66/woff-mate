@@ -17,7 +17,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - Reports, in the experimental window, opens "Among the Aces": your place by confirmed victories among the historical aces of your nation or of all nations, on the day of your campaign, and who is next ahead of you. Only aces whose victories the game dates are counted.
 - Conversations start sooner in the squadron story: the first flight always brings somebody, and two flying days in a row never pass in silence when somebody could speak. While somebody waits, the navigation says `Operations (1)`, the report of the flight shows who it is, and the taskbar button asks for attention.
 - The squadron list says who is an observer. The Dossier lists the men of the second seat of the two-seaters apart from the pilots, and until now both looked the same. In the squadron story they talk to you only while your squadron flies two-seaters. The database moves to schema 3.18.
-- The squadron story has encounters: twenty situations in which a companion talks to you, with two or three answers that change his regard, your condition and what he remembers. The men who fly beside you on three dates inside 30 days become companions too. In the window, Operations says who wants a word, his page asks and answers, and Squadron lists the men who fly with you. The database moves to schema 3.14. A story that began before keeps its rules until you accept the new ones.
+- The squadron story has encounters: twenty situations in which a companion talks to you, with two or three answers that change his regard, your condition and what he remembers. The men who fly beside you on three dates inside 30 days become companions too. In the window, Operations says who wants a word, his page asks and answers, and Squadron lists the men who fly with you. The database moves to schema 3.16. A story that began before keeps its rules until you accept the new ones.
 - The Pilot Dossier of the experimental window opens a service record: the squadrons of the career, newest first, with base, dates, missions and confirmed victories, and under each one the enlistment, the aircraft allocated to you, promotions, decorations and the end of the service.
 - `woff-query` and `diagnostico.py` show the squadron story of a career that has one, in words. The other careers keep the values they had.
 - The experimental window has a claims book, opened from the Pilot Dossier or from a mission report: every victory claimed, the answer, the day of each confirmation, the witness, the enemy unit and your own account.
@@ -51,6 +51,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The Squadron view finds a French squadron that the Dossier writes in full, such as "Escadrille N 112", and the squadron of a pilot who has not flown yet, or not since a transfer. Before, its emblem, base and aircraft were missing.
 - The claims book fits a narrow window without scrolling sideways, whatever the font of the system.
 - A claims book, or a medal, opened while "Begin the story" is still working no longer closes by itself.
 - The witness of a claim is the one named in the player's words. Before, the enemy's unit and airman were stored as the witness. Stored claims are corrected when the database is updated.
