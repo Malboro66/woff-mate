@@ -1344,7 +1344,7 @@ class P0Window(QMainWindow):
         if companion is None:
             return None
         members = (notes.members if notes is not None else None) or ()
-        rank = next((member.rank for member in members if member.member_id == person), "")
+        rank = next((member.rank_and_role for member in members if member.member_id == person), "")
         waiting = next((one.key for one in self._waiting(story) if one.person == person), None)
         return CompanionPage(companion, rank, lambda: self._close_companion(person),
                              partial(self._open_encounter, waiting) if waiting is not None else None)

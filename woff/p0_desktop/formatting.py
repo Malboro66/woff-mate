@@ -199,7 +199,7 @@ def _career_row(member: CareerMember, story: CareerStory | None) -> RosterRow:
     told = next((companion for companion in story.companions if companion.person == member.member_id),
                 None) if story is not None and member.member_id else None
     toward = told.regard.band if told is not None and told.regard is not None and not told.dead else ""
-    return RosterRow(member.name or "Name not available", member.rank or "Not available",
+    return RosterRow(member.name or "Name not available", member.rank_and_role or "Not available",
                      field_text(member.confirmed_victories), ". ".join(about) + ".",
                      companion_id=told.person if told is not None else None, toward=toward)
 

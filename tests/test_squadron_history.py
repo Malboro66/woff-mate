@@ -329,6 +329,14 @@ def test_the_list_puts_the_career_first_and_never_guesses(game: Path) -> None:
         [], ["The members of this career could not be read."])
 
 
+def test_the_list_says_who_is_an_observer() -> None:
+    missing = FieldValue.unavailable(UnavailableReason.NOT_SUPPLIED)
+    members = [CareerMember(False, "Fictional Birch", rank, "", missing, missing, missing, "", "1", observer=True)
+               for rank in ("Lieutenant", "")]
+    rows, _ = squadron_roster(members, SquadronGap.NO_PERIOD)
+    assert [row.rank for row in rows] == ["Lieutenant, observer", "Observer"]
+
+
 def test_the_simulator_notes_are_written_out(game: Path) -> None:
     title, lines = squadron_history_card(_found(SquadronHistory(game)))
     assert title == "Squadron history, 1 Apr 1917 to 2 Apr 1917"

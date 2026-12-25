@@ -904,3 +904,23 @@ def test_a_career_that_receives_the_encounters_later(game):
     game.log(*FLIGHTS, confirmed(1, 4), flight(12), flight(14, SHOT))
     assert [offer.encounter for offer, _ in offers(game.ledger, day(14))] == [4]
     game.db.close()
+
+
+def test_the_dossier_tells_the_observers_from_the_pilots(tmp_path):
+    game = Game(tmp_path)
+    lines = _physical_lines()
+    for place, first in enumerate(("Abel", "Bruno")):
+        lines[113 + place] = _member("Lieutenant", first, "Fictional", observer=True)
+    dossier = _encode_dossier(lines, "Pilot1Dossier.txt")
+    game.read("Pilot1Dossier.txt", dossier)
+    roles = "SELECT fName, role FROM squad_members ORDER BY fName"
+    told = [("Abel", "observer"), ("Alex", ""), ("Blair", ""), ("Bruno", "observer")]
+    assert rows(game.db, roles) == told
+    # After the migration no role is known, and the same Dossier is read again.
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE squad_members SET role = NULL")
+    game.db.close()
+    game.open()
+    game.read("Pilot1Dossier.txt", dossier)
+    assert rows(game.db, roles) == told
+    game.db.close()

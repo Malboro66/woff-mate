@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+from collections.abc import Sequence
 from typing import Any
 
 from ..identity import (
@@ -35,6 +36,7 @@ _MUTABLE_FIELDS = (
     "missions",
     "flminutes",
     "bio",
+    "role",
 )
 
 
@@ -127,6 +129,7 @@ class WingmanRepository(BaseRepository):
             birthDate=str(row[11] or ""),
             evidenceDate=str(row[12] or ""),
             evidenceLocation=str(row[13] or ""),
+            role=str(row[14] or ""),
         )
 
     def _stored_wingmen(self, pilot_id: str) -> list[WoFFWingman]:
@@ -134,7 +137,7 @@ class WingmanRepository(BaseRepository):
             """
             SELECT id, pilotId, rank, fName, sName, skill, morale,
                    status, missions, flminutes, bio,
-                   birthDate, evidenceDate, evidenceLocation
+                   birthDate, evidenceDate, evidenceLocation, role
             FROM squad_members
             WHERE pilotId = ?
             ORDER BY id
@@ -181,8 +184,8 @@ class WingmanRepository(BaseRepository):
             INSERT INTO squad_members (
                 id, pilotId, rank, fName, sName, skill, morale,
                 status, missions, flminutes, bio,
-                birthDate, evidenceDate, evidenceLocation
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                birthDate, evidenceDate, evidenceLocation, role
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 wingman.id,
@@ -199,6 +202,7 @@ class WingmanRepository(BaseRepository):
                 wingman.birthDate or None,
                 wingman.evidenceDate or None,
                 wingman.evidenceLocation or None,
+                value("role"),
             ),
         )
         return cursor.rowcount
@@ -254,6 +258,21 @@ class WingmanRepository(BaseRepository):
                     "duplicate-incoming-evidence",
                 )
             seen.add(key)
+
+    def learn_roles(self, pilot_id: str, wingmen: Sequence[WoFFWingman]) -> None:
+        """Give a role to the members stored before roles were, from a Dossier already applied."""
+        unknown = {str(row[0]) for row in self._conn.execute(
+            "SELECT id FROM squad_members WHERE pilotId = ? AND role IS NULL", (pilot_id,))}
+        if not unknown:
+            return
+        active = self.active_wingmen(pilot_id)
+        for wingman in wingmen:
+            if "role" not in (wingman.present_fields or ()):
+                continue
+            found = resolve_wingman_identity(wingman, active)
+            if found.kind is WingmanIdentityResolutionKind.MATCHED and found.wingman_id in unknown:
+                self._conn.execute(
+                    "UPDATE squad_members SET role = ? WHERE id = ?", (wingman.role, found.wingman_id))
 
     def upsert_wingmen_batch(
         self,
