@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 from career_database_support import career_database, change
@@ -18,7 +19,7 @@ from squadron_files_support import (
 )
 
 import woff_desktop
-from woff.career_queries import CareerQueries
+from woff.career_queries import CareerQueries, _last_squadron
 from woff.career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
 from woff.p0_desktop.formatting import squadron_history_card, squadron_roster
 from woff.squadron_history import SquadronHistory, find_campaign_data
@@ -92,6 +93,21 @@ def test_the_last_flight_tells_which_of_two_squadrons_with_one_name(tmp_path: Pa
                                                        short="2me Escadrille", base=f"{name} Field")])
     found = SquadronHistory(tmp_path).period("2me Escadrille", IN_APRIL, "Esc III")
     assert isinstance(found, SquadronPeriod) and found.base == "Esc III Field"
+
+
+@pytest.mark.parametrize(("flights", "expected"), [
+    ([("1917-04-03", "9:30", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "Esc III")),
+    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-03", "9:30", "Esc III")], ("1917-04-03", "Esc II")),
+    ([("1917-04-03", "", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "")),
+    ([("1917-04-03", None, "Esc II"), ("1917-04-03", "bad", "Esc III")], ("1917-04-03", "")),
+    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "")),
+    ([("1917-04-03", "", "Esc II"), ("1917-04-03", "", "Esc II")], ("1917-04-03", "Esc II")),
+    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-04", "10:30", "")], ("1917-04-03", "Esc II")),
+    ([("", "10:30", "Esc II")], ("", "")), ([], ("", ""))])
+def test_the_squadron_of_the_last_flight_is_never_guessed(
+        flights: list[tuple[str, str | None, str]], expected: tuple[str, str]) -> None:
+    rows: Any = [dict(zip(("date", "time", "squadron"), flight)) for flight in flights]
+    assert _last_squadron(rows) == expected
 
 
 @pytest.mark.parametrize(("nation", "file"), [("America", "USA"), ("Belgian", "Belgium"), ("France", "France")])

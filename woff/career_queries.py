@@ -204,6 +204,22 @@ def _undated(missions: Sequence[Row]) -> list[Row]:
     return [row for row in missions if _moment(row["date"], row["time"]) is None]
 
 
+def _last_squadron(missions: Sequence[Row]) -> tuple[str, str]:
+    """The last day with a flight that names its squadron, and that squadron.
+
+    The squadron is empty when flights of that day name several and their times do not tell the last.
+    """
+    named = [(_date(row["date"]), _moment(row["date"], row["time"]), _text(row["squadron"]).value or "")
+             for row in missions if _date(row["date"]) and _text(row["squadron"]).value]
+    day = max((flown for flown, _, _ in named), default="")
+    of_day = [(moment, unit) for flown, moment, unit in named if flown == day]
+    times = [moment for moment, _ in of_day if moment is not None]
+    if len(times) == len(of_day) and times:
+        of_day = [flight for flight in of_day if flight[0] == max(times)]
+    units = {unit for _, unit in of_day}
+    return day, units.pop() if len(units) == 1 else ""
+
+
 def _missions(owner: PilotId, pilot: Row, rows: Sequence[Row], claims: Sequence[Row]
               ) -> tuple[MissionSummary, ...]:
     """Every mission with a date and time, newest first."""
@@ -523,11 +539,12 @@ class CareerQueries:
             name = _text(pilot["squadron"]).value if pilot is not None else None
             if pilot is None or name is None:
                 return None
-            flown, _, unit = max(((_date(row["date"]), str(row["time"] or ""), _text(row["squadron"]).value or "")
-                                  for row in reader.missions(owner.value)), default=("", "", ""))
+            missions = reader.missions(owner.value)
+            flown = max((_date(row["date"]) for row in missions), default="")
+            stated, unit = _last_squadron(missions)
             today = _date(pilot["startDate"])
             if flown and (pilot["status"] in _DEAD or flown > today):
-                return unit or name, date.fromisoformat(flown), unit
+                return (unit if unit and stated == flown else name), date.fromisoformat(flown), unit
             return (name, date.fromisoformat(today), unit) if today else None
 
         return self._fact(read)
