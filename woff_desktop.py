@@ -15,6 +15,7 @@ from pathlib import Path
 
 from woff.career_queries import CONTRACT, CareerQueries
 from woff.career_views import (
+    AceStanding,
     CareerFigures,
     CareerNotes,
     CareerStory,
@@ -97,6 +98,14 @@ class DatabasePresentation:
 
     def service_record(self, career_id: PilotId) -> ServiceRecord | None:
         return self._queries.service_record(career_id)
+
+    def ace_standing(self, career_id: PilotId, all_nations: bool) -> AceStanding | SquadronGap:
+        if self._history is None:
+            return SquadronGap.NO_GAME_FOLDER
+        pilot = self._queries.ace_pilot(career_id)
+        if pilot is None:
+            return SquadronGap.NO_SQUADRON_OR_DATE
+        return self._history.ace_standing(pilot, all_nations) or SquadronGap.UNREADABLE
 
     def story(self, career_id: PilotId) -> CareerStory | None:
         return self._queries.story(career_id)

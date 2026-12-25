@@ -203,6 +203,44 @@ class DossierPictures:
     cards: frozenset[str] = frozenset()  # Names of the decorations that have an information card.
 
 
+@dataclass(frozen=True)
+class AcePilot:
+    """What places the career's pilot among the aces."""
+
+    name: str
+    rank: str
+    nation: str  # As stored.
+    victories: int | None  # Confirmed ones, as the Dossier counts them.
+    on: date
+
+
+@dataclass(frozen=True)
+class AceRow:
+    """One airman in the order of confirmed victories."""
+
+    place: int  # Equal scores share one.
+    name: str
+    rank: str
+    nation: str
+    victories: int
+    died_on: date | None = None  # Only a death that the day of the list already knows.
+    own: bool = False  # The pilot of the career.
+
+
+@dataclass(frozen=True)
+class AceStanding:
+    """The career's pilot among the historical aces, as things stood on one day."""
+
+    on: date
+    nation: str  # "British"; empty when the nation of the career is not known.
+    all_nations: bool
+    victories: int | None  # Of the career's pilot; None when the record does not say.
+    place: int | None  # None without a confirmed victory.
+    listed: int  # Everyone with a victory by that day, the pilot included.
+    ahead: AceRow | None  # The nearest airman with more victories.
+    rows: tuple[AceRow | int, ...]  # The first places and those around the pilot; a number counts who is left out.
+
+
 class CampaignFeed(Enum):
     """Where the careers on screen come from while the window is open."""
 

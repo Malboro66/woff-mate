@@ -120,6 +120,7 @@ QLabel#brand {{ {serif} {_type("type.heading-2")} }}
 QLabel#brand[compact="true"] {{ font-size: {TYPE["type.body"].size}px; }}
 QLabel#heading {{ {serif} {_type("type.display")} {unused_ring} qproperty-indent: 0; }}
 QLabel#heading:focus {{ border-color: {c["color.focus.outer"]}; }}
+QLabel#strong {{ font-weight: {TYPE["type.body-strong"].weight}; }}
 QLabel#muted {{ color: {muted}; {_type("type.small")} }}
 QLabel#feltTitle, QLabel#noticeState {{ {serif} {_type("type.heading-2")} }}
 QLabel#noticeText {{ {_type("type.small")} }}
@@ -152,6 +153,10 @@ QPushButton, QComboBox {{ min-height: {s["size.control"] - 2 * hairline}px; padd
 QPushButton:hover, QComboBox:hover {{ border-color: {c["color.accent.brass"]}; }}
 QPushButton:focus, QComboBox:focus {{ {ring}
   min-height: {s["size.control"] - 2 * focus}px; padding: 0 {pad_x - focus + hairline}px; }}
+QPushButton#scope:checked {{ border: {focus}px solid {c["color.accent.brass"]};
+  min-height: {s["size.control"] - 2 * focus}px; padding: 0 {pad_x - focus + hairline}px;
+  font-weight: {TYPE["type.body-strong"].weight}; }}
+QPushButton#scope:checked:focus {{ border-color: {c["color.focus.outer"]}; }}
 QComboBox {{ background: {c["color.shell.aviation"]}; }}
 QComboBox::drop-down {{ border: 0; width: {s["space.8"]}px; }}
 QComboBox QAbstractItemView {{ background: {c["color.surface.felt"]}; color: {on_dark}; }}

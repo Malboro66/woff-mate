@@ -17,6 +17,7 @@ from typing import TypeVar
 
 from .career_selection import list_careers
 from .career_views import (
+    AcePilot,
     CareerFigures,
     CareerMember,
     CareerNotes,
@@ -343,6 +344,15 @@ def _statistics(owner: PilotId, pilot: Row, reader: CareerReader) -> PilotStatis
                 else FieldValue.unavailable(_UNKNOWN)),
         confirmed_victories=_number(pilot["killsCount"]),
         skill=_number(pilot["skill"]), reputation=_number(pilot["reputation"]))
+
+
+def _day_seen(pilot: Row, missions: Sequence[Row]) -> tuple[date | None, bool]:
+    """The day on which the career stands, and whether its last flight states it."""
+    flown = max((_date(row["date"]) for row in missions), default="")
+    today = _date(pilot["startDate"])
+    if flown and (pilot["status"] in _DEAD or flown > today):
+        return date.fromisoformat(flown), True
+    return (date.fromisoformat(today) if today else None), False
 
 
 def _memorial(pilot: Row, missions: Sequence[Row], medals: Sequence[Row]) -> Memorial | None:
@@ -754,12 +764,23 @@ class CareerQueries:
             if pilot is None or name is None:
                 return None
             missions = reader.missions(owner.value)
-            flown = max((_date(row["date"]) for row in missions), default="")
             stated, unit = _last_squadron(missions)
-            today = _date(pilot["startDate"])
-            if flown and (pilot["status"] in _DEAD or flown > today):
-                return (unit if unit and stated == flown else name), date.fromisoformat(flown), unit
-            return (name, date.fromisoformat(today), unit) if today else None
+            day, flown = _day_seen(pilot, missions)
+            if day is None:
+                return None
+            return (unit if flown and unit and stated == day.isoformat() else name), day, unit
+
+        return self._fact(read)
+
+    def ace_pilot(self, owner: PilotId) -> AcePilot | None:
+        """The pilot as compared with the aces, on the day of `squadron_day`."""
+        def read(reader: CareerReader) -> AcePilot | None:
+            pilot = reader.pilot(owner.value)
+            day = _day_seen(pilot, reader.missions(owner.value))[0] if pilot is not None else None
+            if pilot is None or day is None:
+                return None
+            return AcePilot(_text(pilot["name"]).value or "Your pilot", _text(pilot["rank"]).value or "",
+                            str(pilot["nation"] or ""), _number(pilot["killsCount"]).value, day)
 
         return self._fact(read)
 
