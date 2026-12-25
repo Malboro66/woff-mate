@@ -153,6 +153,12 @@ def test_mission_report_knows_the_flight_by_the_names_of_each_game_file(database
            "('1917-04-01', '06:30', 'DH2_Sqd', 'RFC-11-A', 'Other orders.', NULL)")
     assert told() == ("", 0, [])
     change(database, "DELETE FROM mission_plans WHERE squadron = 'RFC-11-A'")
+    # A flight read before the plans existed has only its companions.
+    change(database, "INSERT INTO mission_companions VALUES "
+           "('1917-04-01', '06:30', 'DH2_Sqd', 'RFC-11-A', 0, 'Fictional Older', NULL)")
+    assert told() == ("", 0, [])
+    change(database, "DELETE FROM mission_companions WHERE squadron = 'RFC-11-A'")
+    assert told()[0] == "Fictional orders."
     for squadron in ("RFC-1", "", "RFC-11-B-C"):
         change(database, "UPDATE missions SET squadron = ? WHERE id = 'm-1'", squadron)
         assert told() == ("", 0, [])

@@ -76,6 +76,9 @@ def test_the_parser_keeps_the_orders_and_the_route_of_the_formation() -> None:
     assert parser.plan("Sleet") == FlightPlan(ORDERS, "Sleet", POINTS)
     assert (parser.weather_file, parser.base()) == ("Flight.xml", (50.5, 2.5))
     assert _parsed(_file(route=ROUTE.split("<Waypoint Type=\"Turn\"")[0])).base() == (50.402083, 2.5)
+    plain = ROUTE.replace("SearchIntercept", "searchintercept").replace("Loiter", "loiter").replace("Landing", " LANDING ")
+    lower = _parsed(_file(route=plain))
+    assert (lower.plan().route, lower.base()) == (POINTS, (50.5, 2.5))
     empty = _parsed(_file(route=""))
     assert (empty.plan().route, empty.base()) == ((), (None, None))
 
@@ -105,6 +108,28 @@ def test_the_weather_is_that_of_the_place(tmp_path: Path, inside: str, falling: 
 def test_a_weather_for_every_place_needs_no_cells(tmp_path: Path) -> None:
     mission, _ = _game(tmp_path, f"<BackgroundWeather>{_layer('CloudLayer_CumulusHumilis3_8ths.xml')}</BackgroundWeather>")
     assert weather_of_flight(str(mission), 2 * 10**18, "Flight.xml", 50.5, 2.5) == "Scattered clouds"
+
+
+def test_the_weather_is_found_when_the_logs_are_inside_the_game_folder(tmp_path: Path) -> None:
+    _, sky = _game(tmp_path, _cell(falling="HeavyRain"))
+    inside = tmp_path / "WOFF" / "Game" / "Logs" / "mission.log"
+    assert sky.parent.parent == inside.parent.parent
+    assert weather_of_flight(str(inside), 2 * 10**18, "Flight.xml", 50.5, 2.5) == "Rain"
+
+
+def test_a_weather_rewritten_while_it_is_read_is_not_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mission, sky = _game(tmp_path, _cell())
+    real, asked = os.fstat, []
+
+    def rewritten(descriptor: int) -> os.stat_result:
+        before = real(descriptor)
+        if not asked:  # The next flight begins between the first look and the reading.
+            sky.write_text(f"<Weather>{_cell(falling='Snow')}</Weather>")
+        asked.append(descriptor)
+        return before
+
+    monkeypatch.setattr("woff.parsers.mission_weather.os.fstat", rewritten)
+    assert weather_of_flight(str(mission), 2 * 10**18, "Flight.xml", 50.5, 2.5) == ""
 
 
 def test_a_weather_that_is_not_certain_stays_unknown(tmp_path: Path) -> None:

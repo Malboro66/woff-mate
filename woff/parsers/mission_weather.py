@@ -22,8 +22,10 @@ def weather_of_flight(mission_log: str, written_ns: int, name: str,
     if latitude is None or longitude is None or not _FILE_NAME.fullmatch(name):
         return ""
     try:
-        found = list(Path(mission_log).parent.parent.glob("*/weather"))
-        files = [folder / name for folder in found if (folder / name).is_file()]
+        # The game's folder is beside the one of the logs, or holds it.
+        beside = Path(mission_log).parent.parent
+        files = [folder / name for folder in (beside / "weather", *beside.glob("*/weather"))
+                 if (folder / name).is_file()]
         if len(files) != 1:
             return ""
         with files[0].open("rb") as source:
@@ -31,6 +33,9 @@ def weather_of_flight(mission_log: str, written_ns: int, name: str,
             if status.st_mtime_ns > written_ns or status.st_size > _MAX_BYTES:
                 return ""
             data = source.read(_MAX_BYTES + 1)
+            after = os.fstat(source.fileno())
+            if (after.st_mtime_ns, after.st_size) != (status.st_mtime_ns, status.st_size):
+                return ""  # The game was preparing the next flight.
         if len(data) > _MAX_BYTES or b"<!DOCTYPE" in data or b"<!ENTITY" in data:
             return ""
         return _weather_at(ET.fromstring(data), latitude, longitude)
