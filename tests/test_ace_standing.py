@@ -94,6 +94,17 @@ def test_a_list_given_to_another_pilot_by_mistake_counts_for_its_owner_only(game
     assert _names(_standing(game, None)) == [(1, "Fictional Ash", 5)]
 
 
+def test_the_list_of_a_namesake_abroad_counts_for_the_ace_whose_total_it_has(game: Path) -> None:
+    roy, alfred = _ace("Ash"), _ace("Ash")
+    roy[1], roy[11], alfred[1], alfred[11] = "Roy", "06", "Alfred", "04"  # The list has five and one later.
+    _nation(game, "Britain", [roy])
+    _nation(game, "Germany", [alfred, _ace("Fichte")])
+    assert _names(_standing(game, None, nation="Germany")) == [(1, "Fictional Fichte", 9)]
+    for nation in ("RFC", "Germany"):
+        assert _names(_standing(game, None, every=True, nation=nation)) == [
+            (1, "Fictional Fichte", 9), (2, "Roy Ash", 5)]
+
+
 def test_two_airmen_with_one_identifier_both_count_and_a_repeated_record_counts_once(game: Path) -> None:
     ash, birch = _ace("Ash"), _ace("Birch")
     birch[0] = ash[0]

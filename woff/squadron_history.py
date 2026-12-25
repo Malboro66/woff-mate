@@ -295,13 +295,17 @@ class SquadronHistory:
 
     def _scored(self, ace: list[str], on: date) -> int | None:
         """Victories dated up to that day, the day included; None without a readable dated list."""
-        days = self._victories.get(ace[9])
+        days = self._list(ace[9])
+        return sum(day <= on for day in days) if days is not None else None
+
+    def _list(self, name: str) -> tuple[date, ...] | None:
+        days = self._victories.get(name)
         if days is None:
-            days = self._from_file("Aces", ace[9], _victory_days)
+            days = self._from_file("Aces", name, _victory_days)
             if days is None:
                 return None  # Asked again the next time: the file may only be busy.
-            self._victories[ace[9]] = days
-        return sum(day <= on for day in days)
+            self._victories[name] = days
+        return days
 
     def _rank(self, ace: list[str], on: date) -> str:
         """The rank of that day where the files date it, otherwise the one for the whole war."""
@@ -326,6 +330,23 @@ class SquadronHistory:
             scores += [(victories, code, ace) for ace in sharing if (victories := self._scored(ace, on))]
         return scores
 
+    def _strangers(self) -> set[tuple[str, ...]]:
+        """The aces who name the list of a namesake of another nation, told by the total that each one states."""
+        sharing: dict[str, list[list[str]]] = {}
+        for nation in _ACE_NATIONS.values():
+            try:
+                for ace in _ace_records(self._folder / f"{nation}Aces.txt"):
+                    sharing.setdefault(ace[9].casefold(), []).append(ace)
+            except (OSError, *_UNSUPPORTED):
+                continue  # The nations that are asked for report this themselves.
+        strangers = set()
+        for aces in sharing.values():
+            if len({ace[11] for ace in aces}) > 1 and len({_full_name(ace).casefold() for ace in aces}) > 1:
+                days = self._list(aces[0][9])
+                owners = [ace for ace in aces if days is not None and ace[11].isdecimal() and int(ace[11]) == len(days)]
+                strangers |= {tuple(ace) for ace in aces if owners and ace not in owners}
+        return strangers
+
     def ace_standing(self, pilot: AcePilot, all_nations: bool) -> AceStanding | None:
         """Where the career's pilot stands among the aces; None when the game's files cannot be read."""
         code = NationService(pilot.nation).nation_code
@@ -333,7 +354,9 @@ class SquadronHistory:
         try:
             # The pilot's own nation first: an airman whom two nations claim counts there.
             nations = sorted(_ACE_NATIONS, key=lambda one: one is not code) if every or code is None else [code]
-            scores = [score for nation in nations for score in self._nation_scores(nation, pilot.on)]
+            strangers = self._strangers()
+            scores = [score for nation in nations for score in self._nation_scores(nation, pilot.on)
+                      if tuple(score[2]) not in strangers]
         except (OSError, *_UNSUPPORTED):
             log.warning("ace-standing unavailable: unreadable-or-unsupported")
             return None
