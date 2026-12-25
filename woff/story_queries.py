@@ -196,11 +196,14 @@ class _Telling:
             if owner == person]
         strengths = [(memory.strength(self._today), memory) for memory in kept]
         strengths.sort(key=lambda item: (item[0], item[1].date, item[1].event_key), reverse=True)
-        told = []
+        told: list[StoryMemory] = []
+        seen: set[tuple[str, str, str]] = set()
         for strength, memory in strengths:
             about = "" if memory.person in {person, self._pilot} else self._names.get(memory.person, "")
-            if strength <= 0:
-                continue
+            same = memory.kind, memory.person, memory.date
+            if strength <= 0 or same in seen:
+                continue  # Two victories confirmed on one day would be told with the same words.
+            seen.add(same)
             if not about and memory.person not in {person, self._pilot}:
                 log.warning("story memory left out, because its person has no name: %s", memory.kind)
                 continue

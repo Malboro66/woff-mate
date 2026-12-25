@@ -84,6 +84,11 @@ press('Begin the story'); assert 'Beginning\\u2026' in buttons()
 assert not any(b.isEnabled() for c in cards(ChoiceCard) for b in c.findChildren(QPushButton))
 failure = 'The story did not begin. Your records were not changed.'
 until(lambda: failure in said()); assert focused() == failure and worlds() == 0
+# Read or not, an answer that came on another page waits for the reader.
+w.navigate('SQD-01'); w.navigate('DOS-01'); assert failure not in said()
+press('Begin the squadron story'); press('Begin the story'); w.navigate('SQD-01')
+until(lambda: w._work[career].worked is not None); assert not cards()
+w.navigate('DOS-01'); assert failure in said()
 RpgImport.activate = whole
 press('Begin the story'); done = 'The story has begun. Missions after 1 Sep 1916 will count.'
 until(lambda: done in said()); assert focused() == done and worlds() == 1

@@ -212,6 +212,7 @@ class _StoryWork:
     begins: bool  # Otherwise it moves the story to newer rules.
     result: Future[bool]
     worked: bool | None = None
+    told: bool = False  # Whether a page already showed what came of it.
 
 
 def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
@@ -1138,9 +1139,10 @@ class P0Window(QMainWindow):
             self._leave_story()
 
     def _leave_story(self) -> None:
-        """What came of an earlier press is told once, on the page where it was made."""
+        """What came of an earlier press is told on one visit, the first after the answer."""
         self._story_choice = False
-        self._work = {career: work for career, work in self._work.items() if work.worked is None}
+        self._work = {career: work for career, work in self._work.items()
+                      if work.worked is None or not work.told}
 
     def _story_offer(self, story: CareerStory, dossier: bool) -> QWidget | None:
         """The card with which a story begins or changes its rules, or what came of it."""
@@ -1148,6 +1150,8 @@ class P0Window(QMainWindow):
         if actions is None:
             return None
         work = self._work.get(career)
+        if work is not None and work.worked is not None:
+            work.told = True
         if work is not None and work.worked:
             day = f" Missions after {day_text(story.begins_after)} will count." if story.begins_after else ""
             return OutcomeCard(f"The story has begun.{day}" if work.begins else

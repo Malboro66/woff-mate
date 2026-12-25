@@ -331,6 +331,8 @@ was first known, so their sentence says `by {date}` and never `on {date}`.
 - The date of a memory appears after its text, in muted ink: `13 Apr 1917` for the day the pilot was
   shot down, and `known by 28 Mar 1917` for the others.
 - Dates follow the format of the window, `13 Apr 1917`.
+- `{n}` counts every flight since that date, also one that did not change that state.
+- Causes or memories that would read the same are told once.
 - A kind without a sentence is a defect. The window leaves that cause out and logs the kind. It
   never shows an internal name.
 

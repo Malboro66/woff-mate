@@ -179,6 +179,42 @@ def test_an_ended_career_keeps_its_people_and_no_condition(game, status):
     assert alex.regard is not None and alex.frozen_on == on(5) and alex.memories
 
 
+def test_the_relationships_keep_the_day_when_the_career_ended(game):
+    game.dossier(0, member(A))
+    game.activate()
+    game.dossier(5, member(A), status="Prisoner Of War")
+    game.dossier(40, member(A), status="Retired")
+    assert {one.frozen_on for one in told(game).companions} == {on(5)}
+
+
+def test_the_count_of_flights_is_that_of_the_game_for_every_state(game):
+    flown = [flight(number, hour=f"{hour:02d}", task=task) for number in (1, 2)
+             for hour, task in ((8, "OP"), (9, "OP"), (10, "GA"), (11, "OP"), (12, "TF"), (13, "OP"))]
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(*flown)
+    story = told(game)
+    assert story.condition is not None
+    counted = {cause.on: cause.count for state in (story.condition.fatigue, story.condition.stress)
+               for cause in state.causes if cause.kind == "flights"}
+    assert counted == {on(1): 12}
+    assert {change.cause.count for change in story.changes
+            if change.cause is not None and change.cause.kind == "flights"} <= {6}
+
+
+def test_the_same_words_are_told_once(game):
+    twice = [flight(1, SHOT, hour="09"), flight(1, SHOT, hour="11")]
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(*twice)
+    story = told(game)
+    assert story.condition is not None
+    causes = [cause.kind for cause in story.condition.stress.causes]
+    assert "shot down" in causes and len(causes) == len(set(causes))
+    kinds = [memory.kind for memory in companion(story, A).memories]
+    assert kinds == ["pilot shot down"]
+
+
 def test_a_companion_already_dead_when_first_known_has_no_regard(game):
     game.dossier(0, member(A), member(B, "Killed"))
     game.activate()

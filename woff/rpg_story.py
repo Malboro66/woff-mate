@@ -76,21 +76,24 @@ def _cause(change: TracedChange, events: Mapping[str, Event], held: Iterable[str
 
 def _grouped(items: Iterable[tuple[TracedChange, int]], events: Mapping[str, Event],
              held: Iterable[str], by_kind: bool) -> list[_Item]:
-    """The causes with what each one adds. Flights always count together."""
+    """The causes with what each one adds. What would be told with the same words is one cause."""
     groups: dict[object, _Item] = {}
     flights: dict[object, set[str]] = {}
     for change, amount in items:
         cause = _cause(change, events, held)
         together = by_kind or cause.kind in {FLIGHTS, RECOVERY}
         key = ((cause.kind, cause.person, cause.trait, cause.raised) if together
-               else (change.event_id, cause.kind))
+               else (cause.kind, cause.person, cause.date))
         found = groups.setdefault(key, _Item(cause, 0, change.date))
         found.amount += amount
         found.latest = max(found.latest, change.date)
         if cause.kind == FLIGHTS:
             flights.setdefault(key, set()).add(change.event_id)
-            found.cause = replace(
-                found.cause, date=min(found.cause.date, change.date), count=len(flights[key]))
+            first = min(found.cause.date, change.date)
+            # Every flight since then, also one that no longer changed this state.
+            flown = sum(event.event_type == "mission_flown" and event.effective_at >= first
+                        for event in events.values())
+            found.cause = replace(found.cause, date=first, count=max(flown, len(flights[key])))
     # The strongest first. Of two equal ones, the most recent.
     return sorted(sorted(groups.values(), key=lambda item: item.latest, reverse=True),
                   key=lambda item: -abs(item.amount))
@@ -217,6 +220,9 @@ def standings(pilot: str, events: Sequence[Event]) -> dict[str, Standing]:
             since = earlier.since if earlier.status in CAREER_ENDED else event.effective_at
             found[pilot], fallen = Standing("killed", since), True
         elif event.event_type == "status_changed" and not (fallen and event.aggregate_id == pilot):
-            found[event.aggregate_id] = Standing(
-                event.facts["after"], event.effective_at, event.facts["before"] == UNKNOWN)
+            person, after, since = event.aggregate_id, event.facts["after"], event.effective_at
+            earlier = found.get(person, Standing())
+            if person == pilot and after in CAREER_ENDED and earlier.status in CAREER_ENDED:
+                since = earlier.since  # The career had ended already.
+            found[person] = Standing(after, since, event.facts["before"] == UNKNOWN)
     return found
