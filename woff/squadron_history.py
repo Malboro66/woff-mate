@@ -17,7 +17,15 @@ from datetime import date
 from pathlib import Path
 from typing import TypeVar
 
-from .career_views import HistoricalPilot, SquadronGap, SquadronPeriod
+from .career_views import (
+    AcePilot,
+    AceRow,
+    AceStanding,
+    HistoricalPilot,
+    SquadronGap,
+    SquadronPeriod,
+)
+from .nation import NationCode, NationService
 from .parsers.dossier_parser import WoFFDossierParser
 
 log = logging.getLogger("WoFFWatch")
@@ -38,6 +46,12 @@ Result = TypeVar("Result")
 _BLANKS = {"", "null", "spare", "none"}
 # Squadron files name these nations differently from the files with their pilots.
 _ACE_FILES = {"America": "USA", "Belgian": "Belgium"}
+_ACE_NATIONS = {NationCode.GB: "Britain", NationCode.FR: "France", NationCode.DE: "Germany",
+                NationCode.US: "USA", NationCode.BE: "Belgium"}
+_NATION_NAMES = {**_ACE_NATIONS, NationCode.US: "United States"}
+_ADJECTIVES = {NationCode.GB: "British", NationCode.FR: "French", NationCode.DE: "German",
+               NationCode.US: "American", NationCode.BE: "Belgian"}
+_FIRST_PLACES = 10
 _ESCADRILLE = re.compile(r"\b(N|MS|SPA|SOP) ?(\d+)\b")
 _FILE_NAME = re.compile(r"[\w' ()&-]+\.(txt|bmp)", re.IGNORECASE)  # The name comes from file content: never a path.
 
@@ -93,23 +107,36 @@ def _plain_lines(path: Path, size: int) -> tuple[str, list[str]]:
     return lines[0], lines[2:]
 
 
-def _aces(path: Path) -> dict[str, list[str]]:
+def _ace_records(path: Path) -> list[list[str]]:
     count, lines = _plain_lines(path, _ACE_LINES)
-    records = _records(lines, count, _ACE_LINES)
+    return _records(lines, count, _ACE_LINES)
+
+
+def _aces(path: Path) -> dict[str, list[str]]:
+    records = _ace_records(path)
     uses = Counter(record[0] for record in records)
     # An identifier given to two pilots names neither of them.
     return {record[0]: record for record in records if uses[record[0]] == 1}
 
 
-def _victories(path: Path, on: date) -> int:
-    """Victories dated up to that day, the day included."""
+def _victory_days(path: Path) -> tuple[date, ...]:
+    """The day of every victory in one dated list."""
     count, lines = _plain_lines(path, _VICTORY_LINES)
     if int(count) == 0:
         raise ValueError("no dated record")  # Real files keep one empty record here.
     records = _records(lines, count, _VICTORY_LINES)
     if len(records) != int(count):
         raise ValueError("unsupported layout")
-    return sum(_day(record[1:4]) <= on for record in records)
+    days: list[date] = []
+    for record in reversed(records):
+        try:
+            days.append(_day(record[1:4]))
+        except _UNSUPPORTED:
+            if not days:
+                raise
+            # A real list has one month 17. The lists run in order, so that victory was won by the day of the next one.
+            days.append(days[-1])
+    return tuple(reversed(days))
 
 
 def _rank(path: Path, identifier: str, on: date) -> str:
@@ -120,9 +147,9 @@ def _rank(path: Path, identifier: str, on: date) -> str:
     return _shown(max(held)[2]) if held else ""
 
 
-def read_bitmap(path: Path) -> bytes:
+def read_bitmap(path: Path, limit: int = _MAX_BYTES) -> bytes:
     """A whole bitmap; Qt would show the missing part of a shortened one as if it were a picture."""
-    data = _read(path)
+    data = _read(path, limit)
     if len(data) < 54 or not data.startswith(b"BM"):
         raise ValueError("unsupported picture")
     start, _, width, height, _, bits, compression = struct.unpack_from("<IIiiHHI", data, 10)
@@ -163,12 +190,27 @@ def _shown(value: str) -> str:
     return "" if text.casefold() in _BLANKS else text
 
 
+def _full_name(ace: Sequence[str]) -> str:
+    return " ".join(f"{ace[1]} {ace[2]}".split())
+
+
+def _died(ace: Sequence[str], on: date) -> date | None:
+    """The day of the death when it had happened by then."""
+    try:
+        died = _day(ace[6:9])
+    except _UNSUPPORTED:
+        return None
+    return died if died <= on else None
+
+
 class SquadronHistory:
     """Answers what the game records about one squadron on one day."""
 
     def __init__(self, campaign_data: Path) -> None:
         self._folder = campaign_data
         self._read_files: dict[Path, list[list[str]]] = {}
+        self._strangers: set[tuple[str, ...]] | None = None
+        self._victories: dict[str, tuple[date, ...]] = {}  # A ranking asks for hundreds of these files.
 
     def period(self, squadron: str, on: date, flown: str = "") -> SquadronPeriod | SquadronGap:
         """The matching period, or why no file states one for this exact squadron.
@@ -246,15 +288,122 @@ class SquadronHistory:
 
     def _pilot(self, ace: list[str], on: date) -> HistoricalPilot:
         # Only a total of zero says something about one day of the war.
-        victories = (0 if ace[11] in {"0", "00"}
-                     else self._from_file("Aces", ace[9], lambda path: _victories(path, on)))
+        victories = 0 if ace[11] in {"0", "00"} else self._scored(ace, on)
+        return HistoricalPilot(
+            ace[0], _full_name(ace), self._rank(ace, on), victories,
+            self._from_file("Aces", ace[17], read_bitmap),
+            self._from_file("Aces", ace[18], _biography) or ())
+
+    def _scored(self, ace: list[str], on: date) -> int | None:
+        """Victories dated up to that day, the day included; None without a readable dated list."""
+        days = self._list(ace[9]) if tuple(ace) not in self._namesakes() else None
+        return sum(day <= on for day in days) if days is not None else None
+
+    def _list(self, name: str) -> tuple[date, ...] | None:
+        days = self._victories.get(name)
+        if days is None:
+            days = self._from_file("Aces", name, _victory_days)
+            if days is None:
+                return None  # Asked again the next time: the file may only be busy.
+            self._victories[name] = days
+        return days
+
+    def _rank(self, ace: list[str], on: date) -> str:
+        """The rank of that day where the files date it, otherwise the one for the whole war."""
         ranks = re.sub(r"kill\.txt$", "Rank.txt", ace[9], flags=re.IGNORECASE)
         dated = (self._from_file("Aces/Ranks", ranks, lambda path: _rank(path, ace[0], on))
                  if ranks != ace[9] else None)
-        return HistoricalPilot(
-            ace[0], " ".join(f"{ace[1]} {ace[2]}".split()), dated or _shown(ace[16]), victories,
-            self._from_file("Aces", ace[17], read_bitmap),
-            self._from_file("Aces", ace[18], _biography) or ())
+        return dated or _shown(ace[16])
+
+    def _nation_scores(self, code: NationCode, on: date) -> list[tuple[int, NationCode, list[str]]]:
+        """The aces of one nation with a victory dated by that day."""
+        # Two real pilots carry one identifier, so it does not tell the airmen apart here.
+        aces = {tuple(ace): ace for ace in _ace_records(self._folder / f"{_ACE_NATIONS[code]}Aces.txt")}.values()
+        owners: dict[str, list[list[str]]] = {}
+        for ace in aces:
+            owners.setdefault(ace[9].casefold(), []).append(ace)
+        scores = []
+        for name, sharing in owners.items():
+            if len(sharing) > 1:
+                # Real pilots carry the list of another one: only the pilot who gives it its name keeps it.
+                sharing = sorted((ace for ace in sharing if name.startswith(ace[2].casefold())),
+                                 key=lambda ace: -len(ace[2]))[:1]
+            scores += [(victories, code, ace) for ace in sharing if (victories := self._scored(ace, on))]
+        return scores
+
+    def _namesakes(self) -> set[tuple[str, ...]]:
+        """The aces who name the list of a namesake of another nation, told by the total that each one states."""
+        if self._strangers is not None:
+            return self._strangers
+        sharing: dict[str, list[tuple[str, list[str]]]] = {}
+        complete = True
+        for nation in _ACE_NATIONS.values():
+            try:
+                for ace in _ace_records(self._folder / f"{nation}Aces.txt"):
+                    sharing.setdefault(ace[9].casefold(), []).append((nation, ace))
+            except (OSError, *_UNSUPPORTED):
+                complete = False  # Asked again the next time; who needs this nation reports it.
+        strangers: set[tuple[str, ...]] = set()
+        for shared in sharing.values():
+            aces = [ace for _, ace in shared]
+            if (len({nation for nation, _ in shared}) > 1 and len({ace[11] for ace in aces}) > 1
+                    and len({_full_name(ace).casefold() for ace in aces}) > 1):
+                days = self._list(aces[0][9])
+                complete = complete and (days is not None or not self._named(aces[0][9]))
+                owners = [ace for ace in aces if days is not None and ace[11].isdecimal() and int(ace[11]) == len(days)]
+                strangers |= {tuple(ace) for ace in aces if owners and ace not in owners}
+        if complete:
+            self._strangers = strangers
+        return strangers
+
+    def _named(self, name: str) -> bool:
+        """Whether the game has that list; many records name a placeholder."""
+        return bool(_FILE_NAME.fullmatch(name)) and (self._folder / "Aces" / name).is_file()
+
+    def ace_standing(self, pilot: AcePilot, all_nations: bool) -> AceStanding | None:
+        """Where the career's pilot stands among the aces; None when the game's files cannot be read."""
+        code = NationService(pilot.nation).nation_code
+        every = all_nations or code is None
+        try:
+            # The pilot's own nation first: an airman whom two nations claim counts there.
+            nations = sorted(_ACE_NATIONS, key=lambda one: one is not code) if every or code is None else [code]
+            scores = [score for nation in nations for score in self._nation_scores(nation, pilot.on)]
+        except (OSError, *_UNSUPPORTED):
+            log.warning("ace-standing unavailable: unreadable-or-unsupported")
+            return None
+        # Both nations then name the same list of victories.
+        once = {score[2][9].casefold(): score for score in reversed(scores)}
+        ranked = sorted(once.values(), key=lambda score: (-score[0], _full_name(score[2])))
+        order: list[tuple[int, NationCode | None, list[str] | None]] = [*ranked]
+        own = None
+        if pilot.victories:
+            own = sum(score[0] > pilot.victories for score in order)  # First among equals.
+            order.insert(own, (pilot.victories, code, None))
+        totals = [score[0] for score in order]
+
+        def row(index: int) -> AceRow:
+            victories, nation, ace = order[index]
+            place, country = totals.index(victories) + 1, _NATION_NAMES[nation] if nation is not None else ""
+            if ace is None:
+                return AceRow(place, pilot.name, pilot.rank, country, victories, own=True)
+            return AceRow(place, _full_name(ace), self._rank(ace, pilot.on), country, victories,
+                          _died(ace, pilot.on))
+
+        shown = set(range(min(_FIRST_PLACES, len(order))))
+        if own is not None:
+            shown |= {index for index in range(own - 1, own + 3) if 0 <= index < len(order)}
+        rows: list[AceRow | int] = []
+        next_index = 0
+        for index in sorted(shown):
+            if index > next_index:
+                rows.append(index - next_index)
+            rows.append(row(index))
+            next_index = index + 1
+        if next_index < len(order):
+            rows.append(len(order) - next_index)
+        return AceStanding(
+            pilot.on, _ADJECTIVES[code] if code is not None else "", every, pilot.victories,
+            own + 1 if own is not None else None, len(order), row(own - 1) if own else None, tuple(rows), pilot.fallen)
 
     def _nation_pilots(self, record: list[str]) -> dict[str, list[str]]:
         """The pilots of the nation that a squadron record names, by identifier."""
@@ -276,7 +425,7 @@ class SquadronHistory:
                 except (OSError, *_UNSUPPORTED):
                     continue
                 aces = [ace for record in records[:1] for ace in self._nation_pilots(record).values()]
-                return tuple(" ".join(f"{ace[1]} {ace[2]}".split()) for ace in aces)
+                return tuple(_full_name(ace) for ace in aces)
         except OSError:
             log.warning("squadron-history unavailable: inaccessible-folder")
         return ()

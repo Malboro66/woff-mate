@@ -35,6 +35,7 @@ COLORS: Mapping[str, str] = MappingProxyType({
     "color.paper.confirmed": "#24502F",
     "color.paper.rejected": "#8A2B1D",
     "color.decor.rule": "#DED3BA",
+    "color.map.airfield": "#2F5B7C",
 })
 
 # Logical pixels.
@@ -120,6 +121,7 @@ QLabel#brand {{ {serif} {_type("type.heading-2")} }}
 QLabel#brand[compact="true"] {{ font-size: {TYPE["type.body"].size}px; }}
 QLabel#heading {{ {serif} {_type("type.display")} {unused_ring} qproperty-indent: 0; }}
 QLabel#heading:focus {{ border-color: {c["color.focus.outer"]}; }}
+QLabel#strong {{ font-weight: {TYPE["type.body-strong"].weight}; }}
 QLabel#muted {{ color: {muted}; {_type("type.small")} }}
 QLabel#feltTitle, QLabel#noticeState {{ {serif} {_type("type.heading-2")} }}
 QLabel#noticeText {{ {_type("type.small")} }}
@@ -152,6 +154,12 @@ QPushButton, QComboBox {{ min-height: {s["size.control"] - 2 * hairline}px; padd
 QPushButton:hover, QComboBox:hover {{ border-color: {c["color.accent.brass"]}; }}
 QPushButton:focus, QComboBox:focus {{ {ring}
   min-height: {s["size.control"] - 2 * focus}px; padding: 0 {pad_x - focus + hairline}px; }}
+QPushButton#scope:checked {{ border: {focus}px solid {c["color.accent.brass"]};
+  min-height: {s["size.control"] - 2 * focus}px; padding: 0 {pad_x - focus + hairline}px;
+  font-weight: {TYPE["type.body-strong"].weight}; }}
+QPushButton#scope:checked:focus {{ border-color: {c["color.focus.outer"]}; }}
+QPushButton#primary:enabled {{ background: {c["color.accent.brass"]}; color: {ink};
+  font-weight: {TYPE["type.body-strong"].weight}; }}
 QComboBox {{ background: {c["color.shell.aviation"]}; }}
 QComboBox::drop-down {{ border: 0; width: {s["space.8"]}px; }}
 QComboBox QAbstractItemView {{ background: {c["color.surface.felt"]}; color: {on_dark}; }}
@@ -195,9 +203,9 @@ QFrame#ruled QPushButton#link, QFrame#ruled QPushButton#name {{
 QFrame#ruled QPushButton:focus {{ {paper_ring} }}
 QFrame#ruled QPushButton:disabled {{ color: {muted}; border-color: {c["color.border.dark"]}; }}
 
-QTableView {{ background: transparent; color: {ink}; {unused_ring}
+QTableView, QListWidget {{ background: transparent; color: {ink}; {unused_ring}
   selection-background-color: {c["color.surface.paper-raised"]}; selection-color: {ink}; }}
-QTableView:focus {{ border-color: {c["color.focus.inner"]}; }}
+QTableView:focus, QListWidget:focus {{ border-color: {c["color.focus.inner"]}; }}
 QHeaderView {{ background: transparent; border: 0; }}
 QHeaderView::section {{ background: transparent; color: {muted_ink}; {_type("type.small")}
   border: 0; border-bottom: {s["border.emphasis"]}px solid {muted_ink}; padding: 0 {s["space.4"]}px; }}
@@ -206,8 +214,36 @@ QTableView[narrow="true"] QHeaderView::section {{ padding: 0 {s["space.2"]}px; }
 QScrollBar:vertical {{ background: {c["color.shell.aviation"]}; width: {s["space.3"]}px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {c["color.border.control"]}; min-height: {s["space.8"]}px;
   border: {marker}px solid {c["color.shell.aviation"]}; border-radius: {s["radius.card"]}px; }}
-QTableView QScrollBar:vertical {{ background: {c["color.surface.paper"]}; }}
-QTableView QScrollBar::handle:vertical {{ background: {muted_ink}; border-color: {c["color.surface.paper"]}; }}
+QTableView QScrollBar:vertical, QListWidget QScrollBar:vertical {{ background: {c["color.surface.paper"]}; }}
+QTableView QScrollBar::handle:vertical, QListWidget QScrollBar::handle:vertical {{ background: {muted_ink}; border-color: {c["color.surface.paper"]}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
+"""
+
+
+# The career book, on white paper: units of 1/96 inch.
+PRINT_SIZES = {"name": 46, "lost": 32, "chapter": 30, "service": 20, "line": 18, "section": 18, "body": 16,
+               "label": 14, "foot": 13}
+
+
+def print_stylesheet() -> str:
+    """Return the rich-text style of the printed pages."""
+    ink, muted, rule = (COLORS[name] for name in ("color.text.ink", "color.text.muted-ink", "color.border.paper"))
+    size = PRINT_SIZES
+    return f"""
+body {{ color: {ink}; font-size: {size["body"]}px; }}
+h1 {{ font-size: {size["chapter"]}px; font-weight: 600; margin: 24px 0 18px 0; }}
+h2 {{ font-size: {size["section"]}px; font-weight: 600; margin: 22px 0 4px 0; }}
+h6 {{ font-size: {size["label"]}px; font-weight: 400; color: {muted}; margin: 0 0 8px 0; }}
+p {{ margin: 0 0 8px 0; line-height: 140%; }}
+p.label {{ font-size: {size["label"]}px; color: {muted}; margin: 8px 0 2px 0; }}
+p.name {{ font-size: {size["name"]}px; font-weight: 600; }}
+p.lost {{ font-size: {size["lost"]}px; font-weight: 600; }}
+p.service {{ font-size: {size["service"]}px; }}
+p.line {{ font-size: {size["line"]}px; }}
+p.farewell {{ color: {muted}; }}
+table {{ margin: 10px 0 14px 0; }}
+th {{ font-size: {size["label"]}px; font-weight: 400; color: {muted}; text-align: left;
+  border-bottom: 2px solid {muted}; }}
+td {{ border-bottom: 1px solid {rule}; }}
 """

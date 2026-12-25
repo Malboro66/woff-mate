@@ -19,7 +19,17 @@ from ..ui_contracts import FieldValue, MissionId
 from ..ui_theme import COLORS, SIZES
 from .formatting import date_text, field_text, moment_text
 from .painting import PaperCard
-from .widgets import NARROW, Columns, Field, NameButton, StatPanel, pad, restyle, text
+from .widgets import (
+    NARROW,
+    NARROW_NAME,
+    Columns,
+    Field,
+    NameButton,
+    StatPanel,
+    pad,
+    restyle,
+    text,
+)
 
 _NOT_RECORDED = "Not recorded"
 # What headquarters said, the tone of the stylesheet and the color of the mark.
@@ -138,6 +148,11 @@ class _ClaimList(PaperCard):
         for cell in self._last:
             cell.setVisible(width >= NARROW)
         self._grid.setColumnStretch(3, 3 if width >= NARROW else 0)
+        for name in self.names.values():
+            if width >= NARROW:
+                name.wrap()
+            else:
+                name.wrap(NARROW_NAME)
 
     def paintEvent(self, event: QPaintEvent) -> None:
         super().paintEvent(event)

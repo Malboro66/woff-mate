@@ -124,6 +124,9 @@ class WoFFMission:
     aerodrome:      str  = ""  # Where the flight took off.
     targetType:     str  = ""  # The simulator's own word, such as "railyards".
     targetName:     str  = ""
+    # In the notation of the simulator, such as "N49*53'43.7182"; both or neither.
+    targetLatitude: str  = ""
+    targetLongitude: str = ""
     # Transient source text used to reconcile identities produced by older
     # normalizers. It is intentionally not part of the database schema.
     rawMissionType: str  = ""
@@ -184,6 +187,20 @@ class WoFFClaimConfirmation:
     date: str = ""
     time: str = ""
     account: str = ""
+
+@dataclass(frozen=True)
+class WoFFServiceRecord:
+    """One record of PilotSquads: where the pilot served, and what the game says happened."""
+
+    date: str
+    time: str
+    region: str
+    aerodrome: str
+    squadron: str  # The game's own identifier, such as `RFC-11`.
+    aircraft: str
+    event: str  # The game's sentence.
+    squadronName: str
+
 
 @dataclass
 class WoFFVictory:

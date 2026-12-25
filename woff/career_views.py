@@ -8,6 +8,8 @@ from enum import Enum
 
 from .ui_contracts import FieldValue, MissionId, PilotId
 
+DEAD = frozenset({"Deceased", "Dead", "KIA"})  # The statuses of a pilot who died.
+
 
 @dataclass(frozen=True)
 class Decoration:
@@ -114,6 +116,49 @@ class ClaimsBook:
     complete: bool  # Whether the records cover the counters of the Dossier.
 
 
+class ServiceKind(Enum):
+    """What one entry of the service record tells, in the word that the reader sees."""
+
+    POSTING = "Posting"
+    AIRCRAFT = "Aircraft"
+    PROMOTION = "Promotion"
+    DECORATION = "Decoration"
+    NOTE = "Note"  # A sentence of the game that is not understood, in its own words.
+    END = "End of service"
+
+
+@dataclass(frozen=True)
+class ServiceEntry:
+    on: FieldValue[datetime]
+    kind: ServiceKind
+    title: str
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class ServicePosting:
+    """The time of the pilot in one squadron."""
+
+    squadron: str
+    base: FieldValue[str]  # The last one that the game stated there.
+    since: FieldValue[datetime]
+    until: FieldValue[datetime] | None  # None for the last posting, unless the day of the death is known.
+    serving: bool
+    missions: FieldValue[int]
+    confirmed_victories: FieldValue[int]
+    entries: tuple[ServiceEntry, ...]  # Oldest first.
+
+
+@dataclass(frozen=True)
+class ServiceRecord:
+    since: FieldValue[datetime]
+    rank: FieldValue[str]
+    squadrons: int
+    decorations: int
+    postings: tuple[ServicePosting, ...]  # Newest first; empty until the game's file is read.
+    undated_decorations: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class Companion:
     """Another airman of the pilot's formation on one flight."""
@@ -158,6 +203,86 @@ class DossierPictures:
     photo: bytes | None
     medals: Mapping[str, bytes]  # By the name of the decoration.
     cards: frozenset[str] = frozenset()  # Names of the decorations that have an information card.
+
+
+@dataclass(frozen=True)
+class AcePilot:
+    """What places the career's pilot among the aces."""
+
+    name: str
+    rank: str
+    nation: str  # As stored.
+    victories: int | None  # Confirmed ones, as the Dossier counts them.
+    on: date
+    fallen: bool = False  # The day is then the one of the last flight.
+
+
+@dataclass(frozen=True)
+class AceRow:
+    """One airman in the order of confirmed victories."""
+
+    place: int  # Equal scores share one.
+    name: str
+    rank: str
+    nation: str
+    victories: int
+    died_on: date | None = None  # Only a death that the day of the list already knows.
+    own: bool = False  # The pilot of the career.
+
+
+@dataclass(frozen=True)
+class AceStanding:
+    """The career's pilot among the historical aces, as things stood on one day."""
+
+    on: date
+    nation: str  # "British"; empty when the nation of the career is not known.
+    all_nations: bool
+    victories: int | None  # Of the career's pilot; None when the record does not say.
+    place: int | None  # None without a confirmed victory.
+    listed: int  # Everyone with a victory by that day, the pilot included.
+    ahead: AceRow | None  # The nearest airman with more victories.
+    rows: tuple[AceRow | int, ...]  # The first places and those around the pilot; a number counts who is left out.
+    fallen: bool = False
+
+
+@dataclass(frozen=True)
+class MapPlace:
+    """Decimal degrees, north and east positive."""
+
+    latitude: float
+    longitude: float
+
+
+@dataclass(frozen=True)
+class FrontLine:
+    """The front as the simulator draws it from one day on."""
+
+    since: date
+    points: tuple[MapPlace, ...]
+
+
+@dataclass(frozen=True)
+class MapFlight:
+    """One flight whose target has a recorded place."""
+
+    mission_id: MissionId
+    on: date
+    target: FieldValue[str]
+    place: MapPlace
+    minutes: FieldValue[int]
+    aerodrome: str  # Empty when the record does not say.
+    sector: str
+    route: tuple[MapPlace, ...]  # As planned; empty without a stored one.
+    airfield: MapPlace | None = None  # From the installed game, as the front.
+    front: FrontLine | None = None
+
+
+@dataclass(frozen=True)
+class CampaignMap:
+    """The flights of a career that have a place, oldest first."""
+
+    flights: tuple[MapFlight, ...]
+    missions: int  # Every recorded one with a date.
 
 
 class CampaignFeed(Enum):

@@ -11,6 +11,7 @@ from ..models import (
     WoFFClaimConfirmation,
     WoFFMission,
     WoFFPilot,
+    WoFFServiceRecord,
     WoFFVictory,
     stable_source_record_key,
 )
@@ -18,6 +19,7 @@ from ..normalization import (
     ConfirmationState,
     normalize_date,
     normalize_mission_type,
+    normalize_place,
     normalize_time,
     normalize_victory_type,
     parse_confirmation,
@@ -45,6 +47,7 @@ class WoFFPilotDataParser:
         self.missions: list[WoFFMission] = []
         self.victories: list[WoFFVictory] = []
         self.confirmations: list[WoFFClaimConfirmation] = []
+        self.service_records: list[WoFFServiceRecord] = []
         self.valid_empty = False
         self.rejected_records = 0
         self.declared_records: int | None = None
@@ -333,6 +336,7 @@ class WoFFPilotDataParser:
     def _parse_squads(self, lines: list[str], path: str, pilot_name: str) -> bool:
         log.info(f"[TXT] Parsing squadrons: {os.path.basename(path)}")
         try:
+            self.declared_records = self._declared_record_count(lines)
             latest_pilot: WoFFPilot | None = None
             for line_number, raw_line in enumerate(lines, start=1):
                 line = raw_line.rstrip("\r\n")
@@ -353,7 +357,7 @@ class WoFFPilotDataParser:
                     continue
 
                 try:
-                    start_date, _ = self._validated_date_time(parts)
+                    start_date, start_time = self._validated_date_time(parts)
                     p = WoFFPilot()
                     p.name = pilot_name
                     p.source_file = os.path.basename(path)
@@ -366,6 +370,8 @@ class WoFFPilotDataParser:
                         p.rank = rank_match.group(1).strip()
                     p.startDate = start_date
                     latest_pilot = p
+                    self.service_records.append(WoFFServiceRecord(
+                        start_date, start_time, parts[5], parts[6], parts[7], parts[8], parts[10], parts[11]))
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1
                     self._log_source_rejected(
@@ -376,6 +382,7 @@ class WoFFPilotDataParser:
                         str(exc),
                     )
 
+            self._log_count_mismatch(path, "PilotSquads")
             if latest_pilot is not None:
                 self.pilot = latest_pilot
             return latest_pilot is not None
@@ -441,6 +448,8 @@ class WoFFPilotDataParser:
                     m.aerodrome = parts[6]
                     m.targetType = parts[14]
                     m.targetName = parts[15]
+                    if normalize_place(parts[16], parts[17]) is not None:
+                        m.targetLatitude, m.targetLongitude = parts[16], parts[17]
                     m.notes = ";".join(parts[19:])
                     self._read_formation(m, m.notes)
                     # The outcome keeps coming from the part that earlier versions stored,
