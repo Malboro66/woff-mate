@@ -130,7 +130,7 @@ The schema version and the ruleset version remain separate.
 |---|---|
 | RPG-AUTH-001 | Simulation-generated state is never presented as WoFF evidence. |
 | RPG-FACT-001 | Missing evidence is not negative evidence. |
-| RPG-INFER-001 | A deduction records its evidence, its rule and whether it is certain or probable. It is shown as a WoFF Mate deduction, never as a game record. It needs positive evidence, never silence alone. It cannot set death, wounded status, identity, claims or victories. Direct evidence replaces it through a correction. |
+| RPG-INFER-001 | A deduction records its evidence, its rule and whether it is certain or probable. It is shown as a WoFF Mate deduction, never as a game record. It needs positive evidence, never silence alone. It cannot set death, wounded status, identity, claims or victories. Direct evidence replaces it through a correction. One exception, for the [flight companions](rpg-encounters.md#flight-companions): their identity is a deduction, and it never changes a roster, status, claim or any game record. |
 | RPG-NARRATIVE-001 | Narrative and presentation cannot create or override domain facts. |
 | RPG-TIME-001 | Host wall-clock time cannot advance RPG state or change historical order. |
 | RPG-TIME-002 | Recovery and decay use the elapsed days between two known campaign dates, applied in one step. An unknown date changes nothing. |
@@ -140,8 +140,8 @@ The schema version and the ruleset version remain separate.
 | RPG-WORLD-001 | Persistent RPG and social state is scoped by `campaign_world_id`. |
 | RPG-WORLD-002 | Each new independent Career receives its own opaque `campaign_world_id`. Continuing an existing world is always an explicit player choice. |
 | RPG-TRACE-001 | Every persistent state transition identifies its causal events and rule version. |
-| RPG-IDENTITY-001 | Personality, Memory, Relationships and consequences attach to stable Character identity, never to display name or roster position. |
-| RPG-IDENTITY-002 | A squadron member without complete identity evidence may be displayed, but owns no Personality, Memory or Relationship. Display name alone never completes identity. |
+| RPG-IDENTITY-001 | Personality, Memory, Relationships and consequences attach to stable Character identity, never to display name or roster position. One exception, for the [flight companions](rpg-encounters.md#flight-companions), whom the game identifies only by squadron and name. |
+| RPG-IDENTITY-002 | A squadron member without complete identity evidence may be displayed, but owns no Personality, Memory or Relationship. Display name alone never completes identity. A flight companion is a separate kind, and a historical pilot named in a formation never becomes one. |
 | RPG-FICTION-001 | A fictional person receives a stable identity at creation, is always identified as created by WoFF Mate, and never enters the roster, missions, claims, losses or statistics taken from the game. Only ground crew may be fictional in the first version. |
 | RPG-RANDOM-001 | Every random outcome that affects persistent state is drawn once and stored with its event. Replay, correction and reopening reuse it. |
 | RPG-START-001 | For a Career that predates the social RPG, persistent social state begins at activation. Earlier missions remain source history and never generate retroactive Memories, Relationships or Personality changes. |
