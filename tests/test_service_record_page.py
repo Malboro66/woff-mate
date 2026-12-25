@@ -47,7 +47,7 @@ for width in (680, 1000, 1440):
 # A refresh keeps the page, also through a failure of the database.
 db = sqlite3.connect(sys.argv[1])
 db.execute("UPDATE service_records SET aircraft = '', event = 'New Personal Aircraft Allocated: Fictional Two' "
-           "WHERE date = '1917-04-02' AND position = 1"); db.commit()
+           "WHERE date = '1917-04-02' AND position = 2"); db.commit()
 assert w.refresh(); assert 'Fictional Two' in said() and page() is not None
 connect = w._live._queries._connect
 def fail(): raise sqlite3.OperationalError('locked')
@@ -83,8 +83,8 @@ def test_service_record_opens_shows_each_squadron_and_returns(tmp_path: Path) ->
     path = career_database(tmp_path)
     for date, squadron, name, base, event, position in (
             ("1917-03-01", "RFC-11", "11 RFC", "Savy", "Enlisted, based at Savy, rank: 2nd Lieutenant.", 0),
-            ("1917-04-02", "RFC-60", "60 RFC", "Filescamp", "New Personal Aircraft Allocated: Nieuport 17", 0),
-            ("1917-04-02", "RFC-60", "60 RFC", "Filescamp", "New Personal Aircraft Allocated: Nieuport 17", 1)):
+            ("1917-04-02", "RFC-60", "60 RFC", "Filescamp", "New Personal Aircraft Allocated: Nieuport 17", 1),
+            ("1917-04-02", "RFC-60", "60 RFC", "Filescamp", "New Personal Aircraft Allocated: Nieuport 17", 2)):
         change(path, """INSERT INTO service_records (pilotId, date, time, region, aerodrome, squadron, squadronName,
                         aircraft, event, position) VALUES (?, ?, '05:00', 'Flanders', ?, ?, ?, 'X', ?, ?)""",
                OWNER, date, base, squadron, name, event, position)

@@ -297,7 +297,7 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         if table == "mission_plans"
         else ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account", "position")
         if table == "claim_confirmations"
-        else ("pilotId", "date", "time", "squadron", "event", "region", "aerodrome", "squadronName", "aircraft", "position")
+        else ("pilotId", "position")
         if table == "service_records"
         else ("id",)
     )
@@ -680,8 +680,7 @@ class DatabaseManager:
                     aircraft TEXT NOT NULL,
                     event TEXT NOT NULL,
                     position INTEGER NOT NULL,
-                    PRIMARY KEY(pilotId, date, time, squadron, event, region, aerodrome, squadronName,
-                                aircraft, position),
+                    PRIMARY KEY(pilotId, position),
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
             """)
@@ -3330,7 +3329,7 @@ class DatabaseManager:
         self._confirmations.record(pilot_id, confirmations)
 
     def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
-        """Keep every squadron, base and aircraft that the game dated in this career."""
+        """Keep every squadron, base and aircraft that the game lists for this career."""
         self._service.record(pilot_id, records)
 
     def _encode_dossier_roster_members(

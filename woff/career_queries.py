@@ -38,7 +38,7 @@ from .career_views import (
     StoryState,
 )
 from .nation import NationService
-from .normalization import normalize_date, normalize_time
+from .normalization import normalize_date, normalize_status, normalize_time
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
 from .rpg_ranks import is_promotion
@@ -84,6 +84,7 @@ _ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
 _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
 _DEAD = {"Deceased", "Dead", "KIA"}
+_SERVICE_ENDED = {"KIA", "PoW", "MIA", "Invalided Out", "Survived War"}  # As normalize_status writes them.
 _DEATH_RESULTS = ("died in line of duty", "kia")
 # The sentences of PilotSquads seen in real files.
 _ENLISTED = re.compile(r"Enlisted\b", re.IGNORECASE)
@@ -450,8 +451,10 @@ def _service_record(pilot: Row, records: Sequence[Row], ranks: Sequence[Row], me
     for listed in entries:
         listed.sort(key=lambda dated: dated[0])
     if memorial is not None:
-        last = [str(row["result"] or "").casefold() for row in missions if died and _date(row["date"]) == died]
-        killed = any(result == "kia" or result.startswith("shot down") for result in last)
+        # The result of the flight that reports the death, not of an earlier one of that day.
+        results = [str(row["result"] or "").strip().casefold() for row in missions if _date(row["date"]) == died]
+        killed = any(result == "kia" or result.startswith("shot down") and result.endswith(_DEATH_RESULTS)
+                     for result in results)
         end = ServiceEntry(fell if fell is not None else FieldValue.unavailable(_UNKNOWN), ServiceKind.END,
                            "Killed in action" if killed else "Died in the line of duty" if died else "Died")
         after = [dated for dated in entries[-1] if died and dated[0] > died]  # A medal given to the fallen.
@@ -464,13 +467,14 @@ def _service_record(pilot: Row, records: Sequence[Row], ranks: Sequence[Row], me
     won = ([_number(pilot["killsCount"])] if alone
            else _by_posting([row for row in claims if row["confirmed"] == 1], starts)
            if _claims_are_complete(pilot, claims) else [FieldValue.unavailable(_UNKNOWN)] * len(postings))
+    serving = memorial is None and normalize_status(_text(pilot["status"]).value) not in _SERVICE_ENDED
     shown = []
     for index, rows in enumerate(postings):
         final = index == len(postings) - 1
         base = ", ".join(str(rows[-1][part]) for part in ("aerodrome", "region") if rows[-1][part])
         shown.append(ServicePosting(
             _squadron_title(rows[-1]), _text(base), _day(rows[0]["date"]),
-            fell if final else _day(postings[index + 1][0]["date"]), final and memorial is None,
+            fell if final else _day(postings[index + 1][0]["date"]), final and serving,
             flown[index], won[index], tuple(entry for _, entry in entries[index])))
     return ServiceRecord(
         _day(records[0]["date"]), _text(pilot["rank"]),

@@ -91,16 +91,28 @@ def test_a_flight_without_a_time_on_the_day_of_the_transfer_could_be_of_either(
     assert [posting.missions.value for posting in _record(campaign).postings] == [None, None]
 
 
-def test_reading_the_file_again_adds_only_what_is_new_and_a_shorter_file_removes_nothing(
-        campaign: ClaimCampaign) -> None:  # noqa: F811
-    stored = "SELECT date, time, event, position FROM service_records ORDER BY rowid"
-    _import(campaign, *TWO[:2])
-    before = campaign.rows(stored)
+STORED = "SELECT date, time, squadronName, event FROM service_records ORDER BY position"
+
+
+def test_a_file_cut_short_leaves_nothing_behind(campaign: ClaimCampaign) -> None:  # noqa: F811
     _import(campaign, *TWO)
-    after = campaign.rows(stored)
-    assert (len(before), len(after)) == (2, 5) and after[:2] == before
-    _import(campaign, TWO[-1])
-    assert campaign.rows(stored) == after
+    whole = campaign.rows(STORED)
+    assert len(whole) == 5
+    path = campaign.root / "Pilot1Squads.txt"
+    path.write_text("5\n" + "".join(TWO[:3]), encoding="cp1252")  # Fewer records than it states.
+    campaign.processor.process(str(path), "modified")
+    assert campaign.rows(STORED) == whole
+    _import(campaign, *TWO[:4], TWO[4].removesuffix(" RFC\n"))  # Cut inside the last record.
+    assert campaign.rows(STORED) != whole
+    _import(campaign, *TWO)
+    assert campaign.rows(STORED) == whole
+
+
+def test_the_file_of_another_pilot_takes_the_place_of_the_first(campaign: ClaimCampaign) -> None:  # noqa: F811
+    _import(campaign, *TWO)
+    _import(campaign, _line(8, ENLISTED, "RFC-24", "Bertangles"))
+    record = _record(campaign)
+    assert (record.squadrons, [posting.squadron for posting in record.postings]) == (1, ["24 RFC"])
 
 
 def test_a_return_to_a_squadron_is_a_new_posting_of_the_same_squadron(campaign: ClaimCampaign) -> None:  # noqa: F811
@@ -149,6 +161,26 @@ def test_nothing_of_the_service_follows_the_death_except_a_medal(
     [posting] = _record(campaign).postings
     assert (posting.squadron, _days(posting), posting.serving, posting.missions.value) == ("11 RFC", (1, 5), False, 1)
     assert _told(posting)[2:] == [(5, "End of service", title, ""), (9, "Decoration", "Fictional Cross", "")]
+
+
+def test_an_earlier_flight_of_the_day_does_not_tell_how_the_pilot_died(campaign: ClaimCampaign) -> None:  # noqa: F811
+    campaign.import_missions(5)
+    _import(campaign, *TWO[:2])
+    campaign.change("INSERT INTO missions (id, pilotId, date, time, result) "
+                    "SELECT 'late', id, '1917-04-05', '18:00', 'Died in Line of Duty' FROM pilots")
+    campaign.change("UPDATE missions SET result = 'Shot Down' WHERE id <> 'late'")
+    campaign.change("UPDATE pilots SET status = 'Deceased', missions = 2")
+    assert _told(_record(campaign).postings[0])[-1] == (5, "End of service", "Died in the line of duty", "")
+
+
+@pytest.mark.parametrize("status, serving", [
+    ("Active", True), ("In Service", True), ("Leave", True), ("Wounded", True), ("Prisoner", False), ("PoW", False),
+    ("Retired", False)])
+def test_only_a_pilot_in_service_serves_to_this_day(
+        campaign: ClaimCampaign, status: str, serving: bool) -> None:  # noqa: F811
+    _import(campaign, *TWO[:2])
+    campaign.change(f"UPDATE pilots SET status = '{status}'")
+    assert _record(campaign).postings[0].serving is serving
 
 
 def test_a_death_without_a_known_day_is_stated_without_one(campaign: ClaimCampaign) -> None:  # noqa: F811

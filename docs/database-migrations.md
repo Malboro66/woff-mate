@@ -23,7 +23,8 @@ Schema **3.13** adds the table `service_records` and changes no existing one.
 
 - It has one row for each record of `Pilot{N}Squads.txt`: date, time, region, base, squadron, aircraft and
   the game's own sentence. Until 3.12 only the last record was kept, in `pilots`.
-- `position` counts equal records of one file. Rows are only added, in the order of the file.
+- `position` is the place in the file. Each file repeats the whole career, so a complete new file replaces
+  the rows of that career. A file with fewer records than its first line states is refused.
 - The table is empty after the migration. It is filled when the Squads file is read again, which happens
   when the application starts.
 

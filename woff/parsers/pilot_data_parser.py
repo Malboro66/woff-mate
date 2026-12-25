@@ -335,6 +335,7 @@ class WoFFPilotDataParser:
     def _parse_squads(self, lines: list[str], path: str, pilot_name: str) -> bool:
         log.info(f"[TXT] Parsing squadrons: {os.path.basename(path)}")
         try:
+            self.declared_records = self._declared_record_count(lines)
             latest_pilot: WoFFPilot | None = None
             for line_number, raw_line in enumerate(lines, start=1):
                 line = raw_line.rstrip("\r\n")
@@ -380,6 +381,7 @@ class WoFFPilotDataParser:
                         str(exc),
                     )
 
+            self._log_count_mismatch(path, "PilotSquads")
             if latest_pilot is not None:
                 self.pilot = latest_pilot
             return latest_pilot is not None

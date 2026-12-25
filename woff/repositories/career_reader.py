@@ -133,7 +133,7 @@ class CareerReader:
         """As the game listed them; records of one moment keep the order of the file."""
         if not self._has_table("service_records"):
             return []
-        return self._rows("SELECT * FROM service_records WHERE pilotId = ? ORDER BY date, time, rowid", pilot_id)
+        return self._rows("SELECT * FROM service_records WHERE pilotId = ? ORDER BY date, time, position", pilot_id)
 
     def ranks(self, pilot_id: str) -> list[Row]:
         """The rank that each dated Dossier states, oldest first."""
