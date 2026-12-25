@@ -504,4 +504,3 @@ class CompanionPage(QWidget):
                                         (_stack(ruled(strength)), 1)], below=0))
         sheet.blank()
         sheet.footnote()
-

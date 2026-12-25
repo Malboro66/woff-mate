@@ -258,6 +258,7 @@ def test_a_story_that_cannot_be_read_says_so_and_logs_no_value(tmp_path, caplog)
     game = played(Game(tmp_path))
     with game.db.transaction() as connection:
         connection.execute("DELETE FROM rpg_states WHERE state = 'morale'")
+    caplog.clear()  # The import has its own lines.
     with caplog.at_level(logging.WARNING, logger="WoFFWatch"):
         assert told(game) == CareerStory(PilotId(game.pilot), StoryState.UNREADABLE)
     assert "KeyError" in caplog.text and game.pilot not in caplog.text
@@ -342,13 +343,13 @@ def test_a_beginning_that_fails_changes_nothing(game, caplog):
     before = _everything(game.database_path)
 
     def broken(key: str, count: int, highest: int) -> list[int]:
-        raise sqlite3.OperationalError("injected failure with a value of 42")
+        raise sqlite3.OperationalError("injected failure of amount-42")
 
     failing = StoryService(game.database_path, lambda db: RpgImport(db, broken, lambda: game.clock))
     assert failing.begin(game.pilot).result(20) is False
     failing.close()
     assert _everything(game.database_path) == before
-    assert "OperationalError" in caplog.text and "42" not in caplog.text
+    assert "OperationalError" in caplog.text and "amount-42" not in caplog.text
     missing = StoryService(Path(game.database_path).with_name("missing.sqlite"))
     assert missing.begin(game.pilot).result(20) is False
     missing.close()
