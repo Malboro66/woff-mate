@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 from .database import DatabaseManager
 from .models import WoFFClaimConfirmation, WoFFMission, WoFFVictory
+from .normalization import normalize_date
 from .parsers.pilot_data_parser import WoFFPilotDataParser
 from .rpg_events import (
     ClaimRecord,
@@ -72,10 +73,15 @@ class RpgImport:
         the squadron files of the game.
         """
         with self._db.transaction(immediate=True) as connection:
-            [dossier] = connection.execute(
-                "SELECT MAX(campaign_date) FROM dossier_records WHERE pilotId = ?", (pilot_id,)
-            ).fetchone()
-            latest = max(dossier or "", self._db.get_pilot_game_date(pilot_id) or "")
+            latest = max((
+                normalize_date(str(stated or "")) or "" for [stated] in connection.execute(
+                    "SELECT campaign_date FROM dossier_records WHERE pilotId = :pilot "
+                    "UNION SELECT startDate FROM pilots WHERE id = :pilot "
+                    "UNION SELECT date FROM missions WHERE pilotId = :pilot "
+                    "UNION SELECT date FROM victories WHERE pilotId = :pilot",
+                    {"pilot": pilot_id},
+                )
+            ), default="")
             if not latest:
                 raise ValueError("this career has no known campaign date")
             names = [

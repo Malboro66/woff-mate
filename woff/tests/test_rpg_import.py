@@ -432,6 +432,7 @@ def test_con_12_the_records_of_the_game_are_those_of_a_career_without_the_rpg(
     ]
     found = []
     for game in (active, plain):
+        random.seed(1)  # The present formulas and the diary use the shared generator.
         played(game)
         found.append([rows(game.db, query) for query in queries])
     assert found[0] == found[1]
@@ -505,6 +506,39 @@ def test_activation_begins_on_the_latest_known_date(game):
         game.activate()
 
 
+@pytest.mark.parametrize("latest", ["Dossier", "claim", "Dossier of an older version"])
+def test_every_known_date_counts_for_the_activation(game, latest):
+    game.dossier(2 if latest == "claim" else 6, member(A))
+    game.log(flight(1), flight(4))
+    if latest == "claim":
+        game.claims(claimed(6))
+    elif latest != "Dossier":
+        # Stored before each Dossier left a dated record.
+        with game.db.transaction() as connection:
+            connection.execute("DELETE FROM dossier_record_members")
+            connection.execute("DELETE FROM dossier_records")
+    game.activate()
+    stored = game.db.rpg_worlds.find(game.pilot)
+    assert stored is not None and stored.world.activation == day(6)
+    game.log(flight(1), flight(4), flight(6))
+    assert not game.current("mission_flown")
+
+
+def test_activation_takes_the_write_lock_before_it_reads(game, monkeypatch):
+    game.dossier(0, member(A))
+    other = sqlite3.connect(game.database_path, timeout=0)
+    create = game.db.rpg_worlds.create
+
+    def locked(*arguments):
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            other.execute("DELETE FROM rpg_events")
+        return create(*arguments)
+
+    monkeypatch.setattr(game.db.rpg_worlds, "create", locked)
+    game.activate()
+    other.close()
+
+
 def test_activation_needs_a_date(game):
     with game.db.transaction() as connection:
         connection.execute("INSERT INTO pilots (id, name) VALUES ('p', 'No date')")
@@ -525,16 +559,31 @@ def test_a_failed_activation_leaves_no_world(game, monkeypatch):
     assert not any(contents(game.db).values())
 
 
-def test_the_ground_crew_belong_to_the_service_and_take_no_known_name(game):
-    crew = crew_list("Britain")
+def test_the_ground_crew_belong_to_the_service_and_take_no_known_name(tmp_path):
+    # The first free name is always drawn.
+    game = Game(tmp_path, draw=lambda key, count, highest: [0] * count)
+    crew = crew_list("Germany")
     first, last = crew.names[0].split()
     game.dossier(0, member((first, last)))
-    game.engine.rpg.activate(game.pilot, crew.names[1:8])
-    people = companions(game.ledger)
-    assert {people[person].name for person in GROUND_CREW} == set(crew.names[8:])
-    [mechanic] = [event for event in game.current("character_created")
-                  if event.aggregate_id == MECHANIC]
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE pilots SET nation = 'Germany', name = ?", (crew.names[1],))
+        # A name of another career is free.
+        connection.execute(
+            "INSERT INTO pilots (id, name) VALUES ('other', ?)", (crew.names[3],)
+        )
+        connection.execute(
+            "INSERT INTO squad_members (id, pilotId, fName, sName) VALUES ('m', 'other', ?, ?)",
+            tuple(crew.names[4].split()),
+        )
+    [(pilot,)] = rows(game.db, "SELECT id FROM pilots WHERE id != 'other'")
+    world = game.engine.rpg.activate(pilot, [crew.names[2]])
+    ledger = game.db.rpg_worlds.ledger(world.world_id)
+    people = companions(ledger)
+    assert {people[person].name for person in GROUND_CREW} == set(crew.names[3:5])
+    [mechanic] = [event for event in ledger if event.event_type == "character_created"
+                  and event.aggregate_id == MECHANIC]
     assert mechanic.facts["title"] == crew.mechanic
+    game.db.close()
 
 
 def test_the_draws_of_the_application_stay_inside_their_limits(game):
@@ -548,7 +597,36 @@ def test_the_draws_of_the_application_stay_inside_their_limits(game):
     assert all(event.recorded_at.endswith("+00:00") for event in game.ledger)
 
 
-# ── What a report states ──
+# ── What a file states ──
+
+
+def test_the_decisions_of_the_claims_file(game):
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1), flight(2), flight(3))
+    game.claims(claimed(1, "Status : Confirmed"), claimed(2, "Status : Rejected"), claimed(3))
+    decisions = {
+        event.key_parts[0]: event.facts["decision"] for event in game.current("claim_decided")
+    }
+    assert decisions == {day(1): "confirmed", day(2): "rejected"}
+
+
+def test_a_confirmation_keeps_its_own_date_and_time(game):
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1), confirmed(1, 4))
+    assert rows(
+        game.db, "SELECT missionDate, missionTime, date, time FROM rpg_confirmation_records"
+    ) == [(day(1), "10:00", day(4), "18:00")]
+
+
+def test_silence_does_not_deny_what_the_report_said(game):
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1, LANDED + " We managed to shoot down some enemy aircraft!"))
+    before = contents(game.db)
+    game.log(flight(1))
+    assert contents(game.db) == before
 
 
 @pytest.mark.parametrize(
