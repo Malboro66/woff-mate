@@ -74,6 +74,17 @@ class CareerReader:
         rows = self._rows("SELECT * FROM missions WHERE pilotId = ? AND id = ?", pilot_id, mission_id)
         return rows[0] if rows else None
 
+    def mission_places(self, pilot_id: str) -> list[Row]:
+        """Every stored column; a database not migrated yet lacks the coordinates."""
+        return self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY date, time, id", pilot_id)
+
+    def routed_flights(self) -> set[tuple[object, object]]:
+        """The moments of the flights with a stored route."""
+        if not self._has_table("mission_route_points"):
+            return set()
+        return {(row["date"], row["time"]) for row in self._rows(
+            "SELECT DISTINCT date, time FROM mission_route_points")}
+
     def mission_claims(self, pilot_id: str, mission_id: str) -> list[Row]:
         return self._rows(
             "SELECT enemyType, confirmed FROM victories WHERE pilotId = ? AND missionId = ? ORDER BY time, id",

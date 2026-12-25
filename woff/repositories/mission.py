@@ -354,9 +354,12 @@ _MISSION_TEXT_FIELDS = (
     "aerodrome",
     "targetType",
     "targetName",
+    "targetLatitude",
+    "targetLongitude",
 )
 # Read by the mission report only: no diary entry and no pilot state depends on them.
-_MISSION_REPORT_FIELDS = frozenset({"aerodrome", "targetType", "targetName"})
+_MISSION_REPORT_FIELDS = frozenset({
+    "aerodrome", "targetType", "targetName", "targetLatitude", "targetLongitude"})
 _MISSION_INTEGER_FIELDS = ("enemyContacts", "claimsCount")
 _MISSION_BOOLEAN_FIELDS = ("damageReceived", "woundsReceived")
 _DEFAULT_TEXT_VALUES = {
@@ -420,6 +423,15 @@ def _mission_merge_updates(
             continue
         if incoming_is_authoritative:
             updates[field] = incoming_value
+
+    # A position belongs to the target that was read with it.
+    target = str(updates.get("targetName", stored.get("targetName")) or "").strip()
+    place = ("targetLatitude", "targetLongitude")
+    if target != str(incoming.targetName or "").strip():
+        for field in place:
+            updates.pop(field, None)
+    elif "targetName" in updates and not incoming.targetLatitude:
+        updates.update({field: "" for field in place if stored.get(field)})
 
     for field in _MISSION_INTEGER_FIELDS:
         stored_value = int(stored.get(field) or 0)
@@ -1220,14 +1232,16 @@ class MissionRepository(BaseRepository):
                     id, pilotId, date, time, missionType, aircraft, duration,
                     altitude, sector, squadron, weather, enemyContacts,
                     claimsCount, result, damageReceived, woundsReceived, notes,
-                    source_file, aerodrome, targetType, targetName
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    source_file, aerodrome, targetType, targetName,
+                    targetLatitude, targetLongitude
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (
                 m.id, m.pilotId, m.date, m.time, m.missionType, m.aircraft,
                 m.duration, m.altitude, m.sector, m.squadron, m.weather,
                 m.enemyContacts, m.claimsCount, m.result,
                 m.damageReceived, m.woundsReceived, m.notes,
-                m.source_file, m.aerodrome, m.targetType, m.targetName
+                m.source_file, m.aerodrome, m.targetType, m.targetName,
+                m.targetLatitude, m.targetLongitude
             ))
             inserted_m += 1
             inserted_mission_ids.add(str(m.id))
