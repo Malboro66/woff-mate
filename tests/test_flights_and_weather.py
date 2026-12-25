@@ -74,6 +74,12 @@ def test_a_period_over_the_new_year_is_told_once(game: Path) -> None:
     assert told == (DaysWithoutFlying(date(1916, 12, 30), date(1917, 1, 2), RAIN),)
 
 
+def test_a_period_that_begins_before_the_year_of_the_first_flight_is_told(game: Path) -> None:
+    _write(game, 1916, _calendar(_record(date(1916, 12, 30), date(1917, 1, 5), RAIN)))
+    told = WeatherCalendar(game).without_flying([date(1917, 1, 1), date(1917, 1, 20)])
+    assert told == (DaysWithoutFlying(date(1917, 1, 2), date(1917, 1, 5), RAIN),)
+
+
 @pytest.mark.parametrize("damage", [
     lambda text: text.replace("EOR", "XYZ", 1),
     lambda text: text[:-40],
@@ -99,11 +105,12 @@ def _queries(path: Path) -> CareerQueries:
 
 def test_the_days_flown_are_unknown_while_one_mission_has_no_date(tmp_path: Path) -> None:
     path = career_database(tmp_path)
-    assert _queries(path).days_flown(PilotId(OWNER)) == {date(1917, 4, 1), date(1917, 4, 3)}
+    both = {date(1917, 4, 1), date(1917, 4, 3)}
+    assert _queries(path).days_flown(PilotId(OWNER)) == (both, both)
     change(path, "UPDATE missions SET time = '' WHERE id = 'm-1'")
-    assert _queries(path).days_flown(PilotId(OWNER)) == {date(1917, 4, 1), date(1917, 4, 3)}
+    assert _queries(path).days_flown(PilotId(OWNER)) == ({date(1917, 4, 3)}, both)
     change(path, "UPDATE missions SET date = '' WHERE id = 'm-1'")
-    assert _queries(path).days_flown(PilotId(OWNER)) == set()
+    assert _queries(path).days_flown(PilotId(OWNER)) == (set(), set())
 
 
 OTHER = "INSERT INTO mission_other_airmen VALUES ('1917-04-01', '06:30', 'Scout_Sqd', 'RFC-99-B', ?, ?, ?, 'Two_Seater_SQ1')"
@@ -210,6 +217,38 @@ bar = table().verticalScrollBar()
 for place in (bar.maximum() // 2, bar.maximum() // 2 + 1):
     bar.setValue(place); w._redraw(speak=False); app.processEvents()
     bar = table().verticalScrollBar(); assert bar.value() == place, (bar.value(), place)
+''')
+
+
+def test_a_flight_without_a_time_is_no_limit_but_keeps_its_day(tmp_path: Path, game: Path) -> None:
+    path = career_database(tmp_path)
+    change(path, "UPDATE missions SET time = '' WHERE id <> 'm-1'")  # Not listed, because nothing orders them.
+    change(path, "INSERT INTO missions (id, pilotId, date, time, missionType, aircraft) "
+                 "VALUES ('old', ?, '1917-03-01', '08:00', 'Patrol', 'Fictional Scout')", OWNER)
+    _run(path, game, '''
+assert [row(n)[0] for n in range(table().model().rowCount())] == ['1 Apr 1917', '30 to 31 Mar 1917', '1 Mar 1917']
+table().setFocus(); QTest.keyClick(table(), Qt.Key.Key_End); assert picked() == 'old'
+QTest.keyClick(table(), Qt.Key.Key_Home); assert picked() == 'm-1'
+''')
+    change(path, "UPDATE missions SET date = '1917-03-30' WHERE id = 'm-3'")
+    _run(path, game, "assert row(1)[0] == '31 Mar 1917'")
+
+
+def test_a_refresh_stays_near_a_row_whose_days_changed(tmp_path: Path, game: Path) -> None:
+    path = career_database(tmp_path)
+    _write(game, 1917, _calendar(_record(date(1917, 6, 10), date(1917, 6, 14), RAIN)))
+    for month in (5, 7):
+        for day in range(1, 29):
+            change(path, "INSERT INTO missions (id, pilotId, date, time, missionType, aircraft) "
+                         "VALUES (?, ?, ?, '08:00', 'Patrol', 'Fictional Scout')",
+                   f"x-{month}-{day}", OWNER, f"1917-{month:02}-{day:02}")
+    _run(path, game, '''
+import sqlite3
+w.resize(1440, 600); app.processEvents(); table().verticalScrollBar().setValue(28); assert row(28)[0] == '10 to 14 Jun 1917'
+db = sqlite3.connect(sys.argv[1]); db.execute("INSERT INTO missions (id, pilotId, date, time, missionType, aircraft) "
+    "VALUES ('late', 'career-aster-1', '1917-06-12', '08:00', 'Patrol', 'Fictional Scout')"); db.commit()
+w._redraw(speak=False); app.processEvents()
+assert row(table().rowAt(0))[0] == '13 to 14 Jun 1917', row(table().rowAt(0))
 ''')
 
 

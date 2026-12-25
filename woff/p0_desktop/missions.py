@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from datetime import datetime
 from typing import Any
 
 from PySide6.QtCore import (
@@ -117,13 +118,18 @@ def _optional(mission: MissionSummary, column: int) -> FieldValue | None:
 
 
 def _in_order(missions: tuple[MissionSummary, ...], days: tuple[DaysWithoutFlying, ...]) -> tuple[Row, ...]:
-    """The missions in their own order, newest first, with the days without flying between them."""
+    """The missions in their own order, newest first, with the days without flying between them.
+
+    The first and the last row are always missions.
+    """
     rows: list[Row] = []
     left = list(days)
     for mission in missions:
         flown = mission.occurred_at.value
         while left and flown is not None and left[0].first > flown.date():
-            rows.append(left.pop(0))
+            between = left.pop(0)
+            if rows:
+                rows.append(between)
         rows.append(mission)
     return tuple(rows)
 
@@ -140,6 +146,14 @@ class MissionModel(QAbstractTableModel):
 
     def row_of(self, row: MissionId | DaysWithoutFlying | None) -> int | None:
         return self._places.get(row) if row is not None else None
+
+    def row_near(self, days: DaysWithoutFlying) -> int | None:
+        """The newest row that is not after these days."""
+        for place, row in enumerate(self.rows):
+            day = row.last if isinstance(row, DaysWithoutFlying) else row.occurred_at.value
+            if day is not None and (day.date() if isinstance(day, datetime) else day) <= days.last:
+                return place
+        return None
 
     def flags(self, index: Index) -> Qt.ItemFlag:
         """Days without flying are read, never chosen."""
@@ -336,6 +350,8 @@ class MissionTable(QTableView):
 
     def show_first(self, first: MissionId | DaysWithoutFlying | None) -> None:
         row = self._model.row_of(first)
+        if row is None and isinstance(first, DaysWithoutFlying):
+            row = self._model.row_near(first)  # A flight stored meanwhile may have changed these days.
         if row is None:
             self.scrollToTop()
         else:

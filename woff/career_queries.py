@@ -715,13 +715,18 @@ class CareerQueries:
 
         return self._fact(read)
 
-    def days_flown(self, owner: PilotId) -> set[date]:
-        """Every day with a flight; empty when they are not all known."""
-        def read(reader: CareerReader) -> set[date]:
-            days = {_date(row["date"]) for row in reader.missions(owner.value)}
-            return set() if "" in days else {date.fromisoformat(day) for day in days}
+    def days_flown(self, owner: PilotId) -> tuple[set[date], set[date]]:
+        """The days of the flights that the log lists, then every day with a flight; empty when not all are known."""
+        def read(reader: CareerReader) -> tuple[set[date], set[date]]:
+            missions = reader.missions(owner.value)
+            days = {_date(row["date"]) for row in missions}
+            if "" in days:
+                return set(), set()
+            moments = [_moment(row["date"], row["time"]) for row in missions]
+            return ({moment.date() for moment in moments if moment is not None},
+                    {date.fromisoformat(day) for day in days})
 
-        return self._fact(read) or set()
+        return self._fact(read) or (set(), set())
 
     def campaign_map(self, owner: PilotId) -> CampaignMap | None:
         """The flights with the place of their target; None when they cannot be read."""

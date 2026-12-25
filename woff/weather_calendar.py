@@ -55,19 +55,26 @@ class WeatherCalendar:
         if year not in self._years:
             try:
                 self._years[year] = _cancelled_periods(self._folder / f"OFFHistoricalWeather{year}.txt")
+            except FileNotFoundError:
+                return ()
             except _UNSUPPORTED:
                 # Asked again the next time: a file may only be busy.
                 log.warning("weather-calendar year skipped: unreadable-or-unsupported")
                 return ()
         return self._years[year]
 
-    def without_flying(self, flown: Collection[date]) -> tuple[DaysWithoutFlying, ...]:
-        """Cancelled days between the first and the last flight, newest first, without the days of a flight."""
-        if not flown:
+    def without_flying(self, listed: Collection[date], flown: Collection[date] = ()
+                       ) -> tuple[DaysWithoutFlying, ...]:
+        """Cancelled days between the first and the last listed flight, newest first.
+
+        A day with a flight is left out, also with one of `flown`, which the log cannot list.
+        """
+        if not listed:
             return ()
-        start, end = min(flown), max(flown)
+        start, end, flown = min(listed), max(listed), {*listed, *flown}
         found: set[DaysWithoutFlying] = set()
-        for year in range(start.year, end.year + 1):
+        # A period may begin in the file of the year before.
+        for year in range(start.year - 1, end.year + 1):
             for period in self._year(year):
                 day, last = max(period.first, start), min(period.last, end)
                 since = None
