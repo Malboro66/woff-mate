@@ -9,6 +9,8 @@ import os
 import sqlite3
 import sys
 
+from woff.story_summary import story_lines
+
 # Ajusta se o teu config.json estiver noutro sítio
 DB_PATH = os.path.expanduser("~/Documents/WoFFBase/woff_data.db")
 if not os.path.exists(DB_PATH):
@@ -80,6 +82,12 @@ else:
     for r in rpg:
         print(f"  pilotId={r['pilotId']} | Fatigue={r['fatigue']} | Morale={r['morale']} | "
               f"Stress={r['stress']} | Updated={r['last_updated']}")
+
+        story = story_lines(conn, r['pilotId'])
+        if story is not None:
+            print("    Replaced on screen by the squadron story:")
+            for caption, words in story:
+                print(f"      {caption}: {words}")
 
 # ── 5. DIÁRIO ──
 print("\n" + "═" * 60)

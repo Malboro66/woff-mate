@@ -404,4 +404,5 @@ Captures use an invented career. No capture with real data enters the repository
 | Pronouns in the sentences follow the contract, which calls companions "he". | Maintainer |
 | Reading these screens with a screen reader and in high contrast on Windows was not tested. | Check in the playtest |
 
-The War Diary, Missions, Reports and `woff-query` do not change with this document.
+The War Diary, Missions and Reports do not change with this document. `woff-query` and
+`diagnostico.py` show the same states in words, without their causes.
