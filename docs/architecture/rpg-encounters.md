@@ -53,7 +53,8 @@ mission report.
   qualified first, do not withdraw him.
 - If a Dossier later details a man of the same name, the flight companion is absent from that date on and
   receives no more flights. The two are never present together. An open offer of his closes.
-- The same holds from the first flight with the mark `(HA)`, for a man whom the player had already answered.
+- A man whom a later flight marks `(HA)` is withdrawn and his offers close. If the player had already answered him,
+  he stays in the story but is absent from that flight on and speaks no more.
 - **He is never dead, wounded or transferred.** An airman who stops appearing is only absent. No
   text says why.
 - When the pilot changes squadron, the men of the old one become absent after 14 days.
