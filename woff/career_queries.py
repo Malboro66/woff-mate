@@ -511,23 +511,24 @@ class CareerQueries:
 
         return self._fact(read)
 
-    def squadron_day(self, owner: PilotId) -> tuple[str, date, tuple[str, ...]] | None:
-        """The squadron of the career, the day it is seen on and the squadrons of its flights.
+    def squadron_day(self, owner: PilotId) -> tuple[str, date, str] | None:
+        """The squadron of the career, the day it is seen on and the squadron of the last flight.
 
         The day is the last flight of a pilot who died, whose campaign clock may run on, or else the
-        current campaign date, which some files of the game leave behind the last flight.
+        current campaign date. Some files of the game leave that date behind the last flight, and the
+        squadron with it, so the flight then states both.
         """
-        def read(reader: CareerReader) -> tuple[str, date, tuple[str, ...]] | None:
+        def read(reader: CareerReader) -> tuple[str, date, str] | None:
             pilot = reader.pilot(owner.value)
             name = _text(pilot["squadron"]).value if pilot is not None else None
             if pilot is None or name is None:
                 return None
-            missions = reader.missions(owner.value)
-            flown = max((_date(row["date"]) for row in missions), default="")
-            died = pilot["status"] in _DEAD
-            day = flown if flown and died else max(_date(pilot["startDate"]), flown)
-            units = sorted({unit for row in missions if (unit := _text(row["squadron"]).value)})
-            return (name, date.fromisoformat(day), tuple(units)) if day else None
+            flown, _, unit = max(((_date(row["date"]), str(row["time"] or ""), _text(row["squadron"]).value or "")
+                                  for row in reader.missions(owner.value)), default=("", "", ""))
+            today = _date(pilot["startDate"])
+            if flown and (pilot["status"] in _DEAD or flown > today):
+                return unit or name, date.fromisoformat(flown), unit
+            return (name, date.fromisoformat(today), unit) if today else None
 
         return self._fact(read)
 

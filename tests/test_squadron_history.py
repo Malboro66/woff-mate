@@ -74,16 +74,24 @@ def test_the_game_knows_a_squadron_by_the_name_of_its_file(tmp_path: Path, squad
 
 
 @pytest.mark.parametrize(("file", "dossier", "flown"), [
-    ("RFC-11", "11 RFC", ()), ("Esc 57", "Esc N 57 GC 11", ()), ("Esc 57", "Esc N 57  GC 11 ", ("Esc 57",)),
-    ("Esc IX", "9me Escadrille", ("Esc IX",)), ("RNAS-3", "203 RAF", ("RNAS-3",))])
+    ("RFC-11", "11 RFC", ""), ("Esc 57", "Esc N 57 GC 11", ""), ("Esc 57", "Esc N 57  GC 11 ", "Esc 57"),
+    ("Esc IX", "9me Escadrille", "Esc IX"), ("RNAS-3", "203 RAF", "RNAS-3")])
 def test_the_name_in_the_dossier_leads_to_the_same_file(
-        tmp_path: Path, file: str, dossier: str, flown: tuple[str, ...]) -> None:
+        tmp_path: Path, file: str, dossier: str, flown: str) -> None:
     day = ("01", "04", "1917"), ("02", "04", "1917")
     squadron_file(tmp_path, f"{file}.txt", [period(*day, short=dossier)])
     found = SquadronHistory(tmp_path).period(dossier, IN_APRIL, flown)
     assert isinstance(found, SquadronPeriod) and found.name == " ".join(f"{dossier} in full".split(" "))
-    # After a transfer the file of the earlier flights states another squadron.
-    assert SquadronHistory(tmp_path).period("Birch Flight", IN_APRIL, (file,)) is SquadronGap.NO_PERIOD
+    # After a transfer the file of the last flight states another squadron.
+    assert SquadronHistory(tmp_path).period("Birch Flight", IN_APRIL, file) is SquadronGap.NO_PERIOD
+
+
+def test_the_last_flight_tells_which_of_two_squadrons_with_one_name(tmp_path: Path) -> None:
+    for name in ("Esc II", "Esc III"):
+        squadron_file(tmp_path, f"{name}.txt", [period(("01", "04", "1917"), ("02", "04", "1917"),
+                                                       short="2me Escadrille", base=f"{name} Field")])
+    found = SquadronHistory(tmp_path).period("2me Escadrille", IN_APRIL, "Esc III")
+    assert isinstance(found, SquadronPeriod) and found.base == "Esc III Field"
 
 
 @pytest.mark.parametrize(("nation", "file"), [("America", "USA"), ("Belgian", "Belgium"), ("France", "France")])
@@ -152,14 +160,16 @@ def test_a_dead_pilot_is_seen_on_the_last_flight_and_others_today(tmp_path: Path
     path = career_database(tmp_path)
     queries, owner = CareerQueries(lambda: connect_db(str(path))), PilotId("career-aster-1")
     change(path, "UPDATE pilots SET startDate = '1917-04-20'")
-    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20), ())
-    change(path, "UPDATE missions SET squadron = 'Cedar 9' WHERE id = 'm-1'")
-    change(path, "UPDATE pilots SET startDate = '1917-04-01'")  # Behind the last flight.
-    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3), ("Cedar 9",))
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20), "")
+    change(path, "UPDATE missions SET squadron = 'Birch 7'")
+    change(path, "UPDATE missions SET squadron = 'Cedar 9' WHERE date = '1917-04-03'")
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20), "Cedar 9")
+    change(path, "UPDATE pilots SET startDate = '1917-04-01'")  # Behind the last flight, like its squadron.
+    assert queries.squadron_day(owner) == ("Cedar 9", date(1917, 4, 3), "Cedar 9")
     change(path, "UPDATE pilots SET status = 'Deceased'")
-    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3), ("Cedar 9",))
+    assert queries.squadron_day(owner) == ("Cedar 9", date(1917, 4, 3), "Cedar 9")
     change(path, "UPDATE pilots SET startDate = NULL, status = 'Active'")
-    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 3), ("Cedar 9",))
+    assert queries.squadron_day(owner) == ("Cedar 9", date(1917, 4, 3), "Cedar 9")
     assert queries.squadron_day(PilotId("career-aster-2")) is None
 
 
