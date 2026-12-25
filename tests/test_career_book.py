@@ -6,7 +6,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from career_database_support import OWNER, career_database, change
+
+pytest.importorskip("PySide6")
 
 ROOT = Path(__file__).resolve().parents[1]
 _START = f"""
