@@ -40,9 +40,10 @@ mission report.
 - Which career a flight belongs to is decided by the rule that the mission report already uses. An
   ambiguous flight counts for nobody.
 - Two airmen with the same name in one formation are not counted for that flight.
-- **Historical pilots are excluded.** An airman whose name is in the game's ace files for the
-  country never becomes a companion, because the application would then put invented words in the
-  mouth of a real person. He still appears in the mission report. The flight record keeps the
+- **Historical pilots are excluded.** An airman whose name ends with `(HA)` in `mission.log`, or is in the
+  game's ace files for the country, never becomes a companion, because the application would then put invented words in the
+  mouth of a real person. He still appears in the mission report. One real flight showed the
+  mark `(HA)`, which probably means historical ace. It is not part of the name when names are compared. The flight record keeps the
   result of this check. If the files cannot be read, the flight waits, without counting, until an import can read them.
 - An airman with the name of a companion that the Dossier details is not created, whatever the squadron,
   because the two files write squadrons differently.
@@ -555,6 +556,7 @@ before and the draws bring no everyday encounter.
 | 29 | A flight companion created on his third flight | Two more flights together | Familiarity 2 |
 | 30 | An open encounter 4 | A Dossier read later states the pilot wounded | It takes no answer until he is back in service |
 | 31 | Three machines took off and only the pilot landed | The date is considered | A man of that formation does not speak in encounter 5 |
+| 32 | An airman written as `Fictional Birch (HA)`, absent from the ace files | Ten flights together | No companion |
 
 ## Open points for the maintainer
 
