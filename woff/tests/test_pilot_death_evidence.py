@@ -29,6 +29,8 @@ DIED = "Died in line of duty"
 # Observed in a British career.
 NEVER_GOING = "Final Status: You landed on the ground - but you never really got going!"
 
+AT_HOME = "Final Status: Still at home field - you never really got going - better luck next time!"
+
 
 def _dossier(status: str, day: int, missions: int) -> bytes:
     lines = _physical_lines(second_pilot=False)
@@ -105,6 +107,8 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
         (FORCED + " Kommandant Report: Your wingman crashed.", "", FORCED_RESULT),
         (FORCED + " C.O. Report: One machine crashed.", "", FORCED_RESULT),
         (NEVER_GOING, "", "Never Got Going"),
+        (AT_HOME, "", "Never Got Going"),
+        (AT_HOME + " C.O. Report: 1 machines landed safely!", "", "Never Got Going"),
         (NEVER_GOING + " C.O. Report: One machine crashed.", "", "Never Got Going"),
         (NEVER_GOING + " C.O. Report: One of our men was killed.", "", "Never Got Going"),
         (NEVER_GOING + " You crashed.", "", "Crash Landing — Survived"),

@@ -96,9 +96,10 @@ class WoFFPilotDataParser:
         crashed = "crash" in re.split(
             r"kommandant report|c\.o\. report", opening, maxsplit=1
         )[0]
-        if opening.startswith(
-            "final status: you landed on the ground - but you never really got going"
-        ):
+        if opening.startswith((
+            "final status: you landed on the ground - but you never really got going",
+            "final status: still at home field - you never really got going",
+        )):
             return "Crash Landing — Survived" if crashed else "Never Got Going"
         own_fate = (
             re.split(r"[.!]", opening, maxsplit=1)[0]

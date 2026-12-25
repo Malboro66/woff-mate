@@ -12,7 +12,7 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, and `3.9` to `3.11` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, and `3.10` to `3.11` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
@@ -21,8 +21,7 @@ The application persists the new schema version in the same transaction as the s
 
 Schema **3.11** adds eight tables and changes no existing one. They stay empty until a
 career is activated, and nothing in the application activates one yet. They are step 9 of
-the [RPG first version plan](architecture/rpg-first-version-plan.md). The number 3.10 belongs
-to another change (#296), which must be integrated first.
+the [RPG first version plan](architecture/rpg-first-version-plan.md).
 
 | Table | One row for | Kind |
 |---|---|---|
@@ -45,6 +44,25 @@ to another change (#296), which must be integrated first.
 A validated backup is made before the change. A binary that supports only an
 earlier schema rejects a 3.11 database before any write.
 
+## Schema 3.10 flight plans
+
+Schema **3.10** adds the tables `mission_plans` (orders and weather) and
+`mission_route_points` (the planned route of the player's formation), and changes
+no existing one. Both come from the same `mission.log` as the companions, with the
+same key and the same limits as in schema 3.9.
+
+- Altitudes are metres and `minutes` is the stay at a patrol point. Latitude and
+  longitude are decimal degrees; no screen uses them yet.
+- `mission.log` only names the weather file, `weather\OFFDynamicMissionWeather.xml`
+  in the installed game, which the game rewrites before each flight. WoFF Mate reads
+  it only when it is not newer than `mission.log`, and keeps one short text for the
+  place where the formation lands. `NULL` means that it could not be read for certain.
+- Reading the same flight again never erases a stored weather. Another plan with the same
+  key is another flight, and does not inherit it.
+
+A validated backup is made before the change. A binary that supports only an
+earlier schema rejects a 3.10 database before any write.
+
 ## Schema 3.9 mission companions
 
 Schema **3.9** adds the table `mission_companions` and changes no existing one.
@@ -54,9 +72,12 @@ the other airmen in the player's formation are kept from it.
 - The key is the date, the start time, the player's aircraft and squadron, plus
   the place in the formation. `mission.log` names no career and may be read before the
   pilot's log, so a row has no career or mission ID.
-- A reader matches the key with the stored missions, and gives nothing when more
-  than one mission, or the file of more than one squadron, matches. If two careers
-  flew the same aircraft at the same minute and only one of the two files and the
+- A reader matches the date and the start time with the stored missions, and then the
+  aircraft or the squadron. The two files of the game name them differently: PilotLog
+  has `Airco DH.2` and `RFC-11` where `mission.log` has `DH2_Sqd` and `RFC-11-B`, the
+  squadron with the letter of the flight. It gives nothing when more than one mission,
+  or more than one flight of `mission.log`, matches. If two careers
+  flew the same aircraft, or for the same squadron, at the same minute and only one of the two files and the
   other's mission were read, the match can still be wrong.
 - `NULL` means that the file did not state the value. A flight without a start
   time is not kept. Reading the same flight again replaces its rows.

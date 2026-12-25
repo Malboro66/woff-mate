@@ -30,7 +30,7 @@ def _file(units: str = WINGMEN, time: str = ' Time="9:05"') -> bytes:
 def _record(db: DatabaseManager, data: bytes) -> bool:
     parser = WoFFMissionLogParser()
     assert parser.parse_bytes(data, "mission.log") and parser.mission is not None
-    return db.record_companions(parser.mission, parser.companions)
+    return db.record_flight(parser.mission, parser.companions, parser.plan())
 
 
 def _query(path: Path, sql: str) -> list[tuple]:

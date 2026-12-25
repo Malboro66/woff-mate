@@ -98,6 +98,15 @@ class Companion:
 
 
 @dataclass(frozen=True)
+class PlannedPoint:
+    """One point of the route planned before the flight."""
+
+    kind: str  # The simulator's own word.
+    altitude: int | None  # Metres.
+    minutes: int | None  # How long the patrol stays there.
+
+
+@dataclass(frozen=True)
 class MissionReport:
     """What the record of one flight says beyond its line in the mission log."""
 
@@ -112,6 +121,9 @@ class MissionReport:
     paragraphs: tuple[str, ...]  # The simulator's own text.
     claims: tuple[MissionClaim, ...]
     companions: tuple[Companion, ...] = ()  # Empty also when the game's file of that flight was not read.
+    orders: str = ""
+    weather: str = ""
+    route: tuple[PlannedPoint, ...] = ()
 
 
 @dataclass(frozen=True)

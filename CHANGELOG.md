@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- The mission report of the experimental window shows your orders, the planned route and the weather of the flight. The game keeps them only until the next flight, so they appear from now on, starting with the last flight, when the game's `Logs` folder is in `watch_paths`.
 - With `WoFF Mate.cmd` open while you play, the report of the mission you have just flown opens by itself, in the career that flew it. It never moves a window that you are using.
 - The mission report of the experimental window lists the airmen who flew in your formation and their aircraft. The game keeps these names only until the next flight, so they appear from now on, starting with the last flight, when the game's `Logs` folder is in `watch_paths`.
 - In the experimental window, "Open mission report" shows one mission in full: target, airfield, flight time, claims, the game's whole report and the diary. The target, the airfield and the end of long reports are stored from now on, and are added to earlier missions when the game's log is read again.
@@ -39,6 +40,8 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 ### Fixed
 
 - Careers in the numbered RFC squadrons are imported, also after they become RAF in April 1918. Only 2, 13 and 16 RFC were recognized, and the Dossier of any other one was refused.
+- The mission report finds the airmen, the orders, the route and the weather of a flight also when the game's two files name its aircraft or squadron differently, as in British careers. What was already stored appears without another flight.
+- A mission that the game describes as "Still at home field - you never really got going" is no longer stored as completed. Reading the log again corrects the stored mission.
 - A mission that the game describes as "you never really got going" is no longer stored as completed, and its damage is recorded. The diary no longer says that the pilot landed safely. Reading the log again corrects the stored mission.
 - The journal editor keeps the diary entries that were stored or completed while the text file was open. They were deleted or replaced by the older text. When the player edits the same entry, the player's text still wins (#272).
 - `woff-report` stops at once, with the reason, when the current folder refuses new files. On Windows it could stay stuck. An interruption no longer leaves a temporary file (#259).

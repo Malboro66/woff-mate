@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from .companions import MissionCompanionRepository
 from .dossier import DossierRecordRepository
+from .flight_plan import FlightPlanRepository
 from .mission import MissionRepository
 from .pilot import PilotRepository
 from .rpg import RpgRepository
@@ -19,6 +20,7 @@ from .wingman import WingmanRepository
 
 __all__ = [
     "DossierRecordRepository",
+    "FlightPlanRepository",
     "PilotRepository",
     "MissionCompanionRepository",
     "MissionRepository",
