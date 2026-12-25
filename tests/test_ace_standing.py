@@ -12,6 +12,7 @@ import pytest
 from career_database_support import OWNER, career_database, change
 from squadron_files_support import ace_record, victory_file
 
+from woff import squadron_history
 from woff.career_queries import CareerQueries
 from woff.career_views import AcePilot, AceRow, AceStanding
 from woff.squadron_history import SquadronHistory
@@ -89,6 +90,31 @@ def test_all_nations_are_one_list_and_a_pilot_of_two_nations_appears_once(game: 
 def test_a_list_given_to_another_pilot_by_mistake_counts_for_its_owner_only(game: Path) -> None:
     _nation(game, "Britain", [_ace("Oak", file="AshKill.txt"), _ace("Ash")])
     assert _names(_standing(game, None)) == [(1, "Fictional Ash", 5)]
+    _nation(game, "Britain", [_ace("As", file="AshKill.txt"), _ace("Ash")])
+    assert _names(_standing(game, None)) == [(1, "Fictional Ash", 5)]
+
+
+def test_two_airmen_with_one_identifier_both_count_and_a_repeated_record_counts_once(game: Path) -> None:
+    ash, birch = _ace("Ash"), _ace("Birch")
+    birch[0] = ash[0]
+    _nation(game, "Britain", [ash, birch, ash])
+    assert _names(_standing(game, 2)) == [(1, "Fictional Ash", 5), (2, "Fictional Birch", 3), (3, "Own Pilot", 2)]
+
+
+def test_a_list_that_was_busy_is_read_the_next_time(game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    history, pilot = SquadronHistory(game), AcePilot("Own Pilot", "", "RFC", 4, ON)
+    read = squadron_history._read
+
+    def busy(path: Path, limit: int = 1 << 20) -> bytes:
+        if path.name == "AshKill.txt":
+            raise PermissionError
+        return read(path, limit)
+
+    monkeypatch.setattr(squadron_history, "_read", busy)
+    first = history.ace_standing(pilot, False)
+    monkeypatch.setattr(squadron_history, "_read", read)
+    second = history.ace_standing(pilot, False)
+    assert first is not None and second is not None and (first.place, second.place) == (1, 2)
 
 
 @pytest.mark.parametrize("victories", [0, None])
@@ -124,7 +150,7 @@ def test_the_career_is_compared_on_the_day_of_its_squadron(tmp_path: Path) -> No
     assert queries.ace_pilot(owner) == AcePilot("Fictional Aster", "Captain", "RFC", 2, date(1917, 4, 20))
     change(path, "UPDATE pilots SET status = 'Deceased'")
     seen = queries.ace_pilot(owner)
-    assert seen is not None and seen.on == ON
+    assert seen is not None and seen.on == ON and seen.fallen
     assert queries.ace_pilot(PilotId("nobody")) is None
 
 
@@ -175,6 +201,10 @@ assert 'Reports' in shown and page() is None and buttons()[OPEN].hasFocus()
 buttons()[OPEN].click(); w.navigate('RPT-01'); assert page() is None
 db.execute("UPDATE pilots SET killsCount = 0"); db.commit()
 buttons()[OPEN].click(); assert 'You have no place yet' in said()
+db.execute("UPDATE pilots SET status = 'Deceased'"); db.commit(); w.refresh(); shown = said()
+assert {'No place on this list', 'Confirmed victories up to 3 Apr 1917, the day of the last flight.'} <= set(shown), shown
+db.execute("UPDATE pilots SET killsCount = 1"); db.commit(); w.refresh(); shown = said()
+assert 'Fictional Cedar, 3 victories' in shown and not any('draw level' in line for line in shown), shown
 w._live._history = None
 buttons()['Back to reports'].click(); buttons()[OPEN].click()
 assert "The game's list of aces was not found on this computer." in said()

@@ -780,7 +780,7 @@ class CareerQueries:
             if pilot is None or day is None:
                 return None
             return AcePilot(_text(pilot["name"]).value or "Your pilot", _text(pilot["rank"]).value or "",
-                            str(pilot["nation"] or ""), _number(pilot["killsCount"]).value, day)
+                            str(pilot["nation"] or ""), _number(pilot["killsCount"]).value, day, pilot["status"] in _DEAD)
 
         return self._fact(read)
 

@@ -107,9 +107,13 @@ def _plain_lines(path: Path, size: int) -> tuple[str, list[str]]:
     return lines[0], lines[2:]
 
 
-def _aces(path: Path) -> dict[str, list[str]]:
+def _ace_records(path: Path) -> list[list[str]]:
     count, lines = _plain_lines(path, _ACE_LINES)
-    records = _records(lines, count, _ACE_LINES)
+    return _records(lines, count, _ACE_LINES)
+
+
+def _aces(path: Path) -> dict[str, list[str]]:
+    records = _ace_records(path)
     uses = Counter(record[0] for record in records)
     # An identifier given to two pilots names neither of them.
     return {record[0]: record for record in records if uses[record[0]] == 1}
@@ -123,7 +127,16 @@ def _victory_days(path: Path) -> tuple[date, ...]:
     records = _records(lines, count, _VICTORY_LINES)
     if len(records) != int(count):
         raise ValueError("unsupported layout")
-    return tuple(_day(record[1:4]) for record in records)
+    days: list[date] = []
+    for record in reversed(records):
+        try:
+            days.append(_day(record[1:4]))
+        except _UNSUPPORTED:
+            if not days:
+                raise
+            # A real list has one month 17. The lists run in order, so that victory was won by the day of the next one.
+            days.append(days[-1])
+    return tuple(reversed(days))
 
 
 def _rank(path: Path, identifier: str, on: date) -> str:
@@ -196,7 +209,7 @@ class SquadronHistory:
     def __init__(self, campaign_data: Path) -> None:
         self._folder = campaign_data
         self._read_files: dict[Path, list[list[str]]] = {}
-        self._victories: dict[str, tuple[date, ...] | None] = {}  # A ranking asks for hundreds of these files.
+        self._victories: dict[str, tuple[date, ...]] = {}  # A ranking asks for hundreds of these files.
 
     def period(self, squadron: str, on: date, flown: str = "") -> SquadronPeriod | SquadronGap:
         """The matching period, or why no file states one for this exact squadron.
@@ -282,10 +295,13 @@ class SquadronHistory:
 
     def _scored(self, ace: list[str], on: date) -> int | None:
         """Victories dated up to that day, the day included; None without a readable dated list."""
-        if ace[9] not in self._victories:
-            self._victories[ace[9]] = self._from_file("Aces", ace[9], _victory_days)
-        days = self._victories[ace[9]]
-        return sum(day <= on for day in days) if days is not None else None
+        days = self._victories.get(ace[9])
+        if days is None:
+            days = self._from_file("Aces", ace[9], _victory_days)
+            if days is None:
+                return None  # Asked again the next time: the file may only be busy.
+            self._victories[ace[9]] = days
+        return sum(day <= on for day in days)
 
     def _rank(self, ace: list[str], on: date) -> str:
         """The rank of that day where the files date it, otherwise the one for the whole war."""
@@ -296,12 +312,19 @@ class SquadronHistory:
 
     def _nation_scores(self, code: NationCode, on: date) -> list[tuple[int, NationCode, list[str]]]:
         """The aces of one nation with a victory dated by that day."""
-        aces = _aces(self._folder / f"{_ACE_NATIONS[code]}Aces.txt").values()
-        lists = Counter(ace[9].casefold() for ace in aces)
-        # Two real pilots carry the list of a third one: only the pilot who gives it its name keeps it.
-        return [(victories, code, ace) for ace in aces
-                if (lists[ace[9].casefold()] == 1 or ace[9].casefold().startswith(ace[2].casefold()))
-                and (victories := self._scored(ace, on))]
+        # Two real pilots carry one identifier, so it does not tell the airmen apart here.
+        aces = {tuple(ace): ace for ace in _ace_records(self._folder / f"{_ACE_NATIONS[code]}Aces.txt")}.values()
+        owners: dict[str, list[list[str]]] = {}
+        for ace in aces:
+            owners.setdefault(ace[9].casefold(), []).append(ace)
+        scores = []
+        for name, sharing in owners.items():
+            if len(sharing) > 1:
+                # Real pilots carry the list of another one: only the pilot who gives it its name keeps it.
+                sharing = sorted((ace for ace in sharing if name.startswith(ace[2].casefold())),
+                                 key=lambda ace: -len(ace[2]))[:1]
+            scores += [(victories, code, ace) for ace in sharing if (victories := self._scored(ace, on))]
+        return scores
 
     def ace_standing(self, pilot: AcePilot, all_nations: bool) -> AceStanding | None:
         """Where the career's pilot stands among the aces; None when the game's files cannot be read."""
@@ -346,7 +369,7 @@ class SquadronHistory:
             rows.append(len(order) - next_index)
         return AceStanding(
             pilot.on, _ADJECTIVES[code] if code is not None else "", every, pilot.victories,
-            own + 1 if own is not None else None, len(order), row(own - 1) if own else None, tuple(rows))
+            own + 1 if own is not None else None, len(order), row(own - 1) if own else None, tuple(rows), pilot.fallen)
 
     def _nation_pilots(self, record: list[str]) -> dict[str, list[str]]:
         """The pilots of the nation that a squadron record names, by identifier."""

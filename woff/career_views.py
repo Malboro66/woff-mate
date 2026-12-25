@@ -212,6 +212,7 @@ class AcePilot:
     nation: str  # As stored.
     victories: int | None  # Confirmed ones, as the Dossier counts them.
     on: date
+    fallen: bool = False  # The day is then the one of the last flight.
 
 
 @dataclass(frozen=True)
@@ -239,6 +240,7 @@ class AceStanding:
     listed: int  # Everyone with a victory by that day, the pilot included.
     ahead: AceRow | None  # The nearest airman with more victories.
     rows: tuple[AceRow | int, ...]  # The first places and those around the pilot; a number counts who is left out.
+    fallen: bool = False
 
 
 class CampaignFeed(Enum):

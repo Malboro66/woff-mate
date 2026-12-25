@@ -22,7 +22,7 @@ from .widgets import NARROW, Columns, Field, pad, text
 
 _GAPS = {
     SquadronGap.NO_GAME_FOLDER: "The game's list of aces was not found on this computer.",
-    SquadronGap.NO_SQUADRON_OR_DATE: "The date of this career is not known yet.",
+    SquadronGap.NO_SQUADRON_OR_DATE: "The date of this career could not be read.",
     SquadronGap.UNREADABLE: "The game's list of aces could not be read.",
 }
 _TOP = Qt.AlignmentFlag.AlignTop
@@ -51,9 +51,11 @@ class _Place(PaperCard):
         pad(layout)
         self._columns: Columns | None = None
         if standing.place is None:
-            layout.addWidget(text("You have no place yet", "paperTitle"))
             layout.addWidget(text(
-                "Your confirmed victories are not recorded yet." if standing.victories is None else
+                "No place on this list" if standing.fallen else "You have no place yet", "paperTitle"))
+            layout.addWidget(text(
+                "The confirmed victories are not recorded." if standing.victories is None else
+                "This career ended without a confirmed victory." if standing.fallen else
                 "Your first confirmed victory puts you on this list. "
                 "Claims still waiting for an answer do not count.", "paper"))
             return
@@ -77,7 +79,7 @@ class _Place(PaperCard):
             missing = ahead.victories - (standing.victories or 0)
             _box(facts).addWidget(Field(
                 "Next ahead of you", f"{ahead.name}, {_victories(ahead.victories)}",
-                f"{'One' if missing == 1 else missing} more confirmed "
+                "" if standing.fallen else f"{'One' if missing == 1 else missing} more confirmed "
                 f"{'victory' if missing == 1 else 'victories'} and you draw level."))
         self._columns = Columns([(place, 1), (facts, 3)])
         layout.addWidget(self._columns)
@@ -224,7 +226,8 @@ class AcesPage(QWidget):
             self.purpose = "Your confirmed victories beside those of the historical aces."
             layout.addWidget(text(_GAPS[standing]))
             return
-        self.purpose = f"Confirmed victories up to {day_text(standing.on)}, the day your campaign has reached."
+        what = "the day of the last flight" if standing.fallen else "the day your campaign has reached"
+        self.purpose = f"Confirmed victories up to {day_text(standing.on)}, {what}."
         if standing.nation:
             row = QHBoxLayout()
             row.setSpacing(SIZES["space.3"])
