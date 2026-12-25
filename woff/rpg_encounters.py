@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from itertools import groupby
 
 from .rpg_companions import Companion, companions, level
 from .rpg_condition import (
@@ -356,32 +357,37 @@ class _Campaign:
         return SUSPENDED if self.status(self.pilot, day) in AWAY else OPEN
 
     def _left(self, offer: Offer, day: str) -> bool:
-        """Whether the career ended or the companion left since the offer, even for a while."""
-        # A file read later may correct what closed the offer, but the offer stays closed.
-        later = [
-            event for event in self.ledger[self._made(offer):]
-            if event.effective_at <= day and not event.withdrawn
-        ]
+        """Whether the career ended or the companion left since the offer, even for a while.
 
-        def stated(person: str) -> list[str]:
-            """His status now, those since the offer, and one read later that counted on its date."""
-            def changes(events: Iterable[Event]) -> list[Event]:
-                return [event for event in events
-                        if event.event_type == "status_changed" and event.aggregate_id == person]
-
-            since = [event for event in changes([*self.events, *later])
-                     if offer.date <= event.effective_at <= day]
-            before = [event for event in changes(self.ledger)
-                      if not event.withdrawn and event.effective_at < offer.date]
-            latest = max((event.effective_at for event in before), default="")
-            since += [event for event in changes(later) if event.effective_at == latest]
-            return [self.status(person, day), *(event.facts["after"] for event in since)]
-
-        fell = any(event.event_type == "mission_flown" and died(event) for event in later)
-        if fell or not CAREER_ENDED.isdisjoint(stated(self.pilot)) or self._withdrawn(offer):
+        A file read later may correct what closed the offer, but the offer stays closed. So what
+        was known is looked at again after each reading, whose events have one time of recording.
+        """
+        speaker = self.people[offer.speaker]
+        until = speaker.until
+        if self._withdrawn(offer) or until and day >= until:
             return True
-        follows_status = self.people[offer.speaker].kind == "companion"
-        return follows_status and any(status != IN_SERVICE for status in stated(offer.speaker))
+        made = self.ledger[self._made(offer)].recorded_at
+        known: dict[str, Event] = {}
+        since = False
+        for recorded_at, read in groupby(self.ledger, key=lambda event: event.recorded_at):
+            relevant = [
+                event for event in read if event.event_type in {"status_changed", "mission_flown"}
+                and event.effective_at <= day
+            ]
+            known.update((event.event_key, event) for event in relevant)
+            first = not since and recorded_at == made
+            since = since or first
+            if not since or not (relevant or first):
+                continue
+            current = [event for event in known.values() if not event.withdrawn]
+            if (
+                any(event.event_type == "mission_flown" and died(event) for event in current)
+                or not CAREER_ENDED.isdisjoint(_statuses(current, self.pilot, offer.date))
+                or speaker.kind == "companion"
+                and _statuses(current, offer.speaker, offer.date) != {IN_SERVICE}
+            ):
+                return True
+        return False
 
     def _withdrawn(self, offer: Offer) -> bool:
         """Whether the flights that made the speaker a companion once stopped counting."""
@@ -402,6 +408,17 @@ class _Campaign:
         return bool(latest) and all(
             not event.withdrawn and self.serves(offer.encounter, event) for event in latest + later
         )
+
+
+def _statuses(events: Iterable[Event], person: str, day: str) -> set[str]:
+    """The status of one character on a date and every one after it."""
+    changes = sorted(
+        (event for event in events
+         if event.event_type == "status_changed" and event.aggregate_id == person),
+        key=lambda event: event.effective_at,
+    )
+    before = [event for event in changes if event.effective_at <= day][-1:]
+    return {event.facts["after"] for event in before + [e for e in changes if e.effective_at > day]}
 
 
 def offers(ledger: Iterable[Event], day: str) -> list[tuple[Offer, str]]:

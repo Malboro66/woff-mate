@@ -833,6 +833,7 @@ def test_an_answer_first_drops_what_another_career_made_ambiguous(game):
     _another_career(game, 1, 2, 3)
     with pytest.raises(ValueError, match="not open"):
         game.engine.rpg.answer(game.pilot, offer.key, 1)
+    assert _airmen(game) == [] and offers(game.ledger, game.ledger[-1].effective_at)[-1][1] != "open"
     game.db.close()
 
 

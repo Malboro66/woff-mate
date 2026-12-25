@@ -102,10 +102,12 @@ def formation_drafts(world: World, evidence: Evidence, ledger: Iterable[Event]) 
     detailed = _detailed(evidence)
     missions = evidence.single_missions()
     known: dict[str, _Airman] = {}
-    historical = {
-        _person(world, flight.squadron, name) for flight in evidence.flights.values()
-        for name, real in flight.airmen if real
-    }
+    historical: dict[str, str] = {}
+    """The first flight that says so of each one."""
+    for key, flight in sorted(evidence.flights.items()):
+        for name, real in flight.airmen:
+            if real:
+                historical.setdefault(_person(world, flight.squadron, name), key[0])
     for key, flight in sorted(evidence.flights.items()):
         if key not in missions or key[0] <= world.activation:
             continue
@@ -129,7 +131,8 @@ def formation_drafts(world: World, evidence: Evidence, ledger: Iterable[Event]) 
     for person, airman in known.items():
         if not airman.created:
             continue
-        until = detailed.get(plain_name(airman.name), "")
+        # One whom the player had answered before he was known as a real pilot speaks no more.
+        until = min(filter(None, (detailed.get(plain_name(airman.name)), historical.get(person))), default="")
         drafts.append(Draft(
             "character_created", (person,), airman.created,
             {

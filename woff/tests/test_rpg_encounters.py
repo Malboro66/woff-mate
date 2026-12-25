@@ -52,6 +52,11 @@ class Talks(Mess):
     def __init__(self, scores: dict[str, dict[str, int]] | None = None, **world) -> None:
         super().__init__(scores, **world)
         self.chance: tuple[int, int, int] = NOTHING
+        self.readings = 0
+
+    def recorded_at(self) -> str:
+        self.readings += 1
+        return f"import {self.readings}"
 
     def draw(self, key: str, count: int, highest: int) -> list[int]:
         if ":encounter:" in key:
@@ -369,6 +374,40 @@ def test_a_status_before_the_offer_closes_it_for_good():
     assert talks.last(5)[1] == CLOSED
     talks.dossiers(dossier(3, companion("A"), missions=2))
     assert talks.last(5)[1] == CLOSED
+
+
+@pytest.mark.parametrize(("companion_status", "pilot_status"), [
+    ("On Leave", "In Service"), ("Killed", "In Service"), ("In Service", "Prisoner of War"),
+])
+def test_a_later_status_before_the_offer_does_not_hide_what_closed_it(companion_status, pilot_status):
+    talks = with_dossier()
+    talks.chance = (0, 3000, 0)
+    talks.fly(5)
+    talks.dossiers(dossier(3, companion("A", companion_status), status=pilot_status))
+    assert talks.last(5)[1] == CLOSED
+    talks.dossiers(dossier(4, companion("A")))
+    assert talks.last(5)[1] == CLOSED
+
+
+def test_a_dossier_with_his_name_closes_the_offer_of_a_flight_companion():
+    talks = career()
+    for number in (1, 2, 3, 4):
+        talks.fly(number, "Cy Cole")
+    assert talks.last(4)[1] == OPEN
+    talks.evidence.names["A"] = "Cy Cole"
+    talks.dossiers(dossier(6, companion("A")))
+    assert talks.last(5)[1] == OPEN and talks.last(6)[1] == CLOSED
+
+
+def test_a_man_answered_before_he_was_known_as_a_real_pilot_speaks_no_more():
+    talks = career()
+    for number in (1, 2, 3, 4):
+        talks.fly(number, "Cy Cole")
+    talks.answer(4, 1)
+    talks.chance = (0, 3000, 0)
+    for number in range(5, 13):
+        talks.fly(number, "Cy Cole", historical=("Cy Cole",))
+    assert [offer.date for offer, _ in offers(talks.ledger, day(12)) if offer.speaker.startswith("airman:")] == [day(3)]
 
 
 def test_a_status_that_had_passed_before_the_offer_closes_nothing():
