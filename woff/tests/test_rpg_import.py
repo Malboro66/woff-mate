@@ -512,7 +512,10 @@ def test_every_known_date_counts_for_the_activation(game, latest):
     game.log(flight(1), flight(4))
     if latest == "claim":
         game.claims(claimed(6))
-    elif latest != "Dossier":
+    elif latest == "Dossier":
+        # An older copy read later is now the last one, but not the latest.
+        game.dossier(2, member(A))
+    else:
         # Stored before each Dossier left a dated record.
         with game.db.transaction() as connection:
             connection.execute("DELETE FROM dossier_record_members")
@@ -522,6 +525,29 @@ def test_every_known_date_counts_for_the_activation(game, latest):
     assert stored is not None and stored.world.activation == day(6)
     game.log(flight(1), flight(4), flight(6))
     assert not game.current("mission_flown")
+
+
+def test_the_dates_of_another_career_do_not_count(game):
+    game.dossier(2, member(A))
+    pilot = game.pilot
+    with game.db.transaction() as connection:
+        connection.execute(
+            "INSERT INTO pilots (id, name, startDate) VALUES ('other', 'Other', ?)", (day(20),)
+        )
+        connection.execute(
+            "INSERT INTO dossier_records (id, pilotId, campaign_date, content_digest) "
+            "VALUES ('r', 'other', ?, 'd')", (day(20),)
+        )
+        for table in ("missions", "victories"):
+            connection.execute(
+                f"INSERT INTO {table} (id, pilotId, date) VALUES ('x', 'other', ?)", (day(20),)
+            )
+        # An older version could store a date in the form of the game.
+        connection.execute(
+            "INSERT INTO missions (id, pilotId, date) VALUES ('y', ?, ?)",
+            (pilot, _date(5).strftime("%d/%m/%Y")),
+        )
+    assert game.engine.rpg.activate(pilot).activation == day(5)
 
 
 def test_activation_takes_the_write_lock_before_it_reads(game, monkeypatch):
