@@ -513,7 +513,7 @@ def test_an_application_that_supports_310_refuses_the_new_database(tmp_path, mon
     path = tmp_path / "career.sqlite"
     DatabaseManager(str(path)).close()
     monkeypatch.setattr(database_module, "SCHEMA_VERSION", "3.10")
-    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.16"):
+    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.17"):
         DatabaseManager(str(path))
 
 

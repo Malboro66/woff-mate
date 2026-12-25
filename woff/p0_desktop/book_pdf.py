@@ -416,22 +416,27 @@ def write_book(path: str, career: CareerRecord, chapters: frozenset[Chapter]) ->
     if not painter.begin(writer):
         file.cancelWriting()
         return False
-    painter.scale(_DOTS / 96, _DOTS / 96)
-    press = _Press(writer, painter, career.pilot)
-    if Chapter.COVER in chapters:
-        photo = QImage.fromData(career.photo) if career.photo else QImage()
-        press.plate(_cover(career), None if photo.isNull() else photo)
-    told: dict[Chapter, Callable[[], list[str]]] = {
-        Chapter.SERVICE: lambda: [_service(career)],
-        Chapter.FLIGHTS: lambda: _flights(career, Chapter.REPORTS in chapters),
-        Chapter.CLAIMS: lambda: [_claims(career.claims)], Chapter.FIGURES: lambda: [_figures(career.figures)]}
-    for chapter, tell in told.items():
-        if chapter in chapters:
-            parts = [f"<h1>{escape(chapter.title)}</h1>", *tell()]
-            for start in range(0, len(parts), _AT_ONCE):
-                # The figures are short, so they may share the page of the claims.
-                press.flow("".join(parts[start:start + _AT_ONCE]),
-                           turn=not start and chapter is not Chapter.FIGURES)
-    if career.memorial is not None:
-        press.plate(_farewell(career.memorial))
+    try:
+        painter.scale(_DOTS / 96, _DOTS / 96)
+        press = _Press(writer, painter, career.pilot)
+        if Chapter.COVER in chapters:
+            photo = QImage.fromData(career.photo) if career.photo else QImage()
+            press.plate(_cover(career), None if photo.isNull() else photo)
+        told: dict[Chapter, Callable[[], list[str]]] = {
+            Chapter.SERVICE: lambda: [_service(career)],
+            Chapter.FLIGHTS: lambda: _flights(career, Chapter.REPORTS in chapters),
+            Chapter.CLAIMS: lambda: [_claims(career.claims)], Chapter.FIGURES: lambda: [_figures(career.figures)]}
+        for chapter, tell in told.items():
+            if chapter in chapters:
+                parts = [f"<h1>{escape(chapter.title)}</h1>", *tell()]
+                for start in range(0, len(parts), _AT_ONCE):
+                    # The figures are short, so they may share the page of the claims.
+                    press.flow("".join(parts[start:start + _AT_ONCE]),
+                               turn=not start and chapter is not Chapter.FIGURES)
+        if career.memorial is not None:
+            press.plate(_farewell(career.memorial))
+    except BaseException:
+        painter.end()  # Qt stops the whole program when a file goes away while it is painted on.
+        file.cancelWriting()
+        raise
     return painter.end() and file.commit()

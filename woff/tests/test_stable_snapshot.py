@@ -786,6 +786,7 @@ def test_merge_rejection_never_acknowledges_any_ingestion_route(
             self.pilot = pilot
             self.mission = MagicMock()
             self.companions = []
+            self.other_flights = []
             self.weather_file = ""
             self.plan = MagicMock()
             self.base = lambda: (None, None)

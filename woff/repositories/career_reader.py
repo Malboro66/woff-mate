@@ -93,6 +93,9 @@ class CareerReader:
     def mission_companions(self, mission_id: str) -> list[Row]:
         return self._of_flight("mission_companions", mission_id, "position")
 
+    def mission_other_airmen(self, mission_id: str) -> list[Row]:
+        return self._of_flight("mission_other_airmen", mission_id, "position")
+
     def mission_plan(self, mission_id: str) -> list[Row]:
         return self._of_flight("mission_plans", mission_id, "squadron")
 
@@ -126,7 +129,7 @@ class CareerReader:
 
     def mission_records(self, pilot_id: str) -> list[Row]:
         """What mission.log gave, of every career: short tables, and the rows name none."""
-        kept = [row for table in ("mission_companions", "mission_plans", "mission_route_points")
+        kept = [row for table in ("mission_companions", "mission_other_airmen", "mission_plans", "mission_route_points")
                 if self._has_table(table) for row in self._rows(f"SELECT * FROM {table}")]
         return (kept + self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
                 + self.claim_records(pilot_id) + self.claim_confirmations(pilot_id))

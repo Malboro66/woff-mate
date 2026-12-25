@@ -937,7 +937,7 @@ class FileProcessor:
                 weather = "" if snapshot is None else weather_of_flight(
                     snapshot.path, snapshot.generation.modified_ns, parser.weather_file, *parser.base())
                 recorded = parser.mission is not None and self.db_manager.record_flight(
-                    parser.mission, parser.companions, parser.plan(weather)
+                    parser.mission, parser.companions, parser.plan(weather), parser.other_flights
                 )
                 if recorded and parser.mission is not None:
                     self.campaign_engine.rpg.flight_recorded(parser.mission.date, parser.mission.time)
