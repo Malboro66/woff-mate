@@ -788,7 +788,10 @@ class CareerQueries:
             return CareerStory(owner, StoryState.UNREADABLE)
 
     def squadron_day(self, owner: PilotId) -> tuple[str, date, str] | None:
-        """The squadron of the career, the day it is seen on and the squadron of the last flight.
+        """The squadron of the career, the day it is seen on and the name of its file in the game.
+
+        PilotLog and the service record write that name; the later of the two counts, so a pilot who
+        has not flown yet, or not since a transfer, has one too.
 
         The day is the last flight of a pilot who died, whose campaign clock may run on, or else the
         current campaign date. Some files of the game leave that date behind the last flight, and the
@@ -804,7 +807,15 @@ class CareerQueries:
             day, flown = _day_seen(pilot, missions)
             if day is None:
                 return None
-            return (unit if flown and unit and stated == day.isoformat() else name), day, unit
+            if unit and flown and stated == day.isoformat():
+                return unit, day, unit
+            served = [(since, posting) for row in reader.service_records(owner.value)
+                      if "" < (since := _date(row["date"])) <= day.isoformat()
+                      and (posting := _text(row["squadron"]).value)]
+            since, posted = served[-1] if served else ("", "")
+            if stated < since:
+                return posted, day, posted
+            return name, day, unit
 
         return self._fact(read)
 

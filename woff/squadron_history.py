@@ -190,6 +190,11 @@ def _shown(value: str) -> str:
     return "" if text.casefold() in _BLANKS else text
 
 
+def _unit(name: str) -> str:
+    """One spelling: the Dossier writes `Escadrille N 112` where the squadron file has `Esc N 112`, or the reverse."""
+    return " ".join("esc" if word == "escadrille" else word for word in name.casefold().split())
+
+
 def _full_name(ace: Sequence[str]) -> str:
     return " ".join(f"{ace[1]} {ace[2]}".split())
 
@@ -214,7 +219,7 @@ class SquadronHistory:
     def period(self, squadron: str, on: date, flown: str = "") -> SquadronPeriod | SquadronGap:
         """The matching period, or why no file states one for this exact squadron.
 
-        ``flown`` is the squadron of the career's last flight, which may name the file.
+        ``flown`` is the squadron of the last flight or service record, which may name the file.
         """
         gap = SquadronGap.NO_PERIOD
         try:
@@ -252,9 +257,9 @@ class SquadronHistory:
         if path not in self._read_files:
             self._read_files[path] = _periods(path)
         named = path.stem.casefold() == squadron.casefold()
-        wanted = " ".join(squadron.split()).casefold()
+        wanted = _unit(squadron)
         for record in self._read_files[path]:
-            if not named and wanted not in {" ".join(record[index].split()).casefold() for index in (1, 52)}:
+            if not named and wanted not in {_unit(record[index]) for index in (1, 52)}:
                 continue
             try:
                 if _day(record[5:8]) <= on <= _day(record[8:11]):

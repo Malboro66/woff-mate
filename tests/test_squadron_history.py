@@ -74,6 +74,16 @@ def test_the_game_knows_a_squadron_by_the_name_of_its_file(tmp_path: Path, squad
     assert SquadronHistory(tmp_path).period(f"Other {squadron}", IN_APRIL) is SquadronGap.NO_PERIOD
 
 
+@pytest.mark.parametrize(("dossier", "stated"), [
+    ("Escadrille N 112", "Esc N 112"), ("Esc BR 210", "Escadrille BR 210 ")])
+def test_escadrille_and_its_short_form_name_one_squadron(tmp_path: Path, dossier: str, stated: str) -> None:
+    record = period(("01", "04", "1917"), ("02", "04", "1917"), short=stated)
+    squadron_file(tmp_path, f"Esc {dossier.split()[-1]}.txt", [record])
+    assert isinstance(SquadronHistory(tmp_path).period(dossier, IN_APRIL), SquadronPeriod)
+    assert SquadronHistory(tmp_path).period(dossier.replace(" N", " SPA").replace(" BR", " C"), IN_APRIL
+                                            ) is SquadronGap.NO_PERIOD
+
+
 @pytest.mark.parametrize(("file", "dossier", "flown"), [
     ("RFC-11", "11 RFC", ""), ("Esc 57", "Esc N 57 GC 11", ""), ("Esc 57", "Esc N 57  GC 11 ", "Esc 57"),
     ("Esc IX", "9me Escadrille", "Esc IX"), ("RNAS-3", "203 RAF", "RNAS-3")])
@@ -190,6 +200,27 @@ def test_a_dead_pilot_is_seen_on_the_last_flight_and_others_today(tmp_path: Path
     change(path, "UPDATE pilots SET startDate = NULL, status = 'Active'")
     assert queries.squadron_day(owner) == ("Cedar 9", date(1917, 4, 3), "Cedar 9")
     assert queries.squadron_day(PilotId("career-aster-2")) is None
+
+
+def test_a_pilot_who_has_not_flown_since_joining_has_the_squadron_of_the_service_record(tmp_path: Path) -> None:
+    path = career_database(tmp_path)
+    queries, owner = CareerQueries(lambda: connect_db(str(path))), PilotId("career-aster-1")
+
+    def joined(day: str, squadron: str, position: int) -> None:
+        change(path, "INSERT INTO service_records (pilotId, position, date, time, region, aerodrome, squadron, "
+                     "squadronName, aircraft, event) VALUES (?, ?, ?, '09:00', '', '', ?, '', '', '')",
+               owner.value, position, day, squadron)
+
+    change(path, "UPDATE pilots SET startDate = '1917-04-20'")
+    joined("1917-03-01", "Esc 112", 0)
+    joined("1917-04-22", "Esc 9", 1)  # Not yet.
+    assert queries.squadron_day(owner) == ("Esc 112", date(1917, 4, 20), "Esc 112")
+    change(path, "UPDATE missions SET squadron = 'Cedar 9'")
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20), "Cedar 9")  # Older than the flights.
+    joined("1917-04-10", "Esc 57", 2)
+    assert queries.squadron_day(owner) == ("Esc 57", date(1917, 4, 20), "Esc 57")
+    change(path, "DROP TABLE service_records")
+    assert queries.squadron_day(owner) == ("Cedar Squadron", date(1917, 4, 20), "Cedar 9")
 
 
 def test_the_command_joins_the_career_with_the_game_files(game: Path, tmp_path: Path) -> None:
