@@ -33,7 +33,7 @@ mission report.
 | Identity | The career, the squadron and the full name. Squadron and name are trimmed and case-folded, and the letter of the flight is removed, so `RFC-11-A` and `RFC-11-B` are one squadron. |
 | Class | A probable deduction. The game gives him no birth date or number, so the match is by name. |
 | When he becomes a companion | On the third campaign date, inside 30 days, on which he flew with the pilot after activation |
-| How many | At most four who are present at the same time. The earliest to qualify comes first, then alphabetical order. A fifth waits for a place. The limit is only for creating: if an absent man flies again, five may be present. |
+| How many | At most four who are present at the same time. The earliest to qualify comes first, then alphabetical order. A fifth waits, and is created on the first flight with the pilot on which there is a place and he again has three dates inside 30 days. The limit is only for creating: if an absent man flies again, five may be present. |
 | Present | He flew with the pilot in the last 14 campaign days |
 
 - Which career a flight belongs to is decided by the rule that the mission report already uses. An
@@ -43,10 +43,12 @@ mission report.
   country never becomes a companion, because the application would then put invented words in the
   mouth of a real person. He still appears in the mission report. The flight record keeps the
   result of this check. If the files cannot be read, the flight waits, without counting, until an import can read them.
-- An airman with the name of a companion that the Dossier details in the same squadron is not
-  created again.
-- Once created, he stays. Files that later cannot be read, or a Dossier that later details a man of
-  the same name, do not withdraw him.
+- An airman with the name of a companion that the Dossier details is not created, whatever the squadron,
+  because the two files write squadrons differently.
+- Once created, he stays. Files that later cannot be read, or a late flight which shows that another man
+  qualified first, do not withdraw him.
+- If a Dossier later details a man of the same name, the flight companion is absent from that date on and
+  receives no more flights. The two are never present together.
 - **He is never dead, wounded or transferred.** An airman who stops appearing is only absent. No
   text says why.
 - When the pilot changes squadron, the men of the old one become absent after 14 days.
@@ -60,7 +62,7 @@ He has Personality, Values, Memories and a relationship with the pilot, by the
 |---|---|
 | Creation | On the date when he qualifies, with his own 12 stored draws. Not known at activation. |
 | Relationships | Only his toward the pilot. None with other companions. |
-| Familiarity | Starts at 0. +1 for each flight together after he is created. No total of days. |
+| Familiarity | Starts at 0. +1 for each flight together on a date after his creation. No total of days. |
 | Learning of an event | While present, in place of the status `in service` |
 | Status, rank and promotion | Unknown, so no rule about them applies |
 | The death of somebody else | He remembers it with the base strength, and his Values do not change, because he has no regard for the dead man |
@@ -79,6 +81,7 @@ repeated names in a real database. The numbers 3, 30, 14 and 4 are adjusted to w
 
 After each import, the rules consider every campaign date with a counted mission that was not
 considered yet, in order. The state used is the one at the end of that date. A date is considered once.
+A date that rule 1 excludes stores nothing, and is looked at again until a later one is considered.
 
 1. Nothing is offered if the career ended, if the pilot is wounded, on leave or a prisoner, or if the last offer
    was on the previous date with a mission or less than 2 campaign days before.
@@ -86,10 +89,14 @@ considered yet, in order. The state used is the one at the end of that date. A d
    present. Ground crew are always present. A Dossier companion is present while in service.
 3. An encounter does not return before **30 campaign days and 20 counted missions**.
 4. If a candidate of the first four groups below exists, the first one in the order of the list is offered.
-5. Otherwise a stored draw from 0 to 99 decides. From 0 to 49, one everyday encounter is offered,
-   chosen by a second draw. From 50 to 99, nothing happens.
-6. If several people fit, a third draw chooses among them. A man with high Sociability has weight 4,
+5. Otherwise the first draw decides. Below 5000, one everyday encounter is offered, chosen by the second
+   draw. From 5000, nothing happens.
+6. If several people fit, the third draw chooses among them. A man with high Sociability has weight 4,
    one with middle Sociability 2, and one with low Sociability 1.
+
+The three draws go from 0 to 9999 and are made together. A choice adds the weights in order and takes the
+first candidate whose sum is above `draw * total // 10000`. Everyday encounters are in the order of the list
+and have weight 1. People are in the order of their stable identity.
 
 Order of the groups: what happened, a new comrade, what he remembers, how you are, everyday life.
 
@@ -100,6 +107,7 @@ Order of the groups: what happened, a new comrade, what he remembers, how you ar
   nothing, is not remembered and does not count for a Trait.
 - An offer also closes when the career ends, the pilot is a prisoner, or the companion is known to
   be dead or no longer in service. A flight companion who is only absent does not close it.
+- While the pilot is wounded or on leave, an open offer stays closed to answers, and its days go on.
 - An answer is final. Its campaign date is the latest known one when the player gives it.
 - Which answers are available is decided each time the encounter is opened, until it is answered.
   A pilot who has rested finds the closed answer open again.
@@ -113,8 +121,8 @@ Order of the groups: what happened, a new comrade, what he remembers, how you ar
 | Effect | Rule |
 |---|---|
 | Class | Each answer is supportive, neutral or dismissive. Only this feeds Good Comrade and Aloof. |
-| Regard | As listed, from -8 to +8, plus the exception of the encounter. The approved limit of 8 still holds. |
-| Familiarity | +3 for any answer |
+| Regard | As listed, or the value of the exception when it applies. Always from -8 to +8. |
+| Familiarity | +3 for any answer, with the man who speaks |
 | Memory | Strength 60 for the answers marked M, with the pilot as its subject. Others leave none. |
 | Fatigue, morale and stress | As listed, from -10 to +10 for each |
 
@@ -189,7 +197,8 @@ Exception: with high Priority, the second answer is +5.
 
 Exception: with high Discipline, the second answer is -1.
 
-**5. A short table.** The report says that machines probably did not return. With: a flier.
+**5. A short table.** The report says that machines probably did not return. With: a flier who was not
+in the formation of that date, or the mechanic if there is none.
 "I am going to wait outside a while, in case somebody still comes in. Will you stay?"
 
 | Answer | Class | Regard | Pilot | Marks |
@@ -239,7 +248,8 @@ rule 3 says.
 ### What he remembers
 
 These need an earlier answer marked M that is 5 to 20 campaign days old and that has not come back
-yet, and the same person present. A memory brings back one encounter only.
+yet, and the same person present. A memory brings back one encounter only. Any such memory serves, also
+one that is not among the three strongest.
 
 **9. A favour returned.** After "I will wait with you" (5) or "I will sit up with you" (19).
 "You kept me company that night. Go and rest. I will see to your things."
@@ -275,7 +285,8 @@ Exception: with high Boldness, the third answer is -4, because he respects plain
 Exception: with high Discipline, the first answer is +7.
 
 **12. Whose side.** After the first or third answer in "Between the two" (18). With: the man who was not supported.
-Both men remember encounter 18.
+Both men remember encounter 18. After the third answer it is the mechanic, who heard it himself, so he always uses
+the second opening.
 "I hear that you took a side the other day. It was not mine."
 
 | Answer | Class | Regard | Pilot | Marks |
@@ -391,16 +402,16 @@ Exception: with high Credit, the second answer is 0.
 
 ## Second openings and replies
 
-An encounter that returns uses the second opening, and then the two in turn. The companion answers
+The first time, an encounter uses the opening above. Every later time it uses the second one. The companion answers
 with one reply. When the exception of the encounter applies, "his own way" replaces the reply to the
 answer that the exception changes.
 
 | # | Second opening | Reply to the first answer | To the second | To the third | His own way |
 |---:|---|---|---|---|---|
 | 1 | "I keep looking for {name} at the table. The letter is still not written." | "Thank you. I could not find the first word alone." | "Very well. I shall see that it is done." | "No. I see that." | "Then he had few friends here, it seems." |
-| 2 | "There you are. Nobody else was allowed to touch your things." | "Come, then. We start with the engine." | "Two of them. I will show you which." | "It was. You may check it yourself." | "Everything on the list is ready. I made sure of it." |
-| 3 | "It is signed and stamped. How does it feel to be looked at?" | "I will. You may not like it, but I will." | "That is all anybody can ask." | "They will. One gets used to most things." | "Good. That is what the rank is for." |
-| 4 | "I have been over the new machine twice. A third time would go better with two of us." | "Good. You hold the lamp, and I will talk." | "Then I will not let you down." | "As you say." | "Trust is kind. A second pair of eyes is better." |
+| 2 | "There you are. Nobody else was allowed to touch your things." | "Come, then. We start with the engine." | "Come. I will show you." | "It was. You may check it yourself." | "Everything on the list is ready. I made sure of it." |
+| 3 | "It is signed and stamped. Rank changes some men, and the others know it." | "I will. You may not like it, but I will." | "That is all anybody can ask." | "They will. One gets used to most things." | "Good. That is what the rank is for." |
+| 4 | "I have been over the machine twice. A third time would go better with two of us." | "Good. You hold the lamp, and I will talk." | "Then I will not let you down." | "As you say." | "Trust is kind. A second pair of eyes is better." |
 | 5 | "I do not feel like going in yet. Somebody may still come. Will you wait too?" | "Good. It is easier with two." | "I will." | "Perhaps not. I will wait all the same." | "Yes, one of us should be fit for tomorrow." |
 | 6 | "So it counts now. They are all asking me what happened. What shall I tell them?" | "They will like that. So do I." | "That is the best way to tell it." | "It will be a good story, at least." | "Tell it as you like. I would." |
 | 7 | "I am sorry. They have not allowed your claim." | "Thank you. Most people shout at me first." | "I will add a line. It will change nothing." | "I wrote what I was given." | "Then put it in proper form, and I will send it on." |
@@ -434,7 +445,7 @@ answer that the exception changes.
 | Cause of a regard that rose or fell | `You talked on {date}.` |
 | Cause of a regard of the adjutant after encounter 18 | `He heard what you said on {date}.` |
 | Cause of a change of fatigue, morale or stress | `You talked with {Name} on {date}.` |
-| Memory | `Your talk on {date}`. For the adjutant after 18, `What you said on {date}`. |
+| Memory | `Your talk`. For the adjutant after 18, `What you said to the mechanic`. The date follows as usual, without `known by`. |
 | Good Comrade | `By {date}, you had stood by people in most of your last ten talks.` |
 | Aloof | `By {date}, you had turned people away in most of your last ten talks.` |
 
@@ -448,6 +459,8 @@ answer that the exception changes.
 | `encounter_considered` | Campaign date | The rules of this document | Three draws, and the encounter with its participants and the event or answer behind it, or none. Only one with an encounter is an offer. A date that rule 1 excludes stores nothing. |
 | `encounter_resolved` | The key of the offer | The player's answer | Answer, class (`choice`: `supportive`, `neutral` or `dismissive`), effects on people and on the pilot, familiarity |
 
+- `flown_together` is a new type. Its key is the companion and the mission key, its origin a deduction, and it
+  gives the +1 of familiarity. It comes after `shared_missions` in the order.
 - `character_created` gains the kind `flight companion`. His flights come from a new evidence record
   with the date, time, aircraft and names of the formation. This is a schema change, in the next free version.
 - `encounter_considered` is the last event of its date. `encounter_resolved` keeps its approved place.
@@ -469,7 +482,9 @@ Approving this document approves these changes. Step 14 writes them in the defin
 | Fatigue, morale and stress have a closed list of causes | An answer is a new cause |
 | Identity never attaches to a display name (`RPG-IDENTITY-001`), and display names are never part of an event key | The same exception, for flight companions only |
 | `trait_changed` is always the last event of its date | `encounter_considered` comes after it |
-| The order of the imports matters only in the exceptions listed with the events | The date on which something was considered, and the offers that were open, are new exceptions |
+| The order of the imports matters only in the exceptions listed with the events | The date on which something was considered, the offers that were open, and which flight companion took the last place, are new exceptions |
+| An encounter receives the three strongest memories | It still does. The memory that brings back an encounter need not be one of them. |
+| A member without complete identity has an empty cell and no page (`S9` of the [screens](../ui/rpg-story-screens.md)) | The same for the Dossier. Flight companions have a page and their own group in Squadron, `Men who fly with you`, on ruled paper, with the note `Known to WoFF Mate by name, from your flights`. Step 15 writes it there. |
 | Encounters are undefined | This document |
 
 ## Balance check
@@ -510,7 +525,7 @@ before and the draws bring no everyday encounter.
 | 3 | The same airman, in `RFC-11-A` and then in `RFC-11-B` | The third date | One companion |
 | 4 | An airman whose name is in the ace files | Ten flights together | No companion |
 | 5 | Two airmen with one name in one formation | That flight | It counts for neither |
-| 6 | Four flight companions are present | A fifth man qualifies | He is created on the first date with a free place |
+| 6 | Four flight companions are present | A fifth man qualifies, and a place is free 20 days later | He is created on his next flight, if it is his third date inside 30 days |
 | 7 | A flight companion | 15 days without flying with the pilot | Absent. No status, no memory, no event |
 | 8 | A flight that two careers may have made | It is read | It counts for nobody |
 | 9 | A mission, shot down | The date ends | Encounter 4 is offered |
@@ -530,14 +545,16 @@ before and the draws bring no everyday encounter.
 | 23 | The pilot is on leave, wounded or a prisoner | A date with a mission | Nothing is offered |
 | 24 | A stored world | It is rebuilt | The same offers, answers and states, without a new draw |
 | 25 | A closed answer | The player tries it | It is refused, and nothing changes |
-| 26 | Encounter 18, answer S | The effects | Mechanic 56, adjutant 46 |
+| 26 | Encounter 18, answer S | The effects | Mechanic 56 and familiarity +3, adjutant 46 and the same familiarity |
 | 27 | A date was considered without an encounter | A Dossier read later states that a companion was killed on it | Encounter 1 is offered on the next date with a mission |
 | 28 | An open offer from a Dossier companion | He is known to be dead | The offer closes |
+| 29 | A flight companion created on his third flight | Two more flights together | Familiarity 2 |
+| 30 | An open encounter 4 | A Dossier read later states the pilot wounded | It takes no answer until he is back in service |
+| 31 | Three machines took off and only the pilot landed | The date is considered | A man of that formation does not speak in encounter 5 |
 
 ## Open points for the maintainer
 
 1. The changes to the approved contract, above all the men known only by name.
 2. The exclusion of historical pilots. In a famous squadron it may leave few companions.
-3. If the Dossier later details a man who is already a flight companion, he becomes a new person,
-   and the flight companion receives no more flights. Joining the two needs a real case first.
+3. If the Dossier later details a man who is already a flight companion, he becomes a new person. Joining the two needs a real case first.
 4. The lines.
