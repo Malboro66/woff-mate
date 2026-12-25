@@ -812,6 +812,30 @@ def test_enc_8_the_formation_of_another_career_takes_the_place_of_none(game):
     game.db.close()
 
 
+def test_two_missions_that_differ_in_the_task_keep_the_import(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3)
+    game.log(flight(1), flight(1, task="LINE PATROL"), flight(2), flight(3), flight(4))
+    assert rows(game.db, "SELECT COUNT(*) FROM missions") == [(5,)]
+    assert len(game.db.rpg_worlds.flights(game.world)) == 2
+    game.db.close()
+
+
+def test_an_answer_first_drops_what_another_career_made_ambiguous(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3, 4)
+    offer, state = offers(game.ledger, "1999-01-01")[-1]
+    assert offer.speaker.startswith("airman:")
+    _another_career(game, 1, 2, 3)
+    with pytest.raises(ValueError, match="not open"):
+        game.engine.rpg.answer(game.pilot, offer.key, 1)
+    game.db.close()
+
+
 def test_enc_32_a_pilot_marked_as_historical(game):
     game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
     game.dossier(0, member(A))

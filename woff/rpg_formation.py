@@ -102,11 +102,17 @@ def formation_drafts(world: World, evidence: Evidence, ledger: Iterable[Event]) 
     detailed = _detailed(evidence)
     missions = evidence.single_missions()
     known: dict[str, _Airman] = {}
+    historical = {
+        _person(world, flight.squadron, name) for flight in evidence.flights.values()
+        for name, real in flight.airmen if real
+    }
     for key, flight in sorted(evidence.flights.items()):
         if key not in missions or key[0] <= world.activation:
             continue
         for name in _named(flight):
             person = _person(world, flight.squadron, name)
+            if person in historical:
+                continue  # One flight that says so is enough.
             known.setdefault(person, _Airman(" ".join(name.split()))).flights.append(key)
     events = current_events(ledger)
     answered = {event.facts.get("speaker") for event in events if event.event_type == "encounter_resolved"}
