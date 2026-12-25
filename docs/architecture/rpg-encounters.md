@@ -1,6 +1,7 @@
 # RPG Encounters
 
-Status: Draft, awaiting maintainer approval
+Status: Draft. On 2026-12-25 the maintainer authorized a test version with these rules, flight
+companions included. The lines await his review, and nothing enters `main` without his approval.
 
 Date: 2026-12-25
 
@@ -8,7 +9,7 @@ Owner: maintainer
 
 Scope: step 13 of the [first version plan](rpg-first-version-plan.md). It defines when an
 encounter happens, who takes part, what the player can choose and what each choice changes. It
-also defines a third kind of companion, the men who fly with the pilot. It authorizes no code or
+also defines a third kind of companion, the men who fly with the pilot. It authorizes by itself no code or
 schema migration. All numbers are proposed game balance.
 
 ## What it is for
@@ -107,6 +108,7 @@ Order of the groups: what happened, a new comrade, what he remembers, how you ar
   nothing, is not remembered and does not count for a Trait.
 - An offer also closes when the career ends, the pilot is a prisoner, or the companion is known to
   be dead or no longer in service. A flight companion who is only absent does not close it.
+  An offer that closed never opens again, also if the companion returns.
 - While the pilot is wounded or on leave, an open offer stays closed to answers, and its days go on.
 - An answer is final. Its campaign date is the latest known one when the player gives it.
 - Which answers are available is decided each time the encounter is opened, until it is answered.
@@ -150,7 +152,8 @@ maintainer to review. `{name}` is replaced when the encounter is offered.
 An event serves once, and waits up to 14 campaign days for a date on which an encounter can be
 offered. The game's files are read one by one, so a Dossier may state a death after its date was
 considered. The encounter then comes with the next mission. Only encounter 5 cannot wait, because
-it speaks of the same night. In this order:
+it speaks of the same night. If several events fit one encounter, the most recent one is told and the
+others are used with it. In this order:
 
 **1. The empty bed.** A Dossier companion is known to have been killed. With: a flier, or the adjutant if there is none.
 "{name} is gone. Somebody has to write the letter."
@@ -198,7 +201,7 @@ Exception: with high Priority, the second answer is +5.
 Exception: with high Discipline, the second answer is -1.
 
 **5. A short table.** The report says that machines probably did not return. With: a flier who was not
-in the formation of that date, or the mechanic if there is none.
+in the formation of that date, or the mechanic if there is none or the formation is not known.
 "I am going to wait outside a while, in case somebody still comes in. Will you stay?"
 
 | Answer | Class | Regard | Pilot | Marks |
@@ -468,7 +471,8 @@ answer that the exception changes.
   in the past. These are exceptions to the rule that the order of the imports never matters. They
   are stored, so rebuilding gives the same result.
 - It is a new ruleset. An active career receives it only when the player accepts the move that step 11 offers.
-  Encounters then begin after the latest known campaign date, never for flights before it.
+  Encounters then begin after the latest known campaign date, never for flights before it. The move stores one
+  `encounter_considered` without an encounter on that date, as the mark of the beginning.
 
 ## What this changes in the approved contract
 
