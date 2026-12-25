@@ -24,7 +24,7 @@ from ..rpg_import import RpgImport, mission_record
 from .rpg_career import day, drawn_by_key
 from .test_dossier_parser import _encode_dossier
 from .test_issue96_observed_partial_roster import _member, _physical_lines
-from .test_pilot_death_evidence import DIED, FORCED, LANDED, NEVER_GOING, SHOT
+from .test_pilot_death_evidence import AT_HOME, DIED, FORCED, LANDED, NEVER_GOING, SHOT
 from .test_rpg_world import catalogue_draw, contents, rows
 
 DAMAGED = "  Aircraft lightly damaged, 2 days to repair."
@@ -664,6 +664,7 @@ def test_silence_does_not_deny_what_the_report_said(game):
         (SHOT, DIED, "Shot Down — Died in Line of Duty", False, None),
         (FORCED, "", "Force-Landed (Friendly Lines)", False, None),
         (NEVER_GOING, "", "Never Got Going", False, None),
+        (AT_HOME, "", "Never Got Going", False, None),
         # Wording that was never observed: the importer stores a result, the RPG does not.
         ("Synthetic mission.", "", "", None, None),
         ("Final Status: You landed somewhere.", "", "", None, None),

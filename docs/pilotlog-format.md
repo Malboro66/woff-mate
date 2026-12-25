@@ -101,7 +101,8 @@ Result classification is case-insensitive and applies the first matching rule:
 3. The notes start with `Final Status: You landed at your home field`:
    `Completed`.
 4. The notes start with `Final Status: You landed on the ground - but you never really
-   got going`: `Never Got Going`, or rule 7 if the notes contain `crash` before the
+   got going` or `Final Status: Still at home field - you never really got going`:
+   `Never Got Going`, or rule 7 if the notes contain `crash` before the
    commander's report.
 5. The notes contain `killed`: the existing `Shot Down — KIA` label. When the
    notes start with `Final Status:`, only that first sentence is examined.

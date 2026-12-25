@@ -149,6 +149,26 @@ class MissionCompanion:
     aircraft: str
 
 
+@dataclass(frozen=True)
+class RoutePoint:
+    """One point of the route planned for the player's formation, in the simulator's own word."""
+
+    kind: str
+    altitude: int | None = None  # Metres.
+    minutes: int | None = None  # How long to stay there.
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+@dataclass(frozen=True)
+class FlightPlan:
+    """What the player was told before one flight, and the weather it had."""
+
+    orders: str = ""
+    weather: str = ""  # Empty when it could not be read for certain.
+    route: tuple[RoutePoint, ...] = ()
+
+
 @dataclass
 class WoFFClaimConfirmation:
     """A claim that PilotLog reports as confirmed, stored only with the social RPG.

@@ -428,8 +428,14 @@ def _query(path: Path, sql: str) -> list[tuple]:
         connection.close()
 
 
-def _old_database(path: Path) -> dict[str, list[tuple]]:
-    """A 3.9 database with a career, and what its tables hold."""
+# The tables that each later schema adds to the older one.
+_ADDED_SINCE = {
+    "3.10": TABLES, "3.9": ("mission_plans", "mission_route_points", *TABLES),
+}
+
+
+def _old_database(path: Path, version: str) -> dict[str, list[tuple]]:
+    """A database of an earlier schema with a career, and what its tables hold."""
     manager = DatabaseManager(str(path))
     career = StoredCareer(manager, begin=False)
     # The Dossier is stored, and only then the update finds no world.
@@ -438,9 +444,9 @@ def _old_database(path: Path) -> dict[str, list[tuple]]:
     manager.close()
     connection = sqlite3.connect(path)
     try:
-        for table in reversed(TABLES):
+        for table in reversed(_ADDED_SINCE[version]):
             connection.execute(f"DROP TABLE {table}")
-        connection.execute("UPDATE meta SET value = '3.9' WHERE key = 'schema_version'")
+        connection.execute("UPDATE meta SET value = ? WHERE key = 'schema_version'", (version,))
         connection.commit()
     finally:
         connection.close()
@@ -458,14 +464,15 @@ def _backups(path: Path) -> list[Path]:
     return sorted((path.parent / ".woff-migration-backups").glob("*.backup.sqlite"))
 
 
-def test_a_39_database_gains_the_empty_tables(tmp_path):
+@pytest.mark.parametrize("version", _ADDED_SINCE)
+def test_an_earlier_database_gains_the_empty_tables(tmp_path, version):
     path = tmp_path / "carreira ação.sqlite"
-    before = _old_database(path)
+    before = _old_database(path, version)
     manager = DatabaseManager(str(path))
     try:
         assert len(_backups(path)) == 1
         assert _tables(_backups(path)[0]) == before
-        assert _tables(path) == {**before, **{table: [] for table in TABLES}}
+        assert _tables(path) == {**before, **{table: [] for table in _ADDED_SINCE[version]}}
         assert rows(manager, "PRAGMA foreign_key_check") == []
         assert rows(manager, "PRAGMA integrity_check") == [("ok",)]
         # The Dossiers that were already stored are evidence of the new world.
@@ -484,9 +491,10 @@ def test_a_39_database_gains_the_empty_tables(tmp_path):
     assert len(_backups(path)) == 1
 
 
-def test_a_failed_migration_leaves_the_39_database_as_it_was(tmp_path, monkeypatch):
+@pytest.mark.parametrize("version", _ADDED_SINCE)
+def test_a_failed_migration_leaves_the_database_as_it_was(tmp_path, monkeypatch, version):
     path = tmp_path / "career.sqlite"
-    before = _old_database(path)
+    before = _old_database(path, version)
 
     def fail(*_: object) -> None:
         raise sqlite3.DatabaseError("injected failure")
@@ -496,13 +504,13 @@ def test_a_failed_migration_leaves_the_39_database_as_it_was(tmp_path, monkeypat
         with pytest.raises(sqlite3.DatabaseError, match="injected failure"):
             DatabaseManager(str(path))
     assert _tables(path) == before
-    assert _query(path, "SELECT value FROM meta WHERE key = 'schema_version'") == [("3.9",)]
+    assert _query(path, "SELECT value FROM meta WHERE key = 'schema_version'") == [(version,)]
 
 
-def test_an_application_that_supports_39_refuses_the_new_database(tmp_path, monkeypatch):
+def test_an_application_that_supports_310_refuses_the_new_database(tmp_path, monkeypatch):
     path = tmp_path / "career.sqlite"
     DatabaseManager(str(path)).close()
-    monkeypatch.setattr(database_module, "SCHEMA_VERSION", "3.9")
+    monkeypatch.setattr(database_module, "SCHEMA_VERSION", "3.10")
     with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.11"):
         DatabaseManager(str(path))
 

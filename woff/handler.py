@@ -74,6 +74,7 @@ from .ingestion.vacancy import (
 from .normalization import canonical_mission_order_key
 from .parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 from .parsers.mission_log_parser import WoFFMissionLogParser
+from .parsers.mission_weather import weather_of_flight
 from .parsers.pilot_data_parser import WoFFPilotDataParser
 from .parsers.xml_parser import WoFFXMLParser
 
@@ -931,8 +932,10 @@ class FileProcessor:
             parser = WoFFMissionLogParser()
             if parser.parse_bytes(data, name):
                 # The file names no career, so it never creates a pilot or a mission.
-                recorded = parser.mission is not None and self.db_manager.record_companions(
-                    parser.mission, parser.companions
+                weather = "" if snapshot is None else weather_of_flight(
+                    snapshot.path, snapshot.generation.modified_ns, parser.weather_file, *parser.base())
+                recorded = parser.mission is not None and self.db_manager.record_flight(
+                    parser.mission, parser.companions, parser.plan(weather)
                 )
                 return None if recorded else ProcessingReason.PERSISTENCE_REJECTED
             return ProcessingReason.PARSER_REJECTED

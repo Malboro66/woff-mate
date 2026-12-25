@@ -28,9 +28,12 @@ log = logging.getLogger("WoFFWatch")
 STATUS_LENGTH = 500  # Characters of a mission report that may state how the flight ended.
 
 _LANDED_HOME = "final status: you landed at your home field"
-_NEVER_GOING = "final status: you landed on the ground - but you never really got going"
+_NEVER_GOING = (
+    "final status: you landed on the ground - but you never really got going",
+    "final status: still at home field - you never really got going",
+)
 _OBSERVED_OUTCOMES = (
-    _LANDED_HOME, _NEVER_GOING,
+    _LANDED_HOME, *_NEVER_GOING,
     "final status: you were shot down", "final status: you were forced to land",
 )
 

@@ -12,7 +12,7 @@ from career_database_support import HOMONYM, IMPORTED, OWNER, career_database, c
 
 import woff_desktop
 from woff.career_queries import CareerQueries
-from woff.career_views import ClaimOutcomes, FlightGroup, MissionClaim
+from woff.career_views import ClaimOutcomes, FlightGroup, MissionClaim, PlannedPoint
 from woff.ui_contracts import (
     Completeness,
     FieldValue,
@@ -119,6 +119,74 @@ def test_mission_report_names_the_companions_of_that_flight_only(database: Path)
     assert companions("m-1") == []
     change(database, "DROP TABLE mission_companions")
     assert companions("m-1") == []
+
+
+def test_mission_report_knows_the_flight_by_the_names_of_each_game_file(database: Path) -> None:
+    """PilotLog writes `Airco DH.2` and `RFC-11`; mission.log writes `DH2_Sqd` and `RFC-11-B`."""
+    change(database, "UPDATE missions SET aircraft = 'Airco DH.2', squadron = 'RFC-11' WHERE id = 'm-1'")
+
+    def told() -> tuple[str, int, list[str | None]]:
+        report = _queries(database).mission_report(FIRST, MissionId("m-1"))
+        assert report is not None
+        return report.orders, len(report.route), [airman.aircraft.value for airman in report.companions]
+
+    flight = "'1917-04-01', '06:30', 'DH2_Sqd', 'RFC-11-B'"
+    change(database, f"INSERT INTO mission_plans VALUES ({flight}, 'Fictional orders.', 'Sleet')")
+    change(database, f"INSERT INTO mission_route_points VALUES ({flight}, 0, 'Landing', 300, NULL, 50.5, 2.5)")
+    for place, aircraft in enumerate(("DH2_SQ1", "DH2_m16_AC2", "Bris_Scout_A", "RAF_RE8")):
+        change(database, f"INSERT INTO mission_companions VALUES ({flight}, {place}, 'Fictional', '{aircraft}')")
+    assert told() == ("Fictional orders.", 1, ["Airco DH.2", "DH2 m16", "Bris Scout A", "RAF RE8"])
+    # Another career at that moment, of the same aircraft but of another squadron, does not hide it.
+    rival = "INSERT INTO missions (id, pilotId, date, time, aircraft, squadron) VALUES ('m-9', ?, '1917-04-01', '06:30', ?, ?)"
+    change(database, rival, SECOND.value, "Airco DH.2", "RFC-24")
+    assert told()[0] == "Fictional orders."
+    # Two careers that the same row fits, one by its squadron and the other by its aircraft.
+    change(database, "UPDATE missions SET aircraft = 'DH2_Sqd' WHERE id = 'm-9'")
+    assert told() == ("", 0, [])
+    change(database, "DELETE FROM missions WHERE id = 'm-9'")
+    # A flight of another squadron at that moment is not this one, and does not hide it.
+    change(database, "INSERT INTO mission_plans VALUES "
+           "('1917-04-01', '06:30', 'AlbDI_Sqd', 'Jasta 2-A', 'Other orders.', NULL)")
+    assert told()[0] == "Fictional orders."
+    # The other flight of the same squadron could be.
+    change(database, "INSERT INTO mission_plans VALUES "
+           "('1917-04-01', '06:30', 'DH2_Sqd', 'RFC-11-A', 'Other orders.', NULL)")
+    assert told() == ("", 0, [])
+    change(database, "DELETE FROM mission_plans WHERE squadron = 'RFC-11-A'")
+    # A flight read before the plans existed has only its companions.
+    change(database, "INSERT INTO mission_companions VALUES "
+           "('1917-04-01', '06:30', 'DH2_Sqd', 'RFC-11-A', 0, 'Fictional Older', NULL)")
+    assert told() == ("", 0, [])
+    change(database, "DELETE FROM mission_companions WHERE squadron = 'RFC-11-A'")
+    assert told()[0] == "Fictional orders."
+    for squadron in ("RFC-1", "", "RFC-11-B-C"):
+        change(database, "UPDATE missions SET squadron = ? WHERE id = 'm-1'", squadron)
+        assert told() == ("", 0, [])
+
+
+def test_mission_report_tells_the_plan_of_that_flight_only(database: Path) -> None:
+    def plan(mission: str) -> tuple[str, str, tuple[PlannedPoint, ...]]:
+        report = _queries(database).mission_report(FIRST, MissionId(mission))
+        assert report is not None
+        return report.orders, report.weather, report.route
+
+    flight = "'1917-04-01', '06:30', 'Fictional scout', 'Cedar'"
+    change(database, f"INSERT INTO mission_plans VALUES ({flight}, 'Fictional orders.', NULL)")
+    change(database, f"INSERT INTO mission_route_points VALUES ({flight}, 1, 'Landing', 300, NULL, 50.5, 2.5)")
+    change(database, f"INSERT INTO mission_route_points VALUES ({flight}, 0, 'Loiter', 400, 21, NULL, NULL)")
+    assert plan("m-1") == ("Fictional orders.", "", (
+        PlannedPoint("Loiter", 400, 21), PlannedPoint("Landing", 300, None)))
+    assert plan("m-2") == ("", "", ())
+    change(database, "INSERT INTO mission_plans VALUES "
+           "('1917-04-01', '06:30', 'Fictional Scout', 'Birch', 'Other orders.', 'Rain')")
+    # The rival has no route and flew alone, but the flight may still be his.
+    change(database, f"INSERT INTO mission_companions VALUES ({flight}, 0, 'Fictional Cedar', NULL)")
+    assert plan("m-1") == ("", "", ())
+    report = _queries(database).mission_report(FIRST, MissionId("m-1"))
+    assert report is not None and report.companions == ()
+    change(database, "DROP TABLE mission_plans")
+    change(database, "DROP TABLE mission_route_points")
+    assert plan("m-1") == ("", "", ())
 
 
 def test_memorial_exists_only_for_a_pilot_who_died(database: Path) -> None:
