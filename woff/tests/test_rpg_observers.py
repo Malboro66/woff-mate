@@ -42,6 +42,10 @@ def test_the_last_mission_says_what_the_squadron_flies():
     assert [flies_two_seaters(flown, day(number)) for number in (0, 4, 5, 9)] == [False, False, True, True]
 
 
+def test_a_mission_without_an_aircraft_says_nothing():
+    assert flies_two_seaters([(day(1), "10:00", "f.e.2b"), (day(2), "10:00", "")], day(3))
+
+
 def test_an_observer_waits_until_the_squadron_flies_two_seaters():
     talks = Talks()
     talks.dossiers(dossier(0, companion("A"), observer()))

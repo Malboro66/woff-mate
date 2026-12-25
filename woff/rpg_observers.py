@@ -35,9 +35,9 @@ def flies_two_seaters(missions: Iterable[tuple[str, ...]], day: str) -> bool:
     """Whether the last mission of the pilot up to a date was in a two-seater.
 
     ``missions`` are the keys of his missions: date, time and aircraft. That his squadron
-    flies what he flies is a deduction.
+    flies what he flies is a deduction. A mission without a stated aircraft says nothing.
     """
-    last = max((key for key in missions if key[0] <= day), default=None)
+    last = max((key for key in missions if key[0] <= day and key[2]), default=None)
     return last is not None and is_two_seater(last[2])
 
 

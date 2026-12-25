@@ -343,7 +343,8 @@ class SocialState:
             if event.event_type == "status_changed":
                 self.statuses[event.aggregate_id] = event.facts["after"]
             elif event.event_type == "mission_flown":
-                self._last_mission = max(self._last_mission, tuple(map(str, event.key_parts)))
+                if event.key_parts[2]:
+                    self._last_mission = max(self._last_mission, tuple(map(str, event.key_parts)))
                 self._died_in_mission = self._died_in_mission or died(event)
         if self._died_in_mission:
             self.statuses[self.pilot] = "killed"
