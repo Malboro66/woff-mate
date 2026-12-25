@@ -21,8 +21,8 @@ The application persists the new schema version in the same transaction as the s
 
 Schema **3.11** adds eight tables and changes no existing one. They stay empty until a
 career is activated, and nothing in the application activates one yet. They are step 9 of
-the [RPG first version plan](architecture/rpg-first-version-plan.md). The number 3.10 is
-reserved for another change in progress.
+the [RPG first version plan](architecture/rpg-first-version-plan.md). The number 3.10 belongs
+to another change (#296), which must be integrated first.
 
 | Table | One row for | Kind |
 |---|---|---|

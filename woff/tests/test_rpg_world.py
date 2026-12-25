@@ -15,7 +15,7 @@ from ..repositories import rpg_world as rpg_world_module
 from ..repositories.rpg_tables import PROJECTIONS, RPG_TABLES
 from ..rpg_companions import companions, familiarity
 from ..rpg_events import DossierRecord, Evidence
-from ..rpg_ground_crew import MECHANIC
+from ..rpg_ground_crew import GROUND_CREW, MECHANIC, crew_list
 from .rpg_career import (
     PILOT,
     Career,
@@ -114,9 +114,14 @@ def db(tmp_path: Path) -> Iterator[DatabaseManager]:
     manager.close()
 
 
+def catalogue_draw(key: str, count: int, highest: int) -> list[int]:
+    """No simulated injury, and 50 in every dimension and value."""
+    return [25 if count == 12 else highest] * count
+
+
 def played(db: DatabaseManager, pilot: str = PILOT) -> StoredCareer:
     """The complete career of the evaluation catalogue."""
-    career = StoredCareer(db, pilot)
+    career = StoredCareer(db, pilot, draw=catalogue_draw)
     names = ("A", "B") if pilot == PILOT else (f"{pilot} A", f"{pilot} B")
     career.dossiers(dossier(0, *(companion(name, missions=10) for name in names)))
     career.log(mission(1), mission(3, result="Shot Down"))
@@ -130,19 +135,59 @@ def played(db: DatabaseManager, pilot: str = PILOT) -> StoredCareer:
 
 def test_the_stored_states_are_those_of_the_rules(db):
     career = played(db)
-    assert career.value("familiarity", "A", PILOT) == 32
-    assert career.value("morale") <= 75
-    condition = rpg_condition.project_condition(career.ledger, day(10)).condition
-    assert [career.value(state) for state in ("fatigue", "morale", "stress")] == [
-        condition.fatigue, condition.morale, condition.stress,
-    ]
+    assert [career.value(state) for state in ("fatigue", "morale", "stress")] == [0, 67, 15]
+    assert (career.value("familiarity", "A", PILOT), career.value("regard", "A", PILOT)) == (32, 59)
+    assert career.value("familiarity", "A", "B") == 20
     stored = db.rpg_worlds.find(PILOT)
     assert stored is not None
     assert (stored.world, stored.projected_at) == (career.world, day(10))
-    kinds = rows(db, "SELECT kind, date FROM rpg_memories WHERE owner = 'A' ORDER BY date")
-    assert kinds == [
-        ("pilot shot down", day(3)), ("claim confirmed", day(4)), ("companion killed", day(10)),
+    assert rows(
+        db, "SELECT kind, person, date, initial FROM rpg_memories WHERE owner = 'A' ORDER BY date"
+    ) == [
+        ("pilot shot down", PILOT, day(3), 60), ("claim confirmed", PILOT, day(4), 40),
+        ("companion killed", "B", day(10), 90),
     ]
+
+
+def test_values_and_names_are_stored_as_the_rules_give_them(db):
+    career = StoredCareer(db)
+    career.dossiers(dossier(0, *(companion(name) for name in "ABC")))
+    found = companions(career.ledger)
+    assert any(person.priority != person.credit for person in found.values())
+    for name, person in found.items():
+        assert (career.value("priority", name), career.value("credit", name)) == (
+            person.priority, person.credit
+        )
+
+
+def test_the_ground_crew_take_no_name_in_use(db):
+    names = crew_list("RFC").names
+    career = StoredCareer(db)
+    db.rpg_worlds.update(PILOT, lambda evidence: None, drawn_by_key, "import", names[2:])
+    people = companions(career.ledger)
+    assert {people[person].name for person in GROUND_CREW} == set(names[:2])
+
+
+def test_an_update_takes_the_write_lock_before_it_reads(db):
+    career = played(db)
+    other = sqlite3.connect(db.db_path, timeout=0)
+
+    def read(evidence: Evidence) -> None:
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            other.execute("DELETE FROM rpg_events")
+
+    try:
+        career.update(read)
+    finally:
+        other.close()
+
+
+def test_a_dossier_is_not_given_by_hand(db):
+    career = played(db)
+    before = contents(db)
+    with pytest.raises(ValueError, match="dossier_records"):
+        career.update(lambda evidence: evidence.add_dossier(dossier(12, companion("Z"))))
+    assert contents(db) == before
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -176,12 +221,12 @@ def test_the_database_gives_back_the_evidence_and_the_events(db, seed):
 
 def test_ambiguous_and_partial_evidence_is_kept(db):
     career = StoredCareer(db)
-    career.log(mission(1), mission(1, result="Shot Down"), mission(2, "", damaged=False))
+    career.log(mission(1), mission(1, result="Shot Down"), mission(2, "", damaged=False, landed_home=True, took_off=0))
     career.claims(claim(2, False), claim(2, True), claim(2))
     evidence = db.rpg_worlds.evidence(career.world)
     assert [len(records) for records in evidence.missions.values()] == [2, 1]
     [partial] = evidence.missions[day(2), "", "nieuport 11"]
-    assert (partial.damaged, partial.landed_home, partial.took_off) == (False, None, None)
+    assert (partial.damaged, partial.landed_home, partial.took_off) == (False, True, 0)
     [found] = evidence.claims.values()
     assert [item.confirmed for item in found] == [False, True, None]
     # A clear reading ends the doubt, and the second record leaves the table.
@@ -282,7 +327,10 @@ def test_con_04_worlds_do_not_touch_each_other(db):
         event.event_id for event in second.ledger
     }
     first.log(mission(12, result="Shot Down"))
+    first.dossiers(dossier(20, companion("Z")))
     db.rpg_worlds.rebuild(PILOT)
+    assert second.update() == []
+    db.rpg_worlds.rebuild("career-2")
     assert contents(db, world=second.world.world_id) == before
 
 
@@ -324,8 +372,8 @@ def test_con_13_newer_rules_wait_for_an_explicit_move(db, monkeypatch):
     # What was flown meanwhile enters the story, and no old event changes.
     assert [event.event_type for event in added] == ["mission_flown"]
     assert career.ledger[:len(old)] == old
-    # 30 for the new flight, and 1 that is left from the earlier ones.
-    assert career.value("fatigue") == 31
+    # The flight of the same date, with the number of the new rules.
+    assert career.value("fatigue") == 30
     stored = db.rpg_worlds.find(PILOT)
     assert stored is not None and stored.ruleset_version == 2
     assert db.rpg_worlds.adopt_ruleset(PILOT, drawn_by_key, "import") == []
@@ -359,8 +407,9 @@ def test_a_career_has_one_world_and_only_when_asked(db):
     world = db.rpg_worlds.create(PILOT, day(0), "", "now")
     with pytest.raises(ValueError, match="already has"):
         db.rpg_worlds.create(PILOT, day(3), "", "now")
-    with pytest.raises(ValueError):
-        db.rpg_worlds.create(PILOT, "unknown", "", "now")
+    for wrong in ("unknown", "19160901", "1916-9-1"):
+        with pytest.raises(ValueError):
+            db.rpg_worlds.create("career-2", wrong, "", "now")
     stored = db.rpg_worlds.find(PILOT)
     assert stored is not None
     assert (stored.world, stored.projected_at) == (world, None)

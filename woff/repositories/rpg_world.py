@@ -69,7 +69,8 @@ class RpgWorldRepository(BaseRepository):
 
     def create(self, pilot_id: str, activation: str, nation: str, recorded_at: str) -> World:
         """Begin the world of a career. Its first events come with the first update."""
-        date.fromisoformat(activation)
+        if date.fromisoformat(activation).isoformat() != activation:
+            raise ValueError("the activation date must be written as YYYY-MM-DD")
         world = World(uuid.uuid4().hex, pilot_id, activation, nation)
         with self._db.transaction(immediate=True):
             if self.find(pilot_id) is not None:
@@ -117,7 +118,10 @@ class RpgWorldRepository(BaseRepository):
         with self._db.transaction(immediate=True):
             stored = self._required(pilot_id, taken_names)
             evidence = self.evidence(stored.world)
+            dossiers = len(evidence.dossiers)
             read(evidence)
+            if len(evidence.dossiers) != dossiers:
+                raise ValueError("a Dossier is read from dossier_records, never given here")
             self._save_evidence(stored.world.world_id, evidence)
             if stored.ruleset_version != RULESET_VERSION:
                 return []
