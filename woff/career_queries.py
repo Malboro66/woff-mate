@@ -204,6 +204,22 @@ def _undated(missions: Sequence[Row]) -> list[Row]:
     return [row for row in missions if _moment(row["date"], row["time"]) is None]
 
 
+def _last_squadron(missions: Sequence[Row]) -> tuple[str, str]:
+    """The last day with a flight that names its squadron, and that squadron.
+
+    The squadron is empty when flights of that day name several and their times do not tell the last.
+    """
+    named = [(_date(row["date"]), _moment(row["date"], row["time"]), _text(row["squadron"]).value or "")
+             for row in missions if _date(row["date"]) and _text(row["squadron"]).value]
+    day = max((flown for flown, _, _ in named), default="")
+    of_day = [(moment, unit) for flown, moment, unit in named if flown == day]
+    times = [moment for moment, _ in of_day if moment is not None]
+    if len(times) == len(of_day) and times:
+        of_day = [flight for flight in of_day if flight[0] == max(times)]
+    units = {unit for _, unit in of_day}
+    return day, units.pop() if len(units) == 1 else ""
+
+
 def _missions(owner: PilotId, pilot: Row, rows: Sequence[Row], claims: Sequence[Row]
               ) -> tuple[MissionSummary, ...]:
     """Every mission with a date and time, newest first."""
@@ -511,18 +527,25 @@ class CareerQueries:
 
         return self._fact(read)
 
-    def squadron_day(self, owner: PilotId) -> tuple[str, date] | None:
-        """The squadron of the career and the day it is seen on: the last flight of a pilot who
-        died, whose campaign clock may run on, or else the current campaign date."""
-        def read(reader: CareerReader) -> tuple[str, date] | None:
+    def squadron_day(self, owner: PilotId) -> tuple[str, date, str] | None:
+        """The squadron of the career, the day it is seen on and the squadron of the last flight.
+
+        The day is the last flight of a pilot who died, whose campaign clock may run on, or else the
+        current campaign date. Some files of the game leave that date behind the last flight, and the
+        squadron with it, so the flight then states both.
+        """
+        def read(reader: CareerReader) -> tuple[str, date, str] | None:
             pilot = reader.pilot(owner.value)
             name = _text(pilot["squadron"]).value if pilot is not None else None
             if pilot is None or name is None:
                 return None
-            flown = [day for row in reader.missions(owner.value) if (day := _date(row["date"]))]
-            died = pilot["status"] in _DEAD
-            day = max(flown) if flown and died else _date(pilot["startDate"]) or max(flown, default="")
-            return (name, date.fromisoformat(day)) if day else None
+            missions = reader.missions(owner.value)
+            flown = max((_date(row["date"]) for row in missions), default="")
+            stated, unit = _last_squadron(missions)
+            today = _date(pilot["startDate"])
+            if flown and (pilot["status"] in _DEAD or flown > today):
+                return (unit if unit and stated == flown else name), date.fromisoformat(flown), unit
+            return (name, date.fromisoformat(today), unit) if today else None
 
         return self._fact(read)
 
