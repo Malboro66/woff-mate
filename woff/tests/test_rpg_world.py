@@ -368,7 +368,7 @@ def test_con_13_newer_rules_wait_for_an_explicit_move(db, monkeypatch):
         db.rpg_worlds.rebuild(PILOT)
 
     old = career.ledger
-    added = db.rpg_worlds.adopt_ruleset(PILOT, drawn_by_key, "import")
+    added = db.rpg_worlds.adopt_ruleset(PILOT, catalogue_draw, "import")
     # What was flown meanwhile enters the story, and no old event changes.
     assert [event.event_type for event in added] == ["mission_flown"]
     assert career.ledger[:len(old)] == old
@@ -376,11 +376,11 @@ def test_con_13_newer_rules_wait_for_an_explicit_move(db, monkeypatch):
     assert career.value("fatigue") == 30
     stored = db.rpg_worlds.find(PILOT)
     assert stored is not None and stored.ruleset_version == 2
-    assert db.rpg_worlds.adopt_ruleset(PILOT, drawn_by_key, "import") == []
+    assert db.rpg_worlds.adopt_ruleset(PILOT, catalogue_draw, "import") == []
 
     monkeypatch.setattr(rpg_world_module, "RULESET_VERSION", 1)
     with pytest.raises(ValueError, match="newer rules"):
-        db.rpg_worlds.adopt_ruleset(PILOT, drawn_by_key, "import")
+        db.rpg_worlds.adopt_ruleset(PILOT, catalogue_draw, "import")
 
 
 def test_a_failed_move_keeps_the_old_rules(db, monkeypatch):
@@ -394,7 +394,7 @@ def test_a_failed_move_keeps_the_old_rules(db, monkeypatch):
 
     monkeypatch.setattr(rpg_world_module.RpgWorldRepository, "_save_projections", fail)
     with pytest.raises(sqlite3.DatabaseError, match="injected failure"):
-        db.rpg_worlds.adopt_ruleset(PILOT, drawn_by_key, "import")
+        db.rpg_worlds.adopt_ruleset(PILOT, catalogue_draw, "import")
     assert contents(db) == before
 
 
