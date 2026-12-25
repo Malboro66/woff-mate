@@ -57,6 +57,8 @@ class BookSource(Protocol):
 
     def mission_report(self, career_id: PilotId, mission_id: MissionId) -> MissionReport | None: ...
 
+    def mission_records(self, career_id: PilotId) -> object: ...
+
     def claims_book(self, career_id: PilotId) -> ClaimsBook | None: ...
 
     def service_record(self, career_id: PilotId) -> ServiceRecord | None: ...
@@ -70,7 +72,7 @@ def read_career(source: BookSource, owner: PilotId, whole: bool) -> CareerRecord
         log, diary = source.snapshot("MIS-01", owner)[1], source.snapshot("JRN-01", owner)[1]
         return (log.missions if isinstance(log, MissionsSnapshot) else None,
                 diary.entries if isinstance(diary, WarDiarySnapshot) else None,
-                source.service_record(owner), source.claims_book(owner), source.figures(owner), source.notes(owner))
+                source.mission_records(owner), source.service_record(owner), source.claims_book(owner), source.figures(owner), source.notes(owner))
 
     before = stored()
     for _ in range(_READINGS):

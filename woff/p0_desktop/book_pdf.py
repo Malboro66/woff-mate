@@ -1,6 +1,7 @@
 """The career book: one stored career as an A4 document, written to a PDF file."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -39,6 +40,8 @@ from .formatting import date_text, day_text, duration_text, field_text, moment_t
 from .painting import heading_families
 from .reports import epitaph
 from .service_record import span
+
+log = logging.getLogger("WoFFWatch")
 
 # The page in points of 1/96 inch, the unit of the text sizes below.
 _WIDTH, _HEIGHT, _MARGIN = 794, 1123, 76
@@ -435,8 +438,10 @@ def write_book(path: str, career: CareerRecord, chapters: frozenset[Chapter]) ->
                                turn=not start and chapter is not Chapter.FIGURES)
         if career.memorial is not None:
             press.plate(_farewell(career.memorial))
-    except BaseException:
+    except (ArithmeticError, AttributeError, LookupError, RuntimeError, TypeError, ValueError) as error:
+        # Its values could hold the player's words, so only the kind of error is written.
+        log.error("the career book could not be written: %s", type(error).__name__)
         painter.end()  # Qt stops the whole program when a file goes away while it is painted on.
         file.cancelWriting()
-        raise
+        return False
     return painter.end() and file.commit()
