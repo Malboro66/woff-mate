@@ -355,6 +355,7 @@ def test_con_11_the_trace_of_the_morale(db):
         assert rule == "recovery" or event_type
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_con_13_newer_rules_wait_for_an_explicit_move(db, monkeypatch):
     career = played(db)
     before = contents(db)

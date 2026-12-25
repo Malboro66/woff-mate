@@ -199,6 +199,7 @@ def played(game: Game) -> Game:
     return game
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_con_01_one_complete_career(tmp_path):
     game = Game(tmp_path)
     expected = [(0, 75, 0), (12, 80, 6), (22, 68, 30), (15, 72, 24), (0, 67, 15)]
@@ -862,6 +863,7 @@ def test_a_career_that_fails_does_not_stop_the_others(game, monkeypatch):
     assert asked == ["one", "two"]
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_an_answer_is_kept_whole_or_not_at_all(game, monkeypatch):
     played(game)
     pilot, today = game.pilot, day(11)
@@ -890,6 +892,7 @@ def _broken(*_: object) -> None:
     raise sqlite3.DatabaseError("injected failure")
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_a_career_that_receives_the_encounters_later(game):
     """A world of the first ruleset: nothing is offered about what was flown before the move."""
     played(game)

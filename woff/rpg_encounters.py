@@ -48,6 +48,8 @@ EVENT_WAITS = 14
 MEMORY_DAYS = (5, 20)
 HIGHEST_DRAW = 9999
 EVERYDAY_BELOW = 5000
+# The same limit after a date that brought nobody, and on the first date: somebody always comes.
+EVERYDAY_AFTER_SILENCE = HIGHEST_DRAW + 1
 SOCIABLE_WEIGHT = {"high": 4, "middle": 2, "low": 1}
 # An answer with one of these marks is closed while the state is in the band.
 MARKS = {"E": ("fatigue", "Exhausted"), "O": ("stress", "Overwrought"), "B": ("morale", "Broken")}
@@ -485,6 +487,7 @@ def consider(
     waiting = [day for day in dates if day > latest]
     if not waiting:
         return []
+    quiet = not considered or not max(considered, key=lambda event: event.effective_at).facts["encounter"]
     changes = project_condition(ledger).changes
     for day in waiting:
         previous = max((earlier for earlier in dates if earlier < day), default="")
@@ -497,8 +500,9 @@ def consider(
         condition = next(
             (change.after for change in reversed(changes) if change.date <= day), Condition()
         )
-        payload = _considered(world, campaign, day, begins, condition, formations or {}, draw)
+        payload = _considered(world, campaign, day, begins, condition, formations or {}, draw, quiet)
         events = _record(world, ledger, day, payload, recorded_at)
+        quiet = not payload["encounter"]
         added += events
         ledger += events
         campaign.offers += [offer for event in events if (offer := _offer(event))]
@@ -507,7 +511,7 @@ def consider(
 
 def _considered(
     world: World, campaign: _Campaign, day: str, begins: str, condition: Condition,
-    formations: Mapping[str, Collection[str]], draw: Draw,
+    formations: Mapping[str, Collection[str]], draw: Draw, quiet: bool,
 ) -> dict:
     draws = list(draw(f"{world.world_id}:encounter:{day}", 3, HIGHEST_DRAW))
     if len(draws) != 3 or not all(0 <= number <= HIGHEST_DRAW for number in draws):
@@ -524,7 +528,7 @@ def _considered(
         if people := able(encounter):
             chosen = encounter
             break
-    if not chosen and chance < EVERYDAY_BELOW:
+    if not chosen and chance < (EVERYDAY_AFTER_SILENCE if quiet else EVERYDAY_BELOW):
         everyday = [(encounter, found) for encounter in EVERYDAY if (found := able(encounter))]
         if everyday:
             chosen, people = everyday[_choose(which, [1] * len(everyday))]

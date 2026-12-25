@@ -116,7 +116,10 @@ A date that rule 1 excludes stores nothing, and is looked at again until a later
 3. An encounter does not return before **30 campaign days and 20 counted missions**.
 4. If a candidate of the first four groups below exists, the first one in the order of the list is offered.
 5. Otherwise the first draw decides. Below 5000, one everyday encounter is offered, chosen by the second
-   draw. From 5000, nothing happens.
+   draw. From 5000, nothing happens. After a date considered without an offer, and on the first date of a
+   story, the first draw is not used: an everyday encounter is offered if there is a candidate. So the
+   first flight brings somebody, and no two considered dates in a row pass in silence. The maintainer's
+   first test asked for it: five flights without a conversation.
 6. If several people fit, the third draw chooses among them. A man with high Sociability has weight 4,
    one with middle Sociability 2, and one with low Sociability 1.
 
@@ -518,6 +521,9 @@ Approving this document approves these changes. Step 14 writes them in the defin
 
 ## Balance check
 
+These numbers were calculated before rule 5 ended long silences, so real careers have more encounters
+and a little more repetition than the table says.
+
 A simulation ran 600 careers of 50 missions for each line. The rates per mission are those of
 the [other balance check](rpg-psychological-state.md#balance-check), rounded, and are assumptions. The squadron has
 ten airmen, and three of them, chosen at random, fly with the pilot each time. This is a guess, not a
@@ -545,7 +551,8 @@ measurement. Encounters 1 and 2 were left out, and every answer was worth 6, 0 o
 ## Evaluation cases
 
 Unless stated, the pilot is at 0, 75, 0, everybody has 50 in every score, regard is 50, no encounter was offered
-before and the draws bring no everyday encounter.
+before and the draws bring no everyday encounter. The encounters that rule 5 brings after a silence
+are left out, except in cases 35 and 36.
 
 | # | Given | Event | Expected |
 |---:|---|---|---|
@@ -583,6 +590,8 @@ before and the draws bring no everyday encounter.
 | 32 | An airman written as `Fictional Birch (HA)`, absent from the ace files | Ten flights together | No companion |
 | 33 | An observer, and a squadron of single-seaters | The first mission in a two-seater | He is created on that date |
 | 34 | An observer in the story | The pilot flies single-seaters again | He speaks in no encounter |
+| 35 | A new story, and a draw that brings nothing | The first date with a mission | An everyday encounter is offered |
+| 36 | A date was considered without an offer, and the draw brings nothing | The next date with a mission | An everyday encounter is offered |
 
 ## Open points for the maintainer
 
