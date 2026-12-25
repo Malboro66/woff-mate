@@ -19,8 +19,8 @@ The application persists the new schema version in the same transaction as the s
 
 ## Schema 3.17 other flights of the squadron
 
-Schema **3.17** adds the table `mission_other_airmen` and changes no existing one. Schemas 3.14 and
-3.16 are reserved for the social RPG.
+Schema **3.17** adds the table `mission_other_airmen` and changes no existing one. Schema 3.16 is
+reserved for the social RPG, and 3.14 was never released.
 
 - It holds the airmen of the other flights of the player's squadron, from the same `mission.log` as
   `mission_companions` and with the same key, which is that of the player's own flight. `formation` is the
