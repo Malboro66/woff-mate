@@ -358,9 +358,10 @@ class _Campaign:
     def _left(self, offer: Offer, day: str) -> bool:
         """Whether the career ended or the companion left since the offer, even for a while."""
         def stated(person: str) -> list[str]:
+            # A file read later may correct a status, but the offer that it closed stays closed.
             return [self.status(person, day), *(
-                event.facts["after"] for event in self.events
-                if event.event_type == "status_changed" and event.aggregate_id == person
+                event.facts["after"] for event in [*self.events, *self.ledger[self._made(offer):]]
+                if not event.withdrawn and event.event_type == "status_changed" and event.aggregate_id == person
                 and offer.date <= event.effective_at <= day
             )]
 
@@ -369,13 +370,15 @@ class _Campaign:
         follows_status = self.people[offer.speaker].kind == "companion"
         return follows_status and any(status != IN_SERVICE for status in stated(offer.speaker))
 
+    def _made(self, offer: Offer) -> int:
+        return next(index for index, event in enumerate(self.ledger) if event.event_key == offer.key)
+
     def _holds(self, offer: Offer) -> bool:
         """Whether the evidence never took back what brought the offer."""
         if offer.encounter > REFUSED:
             return True
-        made = next(index for index, event in enumerate(self.ledger) if event.event_key == offer.key)
         latest = [event for event in self.events if event.event_key == offer.cause]
-        later = [event for event in self.ledger[made:] if event.event_key == offer.cause]
+        later = [event for event in self.ledger[self._made(offer):] if event.event_key == offer.cause]
         return bool(latest) and all(
             not event.withdrawn and self.serves(offer.encounter, event) for event in latest + later
         )

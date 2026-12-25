@@ -112,11 +112,11 @@ def _ace_records(path: Path) -> list[list[str]]:
     return _records(lines, count, _ACE_LINES)
 
 
-def _aces(path: Path) -> dict[str, list[str]]:
-    records = _ace_records(path)
-    uses = Counter(record[0] for record in records)
-    # An identifier given to two pilots names neither of them.
-    return {record[0]: record for record in records if uses[record[0]] == 1}
+def _is_of(record: list[str], path: Path, squadron: str) -> bool:
+    """Whether a period is of the squadron: by the name of its file, or by one that it repeats."""
+    wanted = " ".join(squadron.split()).casefold()
+    return path.stem.casefold() == squadron.casefold() or wanted in {
+        " ".join(record[index].split()).casefold() for index in (1, 52)}
 
 
 def _victory_days(path: Path) -> tuple[date, ...]:
@@ -251,10 +251,8 @@ class SquadronHistory:
     def _record(self, path: Path, squadron: str, on: date) -> list[str] | None:
         if path not in self._read_files:
             self._read_files[path] = _periods(path)
-        named = path.stem.casefold() == squadron.casefold()
-        wanted = " ".join(squadron.split()).casefold()
         for record in self._read_files[path]:
-            if not named and wanted not in {" ".join(record[index].split()).casefold() for index in (1, 52)}:
+            if not _is_of(record, path, squadron):
                 continue
             try:
                 if _day(record[5:8]) <= on <= _day(record[8:11]):
@@ -373,25 +371,37 @@ class SquadronHistory:
 
     def _nation_pilots(self, record: list[str]) -> dict[str, list[str]]:
         """The pilots of the nation that a squadron record names, by identifier."""
+        records = self._nation_records(record)
+        uses = Counter(ace[0] for ace in records)
+        # An identifier given to two pilots names neither of them.
+        return {ace[0]: ace for ace in records if uses[ace[0]] == 1}
+
+    def _nation_records(self, record: list[str]) -> list[list[str]]:
         nation = record[2].partition("Pilots")[0]
         nation = _ACE_FILES.get(nation, nation)
         try:
             # The nation comes from file content, so it may only be a plain name.
-            return _aces(self._folder / f"{nation}Aces.txt") if nation.isalpha() else {}
+            return _ace_records(self._folder / f"{nation}Aces.txt") if nation.isalpha() else []
         except (OSError, *_UNSUPPORTED):
             log.warning("squadron-history names skipped: unreadable-or-unsupported")
-            return {}
+            return []
 
     def pilot_names(self, squadron: str, flown: str = "") -> tuple[str, ...]:
-        """The pilots of the squadron's nation that the game knows, in any squadron and year."""
+        """The pilots of the squadron's nation that the game knows, in any squadron and year.
+
+        Nothing when the file of the squadron cannot be read: one with the same number may
+        belong to another nation.
+        """
         try:
             for path in self._candidates(squadron, flown):
                 try:
-                    records = _periods(path)
+                    records = [record for record in _periods(path) if _is_of(record, path, squadron)]
                 except (OSError, *_UNSUPPORTED):
-                    continue
-                aces = [ace for record in records[:1] for ace in self._nation_pilots(record).values()]
-                return tuple(_full_name(ace) for ace in aces)
+                    log.warning("squadron-history names skipped: unreadable-or-unsupported")
+                    return ()
+                if records:
+                    return tuple(" ".join(f"{ace[1]} {ace[2]}".split())
+                                 for ace in self._nation_records(records[0]))
         except OSError:
             log.warning("squadron-history unavailable: inaccessible-folder")
         return ()

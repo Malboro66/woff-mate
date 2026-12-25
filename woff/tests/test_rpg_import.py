@@ -136,7 +136,7 @@ class Game:
 
     @property
     def pilot(self) -> str:
-        [(pilot,)] = rows(self.db, "SELECT id FROM pilots")
+        [(pilot,)] = rows(self.db, "SELECT id FROM pilots WHERE id <> 'other'")
         return pilot
 
     def activate(self) -> None:
@@ -784,6 +784,57 @@ def test_enc_8_a_flight_of_two_careers_counts_for_nobody(game):
     game.formation(1, "Cy Cole")
     assert rows(game.db, "SELECT * FROM rpg_flight_records") == []
     game.db.close()
+
+
+def _another_career(game: Game, *numbers: int) -> None:
+    """The same flights, reported by the PilotLog of another career."""
+    with game.db.transaction() as connection:
+        connection.execute("INSERT INTO pilots (id, name) VALUES ('other', 'Another')")
+        columns = [row[1] for row in connection.execute("PRAGMA table_info(missions)")]
+        copied = ", ".join({"id": "'copy' || id", "pilotId": "'other'"}.get(name) or name for name in columns)
+        for number in numbers:
+            connection.execute(
+                f"INSERT INTO missions SELECT {copied} FROM missions WHERE date = ?",
+                (_date(number).isoformat(),))
+
+
+def test_enc_8_the_formation_of_another_career_takes_the_place_of_none(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3)
+    for number in (1, 2, 3):
+        game.formation(number, "Zed Zane")
+    assert _airmen(game) == ["Cy Cole"]
+    _another_career(game, 1, 2, 3)
+    game.log(*map(flight, (1, 2, 3, 4)))
+    assert _airmen(game) == [] and rows(game.db, "SELECT * FROM rpg_flight_records") == []
+    game.db.close()
+
+
+def test_enc_32_a_pilot_marked_as_historical(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3, names=("Cy Cole", "Fictional Birch(HA)"))
+    assert _airmen(game) == ["Cy Cole"]
+    assert ("Fictional Birch", 1) in rows(game.db, "SELECT name, historical FROM rpg_flight_records")
+    game.db.close()
+
+
+def test_a_career_that_fails_does_not_stop_the_others(game, monkeypatch):
+    asked = []
+
+    def update(pilot, read):
+        asked.append(pilot)
+        if pilot == "one":
+            raise ValueError("synthetic")
+
+    monkeypatch.setattr(game.db.rpg_worlds, "careers_flying", lambda day, time: ["one", "two"])
+    monkeypatch.setattr(game.engine.rpg, "_update", update)
+    with pytest.raises(ValueError, match="synthetic"):
+        game.engine.rpg.flight_recorded("1916-09-02", "10:00")
+    assert asked == ["one", "two"]
 
 
 def test_an_answer_is_kept_whole_or_not_at_all(game, monkeypatch):
