@@ -106,16 +106,16 @@ def test_the_last_flight_tells_which_of_two_squadrons_with_one_name(tmp_path: Pa
 
 
 @pytest.mark.parametrize(("flights", "expected"), [
-    ([("1917-04-03", "9:30", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "Esc III")),
-    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-03", "9:30", "Esc III")], ("1917-04-03", "Esc II")),
-    ([("1917-04-03", "", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "")),
-    ([("1917-04-03", None, "Esc II"), ("1917-04-03", "bad", "Esc III")], ("1917-04-03", "")),
-    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "")),
-    ([("1917-04-03", "", "Esc II"), ("1917-04-03", "", "Esc II")], ("1917-04-03", "Esc II")),
-    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-04", "10:30", "")], ("1917-04-03", "Esc II")),
-    ([("", "10:30", "Esc II")], ("", "")), ([], ("", ""))])
+    ([("1917-04-03", "9:30", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "10:30", "Esc III")),
+    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-03", "9:30", "Esc III")], ("1917-04-03", "10:30", "Esc II")),
+    ([("1917-04-03", "", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "24:00", "")),
+    ([("1917-04-03", None, "Esc II"), ("1917-04-03", "bad", "Esc III")], ("1917-04-03", "24:00", "")),
+    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-03", "10:30", "Esc III")], ("1917-04-03", "10:30", "")),
+    ([("1917-04-03", "", "Esc II"), ("1917-04-03", "", "Esc II")], ("1917-04-03", "24:00", "Esc II")),
+    ([("1917-04-03", "10:30", "Esc II"), ("1917-04-04", "10:30", "")], ("1917-04-03", "10:30", "Esc II")),
+    ([("", "10:30", "Esc II")], ("", "24:00", "")), ([], ("", "24:00", ""))])
 def test_the_squadron_of_the_last_flight_is_never_guessed(
-        flights: list[tuple[str, str | None, str]], expected: tuple[str, str]) -> None:
+        flights: list[tuple[str, str | None, str]], expected: tuple[str, str, str]) -> None:
     rows: Any = [dict(zip(("date", "time", "squadron"), flight)) for flight in flights]
     assert _last_squadron(rows) == expected
 
