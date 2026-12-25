@@ -51,6 +51,7 @@ from PySide6.QtWidgets import (
 from ..career_views import (
     AceStanding,
     CampaignFeed,
+    CampaignMap,
     CareerFigures,
     CareerNotes,
     CareerStory,
@@ -85,6 +86,7 @@ from ..ui_contracts import (
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .aces import AcesPage
 from .book_pdf import write_book
+from .campaign_map import CampaignMapPage, MapPlaceShown
 from .career_book import BookPlace, CareerBookPage, file_name, read_career
 from .claims import ClaimsBookPage
 from .fixtures import SCREENS, CareerOption, FixturePresentation, ReportsView, Snapshot
@@ -158,7 +160,8 @@ _OPEN_CLAIMS = "Open the claims book"
 _OPEN_SERVICE = "Open the service record"
 _OPEN_ACES = "See your place among the aces"
 _OPEN_BOOK = "Make the career book"
-_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage)  # Pages with their own heading.
+_OPEN_MAP = "See your flights on the map"
+_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage, CampaignMapPage)  # Pages with their own heading.
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
 _PURPOSES = {
     "OPR-01": "Where this career stands.",
@@ -209,6 +212,10 @@ class LivePresentation(Presentation, Protocol):
     def service_record(self, career_id: PilotId) -> ServiceRecord | None: ...
 
     def ace_standing(self, career_id: PilotId, all_nations: bool) -> AceStanding | SquadronGap: ...
+
+    def campaign_map(self, career_id: PilotId) -> CampaignMap | None: ...
+
+    def map_picture(self) -> bytes | None: ...
 
     def facts(self, career_id: PilotId) -> object: ...
 
@@ -396,6 +403,8 @@ class P0Window(QMainWindow):
         self._aces: bool | None = None
         # Or the choices of the career book.
         self._book: BookPlace | None = None
+        # Or, over the mission log, the map.
+        self._map: MapPlaceShown | None = None
         self._asking = False  # While the system asks where to save the book.
         self._period: SquadronPeriod | SquadronGap = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
@@ -727,6 +736,8 @@ class P0Window(QMainWindow):
                 self._encounter = self.destination, encounter.key
             elif (making := self.page.findChild(CareerBookPage)) is not None:
                 self._book = making.place
+            elif (chart := self.page.findChild(CampaignMapPage)) is not None:
+                self._map = chart.place
             else:
                 return  # A medal or a historical pilot; the way back reads the page again.
         focused = self.focusWidget() if self._page_has_focus() else None
@@ -735,14 +746,18 @@ class P0Window(QMainWindow):
             focused.clearFocus()  # Or the heading would take it, and a screen reader would say so.
         table = self._mission_table()
         top = table.first_shown() if table is not None else None
-        opened = self._report_id, self._claims, self._service, self._aces, self._book, self._encounter
+        opened = self._report_id, self._claims, self._service, self._aces, self._book, self._map, self._encounter
         self._render(focus=False, speak=speak)
         if self.current_snapshot is not None and not _has_payload(self.current_snapshot):
             # The database did not answer; the report or the book returns when it does.
-            (self._report_id, self._claims, self._service, self._aces, self._book, self._encounter) = opened
+            (self._report_id, self._claims, self._service, self._aces, self._book, self._map,
+             self._encounter) = opened
         table = self._mission_table()
         if table is not None:
             table.show_first(top)
+        chart = self.page.findChild(CampaignMapPage)
+        if chart is not None:
+            chart.return_to_place()
         if control is not None:
             same = [widget for widget in self.page.findChildren(control[0])
                     if widget.isVisibleTo(self) and self._control(widget) == control]
@@ -855,7 +870,7 @@ class P0Window(QMainWindow):
         self.current_case_id = ""
         self._rendered = None
         self._scroll_offsets.clear()
-        self._mission_id = self._report_id = self._claims = self._aces = self._book = None
+        self._mission_id = self._report_id = self._claims = self._aces = self._book = self._map = None
         self._service = False
         self._diary_page = 0
         self.active_career_id = selected
@@ -1011,14 +1026,15 @@ class P0Window(QMainWindow):
             self._undated_line(envelope)
         if detail is not None:
             self._arrival = detail
-            self._place(detail)
+            self._place(detail, stretch=1 if isinstance(detail, CampaignMapPage) else 0)
         elif retained:
             self._told = False
             self._content(snapshot, requested, lost)
         if notice is not None and notice.actions:
             self._place(action_row(notice.actions, self._run_action, self._page_image))
-        # The mission log uses the free height itself.
-        self.page_layout.addStretch(0 if retained and detail is None and self.destination == "MIS-01" else 1)
+        # The mission log and the map use the free height themselves.
+        whole = isinstance(detail, CampaignMapPage) or retained and detail is None and self.destination == "MIS-01"
+        self.page_layout.addStretch(0 if whole else 1)
         if envelope.state is ScreenState.ERROR:
             self.page.drawing = COLORS["color.border.dark"]
         elif self.destination == "OPR-01" and envelope.state is ScreenState.READY and not self._told:
@@ -1085,6 +1101,8 @@ class P0Window(QMainWindow):
                          self._open_diary_entry, self._open_report if self._live is not None else None)
         if not lost and not log.table.select(self._mission_id):
             log.table.select(snapshot.missions[0].mission_id)
+        if self._live is not None and snapshot.envelope.state is ScreenState.READY:
+            self._place(self._openers((_OPEN_MAP, self._open_map)), gap="space.4")
         self._place(log, stretch=1)
         log.table.verticalScrollBar().valueChanged.connect(self._note_row)
         if requested and not lost:
@@ -1129,6 +1147,7 @@ class P0Window(QMainWindow):
         service, self._service = self._service, False
         aces, self._aces = self._aces, None
         book, self._book = self._book, None
+        chart, self._map = self._map, None
         encounter, self._encounter = self._encounter, None
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
@@ -1140,6 +1159,11 @@ class P0Window(QMainWindow):
                                       self._save_book, lambda: self._close_book(_OPEN_BOOK))
         if report_id is not None and isinstance(snapshot, MissionsSnapshot):
             return self._mission_report(snapshot, report_id)
+        if (chart is not None and self._live is not None and self.active_career_id is not None
+                and isinstance(snapshot, MissionsSnapshot) and snapshot.envelope.state is ScreenState.READY):
+            return CampaignMapPage(
+                self._live.campaign_map(self.active_career_id), snapshot.missions, chart, self._live.map_picture,
+                self._select_mission, self._open_report, lambda: self._close_book(_OPEN_MAP))
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, PilotDossierSnapshot) and snapshot.envelope.state is ScreenState.READY):
             if claims is not None:
@@ -1220,6 +1244,12 @@ class P0Window(QMainWindow):
         page = self.page.findChild(AcesPage)
         if page is not None:
             self._arrive(page.scopes[all_nations])
+
+    def _open_map(self) -> None:
+        """The map, on the mission selected in the log when it has a place."""
+        self._map = MapPlaceShown(self._mission_id)
+        self._render(focus=True)
+        self._scroll_to_top()
 
     def _open_book(self) -> None:
         self._book = BookPlace()

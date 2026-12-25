@@ -147,9 +147,9 @@ def _rank(path: Path, identifier: str, on: date) -> str:
     return _shown(max(held)[2]) if held else ""
 
 
-def read_bitmap(path: Path) -> bytes:
+def read_bitmap(path: Path, limit: int = _MAX_BYTES) -> bytes:
     """A whole bitmap; Qt would show the missing part of a shortened one as if it were a picture."""
-    data = _read(path)
+    data = _read(path, limit)
     if len(data) < 54 or not data.startswith(b"BM"):
         raise ValueError("unsupported picture")
     start, _, width, height, _, bits, compression = struct.unpack_from("<IIiiHHI", data, 10)

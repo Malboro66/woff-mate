@@ -35,6 +35,7 @@ COLORS: Mapping[str, str] = MappingProxyType({
     "color.paper.confirmed": "#24502F",
     "color.paper.rejected": "#8A2B1D",
     "color.decor.rule": "#DED3BA",
+    "color.map.airfield": "#2F5B7C",
 })
 
 # Logical pixels.
@@ -202,9 +203,9 @@ QFrame#ruled QPushButton#link, QFrame#ruled QPushButton#name {{
 QFrame#ruled QPushButton:focus {{ {paper_ring} }}
 QFrame#ruled QPushButton:disabled {{ color: {muted}; border-color: {c["color.border.dark"]}; }}
 
-QTableView {{ background: transparent; color: {ink}; {unused_ring}
+QTableView, QListWidget {{ background: transparent; color: {ink}; {unused_ring}
   selection-background-color: {c["color.surface.paper-raised"]}; selection-color: {ink}; }}
-QTableView:focus {{ border-color: {c["color.focus.inner"]}; }}
+QTableView:focus, QListWidget:focus {{ border-color: {c["color.focus.inner"]}; }}
 QHeaderView {{ background: transparent; border: 0; }}
 QHeaderView::section {{ background: transparent; color: {muted_ink}; {_type("type.small")}
   border: 0; border-bottom: {s["border.emphasis"]}px solid {muted_ink}; padding: 0 {s["space.4"]}px; }}
@@ -213,8 +214,8 @@ QTableView[narrow="true"] QHeaderView::section {{ padding: 0 {s["space.2"]}px; }
 QScrollBar:vertical {{ background: {c["color.shell.aviation"]}; width: {s["space.3"]}px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {c["color.border.control"]}; min-height: {s["space.8"]}px;
   border: {marker}px solid {c["color.shell.aviation"]}; border-radius: {s["radius.card"]}px; }}
-QTableView QScrollBar:vertical {{ background: {c["color.surface.paper"]}; }}
-QTableView QScrollBar::handle:vertical {{ background: {muted_ink}; border-color: {c["color.surface.paper"]}; }}
+QTableView QScrollBar:vertical, QListWidget QScrollBar:vertical {{ background: {c["color.surface.paper"]}; }}
+QTableView QScrollBar::handle:vertical, QListWidget QScrollBar::handle:vertical {{ background: {muted_ink}; border-color: {c["color.surface.paper"]}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
 """

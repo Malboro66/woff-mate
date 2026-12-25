@@ -101,7 +101,7 @@ jobs:
       - run: python -I -S scripts/validate_ui_fixtures.py
       - run: QT_QPA_PLATFORM=offscreen python -m pytest tests/test_p0_desktop.py -q
       - name: Career views over a stored campaign
-        run: QT_QPA_PLATFORM=offscreen python -m pytest tests/test_career_queries.py tests/test_claims_page.py tests/test_service_record_page.py tests/test_ace_standing.py tests/test_career_book.py -q
+        run: QT_QPA_PLATFORM=offscreen python -m pytest tests/test_career_queries.py tests/test_claims_page.py tests/test_service_record_page.py tests/test_ace_standing.py tests/test_campaign_map.py tests/test_career_book.py -q
       - name: Fictional immutable-source preview regression
         run: QT_QPA_PLATFORM=offscreen python -m pytest tests/test_source_preview_contracts.py tests/test_source_preview_service.py tests/test_source_preview_desktop.py -q
       - run: QT_QPA_PLATFORM=offscreen python -m woff.p0_desktop --smoke
