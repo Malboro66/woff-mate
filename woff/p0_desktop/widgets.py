@@ -243,7 +243,7 @@ class Columns(QWidget):
 class StatPanel(QFrame):
     """Statistics with a visible label; an absent value uses body text, never a number."""
 
-    def __init__(self, items: Sequence[tuple[str, FieldValue[int], str]]) -> None:
+    def __init__(self, items: Sequence[tuple[str, FieldValue, str]]) -> None:
         super().__init__()
         self.setObjectName("panel")
         self._grid = QGridLayout(self)

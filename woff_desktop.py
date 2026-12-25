@@ -22,6 +22,7 @@ from woff.career_views import (
     DossierPictures,
     Memorial,
     MissionReport,
+    ServiceRecord,
     SquadronGap,
     SquadronPeriod,
 )
@@ -76,6 +77,7 @@ class DatabasePresentation:
             self._queries.squadron, self._queries.diary)]
         return (self.careers, self.notes(career_id), self._queries.picture_keys(career_id),
                 self._queries.squadron_day(career_id), self.figures(career_id), self.memorial(career_id),
+                self.service_record(career_id),
                 self._queries.mission_records(career_id), self.story(career_id),
                 [(view.envelope.state, view.envelope.reason, view.envelope.warnings,
                   [getattr(view, field.name) for field in fields(view) if field.name != "envelope"])
@@ -92,6 +94,9 @@ class DatabasePresentation:
 
     def claims_book(self, career_id: PilotId) -> ClaimsBook | None:
         return self._queries.claims_book(career_id)
+
+    def service_record(self, career_id: PilotId) -> ServiceRecord | None:
+        return self._queries.service_record(career_id)
 
     def story(self, career_id: PilotId) -> CareerStory | None:
         return self._queries.story(career_id)

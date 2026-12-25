@@ -31,12 +31,17 @@ from .career_views import (
     MissionClaim,
     MissionReport,
     PlannedPoint,
+    ServiceEntry,
+    ServiceKind,
+    ServicePosting,
+    ServiceRecord,
     StoryState,
 )
 from .nation import NationService
 from .normalization import normalize_date, normalize_time
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
+from .rpg_ranks import is_promotion
 from .story_queries import story, story_key
 from .ui_contracts import (
     Completeness,
@@ -80,6 +85,11 @@ _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
 _DEAD = {"Deceased", "Dead", "KIA"}
 _DEATH_RESULTS = ("died in line of duty", "kia")
+# The sentences of PilotSquads seen in real files.
+_ENLISTED = re.compile(r"Enlisted\b", re.IGNORECASE)
+_ALLOCATED = re.compile(r"New Personal Aircraft Allocated:\s*(.*\S)", re.IGNORECASE)
+_WITHDRAWN = re.compile(r"Outdated Aircraft Withdrawn:", re.IGNORECASE)  # Of the squadron, not of the pilot.
+_STATED_RANK = re.compile(r"\brank:\s*([^.]*[^.\s])", re.IGNORECASE)
 
 Connect = Callable[[], sqlite3.Connection]
 Result = TypeVar("Result")
@@ -334,6 +344,139 @@ def _statistics(owner: PilotId, pilot: Row, reader: CareerReader) -> PilotStatis
         skill=_number(pilot["skill"]), reputation=_number(pilot["reputation"]))
 
 
+def _memorial(pilot: Row, missions: Sequence[Row], medals: Sequence[Row]) -> Memorial | None:
+    """The service of a pilot who died; None for any other status."""
+    if pilot["status"] not in _DEAD:
+        return None
+    flights = sorted((row for row in missions if _date(row["date"])),
+                     key=lambda row: (_date(row["date"]), _moment(row["date"], row["time"]) is not None,
+                                      str(_moment(row["date"], row["time"]))))
+    last = flights[-1] if flights else None
+    result = (_text(last["result"]).value or "").casefold() if last is not None else ""
+    fell = result.endswith(_DEATH_RESULTS)
+    complete = len(flights) == len(missions) == pilot["missions"]
+    if not complete and not fell:
+        last = None  # A flight that is missing, or has no date, may be the last one.
+    nothing: FieldValue[datetime] = FieldValue.unavailable(_UNKNOWN)
+    return Memorial(
+        _text(pilot["name"]).value or "", _text(pilot["squadron"]).value or "",
+        _day(pilot["birthDate"]), _day(flights[0]["date"]) if complete and flights else nothing,
+        _day(last["date"]) if last is not None else nothing,
+        fell,
+        (_text(last["aircraft"]).value or "") if last is not None else "",
+        _number(pilot["missions"]), _flight_minutes(pilot, missions), _number(pilot["killsCount"]),
+        tuple(str(row["name"]) for row in medals if row["name"]))
+
+
+def _service_entries(rows: Sequence[Row]) -> list[ServiceEntry]:
+    """What PilotSquads says about one squadron, oldest first."""
+    entries = []
+    for index, row in enumerate(rows):
+        said, day = str(row["event"]), _day(row["date"])
+        place = ", ".join(str(row[part]) for part in ("aerodrome", "region") if row[part])
+        enlisted, aircraft = _ENLISTED.match(said), _ALLOCATED.match(said)
+        if enlisted:
+            rank = _STATED_RANK.search(said)
+            entries.append(ServiceEntry(
+                day, ServiceKind.POSTING, f"Enlisted as {rank[1].strip()}" if rank else "Enlisted", place))
+        elif index == 0:
+            known = aircraft or _WITHDRAWN.match(said) or not said
+            entries.append(ServiceEntry(day, ServiceKind.POSTING, f"Joined {_squadron_title(row)}",
+                                        place if known else said))
+        if aircraft:
+            entries.append(ServiceEntry(day, ServiceKind.AIRCRAFT, aircraft[1], "Your own machine"))
+        elif index and said and not enlisted and not _WITHDRAWN.match(said):
+            entries.append(ServiceEntry(day, ServiceKind.NOTE, said))
+    return entries
+
+
+def _squadron_title(row: Row) -> str:
+    return str(row["squadronName"] or row["squadron"])
+
+
+def _promotions(records: Sequence[Row], ranks: Sequence[Row]) -> list[tuple[str, ServiceEntry]]:
+    """Each higher rank, on the first campaign day that states it; the game dates no promotion."""
+    stated = [(str(row["date"]), rank[1].strip()) for row in records
+              if (rank := _STATED_RANK.search(str(row["event"])))]
+    stated += [(_date(row["date"]), str(row["rank"])) for row in ranks]
+    stated.sort(key=lambda item: item[0])
+    found = []
+    for (_, before), (day, after) in zip(stated, stated[1:]):
+        if is_promotion(before, after):
+            found.append((day, ServiceEntry(_day(day), ServiceKind.PROMOTION, after, f"Before: {before}")))
+    return found
+
+
+def _by_posting(rows: Sequence[Row], starts: Sequence[tuple[str, str]]) -> list[FieldValue[int]]:
+    """How many of these flights belong to each posting; unknown when one of them could be of two."""
+    counts = [0] * len(starts)
+    for row in rows:
+        day, moment = _date(row["date"]), _moment(row["date"], row["time"])
+        if not day or moment is None and any(day == start for start, _ in starts[1:]):
+            return [FieldValue.unavailable(_UNKNOWN)] * len(starts)
+        flown = (day, f"{moment:%H:%M}" if moment is not None else "")
+        counts[max((index for index, start in enumerate(starts) if start <= flown), default=0)] += 1
+    return [FieldValue.known(count) for count in counts]
+
+
+def _service_record(pilot: Row, records: Sequence[Row], ranks: Sequence[Row], medals: Sequence[Row],
+                    missions: Sequence[Row], claims: Sequence[Row]) -> ServiceRecord:
+    memorial = _memorial(pilot, missions, medals)
+    fell = memorial.last_flight if memorial is not None and memorial.fell_in_flight else None
+    died = f"{fell.value:%Y-%m-%d}" if fell is not None and fell.value is not None else ""
+    # The campaign goes on after the death, and the squadron with it.
+    records = [row for row in records if not died or str(row["date"]) <= died]
+    postings: list[list[Row]] = []
+    for row in records:
+        if not postings or postings[-1][-1]["squadron"] != row["squadron"]:
+            postings.append([])
+        postings[-1].append(row)
+    named = [row for row in medals if row["name"]]
+    undated = tuple(str(row["name"]) for row in named if not _date(row["date"]))
+    if not postings:
+        return ServiceRecord(FieldValue.unavailable(_UNKNOWN), _text(pilot["rank"]), 0, len(named), (), undated)
+    starts = [(str(rows[0]["date"]), str(rows[0]["time"])) for rows in postings]
+    entries = [[(str(entry.on.value or "")[:10], entry) for entry in _service_entries(rows)] for rows in postings]
+
+    def place(day: str, entry: ServiceEntry) -> None:
+        entries[max((index for index, start in enumerate(starts) if start[0] <= day), default=0)].append((day, entry))
+
+    for day, entry in _promotions(records, ranks):
+        if not died or day <= died:
+            place(day, entry)
+    for row in named:
+        if day := _date(row["date"]):
+            place(day, ServiceEntry(_day(day), ServiceKind.DECORATION, str(row["name"])))
+    for listed in entries:
+        listed.sort(key=lambda dated: dated[0])
+    if memorial is not None:
+        last = [str(row["result"] or "").casefold() for row in missions if died and _date(row["date"]) == died]
+        killed = any(result == "kia" or result.startswith("shot down") for result in last)
+        end = ServiceEntry(fell if fell is not None else FieldValue.unavailable(_UNKNOWN), ServiceKind.END,
+                           "Killed in action" if killed else "Died in the line of duty" if died else "Died")
+        after = [dated for dated in entries[-1] if died and dated[0] > died]  # A medal given to the fallen.
+        entries[-1] = [dated for dated in entries[-1] if dated not in after] + [(died, end), *after]
+
+    alone = len(postings) == 1
+    flown = ([_number(pilot["missions"])] if alone
+             else _by_posting(missions, starts) if pilot["missions"] == len(missions)
+             else [FieldValue.unavailable(_UNKNOWN)] * len(postings))
+    won = ([_number(pilot["killsCount"])] if alone
+           else _by_posting([row for row in claims if row["confirmed"] == 1], starts)
+           if _claims_are_complete(pilot, claims) else [FieldValue.unavailable(_UNKNOWN)] * len(postings))
+    shown = []
+    for index, rows in enumerate(postings):
+        final = index == len(postings) - 1
+        base = ", ".join(str(rows[-1][part]) for part in ("aerodrome", "region") if rows[-1][part])
+        shown.append(ServicePosting(
+            _squadron_title(rows[-1]), _text(base), _day(rows[0]["date"]),
+            fell if final else _day(postings[index + 1][0]["date"]), final and memorial is None,
+            flown[index], won[index], tuple(entry for _, entry in entries[index])))
+    return ServiceRecord(
+        _day(records[0]["date"]), _text(pilot["rank"]),
+        len({row["squadron"] for row in records}), len(named), tuple(reversed(shown)), undated)
+
+
 class CareerQueries:
     """Screen snapshots of one database, for one explicit career at a time."""
 
@@ -560,27 +703,18 @@ class CareerQueries:
         """The service of a pilot who died; None for any other status."""
         def read(reader: CareerReader) -> Memorial | None:
             pilot = reader.pilot(owner.value)
-            if pilot is None or pilot["status"] not in _DEAD:
-                return None
-            missions = reader.missions(owner.value)
-            flights = sorted((row for row in missions if _date(row["date"])),
-                             key=lambda row: (_date(row["date"]), _moment(row["date"], row["time"]) is not None,
-                                              str(_moment(row["date"], row["time"]))))
-            last = flights[-1] if flights else None
-            result = (_text(last["result"]).value or "").casefold() if last is not None else ""
-            fell = result.endswith(_DEATH_RESULTS)
-            complete = len(flights) == len(missions) == pilot["missions"]
-            if not complete and not fell:
-                last = None  # A flight that is missing, or has no date, may be the last one.
-            nothing: FieldValue[datetime] = FieldValue.unavailable(_UNKNOWN)
-            return Memorial(
-                _text(pilot["name"]).value or "", _text(pilot["squadron"]).value or "",
-                _day(pilot["birthDate"]), _day(flights[0]["date"]) if complete and flights else nothing,
-                _day(last["date"]) if last is not None else nothing,
-                fell,
-                (_text(last["aircraft"]).value or "") if last is not None else "",
-                _number(pilot["missions"]), _flight_minutes(pilot, missions), _number(pilot["killsCount"]),
-                tuple(str(row["name"]) for row in reader.decorations(owner.value) if row["name"]))
+            return None if pilot is None else _memorial(
+                pilot, reader.missions(owner.value), reader.decorations(owner.value))
+
+        return self._fact(read)
+
+    def service_record(self, owner: PilotId) -> ServiceRecord | None:
+        """The squadrons of this career and what happened in each; None when they cannot be read."""
+        def read(reader: CareerReader) -> ServiceRecord | None:
+            pilot = reader.pilot(owner.value)
+            return None if pilot is None else _service_record(
+                pilot, reader.service_records(owner.value), reader.ranks(owner.value),
+                reader.decorations(owner.value), reader.missions(owner.value), reader.claims(owner.value))
 
         return self._fact(read)
 

@@ -129,8 +129,21 @@ class CareerReader:
             return []
         return self._rows("SELECT * FROM claim_confirmations WHERE pilotId = ? ORDER BY date, time, position", pilot_id)
 
+    def service_records(self, pilot_id: str) -> list[Row]:
+        """As the game listed them; records of one moment keep the order of the file."""
+        if not self._has_table("service_records"):
+            return []
+        return self._rows("SELECT * FROM service_records WHERE pilotId = ? ORDER BY date, time, rowid", pilot_id)
+
+    def ranks(self, pilot_id: str) -> list[Row]:
+        """The rank that each dated Dossier states, oldest first."""
+        if not self._has_table("dossier_records"):
+            return []
+        return self._rows("SELECT campaign_date AS date, rank FROM dossier_records "
+                          "WHERE pilotId = ? AND rank <> '' ORDER BY campaign_date, rowid", pilot_id)
+
     def claims(self, pilot_id: str) -> list[Row]:
-        return self._rows("SELECT missionId, date, confirmed FROM victories WHERE pilotId = ?", pilot_id)
+        return self._rows("SELECT missionId, date, time, confirmed FROM victories WHERE pilotId = ?", pilot_id)
 
     def decorations(self, pilot_id: str) -> list[Row]:
         return self._rows(

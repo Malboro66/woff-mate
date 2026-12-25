@@ -11,6 +11,7 @@ from ..models import (
     WoFFClaimConfirmation,
     WoFFMission,
     WoFFPilot,
+    WoFFServiceRecord,
     WoFFVictory,
     stable_source_record_key,
 )
@@ -45,6 +46,7 @@ class WoFFPilotDataParser:
         self.missions: list[WoFFMission] = []
         self.victories: list[WoFFVictory] = []
         self.confirmations: list[WoFFClaimConfirmation] = []
+        self.service_records: list[WoFFServiceRecord] = []
         self.valid_empty = False
         self.rejected_records = 0
         self.declared_records: int | None = None
@@ -353,7 +355,7 @@ class WoFFPilotDataParser:
                     continue
 
                 try:
-                    start_date, _ = self._validated_date_time(parts)
+                    start_date, start_time = self._validated_date_time(parts)
                     p = WoFFPilot()
                     p.name = pilot_name
                     p.source_file = os.path.basename(path)
@@ -366,6 +368,8 @@ class WoFFPilotDataParser:
                         p.rank = rank_match.group(1).strip()
                     p.startDate = start_date
                     latest_pilot = p
+                    self.service_records.append(WoFFServiceRecord(
+                        start_date, start_time, parts[5], parts[6], parts[7], parts[8], parts[10], parts[11]))
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1
                     self._log_source_rejected(

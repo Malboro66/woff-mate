@@ -114,6 +114,49 @@ class ClaimsBook:
     complete: bool  # Whether the records cover the counters of the Dossier.
 
 
+class ServiceKind(Enum):
+    """What one entry of the service record tells, in the word that the reader sees."""
+
+    POSTING = "Posting"
+    AIRCRAFT = "Aircraft"
+    PROMOTION = "Promotion"
+    DECORATION = "Decoration"
+    NOTE = "Note"  # A sentence of the game that is not understood, in its own words.
+    END = "End of service"
+
+
+@dataclass(frozen=True)
+class ServiceEntry:
+    on: FieldValue[datetime]
+    kind: ServiceKind
+    title: str
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class ServicePosting:
+    """The time of the pilot in one squadron."""
+
+    squadron: str
+    base: FieldValue[str]  # The last one that the game stated there.
+    since: FieldValue[datetime]
+    until: FieldValue[datetime] | None  # None for the last posting, unless the day of the death is known.
+    serving: bool
+    missions: FieldValue[int]
+    confirmed_victories: FieldValue[int]
+    entries: tuple[ServiceEntry, ...]  # Oldest first.
+
+
+@dataclass(frozen=True)
+class ServiceRecord:
+    since: FieldValue[datetime]
+    rank: FieldValue[str]
+    squadrons: int
+    decorations: int
+    postings: tuple[ServicePosting, ...]  # Newest first; empty until the game's file is read.
+    undated_decorations: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class Companion:
     """Another airman of the pilot's formation on one flight."""
