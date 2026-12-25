@@ -12,10 +12,12 @@ from datetime import date
 from itertools import groupby
 
 from .rpg_companions import Companion, companions, level
-from .rpg_condition import CAREER_ENDED, died, landing_of
+from .rpg_condition import CAREER_ENDED, died, fatal_missions, landing_of
 from .rpg_events import IN_SERVICE, RULESET_VERSION, UNKNOWN, Event, career_events
+from .rpg_traits import ACE, ALOOF, BRAGGART, GOOD_COMRADE, HARDENED, SURVIVOR, VETERAN
 
 RESTING_REGARD = {"low": 45, "middle": 50, "high": 55}
+RESTING_LIMITS = (35, 65)
 DAYS_PER_POINT = 10
 # Events other than encounters never take regard beyond these.
 REGARD_LIMITS = (35, 75)
@@ -42,6 +44,20 @@ MEMORIES = {
     "own promotion": (50, 1, 20),
     "claim confirmed": (40, 2, 0),
     "encounter": (0, 2, 0),
+}
+
+
+# How each Trait of the pilot changes the resting value of a regard for him.
+INFLUENCE = {
+    VETERAN: 3, ACE: 5, SURVIVOR: 3, HARDENED: 0, BRAGGART: -5, GOOD_COMRADE: 5, ALOOF: -5,
+}
+# The same for a companion whose dimension or value is at one end of its scale.
+INFLUENCE_EXCEPTIONS = {
+    (ACE, "credit", "high"): -3,
+    (HARDENED, "boldness", "high"): 5,
+    (HARDENED, "boldness", "low"): -3,
+    (GOOD_COMRADE, "priority", "low"): 8,
+    (ALOOF, "priority", "low"): -8,
 }
 
 
@@ -95,7 +111,7 @@ class SocialChange:
     rule: str
     owner: str
     state: str
-    """``regard``, ``priority`` or ``credit``."""
+    """``regard``, ``resting regard``, ``priority`` or ``credit``."""
     amount: int
     person: str = ""
     """The other person of a regard."""
@@ -112,6 +128,8 @@ class _Regard:
     resting: int
     since: str
     frozen: bool = False
+    influence: dict[str, int] = field(default_factory=dict)
+    """What each Trait, and the limit, add to the resting value."""
 
     def on(self, day: str) -> int:
         if self.frozen:
@@ -141,7 +159,7 @@ class _Effects:
 class SocialState:
     """The state on one campaign date. Build it with :func:`project_social`."""
 
-    def __init__(self, pilot: str, day: str) -> None:
+    def __init__(self, pilot: str, day: str, fatal: frozenset[str] = frozenset()) -> None:
         self.pilot = pilot
         self.date = day
         self.companions: dict[str, Companion] = {}
@@ -152,6 +170,11 @@ class SocialState:
         self._regards: dict[tuple[str, str], _Regard] = {}
         self._ended = False
         self._died_in_mission = False
+        self._fatal = fatal
+        self._traits: dict[str, Event] = {}
+        """The latest change of each Trait that the pilot has or had."""
+        self._heard: dict[str, dict[str, Event]] = {}
+        """The Traits that each companion knows, with the event that gave each."""
 
     # ── What the rest of the application reads ──
 
@@ -187,7 +210,8 @@ class SocialState:
 
     def _advance(self, day: str, events: list[Event], people: dict[str, Companion]) -> None:
         self.date = day
-        for person in (e.aggregate_id for e in events if e.event_type == "character_created"):
+        created = {e.aggregate_id for e in events if e.event_type == "character_created"}
+        for person in sorted(created):
             self._create(people[person])
         ended_before = self._ended
         self._update_statuses(events)
@@ -195,7 +219,75 @@ class SocialState:
         self._freeze(False)
         if not (ended_before and self._ended):
             self._apply(self._effects(events))
+        self._hear(events, created)
         self._freeze(True)
+
+    def _held(self) -> dict[str, Event]:
+        return {
+            trait: event for trait, event in self._traits.items()
+            if event.facts["change"] == "gained"
+        }
+
+    def _hear(self, events: list[Event], created: Collection[str]) -> None:
+        """Traits come last on a date. Then they reach whoever is in service."""
+        for event in events:
+            if event.event_type == "trait_changed":
+                self._traits[event.facts["trait"]] = event
+        held = self._held()
+        for person, companion in self.companions.items():
+            if person in created or self.statuses.get(person) == IN_SERVICE:
+                self._heard[person] = held
+            regard = self._regards[person, self.pilot]
+            if not regard.frozen:
+                self._set_influence(companion, regard)
+
+    def _influence(self, companion: Companion) -> dict[str, int]:
+        scores = {
+            "boldness": companion.personality.boldness,
+            **self._values[companion.person].current,
+        }
+        influence = {}
+        for trait in sorted(self._heard[companion.person]):
+            exceptions = (
+                amount for (name, score, end), amount in INFLUENCE_EXCEPTIONS.items()
+                if name == trait and level(scores[score]) == end
+            )
+            influence[trait] = next(exceptions, INFLUENCE[trait])
+        total = RESTING_REGARD[level(companion.personality.warmth)] + sum(influence.values())
+        influence["limit"] = _between(RESTING_LIMITS[0], total, RESTING_LIMITS[1]) - total
+        return influence
+
+    def _set_influence(self, companion: Companion, regard: _Regard) -> None:
+        before, after = regard.influence, self._influence(companion)
+        regard.influence = after
+        change = sum(after.values()) - sum(before.values())
+        if change:
+            # The return to rest up to today was toward the old value.
+            self._store(regard, companion.person, self.pilot, regard.on(self.date))
+            regard.resting += change
+        for trait in sorted({*before, *after}):
+            amount = after.get(trait, 0) - before.get(trait, 0)
+            if amount:
+                event_id, basis = self._cause(trait, companion.person, trait in before)
+                self.changes.append(SocialChange(
+                    self.date, trait, companion.person, "resting regard", amount, self.pilot,
+                    event_id, basis,
+                ))
+
+    def _cause(self, trait: str, person: str, known: bool) -> tuple[str, str]:
+        """The event that changed what a Trait means to a companion, and its basis."""
+        if trait == "limit":
+            return "", ""
+        heard = self._heard[person].get(trait)
+        if known and heard:
+            # He knew it already, so what changed is one of his Values.
+            scores = {score for name, score, _ in INFLUENCE_EXCEPTIONS if name == trait}
+            for change in reversed(self.changes):
+                if change.date != self.date:
+                    break
+                if change.owner == person and change.state in scores and change.event_id:
+                    return change.event_id, change.basis
+        return (heard or self._traits[trait]).event_id, "probable"
 
     def _freeze(self, frozen: bool) -> None:
         """Freeze the relationships that ended, or release those that did not."""
@@ -215,6 +307,12 @@ class SocialState:
             self._regards[person, other] = self._new_regard(companion)
             if other != self.pilot:
                 self._regards[other, person] = self._new_regard(self.companions[other])
+        # He already knows the reputation of the pilot, so his regard starts from it.
+        self._heard[person] = self._held()
+        toward_pilot = self._regards[person, self.pilot]
+        toward_pilot.influence = self._influence(companion)
+        toward_pilot.resting += sum(toward_pilot.influence.values())
+        toward_pilot.value = toward_pilot.resting
         self.companions[person] = companion
         if companion.fictional:
             self.statuses[person] = IN_SERVICE
@@ -241,11 +339,7 @@ class SocialState:
             if event.event_type == "claim_decided":
                 self._about_claim(effects, event, facts["decision"] == "confirmed")
             elif event.event_type == "mission_flown":
-                # When only a Dossier states his death on the date, this mission may be
-                # the one that killed him.
-                survived = not died(event) and (
-                    self._died_in_mission or self.statuses.get(self.pilot) != "killed"
-                )
+                survived = event.event_key not in self._fatal
                 if survived and landing_of(facts["result"]) == "shot down":
                     for owner in self._informed(self.pilot):
                         self._regard(effects, event, "pilot shot down", owner, self.pilot, 3)
@@ -421,7 +515,7 @@ def project_social(ledger: Iterable[Event], until: str = "") -> SocialState:
     ledger = list(ledger)
     pilot, events = career_events(ledger, until)
     people = companions(ledger, until)
-    state = SocialState(pilot, until)
+    state = SocialState(pilot, until, fatal_missions(pilot, events))
     for day, group in groupby(events, key=lambda event: event.effective_at):
         state._advance(day, list(group), people)
     state.date = until or state.date

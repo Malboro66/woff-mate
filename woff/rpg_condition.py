@@ -234,6 +234,27 @@ def died(event: Event) -> bool:
     return "died" in words or "kia" in words
 
 
+def fatal_missions(pilot: str, events: Iterable[Event]) -> frozenset[str]:
+    """The keys of the missions that killed the pilot, or that may have killed him.
+
+    When only a Dossier states his death, any mission of that date may be the one.
+    """
+    events = list(events)
+    fatal = {
+        event.event_key: event.effective_at
+        for event in events if event.event_type == "mission_flown" and died(event)
+    }
+    unexplained = {
+        event.effective_at for event in events
+        if event.event_type == "status_changed" and event.aggregate_id == pilot
+        and event.facts["after"] == "killed"
+    } - set(fatal.values())
+    return frozenset(fatal) | {
+        event.event_key for event in events
+        if event.event_type == "mission_flown" and event.effective_at in unexplained
+    }
+
+
 def _apply_mission(
     state: _Projection, event: Event, claims: list[Event], *, wounded: bool, killed: bool
 ) -> None:
