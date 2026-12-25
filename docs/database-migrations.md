@@ -25,6 +25,8 @@ Schema **3.13** adds the table `service_records` and changes no existing one.
   the game's own sentence. Until 3.12 only the last record was kept, in `pilots`.
 - `position` is the place in the file. Each file repeats the whole career, so a complete new file replaces
   the rows of that career. A file with fewer records than its first line states is refused.
+  So is one whose `Enlisted` record has another date than the enlistment of the Dossier: it belongs to another
+  pilot of the same slot.
 - The table is empty after the migration. It is filled when the Squads file is read again, which happens
   when the application starts.
 

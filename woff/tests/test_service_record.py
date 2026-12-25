@@ -115,6 +115,20 @@ def test_the_file_of_another_pilot_takes_the_place_of_the_first(campaign: ClaimC
     assert (record.squadrons, [posting.squadron for posting in record.postings]) == (1, ["24 RFC"])
 
 
+def test_a_file_of_another_enlistment_does_not_touch_the_career(campaign: ClaimCampaign) -> None:  # noqa: F811
+    campaign.change("UPDATE pilots SET enlisted = '1917-04-01'")
+    _import(campaign, *TWO)
+    whole = campaign.rows(STORED)
+    assert len(whole) == 5
+    _import(campaign, _line(8, ENLISTED, "RFC-24", "Bertangles"))  # The next pilot of the slot, before his Dossier.
+    assert campaign.rows(STORED) == whole
+    campaign.change("UPDATE pilots SET enlisted = '1917-04-08'")
+    _import(campaign, *TWO)
+    assert campaign.rows(STORED) == whole  # What was stored stays until the career's own file comes.
+    _import(campaign, _line(8, ENLISTED, "RFC-24", "Bertangles"))
+    assert [row[2] for row in campaign.rows(STORED)] == ["24 RFC"]
+
+
 def test_a_return_to_a_squadron_is_a_new_posting_of_the_same_squadron(campaign: ClaimCampaign) -> None:  # noqa: F811
     _import(campaign, *TWO, _line(9, "New Personal Aircraft Allocated: Airco DH2"))
     record = _record(campaign)
