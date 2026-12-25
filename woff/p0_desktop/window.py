@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from PySide6.QtCore import (
     QCoreApplication,
@@ -45,6 +45,7 @@ from ..career_views import (
     CampaignFeed,
     CareerFigures,
     CareerNotes,
+    ClaimsBook,
     Decoration,
     DossierPictures,
     HistoricalPilot,
@@ -70,6 +71,7 @@ from ..ui_contracts import (
     WarningCode,
 )
 from ..ui_theme import COLORS, SIZES, stylesheet
+from .claims import ClaimsBookPage
 from .fixtures import SCREENS, CareerOption, FixturePresentation, ReportsView, Snapshot
 from .formatting import (
     coverage_text,
@@ -110,6 +112,14 @@ from .widgets import (
 )
 
 _Record = MissionId | DiaryEntryId
+
+
+class _ClaimsPlace(NamedTuple):
+    claim: str | None = None
+    mission: MissionId | None = None
+
+
+_OPEN_CLAIMS = "Open the claims book"
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
 _PURPOSES = {
     "OPR-01": "Where this career stands.",
@@ -154,6 +164,8 @@ class LivePresentation(Presentation, Protocol):
     def memorial(self, career_id: PilotId) -> Memorial | None: ...
 
     def mission_report(self, career_id: PilotId, mission_id: MissionId) -> MissionReport | None: ...
+
+    def claims_book(self, career_id: PilotId) -> ClaimsBook | None: ...
 
     def facts(self, career_id: PilotId) -> object: ...
 
@@ -278,6 +290,8 @@ class P0Window(QMainWindow):
         self._award: Decoration | None = None
         # And the full report of this mission of the log.
         self._report_id: MissionId | None = None
+        # Or the claims book, open on this claim or on the first claim of this mission.
+        self._claims: _ClaimsPlace | None = None
         self._period: SquadronPeriod | SquadronGap = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
         self._requested: _Record | None = None
@@ -594,20 +608,24 @@ class P0Window(QMainWindow):
     def _redraw(self, speak: bool) -> None:
         """Read the page again without moving the reader: same place, same control."""
         if self._rendered is not None and self._rendered[0] == "detail":
-            report = self.page.findChild(MissionReportPage)
-            if report is None:
+            report, book = self.page.findChild(MissionReportPage), self.page.findChild(ClaimsBookPage)
+            if report is not None:
+                self._requested = self._report_id = report.mission_id
+            elif book is not None:
+                self._claims = _ClaimsPlace(book.claim_id)
+            else:
                 return  # A medal or a historical pilot; the way back reads the page again.
-            self._requested = self._report_id = report.mission_id
         focused = self.focusWidget() if self._page_has_focus() else None
         control = self._control(focused) if focused is not None else None
         if focused is not None:
             focused.clearFocus()  # Or the heading would take it, and a screen reader would say so.
         table = self._mission_table()
         top = table.first_shown() if table is not None else None
-        reading = self._report_id
+        reading, claims = self._report_id, self._claims
         self._render(focus=False, speak=speak)
-        if reading is not None and self.current_snapshot is not None and not _has_payload(self.current_snapshot):
-            self._report_id = reading  # The database did not answer; the report returns when it does.
+        if self.current_snapshot is not None and not _has_payload(self.current_snapshot):
+            # The database did not answer; the report or the book returns when it does.
+            self._report_id, self._claims = reading, claims
         table = self._mission_table()
         if table is not None:
             table.show_first(top)
@@ -815,9 +833,9 @@ class P0Window(QMainWindow):
                             else QAccessible.AnnouncementPoliteness.Polite)
         QAccessible.updateAccessibility(event)
 
-    def _page_header(self, envelope: SnapshotEnvelope, retained: bool) -> None:
+    def _page_header(self, envelope: SnapshotEnvelope, retained: bool, purpose: str | None = None) -> None:
         """Purpose, and in the synthetic catalog how much was read and when."""
-        purpose = _PURPOSES.get(self.destination)
+        purpose = purpose or _PURPOSES.get(self.destination)
         if purpose is None:
             return
         parts: list[tuple[QWidget, int]] = [(text(purpose), 1)]
@@ -845,6 +863,9 @@ class P0Window(QMainWindow):
         self.current_case_id = case_id
         envelope = snapshot.envelope
         screen_title = next(label for key, label, _ in SCREENS if key == self.destination)
+        detail = self._detail(snapshot)
+        if isinstance(detail, ClaimsBookPage):
+            screen_title = detail.title
         self.heading = QLabel(screen_title)
         self.heading.setObjectName("heading")
         self.heading.setAccessibleName(f"{screen_title} page heading")
@@ -856,7 +877,7 @@ class P0Window(QMainWindow):
         for screen, button in self.nav_buttons.items():
             button.setChecked(screen == self.destination)
         self._draw_navigation(self.devicePixelRatioF())
-        self._page_header(envelope, retained)
+        self._page_header(envelope, retained, detail.purpose if isinstance(detail, ClaimsBookPage) else None)
         requested, self._requested = self._requested, None
         notice = notice_for(self.destination, envelope, retained, synthetic=self._live is None)
         # Any log with records, a retained one included, may lack the requested ID.
@@ -864,7 +885,6 @@ class P0Window(QMainWindow):
                 and all(mission.mission_id != requested for mission in snapshot.missions))
         if lost:
             notice = mission_not_found(notice)
-        detail = self._detail(snapshot)
         if detail is not None:
             notice = None  # It speaks of the career's record, not of this pilot or medal.
         if notice is not None:
@@ -953,6 +973,16 @@ class P0Window(QMainWindow):
         if requested and not lost:
             self._arrival = log.table
 
+    def _claims_button(self) -> QWidget:
+        button = QPushButton(_OPEN_CLAIMS)
+        button.clicked.connect(lambda: self._open_claims())
+        row = QWidget()
+        line = QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.addWidget(button)
+        line.addStretch(1)
+        return row
+
     def _latest_mission(self, dossier: PilotDossierSnapshot) -> MissionSummary | None:
         """The dossier has no missions; use the overview only when both describe this career."""
         if dossier.envelope.state is not ScreenState.READY:
@@ -973,8 +1003,13 @@ class P0Window(QMainWindow):
         """The record that a name on this page asked for, shown in place of the page."""
         award, self._award = self._award, None
         report_id, self._report_id = self._report_id, None
+        claims, self._claims = self._claims, None
         if report_id is not None and isinstance(snapshot, MissionsSnapshot):
             return self._mission_report(snapshot, report_id)
+        if (claims is not None and self._live is not None and self.active_career_id is not None
+                and isinstance(snapshot, PilotDossierSnapshot) and snapshot.envelope.state is ScreenState.READY):
+            return ClaimsBookPage(self._live.claims_book(self.active_career_id), self._close_claims,
+                                  self._open_mission_report, claims.claim, claims.mission)
         profile = self._squadron_profile(snapshot)
         if profile is not None and isinstance(self._period, SquadronPeriod):
             return PilotProfile(
@@ -998,7 +1033,7 @@ class P0Window(QMainWindow):
         return MissionReportPage(
             log.missions[place], self._live.mission_report(self.active_career_id, mission_id),
             self._diary(log), lambda: self._open_mission(mission_id), self._open_report,
-            self._open_diary_entry, earlier, later)
+            self._open_diary_entry, earlier, later, self._open_claims)
 
     def _open_report(self, mission_id: MissionId) -> None:
         # The log returns to the mission that was read last.
@@ -1006,6 +1041,24 @@ class P0Window(QMainWindow):
         self._requested = mission_id  # A mission that is gone gets the notice of any lost link.
         self._render(focus=True)
         self._scroll_to_top()
+
+    def _open_mission_report(self, mission_id: MissionId) -> None:
+        """The report from another view; its way back is the mission log."""
+        self._requested = self._mission_id = self._report_id = mission_id
+        self.navigate("MIS-01")
+        self._scroll_to_top()
+
+    def _open_claims(self, mission_id: MissionId | None = None) -> None:
+        self._claims = _ClaimsPlace(mission=mission_id)
+        self.navigate("DOS-01")
+        self._scroll_to_top()
+
+    def _close_claims(self) -> None:
+        """Back to the dossier, on the button that opened the book."""
+        self._render(focus=True)
+        for button in self.page.findChildren(QPushButton):
+            if button.text() == _OPEN_CLAIMS:
+                self._arrive(button)
 
     def _squadron_profile(self, snapshot: Snapshot) -> HistoricalPilot | None:
         """Read the squadron period for this page, and the pilot of it whose profile was asked for."""
@@ -1130,6 +1183,8 @@ class P0Window(QMainWindow):
                 self._place(MemorialCard(memorial))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
+            if self._live is not None and snapshot.envelope.state is ScreenState.READY:
+                self._place(self._claims_button(), gap="space.4")
             if snapshot.envelope.state is ScreenState.READY:
                 self._place(dossier_footer(self._latest_mission(snapshot), self._open_mission,
                                            self._decorations(pictures)))

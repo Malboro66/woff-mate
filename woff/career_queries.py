@@ -20,6 +20,8 @@ from .career_views import (
     CareerMember,
     CareerNotes,
     ClaimOutcomes,
+    ClaimRecord,
+    ClaimsBook,
     Companion,
     Decoration,
     FlightGroup,
@@ -295,6 +297,25 @@ def _outcomes(pilot: Row, missions: Sequence[Row], claims: Sequence[Row]) -> Cla
     return ClaimOutcomes(decided[1], decided[0], len(claims) - decided[1] - decided[0])
 
 
+def _claim_key(row: Row, day: str, clock: str) -> tuple[object, ...]:
+    return (row[day], row[clock], *(_text(row.get(name)).value for name in ("aircraft", "enemyType", "account")))
+
+
+def _answer_days(claims: Sequence[Row], confirmations: Sequence[Row]) -> dict[object, FieldValue[datetime]]:
+    """The day of each confirmation by claim ID, when the pilot's log leaves no doubt about it.
+
+    Claims of one mission with the same aircraft and the same words cannot be told apart, so they
+    have a day only when all of them were confirmed on it.
+    """
+    days: dict[tuple[object, ...], list[object]] = {}
+    for row in confirmations:
+        days.setdefault(_claim_key(row, "missionDate", "missionTime"), []).append(row["date"])
+    confirmed = {row["id"]: _claim_key(row, "date", "time") for row in claims if row["confirmed"] == 1}
+    alike = Counter(confirmed.values())
+    return {claim: _day(days[key][0]) for claim, key in confirmed.items()
+            if key in days and len(days[key]) == alike[key] and len(set(days[key])) == 1}
+
+
 def _statistics(owner: PilotId, pilot: Row, reader: CareerReader) -> PilotStatistics:
     # The Dossier counter leaves decided claims out, so only the claim records can be counted.
     claims = reader.claims(owner.value)
@@ -492,6 +513,32 @@ class CareerQueries:
                 tuple(PlannedPoint(str(point["kind"]), _number(point["altitude"]).value,
                                    _number(point["minutes"]).value)
                       for point in reader.mission_route(mission.value)))
+
+        return self._fact(read)
+
+    def claims_book(self, owner: PilotId) -> ClaimsBook | None:
+        """Every recorded claim of this career, newest first; None when they cannot be read."""
+        def read(reader: CareerReader) -> ClaimsBook | None:
+            pilot = reader.pilot(owner.value)
+            if pilot is None:
+                return None
+            rows = reader.claim_records(owner.value)
+            answers = _answer_days(rows, reader.claim_confirmations(owner.value))
+            listed = {row["id"] for row in reader.missions(owner.value)
+                      if _moment(row["date"], row["time"]) is not None}
+            decisions: dict[object, bool] = {1: True, 0: False}
+            unknown: FieldValue[datetime] = FieldValue.unavailable(_UNKNOWN)
+            claims = []
+            for row in rows:
+                moment = _moment(row["date"], row["time"])
+                claims.append(ClaimRecord(
+                    str(row["id"]), FieldValue.known(moment) if moment is not None else _day(row["date"]),
+                    _text(row["enemyType"]), decisions.get(row["confirmed"]), answers.get(row["id"], unknown),
+                    _text(row["witnesses"]), _text(row.get("aircraft")), _text(row.get("sector")),
+                    _text(row.get("enemyUnit")), _text(row.get("account")),
+                    MissionId(str(row["missionId"])) if row["missionId"] in listed else None))
+            claims.sort(key=lambda claim: str(claim.claimed_at.value or ""), reverse=True)
+            return ClaimsBook(tuple(claims), _claims_are_complete(pilot, rows))
 
         return self._fact(read)
 

@@ -171,9 +171,9 @@ class FlightPlan:
 
 @dataclass
 class WoFFClaimConfirmation:
-    """A claim that PilotLog reports as confirmed, stored only with the social RPG.
+    """A claim that PilotLog reports as confirmed.
 
-    The first four fields repeat the mission and the claimed aircraft as
+    The first four fields and ``account`` repeat the mission and the claimed aircraft as
     PilotLog and PilotClaims write them. ``date`` and ``time`` are those of the
     confirmation.
     """
@@ -183,6 +183,7 @@ class WoFFClaimConfirmation:
     enemyType: str = ""
     date: str = ""
     time: str = ""
+    account: str = ""
 
 @dataclass
 class WoFFVictory:
@@ -203,6 +204,9 @@ class WoFFVictory:
     aircraft:    str  = ""
     source_file: str  = ""
     source_record_key: str = ""
+    account:     str  = ""  # The player's own words.
+    enemyUnit:   str  = ""
+    enemyAirman: str  = ""
 
 @dataclass
 class WoFFDecoration:

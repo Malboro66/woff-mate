@@ -765,6 +765,7 @@ class FileProcessor:
                         pilot_id, linked_victory_ids
                     )
                 if isinstance(parser, WoFFPilotDataParser):
+                    self.db_manager.record_confirmations(pilot_id, parser.confirmations)
                     self.campaign_engine.rpg.read_pilot_file(pilot_id, parser)
                 if guard is not None and source_snapshot is not None:
                     guard(

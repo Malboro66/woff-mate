@@ -97,6 +97,19 @@ def parse_confirmation(
     return ConfirmationState.UNKNOWN
 
 
+def split_claim_text(text: str) -> tuple[str, str]:
+    """The player's own words and the witness, from a claim text as the game stores it.
+
+    The game writes ``<words> Witnessed by: <witness> Status : <decision>``. Each part
+    that is missing gives an empty text.
+    """
+    words = re.sub(r"\s*\bstatus\s*:\s*\w+\s*\Z", "", text, flags=re.IGNORECASE)
+    marks = list(re.finditer(r"\bwitnessed by:", words, re.IGNORECASE))
+    if not marks:
+        return words.strip(), ""
+    return words[:marks[-1].start()].strip(), words[marks[-1].end():].strip()
+
+
 def _match_token_alias(raw: str, mapping: dict) -> str | None:
     """Return a mapped value only for an explicit token or phrase alias."""
     normalized = raw.casefold()

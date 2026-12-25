@@ -32,6 +32,8 @@ COLORS: Mapping[str, str] = MappingProxyType({
     "color.focus.inner": "#7D5A18",
     "color.selection.paper": "#7D5A18",
     "color.decor.line": "#5E6E65",
+    "color.paper.confirmed": "#24502F",
+    "color.paper.rejected": "#8A2B1D",
 })
 
 # Logical pixels.
@@ -128,6 +130,12 @@ QLabel#paperMuted {{ color: {muted_ink}; {_type("type.small")} }}
 QLabel#paperTitle {{ color: {ink}; {serif} {_type("type.heading-2")} }}
 QLabel#paperHeading {{ color: {ink}; {serif} {_type("type.heading-1")} }}
 QLabel#paperDisplay {{ color: {ink}; {serif} {_type("type.display")} }}
+QLabel[answer="confirmed"] {{ color: {c["color.paper.confirmed"]}; }}
+QLabel[answer="rejected"] {{ color: {c["color.paper.rejected"]}; }}
+QLabel[answer="waiting"] {{ color: {muted_ink}; }}
+QFrame#verdict {{ border: {s["border.emphasis"]}px solid {muted_ink}; border-radius: {s["radius.control"]}px; }}
+QFrame#verdict[answer="confirmed"] {{ border-color: {c["color.paper.confirmed"]}; }}
+QFrame#verdict[answer="rejected"] {{ border-color: {c["color.paper.rejected"]}; }}
 QFrame#field {{ border: 0; border-bottom: {hairline}px solid {c["color.border.paper"]}; }}
 
 QFrame#panel {{ background: {c["color.surface.felt"]};

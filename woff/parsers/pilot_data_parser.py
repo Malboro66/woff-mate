@@ -21,6 +21,7 @@ from ..normalization import (
     normalize_time,
     normalize_victory_type,
     parse_confirmation,
+    split_claim_text,
 )
 
 log = logging.getLogger("WoFFWatch")
@@ -159,6 +160,18 @@ class WoFFPilotDataParser:
         return tuple(field.casefold() for field in parts) == cls._ZERO_CLAIMS_HEADER
 
     @staticmethod
+    def _claim_text(fields: list[str]) -> tuple[str, list[str]]:
+        """The text of a claim and the fields after it.
+
+        The player's own words may hold semicolons. The game ends the text with the
+        witness and its decision, so the last field with one of them closes it.
+        """
+        ends = [index for index, part in enumerate(fields) if re.search(
+            r"\bwitnessed by:|\bstatus\s*:\s*\w+\Z", part, re.I)]
+        end = ends[-1] + 1 if ends else 1
+        return ";".join(fields[:end]), fields[end:]
+
+    @staticmethod
     def _has_claim_confirmation_signature(parts: list[str]) -> bool:
         return len(parts) > 5 and parts[5].lower().startswith(
             "confirmation received of claim submitted on:"
@@ -188,7 +201,8 @@ class WoFFPilotDataParser:
         if not claim[8] or not claim[10] or (date, time) < (mission_date, mission_time):
             return None
         return WoFFClaimConfirmation(
-            mission_date, mission_time, claim[8], claim[10], date, time
+            mission_date, mission_time, claim[8], claim[10], date, time,
+            split_claim_text(cls._claim_text(claim[11:])[0])[0],
         )
 
     @staticmethod
@@ -517,9 +531,9 @@ class WoFFPilotDataParser:
                     v.aircraft = parts[8]
                     v.enemyType = parts[10]
                     v.victoryType = normalize_victory_type(parts[11])
-                    confirmation = parse_confirmation(
-                        parts[11], embedded_marker=True
-                    )
+                    told, enemy = self._claim_text(parts[11:])
+                    v.account, v.witnesses = split_claim_text(told)
+                    confirmation = parse_confirmation(told, embedded_marker=True)
                     v.confirmed = confirmation.authoritative_value
                     if confirmation is ConfirmationState.UNKNOWN:
                         log.warning(
@@ -528,8 +542,9 @@ class WoFFPilotDataParser:
                             os.path.basename(path),
                             line_number,
                         )
-                    if len(parts) > 20:
-                        v.witnesses = f"{parts[18]} - {parts[19]} {parts[20]}".strip()
+                    if len(enemy) > 8:
+                        v.enemyUnit = enemy[6]
+                        v.enemyAirman = f"{enemy[7]} {enemy[8]}".strip()
                     self.victories.append(v)
                 except (ValueError, IndexError) as exc:
                     self.rejected_records += 1

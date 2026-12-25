@@ -17,6 +17,7 @@ from woff.career_queries import CONTRACT, CareerQueries
 from woff.career_views import (
     CareerFigures,
     CareerNotes,
+    ClaimsBook,
     DossierPictures,
     Memorial,
     MissionReport,
@@ -87,6 +88,9 @@ class DatabasePresentation:
 
     def memorial(self, career_id: PilotId) -> Memorial | None:
         return self._queries.memorial(career_id)
+
+    def claims_book(self, career_id: PilotId) -> ClaimsBook | None:
+        return self._queries.claims_book(career_id)
 
     def flights(self) -> Mapping[MissionId, PilotId] | None:
         return self._queries.flights()

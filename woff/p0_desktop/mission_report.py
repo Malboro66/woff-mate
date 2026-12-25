@@ -156,8 +156,8 @@ def _planned(route: Iterable[PlannedPoint]) -> list[tuple[str, str]]:
     return lines
 
 
-def _pairs(title: str, pairs: Iterable[tuple[str, str]]) -> PaperCard:
-    """One line for each pair: what it is about, then what the record says."""
+def _pairs(title: str, pairs: Iterable[tuple[str, str]], more: QWidget | None = None) -> PaperCard:
+    """One line for each pair: what it is about, then what the record says; and what follows them."""
     sheet, layout = _sheet(title)
     for subject, detail in pairs:
         row = QFrame()
@@ -175,6 +175,8 @@ def _pairs(title: str, pairs: Iterable[tuple[str, str]]) -> PaperCard:
         line.addWidget(text(subject, "paper"), 1)
         line.addWidget(said, 1)
         layout.addWidget(row)
+    if more is not None:
+        layout.addWidget(more)
     return sheet
 
 
@@ -184,7 +186,8 @@ class MissionReportPage(QWidget):
     def __init__(self, mission: MissionSummary, report: MissionReport | None, diary: Diary | None,
                  close: Callable[[], None], open_report: Callable[[MissionId], None],
                  open_entry: Callable[[DiaryEntryId], None],
-                 earlier: MissionId | None, later: MissionId | None) -> None:
+                 earlier: MissionId | None, later: MissionId | None,
+                 open_claims: Callable[[MissionId], None]) -> None:
         super().__init__()
         self.mission_id = mission.mission_id
         layout = QVBoxLayout(self)
@@ -219,7 +222,8 @@ class MissionReportPage(QWidget):
                 (_recorded(airman.name), _recorded(airman.aircraft)) for airman in report.companions)))
         if report.claims:
             column.addWidget(_pairs("Claims from this mission", (
-                (_recorded(claim.enemy), _decision(claim)) for claim in report.claims)))
+                (_recorded(claim.enemy), _decision(claim)) for claim in report.claims),
+                link("Open the claims book", lambda: open_claims(mission.mission_id))))
         entry, said = diary_words(diary, mission.mission_id)
         sheet, inside = _sheet("From the war diary")
         inside.addWidget(text(said, "paper"))

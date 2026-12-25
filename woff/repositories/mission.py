@@ -71,6 +71,9 @@ _VICTORY_COLUMNS = (
     "sector",
     "aircraft",
     "source_file",
+    "account",
+    "enemyUnit",
+    "enemyAirman",
 )
 _VICTORY_TEXT_FIELDS = (
     "date",
@@ -82,6 +85,9 @@ _VICTORY_TEXT_FIELDS = (
     "notes",
     "sector",
     "aircraft",
+    "account",
+    "enemyUnit",
+    "enemyAirman",
 )
 _VICTORY_MATCH_FIELDS = (
     "victoryType",
@@ -90,6 +96,9 @@ _VICTORY_MATCH_FIELDS = (
     "notes",
     "sector",
     "aircraft",
+    "account",
+    "enemyUnit",
+    "enemyAirman",
 )
 _SOURCE_RECORD_KEY = re.compile(
     r"source-v1:([0-9a-f]{64}):[0-9a-f]{64}\Z"
@@ -576,7 +585,7 @@ def _missions_started_with(
     ]
 
 
-def _is_pilot_claims(source_file: object) -> bool:
+def is_pilot_claims(source_file: object) -> bool:
     return bool(_PILOT_CLAIMS_SOURCE.fullmatch(str(source_file or "").strip()))
 
 
@@ -660,7 +669,7 @@ class MissionRepository(BaseRepository):
 
         if not victory.date:
             return "", False
-        if _is_pilot_claims(victory.source_file):
+        if is_pilot_claims(victory.source_file):
             started = _missions_started_with(
                 cursor, pilot_id, victory.date, victory.time, victory.aircraft
             )
@@ -773,7 +782,7 @@ class MissionRepository(BaseRepository):
             """,
             (pilot_id,),
         ).fetchall():
-            if not _is_pilot_claims(source_file):
+            if not is_pilot_claims(source_file):
                 continue
             started = _missions_started_with(cursor, pilot_id, date, time, aircraft)
             if len(started) == 1:
@@ -974,8 +983,8 @@ class MissionRepository(BaseRepository):
                 INSERT INTO victories (
                     id, pilotId, date, time, missionId, enemyType, victoryType,
                     location, confirmed, witnesses, notes, sector, aircraft,
-                    source_file
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    source_file, account, enemyUnit, enemyAirman
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                 (
                     victory.id,
@@ -992,6 +1001,9 @@ class MissionRepository(BaseRepository):
                     victory.sector,
                     victory.aircraft,
                     victory.source_file,
+                    victory.account,
+                    victory.enemyUnit,
+                    victory.enemyAirman,
                 ),
             )
             self._attach_victory_alias(

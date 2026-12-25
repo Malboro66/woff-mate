@@ -42,6 +42,7 @@ from .identity import (
 from .models import (
     FlightPlan,
     MissionCompanion,
+    WoFFClaimConfirmation,
     WoFFDecoration,
     WoFFMission,
     WoFFPilot,
@@ -49,7 +50,9 @@ from .models import (
     WoFFWingman,
 )
 from .nation import NationService
+from .normalization import split_claim_text
 from .repositories import (
+    ClaimConfirmationRepository,
     DossierRecordRepository,
     FlightPlanRepository,
     MissionCompanionRepository,
@@ -59,6 +62,7 @@ from .repositories import (
     RpgWorldRepository,
     WingmanRepository,
 )
+from .repositories.mission import is_pilot_claims
 from .repositories.rpg_tables import RPG_TABLES
 from .version import SCHEMA_VERSION, __version__
 
@@ -163,7 +167,8 @@ ALLOWED_MIGRATIONS: dict[str, dict[str, str]] = {
         "evidenceDate": "TEXT", "evidenceLocation": "TEXT"
     },
     "victories": {
-        "sector": "TEXT", "aircraft": "TEXT"
+        "sector": "TEXT", "aircraft": "TEXT", "account": "TEXT",
+        "enemyUnit": "TEXT", "enemyAirman": "TEXT"
     }
 }
 
@@ -174,7 +179,8 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "pilots": {"id": "TEXT", "name": "TEXT", "fName": "TEXT", "sName": "TEXT", "nation": "TEXT", "rank": "TEXT", "squadron": "TEXT", "aircraft": "TEXT", "aerodrome": "TEXT", "sector": "TEXT", "startDate": "TEXT", "enlisted": "TEXT", "status": "TEXT", "notes": "TEXT", "photo": "TEXT", "birthDate": "TEXT", "birthPlace": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "claimsCount": "INTEGER", "killsCount": "INTEGER", "skill": "INTEGER", "reputation": "INTEGER", "source_file": "TEXT", "last_updated": "TEXT"},
     "pilot_slot_bindings": {"campaign_namespace": "TEXT", "slot": "INTEGER", "pilotId": "TEXT", "dossier_digest": "TEXT", "last_updated": "TEXT"},
     "missions": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionType": "TEXT", "aircraft": "TEXT", "duration": "TEXT", "altitude": "TEXT", "sector": "TEXT", "squadron": "TEXT", "weather": "TEXT", "enemyContacts": "INTEGER", "claimsCount": "INTEGER", "result": "TEXT", "damageReceived": "INTEGER", "woundsReceived": "INTEGER", "notes": "TEXT", "source_file": "TEXT", "aerodrome": "TEXT", "targetType": "TEXT", "targetName": "TEXT"},
-    "victories": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionId": "TEXT", "enemyType": "TEXT", "victoryType": "TEXT", "location": "TEXT", "confirmed": "INTEGER", "witnesses": "TEXT", "notes": "TEXT", "sector": "TEXT", "aircraft": "TEXT", "source_file": "TEXT"},
+    "victories": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionId": "TEXT", "enemyType": "TEXT", "victoryType": "TEXT", "location": "TEXT", "confirmed": "INTEGER", "witnesses": "TEXT", "notes": "TEXT", "sector": "TEXT", "aircraft": "TEXT", "source_file": "TEXT", "account": "TEXT", "enemyUnit": "TEXT", "enemyAirman": "TEXT"},
+    "claim_confirmations": {"pilotId": "TEXT", "missionDate": "TEXT", "missionTime": "TEXT", "aircraft": "TEXT", "enemyType": "TEXT", "account": "TEXT", "position": "INTEGER", "date": "TEXT", "time": "TEXT"},
     "victory_source_records": {"pilotId": "TEXT", "source_record_key": "TEXT", "victoryId": "TEXT"},
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
     "squad_members": {"id": "TEXT", "pilotId": "TEXT", "rank": "TEXT", "fName": "TEXT", "sName": "TEXT", "skill": "INTEGER", "morale": "INTEGER", "status": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "bio": "TEXT", "birthDate": "TEXT", "evidenceDate": "TEXT", "evidenceLocation": "TEXT"},
@@ -199,6 +205,8 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "diary_entries": ("pilotId",),
     "dossier_records": ("pilotId", "campaign_date", "content_digest"),
     "dossier_record_members": ("recordId", "wingmanId"),
+    "claim_confirmations": ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account",
+                            "position", "date", "time"),
     "mission_companions": ("date", "time", "aircraft", "squadron", "position"),
     "mission_plans": ("date", "time", "aircraft", "squadron"),
     "mission_route_points": ("date", "time", "aircraft", "squadron", "position", "kind"),
@@ -282,6 +290,8 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         if table in ("mission_companions", "mission_route_points")
         else ("date", "time", "aircraft", "squadron")
         if table == "mission_plans"
+        else ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account", "position")
+        if table == "claim_confirmations"
         else ("id",)
     )
     for table in SCHEMA_TABLES
@@ -297,6 +307,7 @@ SCHEMA_FOREIGN_KEYS = {
     "pilot_slot_bindings": {("pilotId", "pilots", "id")},
     "missions": {("pilotId", "pilots", "id")},
     "victories": {("pilotId", "pilots", "id")},
+    "claim_confirmations": {("pilotId", "pilots", "id")},
     "victory_source_records": {
         ("pilotId", "pilots", "id"),
         ("victoryId", "victories", "id"),
@@ -381,6 +392,7 @@ class DatabaseManager:
         self._dossiers = DossierRecordRepository(self)
         self._companions = MissionCompanionRepository(self)
         self._plans = FlightPlanRepository(self)
+        self._confirmations = ClaimConfirmationRepository(self)
 
     def _read_schema_version(self) -> str | None:
         """Read schema metadata without creating or changing the database."""
@@ -626,6 +638,24 @@ class DatabaseManager:
                     sector TEXT,
                     aircraft TEXT,
                     source_file TEXT,
+                    account TEXT,
+                    enemyUnit TEXT,
+                    enemyAirman TEXT,
+                    FOREIGN KEY(pilotId) REFERENCES pilots(id)
+                )
+            """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS claim_confirmations (
+                    pilotId TEXT NOT NULL,
+                    missionDate TEXT NOT NULL,
+                    missionTime TEXT NOT NULL,
+                    aircraft TEXT NOT NULL,
+                    enemyType TEXT NOT NULL,
+                    account TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    time TEXT NOT NULL,
+                    PRIMARY KEY(pilotId, missionDate, missionTime, aircraft, enemyType, account, position),
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
             """)
@@ -1187,6 +1217,7 @@ class DatabaseManager:
 
                 cursor.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
 
+                claims_mixed = "enemyUnit" not in table_columns("victories")
                 for table, cols in ALLOWED_MIGRATIONS.items():
                     existing_columns = table_columns(table)
                     if not existing_columns:
@@ -1201,6 +1232,8 @@ class DatabaseManager:
                 self._migrate_pilot_identity_schema(cursor)
                 self._migrate_campaign_namespace_schema(cursor)
                 self._migrate_victory_identity_schema(cursor)
+                if claims_mixed and table_columns("victories"):
+                    self._separate_claim_fields(cursor)
                 self._migrate_wingman_identity_schema(cursor)
                 self._migrate_squadron_payloads(cursor)
 
@@ -1925,6 +1958,23 @@ class DatabaseManager:
             "CREATE INDEX IF NOT EXISTS idx_victories_pilot "
             "ON victories(pilotId)"
         )
+
+    @staticmethod
+    def _separate_claim_fields(cursor: sqlite3.Cursor) -> None:
+        """Until schema 3.12, ``witnesses`` of a PilotClaims row named the enemy instead."""
+        rows = cursor.execute("SELECT id, source_file, victoryType, witnesses FROM victories").fetchall()
+        for victory_id, source, told, enemy in rows:
+            if not is_pilot_claims(source):
+                continue
+            told, held = str(told or ""), str(enemy or "")
+            account, witness = split_claim_text(told) if "witnessed by:" in told.casefold() else ("", "")
+            # The text was "<unit> - <nation and airman>"; anything else came from another place.
+            unit, mark, airman = held.partition("- ")
+            if not mark:
+                unit, witness = "", witness or held
+            cursor.execute(
+                "UPDATE victories SET account=?, witnesses=?, enemyUnit=?, enemyAirman=? WHERE id=?",
+                (account, witness, unit.strip(), airman.strip(), victory_id))
 
     def _rewrite_victory_identity_table_sql(
         self, sql: str, new_table: str
@@ -3239,6 +3289,10 @@ class DatabaseManager:
         """Keep who flew with the player and what was planned, without creating a career or a mission."""
         with self.transaction():
             return self._companions.record(mission, companions) and self._plans.record(mission, plan)
+
+    def record_confirmations(self, pilot_id: str, confirmations: Sequence[WoFFClaimConfirmation]) -> None:
+        """Keep when each claim of the career was confirmed."""
+        self._confirmations.record(pilot_id, confirmations)
 
     def _encode_dossier_roster_members(
         self, pilot_id: str, wingmen: Sequence[DossierWingmanState]

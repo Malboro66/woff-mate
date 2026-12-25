@@ -115,7 +115,16 @@ class CareerReader:
         kept = [row for table in ("mission_companions", "mission_plans", "mission_route_points")
                 if self._has_table(table) for row in self._rows(f"SELECT * FROM {table}")]
         return (kept + self._rows("SELECT * FROM missions WHERE pilotId = ? ORDER BY id", pilot_id)
-                + self._rows("SELECT * FROM victories WHERE pilotId = ? ORDER BY id", pilot_id))
+                + self.claim_records(pilot_id) + self.claim_confirmations(pilot_id))
+
+    def claim_records(self, pilot_id: str) -> list[Row]:
+        """Every stored column; a database not migrated yet lacks the newest ones."""
+        return self._rows("SELECT * FROM victories WHERE pilotId = ? ORDER BY id", pilot_id)
+
+    def claim_confirmations(self, pilot_id: str) -> list[Row]:
+        if not self._has_table("claim_confirmations"):
+            return []
+        return self._rows("SELECT * FROM claim_confirmations WHERE pilotId = ? ORDER BY date, time, position", pilot_id)
 
     def claims(self, pilot_id: str) -> list[Row]:
         return self._rows("SELECT missionId, date, confirmed FROM victories WHERE pilotId = ?", pilot_id)

@@ -1,0 +1,156 @@
+"""The claims book keeps the witness, the player's words, the enemy and the day of the answer."""
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+from ..career_queries import CareerQueries
+from ..career_views import ClaimsBook
+from ..database import DatabaseManager
+from ..normalization import split_claim_text
+from ..parsers.pilot_data_parser import WoFFPilotDataParser
+from ..ui_contracts import PilotId
+from .test_issue43_mission_victories import ClaimCampaign, campaign  # noqa: F401
+from .test_live_ingestion_completeness import _log_record
+
+ENEMY = "Albatros D.III"
+
+
+def _claim(day: int, words: str = "He fell.", status: str = " Status : Confirmed ", witness: str = "Nobody",
+           airman: str = "German Otto") -> str:
+    return (f"{day}/;4/;1917;10h;30;Arras;Filescamp;OP;SE.5a;1;{ENEMY};{words} Witnessed by: {witness}{status};"
+            f"40;SE5a;RFC-56;AlbDIII;albdiii_ac1,;;Jasta 11-A;{airman};Sample (HA)\n")
+
+
+def _confirmation(day: int, answered: int, words: str = "He fell.") -> str:
+    return f"{answered}/;4/;1917;5h;40;Confirmation Received of Claim submitted on: {_claim(day, words)}"
+
+
+def _log(played: ClaimCampaign, *records: str) -> None:
+    path = played.root / "Pilot1Log.txt"
+    path.write_text(f"{len(records) + 1}\n" + _log_record(5, "Synthetic mission.") + "".join(records), encoding="cp1252")
+    played.processor.process(str(path), "modified")
+
+
+def _book(played: ClaimCampaign) -> ClaimsBook:
+    [(owner,)] = played.rows("SELECT id FROM pilots")
+    book = CareerQueries(lambda: sqlite3.connect(played.database_path)).claims_book(PilotId(owner))
+    assert book is not None
+    return book
+
+
+def _days(played: ClaimCampaign) -> list[int | None]:
+    return [claim.answered_on.value.day if claim.answered_on.value else None for claim in _book(played).claims]
+
+
+@pytest.mark.parametrize("text, parts", [
+    ("He fell. Witnessed by: Lt. Sample Status : Confirmed ", ("He fell.", "Lt. Sample")),
+    ("He was witnessed by: many. Witnessed by: Nobody Status : Rejected", ("He was witnessed by: many.", "Nobody")),
+    ("He fell. Witnessed by: Nobody", ("He fell.", "Nobody")),
+    ("He fell. Status : Confirmed", ("He fell.", "")),
+    ("Destroyed", ("Destroyed", "")),
+    ("", ("", "")),
+])
+def test_the_game_ends_the_words_of_the_player_with_the_witness(text: str, parts: tuple[str, str]) -> None:
+    assert split_claim_text(text) == parts
+
+
+@pytest.mark.parametrize("words", ["He fell.", "He fell; I saw it; twice."])
+def test_a_claim_tells_the_witness_from_the_enemy(tmp_path: Path, words: str) -> None:
+    path = tmp_path / "Pilot1Claims.txt"
+    path.write_text("1\n" + _claim(6, words, witness="Capt. Model"), encoding="cp1252")
+    parser = WoFFPilotDataParser()
+    assert parser.parse(str(path))
+    [claim] = parser.victories
+    assert claim.account == words.replace("; ", ";")
+    assert (claim.witnesses, claim.enemyUnit, claim.enemyAirman, claim.confirmed) == (
+        "Capt. Model", "Jasta 11-A", "German Otto Sample (HA)", True)
+
+
+@pytest.mark.parametrize("log_first", [True, False])
+def test_the_answer_has_its_day_in_either_import_order(campaign: ClaimCampaign, log_first: bool) -> None:  # noqa: F811
+    steps = [lambda: _log(campaign, _confirmation(6, 9)),
+             lambda: campaign.import_claims(_claim(6), _claim(7, status=" Status : Rejected "), _claim(8, status=""))]
+    campaign.import_missions(5)
+    for step in steps if log_first else reversed(steps):
+        step()
+    waiting, rejected, confirmed = _book(campaign).claims
+    assert (waiting.confirmed, rejected.confirmed, confirmed.confirmed) == (None, False, True)
+    assert _days(campaign) == [None, None, 9]
+    assert (confirmed.witness.value, confirmed.account.value, confirmed.enemy_unit.value, confirmed.region.value) == (
+        "Nobody", "He fell.", "Jasta 11-A", "Arras")
+
+
+def test_claims_that_cannot_be_told_apart_have_a_day_only_when_it_is_the_same(
+        campaign: ClaimCampaign) -> None:  # noqa: F811
+    campaign.import_missions(5)
+    campaign.import_claims(_claim(6, airman="German Otto"), _claim(6, airman="German Emil"))
+    _log(campaign, _confirmation(6, 9))
+    assert _days(campaign) == [None, None]  # Only one of the two answers is dated.
+    _log(campaign, _confirmation(6, 9), _confirmation(6, 9))
+    assert _days(campaign) == [9, 9]
+    _log(campaign, _confirmation(6, 9), _confirmation(6, 11))
+    assert _days(campaign) == [None, None]
+
+
+def test_different_words_tell_two_claims_of_one_mission_apart(campaign: ClaimCampaign) -> None:  # noqa: F811
+    campaign.import_missions(5)
+    campaign.import_claims(_claim(6, "The first fell."), _claim(6, "The second burned."))
+    _log(campaign, _confirmation(6, 9, "The first fell."), _confirmation(6, 11, "The second burned."))
+    book = _book(campaign)
+    assert {claim.account.value: day for claim, day in zip(book.claims, _days(campaign))} == {
+        "The first fell.": 9, "The second burned.": 11}
+
+
+def test_reading_the_same_files_again_changes_nothing(campaign: ClaimCampaign) -> None:  # noqa: F811
+    campaign.import_missions(5)
+    for _ in range(2):
+        campaign.import_claims(_claim(6))
+        _log(campaign, _confirmation(6, 9))
+        assert len(campaign.rows("SELECT 1 FROM claim_confirmations")) == 1
+        assert len(_book(campaign).claims) == 1
+
+
+def _as_schema_311(path: Path) -> None:
+    """What earlier versions stored: the enemy as the witness, and the raw text as the type."""
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "UPDATE victories SET victoryType = account || ' Witnessed by: ' || witnesses || ' Status : Confirmed', "
+            "witnesses = enemyUnit || ' - ' || enemyAirman WHERE source_file = 'Pilot1Claims.txt'")
+        for column in ("account", "enemyUnit", "enemyAirman"):
+            connection.execute(f"ALTER TABLE victories DROP COLUMN {column}")
+        connection.execute("DROP TABLE claim_confirmations")
+        connection.execute("UPDATE meta SET value = '3.11' WHERE key = 'schema_version'")
+
+
+def test_an_earlier_database_gets_its_witnesses_right_and_no_claim_twice(campaign: ClaimCampaign) -> None:  # noqa: F811
+    campaign.import_missions(5)
+    campaign.import_claims(_claim(6))
+    [(owner,)] = campaign.rows("SELECT id FROM pilots")
+    campaign.change("INSERT INTO victories (id, pilotId, date, enemyType, witnesses, source_file) "
+                    f"VALUES ('xml', '{owner}', '1917-04-02', 'Balloon', 'Lt. A - Lt. B', 'career.xml')")
+    columns = ("SELECT source_file, witnesses, account, enemyUnit, enemyAirman, victoryType FROM victories "
+               "ORDER BY source_file")
+    before = campaign.rows(columns)
+    campaign.database.close()
+    path = Path(campaign.database_path)
+    _as_schema_311(path)
+    DatabaseManager(str(path)).close()
+    after = campaign.rows(columns)
+    assert after[0] == before[0] == (
+        "Pilot1Claims.txt", "Nobody", "He fell.", "Jasta 11-A", "German Otto Sample (HA)", before[0][5])
+    assert after[1][1] == "Lt. A - Lt. B"
+    campaign.import_claims(_claim(6))
+    assert len(campaign.rows("SELECT 1 FROM victories")) == 2
+
+
+def test_a_database_not_migrated_yet_still_opens_the_book(campaign: ClaimCampaign) -> None:  # noqa: F811
+    campaign.import_missions(5)
+    campaign.import_claims(_claim(6))
+    campaign.database.close()
+    _as_schema_311(Path(campaign.database_path))
+    [claim] = _book(campaign).claims
+    assert claim.confirmed is True and claim.enemy_unit.value is None and claim.answered_on.value is None
