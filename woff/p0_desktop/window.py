@@ -375,6 +375,7 @@ class P0Window(QMainWindow):
         self._aces: bool | None = None
         # Or the choices of the career book.
         self._book: BookPlace | None = None
+        self._asking = False  # While the system asks where to save the book.
         self._period: SquadronPeriod | SquadronGap = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
         self._requested: _Record | None = None
@@ -672,7 +673,7 @@ class P0Window(QMainWindow):
         if flights is None:
             return False
         landed = [] if known is None else [mission for mission in flights if mission not in known]
-        if len(landed) != 1 or self.isActiveWindow():
+        if len(landed) != 1 or self.isActiveWindow() or self._asking:
             self._flights = flights
             return True  # Several at once come from an import, not from one flight.
         [mission] = landed
@@ -1212,7 +1213,11 @@ class P0Window(QMainWindow):
         if page is None or live is None or owner is None:
             return
         chapters = page.place.chapters
-        path = self._ask_where(file_name(shown)) if shown is not None else ""
+        self._asking = True
+        try:
+            path = self._ask_where(file_name(shown)) if shown is not None else ""
+        finally:
+            self._asking = False
         if shown is not None and not path:
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
@@ -1230,7 +1235,9 @@ class P0Window(QMainWindow):
         page = self.page.findChild(CareerBookPage)
         if page is not None and self.active_career_id == owner:
             page.say(note)
-            self._announce(note, urgent=False)
+        elif self._book is not None:
+            self._book = self._book._replace(note=note)  # The page returns when the database answers.
+        self._announce(note, urgent=False)
 
     def _close_book(self, opened_by: str) -> None:
         """Back to the page below, on the button that opened the book."""

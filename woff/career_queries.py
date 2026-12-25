@@ -17,6 +17,7 @@ from typing import TypeVar
 
 from .career_selection import list_careers
 from .career_views import (
+    DEAD,
     AcePilot,
     CareerFigures,
     CareerMember,
@@ -84,7 +85,6 @@ RECENT_MISSIONS = 5
 _ORDER = MissionOrderPolicy.NEWEST_FIRST_STABLE_ID
 _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
-_DEAD = {"Deceased", "Dead", "KIA"}
 _SERVICE_ENDED = {"KIA", "PoW", "MIA", "Invalided Out", "Survived War"}  # As normalize_status writes them.
 _DEATH_RESULTS = ("died in line of duty", "kia")
 # The sentences of PilotSquads seen in real files.
@@ -350,14 +350,14 @@ def _day_seen(pilot: Row, missions: Sequence[Row]) -> tuple[date | None, bool]:
     """The day on which the career stands, and whether its last flight states it."""
     flown = max((_date(row["date"]) for row in missions), default="")
     today = _date(pilot["startDate"])
-    if flown and (pilot["status"] in _DEAD or flown > today):
+    if flown and (pilot["status"] in DEAD or flown > today):
         return date.fromisoformat(flown), True
     return (date.fromisoformat(today) if today else None), False
 
 
 def _memorial(pilot: Row, missions: Sequence[Row], medals: Sequence[Row]) -> Memorial | None:
     """The service of a pilot who died; None for any other status."""
-    if pilot["status"] not in _DEAD:
+    if pilot["status"] not in DEAD:
         return None
     flights = sorted((row for row in missions if _date(row["date"])),
                      key=lambda row: (_date(row["date"]), _moment(row["date"], row["time"]) is not None,
@@ -780,7 +780,7 @@ class CareerQueries:
             if pilot is None or day is None:
                 return None
             return AcePilot(_text(pilot["name"]).value or "Your pilot", _text(pilot["rank"]).value or "",
-                            str(pilot["nation"] or ""), _number(pilot["killsCount"]).value, day, pilot["status"] in _DEAD)
+                            str(pilot["nation"] or ""), _number(pilot["killsCount"]).value, day, pilot["status"] in DEAD)
 
         return self._fact(read)
 

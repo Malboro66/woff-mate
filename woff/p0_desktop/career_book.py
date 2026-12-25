@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QCheckBox, QPushButton, QVBoxLayout, QWidget
 
 from ..career_views import (
+    DEAD,
     CareerFigures,
     CareerNotes,
     ClaimsBook,
@@ -24,6 +25,7 @@ from ..ui_contracts import (
     PilotDossierSnapshot,
     PilotId,
     ScreenState,
+    SnapshotReason,
     WarDiarySnapshot,
 )
 from ..ui_theme import COLORS, SIZES
@@ -68,11 +70,19 @@ def read_career(source: BookSource, owner: PilotId, whole: bool) -> CareerRecord
     """
     dossier, log, diary = (source.snapshot(screen, owner)[1] for screen in ("DOS-01", "MIS-01", "JRN-01"))
     record, claims = source.service_record(owner), source.claims_book(owner)
-    figures, undated = source.figures(owner), source.notes(owner).undated_missions
+    figures, notes = source.figures(owner), source.notes(owner)
+    undated, decorations = notes.undated_missions, notes.decorations
     if (not isinstance(dossier, PilotDossierSnapshot) or dossier.pilot is None
             or not isinstance(log, MissionsSnapshot) or not isinstance(diary, WarDiarySnapshot)
-            or log.envelope.state not in _READ or diary.envelope.state not in _READ
-            or record is None or claims is None or figures is None or undated is None):
+            or diary.envelope.state not in _READ
+            or record is None or claims is None or figures is None or undated is None or decorations is None):
+        return None
+    # A log with nothing but undated missions is not a failure: the book counts them.
+    if log.envelope.state not in _READ and not (
+            undated and log.envelope.reason is SnapshotReason.SOURCE_UNSUPPORTED):
+        return None
+    memorial = source.memorial(owner)
+    if memorial is None and dossier.pilot.status.value in DEAD:
         return None
     reports = {}
     for mission in log.missions if whole else ():
@@ -87,7 +97,7 @@ def read_career(source: BookSource, owner: PilotId, whole: bool) -> CareerRecord
         service_field(pilot.affiliation)[1].partition(" (")[0] if affiliation is not None
         and (affiliation.service_label or affiliation.nation_label) else "",
         pilot.squadron_label.value or "", source.pictures(owner).photo if whole else None, record,
-        tuple(reversed(log.missions)), reports, diary.entries, claims, figures, source.memorial(owner), undated)
+        decorations, tuple(reversed(log.missions)), reports, diary.entries, claims, figures, memorial, undated)
 
 
 def _counted(count: int, one: str, many: str) -> str:
@@ -97,7 +107,7 @@ def _counted(count: int, one: str, many: str) -> str:
 def book_facts(career: CareerRecord) -> tuple[tuple[str, str], ...]:
     return (("Pilot", career.pilot), ("Period", period_text(career.record, career.missions)), ("Contents", ", ".join((
         _counted(career.figures.recorded, "mission", "missions"),
-        _counted(len(career.diary), "diary entry", "diary entries"),
+        _counted(sum(bool(entry.narrative.value) for entry in career.diary), "diary entry", "diary entries"),
         _counted(len(career.claims.claims), "claim", "claims")))))
 
 
@@ -171,8 +181,12 @@ class CareerBookPage(QWidget):
         layout.addWidget(back, 0, Qt.AlignmentFlag.AlignLeft)
         self._columns: Columns | None = None
         self.place_asked = place  # Kept for when a career that could not be read returns.
+        self._note = text(place.note)
+        self._note.setVisible(False)
         if career is None:
             layout.addWidget(text("Could not be read. Your records were not changed."))
+            layout.addWidget(self._note)
+            self._note.setVisible(bool(place.note))
             return
         listed, beside = PaperCard(), PaperCard()
         inside = QVBoxLayout(listed)
@@ -203,7 +217,6 @@ class CareerBookPage(QWidget):
         self.save.setObjectName("primary")
         self.save.clicked.connect(lambda: save())
         layout.addWidget(self.save, 0, Qt.AlignmentFlag.AlignLeft)
-        self._note = text(place.note)
         layout.addWidget(self._note)
         self._note.setVisible(bool(place.note))
         self._changed()
@@ -211,7 +224,7 @@ class CareerBookPage(QWidget):
     @property
     def place(self) -> BookPlace:
         if not self.choices:
-            return self.place_asked
+            return self.place_asked._replace(note=self._note.text())
         return BookPlace(frozenset(chapter for chapter, choice in self.choices.items() if choice.isChecked()),
                          self._note.text())
 

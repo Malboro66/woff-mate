@@ -1,7 +1,7 @@
 """The career book: one stored career as an A4 document, written to a PDF file."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -16,6 +16,7 @@ from PySide6.QtGui import (
     QPdfWriter,
     QPen,
     QTextBlock,
+    QTextBlockFormat,
     QTextCursor,
     QTextDocument,
     QTextFormat,
@@ -25,6 +26,7 @@ from ..career_views import (
     CareerFigures,
     ClaimRecord,
     ClaimsBook,
+    Decoration,
     FlightGroup,
     Memorial,
     MissionReport,
@@ -43,6 +45,8 @@ _WIDTH, _HEIGHT, _MARGIN = 794, 1123, 76
 _TEXT = QSizeF(_WIDTH - 2 * _MARGIN, _HEIGHT - 2 * _MARGIN - 24)  # The rest is for the page number.
 _DOTS = 1200
 _NOT_RECORDED = "Not recorded"
+_FACTS = 6
+_AT_ONCE = 25  # Flights laid out together: every heading that moves lays out its whole document again.
 _MUTED, _RULE = COLORS["color.text.muted-ink"], COLORS["color.border.paper"]
 
 
@@ -71,6 +75,7 @@ class CareerRecord:
     squadron: str
     photo: bytes | None
     record: ServiceRecord
+    decorations: tuple[Decoration, ...]
     missions: tuple[MissionSummary, ...]  # Oldest first.
     reports: Mapping[MissionId, MissionReport]
     diary: tuple[DiaryEntryView, ...]
@@ -133,9 +138,13 @@ def _posting(posting: ServicePosting) -> str:
             + (_table((("Date", 20), ("Event", 25), ("", 55)), rows) if rows else ""))
 
 
-def _service(record: ServiceRecord) -> str:
+def _service(career: CareerRecord) -> str:
+    record = career.record
     if not record.postings:
-        return "<p>No postings recorded.</p>"
+        # The medals have a record of their own.
+        return "<p>No postings recorded.</p>" + (_table((("Date", 20), ("Decoration", 80)), (
+            (date_text(medal.awarded_on) if medal.awarded_on.value is not None else _NOT_RECORDED, medal.name)
+            for medal in career.decorations)) if career.decorations else "")
     told = "".join(_posting(posting) for posting in reversed(record.postings))  # A book begins at the beginning.
     if record.undated_decorations:
         told += f"<p>Decorations without a recorded date: {escape(', '.join(record.undated_decorations))}.</p>"
@@ -170,7 +179,13 @@ def _flight(mission: MissionSummary, report: MissionReport | None, entries: Sequ
     return told
 
 
-def _flights(career: CareerRecord, full: bool) -> str:
+def _gap(figures: CareerFigures) -> str:
+    flown = figures.flown.value
+    return (f"<p>This record covers {figures.recorded} of {flown} missions.</p>"
+            if flown is not None and flown > figures.recorded else "")
+
+
+def _flights(career: CareerRecord, full: bool) -> list[str]:
     """Every flight and every diary entry once, in the order of their days."""
     flown = {mission.mission_id for mission in career.missions}
     own: dict[MissionId, list[DiaryEntryView]] = {}
@@ -190,14 +205,14 @@ def _flights(career: CareerRecord, full: bool) -> str:
         if mission.occurred_at.value is not None:
             parts.append((mission.occurred_at.value, 1, _flight(
                 mission, career.reports.get(mission.mission_id), own.get(mission.mission_id, ()), full)))
-    told = "".join(part for _, _, part in sorted(parts, key=lambda part: part[:2]))
+    told = [part for _, _, part in sorted(parts, key=lambda part: part[:2])]
     if undated:
-        told += f"<h2>Diary entries without a date</h2>{''.join(undated)}"
+        told.append(f"<h2>Diary entries without a date</h2>{''.join(undated)}")
     if career.undated_missions:
         count = career.undated_missions
-        told += (f"<p>{count} {'mission has' if count == 1 else 'missions have'} no readable date "
-                 "and could not be placed here.</p>")
-    return told or "<p>No missions recorded.</p>"
+        told.append(f"<p>{count} {'mission has' if count == 1 else 'missions have'} no readable date "
+                    "and could not be placed here.</p>")
+    return [_gap(career.figures), *(told or ["<p>No missions recorded.</p>"])]
 
 
 def _answer(claim: ClaimRecord) -> str:
@@ -221,7 +236,7 @@ def _figures(figures: CareerFigures) -> str:
         return _table(((header, 50), ("Missions", 20), ("Flight time", 30)), (
             (group.name or _NOT_RECORDED, str(group.missions), duration_text(group.minutes)) for group in groups))
 
-    return (flights("Aircraft", figures.aircraft) + flights("Mission type", figures.mission_types)
+    return (_gap(figures) + flights("Aircraft", figures.aircraft) + flights("Mission type", figures.mission_types)
             + _table((("Result", 70), ("Missions", 30)), (
                 (name or _NOT_RECORDED, str(count)) for name, count in figures.results)))
 
@@ -247,10 +262,19 @@ def _top_of_text(block: QTextBlock) -> float:
     return top + (lines.lineAt(0).y() if lines.lineCount() else 0)
 
 
+def _announces(block: QTextBlock) -> bool:
+    """A title; the line of facts under one is a heading of the last level."""
+    return 0 < block.blockFormat().headingLevel() < _FACTS
+
+
 def _follows(heading: QTextBlock) -> QTextBlock:
     """The first text under a heading: a paragraph, or the first line of a table after its head."""
     block = heading
-    while block.isValid() and block.blockFormat().headingLevel():
+    while block.isValid() and _announces(block):
+        block = block.next()
+    if block.isValid() and block.blockFormat().headingLevel() == _FACTS:
+        if not block.next().isValid() or _announces(block.next()):
+            return block  # A flight without a diary page.
         block = block.next()
     table = QTextCursor(block).currentTable() if block.isValid() else None
     return table.cellAt(1, 0).firstCursorPosition().block() if table is not None and table.rows() > 1 else block
@@ -262,7 +286,7 @@ def _keep_headings(document: QTextDocument) -> None:
     layout.documentSize()  # Completes the layout.
     block, under_heading = document.begin(), False
     while block.isValid():
-        heading = block.blockFormat().headingLevel() > 0
+        heading = _announces(block)
         if heading and not under_heading:
             text = _follows(block)
             if text.isValid() and int(_top_of_text(block) // height) != int(_top_of_text(text) // height):
@@ -274,12 +298,21 @@ def _keep_headings(document: QTextDocument) -> None:
         block, under_heading = block.next(), heading
 
 
+def _end_of_text(document: QTextDocument) -> float:
+    block = document.lastBlock()
+    lines = block.layout()
+    last = lines.lineAt(lines.lineCount() - 1)
+    top = document.documentLayout().blockBoundingRect(block).top()
+    return top + last.y() + last.height() + block.blockFormat().bottomMargin()
+
+
 class _Press:
     """Puts the pages on paper, in the units of the page."""
 
     def __init__(self, writer: QPdfWriter, painter: QPainter, foot: str) -> None:
         self._writer, self._painter, self._foot = writer, painter, foot
         self._pages = 0
+        self._reached: float | None = None  # How far down the page the text goes; None before a new page.
 
     def _turn(self) -> None:
         if self._pages:
@@ -299,36 +332,56 @@ class _Press:
         size = QSizeF(photo.size()).scaled(220, 280, Qt.AspectRatioMode.KeepAspectRatio) if photo else QSizeF(0, 0)
         gap = 28 if photo else 0
         room = _HEIGHT - 2 * _MARGIN - 48
-        text = min(document.size().height(), room - size.height() - gap)
+        room -= size.height() + gap
+        shrink = min(1.0, room / document.size().height())  # A long list of medals becomes smaller, never shorter.
+        text = document.size().height() * shrink
         top = (_HEIGHT - text - size.height() - gap) / 2
         if photo is not None:
             painter.drawImage(QRectF((_WIDTH - size.width()) / 2, top, size.width(), size.height()), photo)
         painter.save()
-        painter.translate(_MARGIN + 48, top + size.height() + gap)
-        document.drawContents(painter, QRectF(0, 0, document.textWidth(), text))
+        painter.translate((_WIDTH - document.textWidth() * shrink) / 2, top + size.height() + gap)
+        painter.scale(shrink, shrink)
+        document.drawContents(painter)
         painter.restore()
 
-    def chapters(self, body: str) -> None:
+    def flow(self, body: str, turn: bool) -> None:
+        """Go on under the last text, or on a new page."""
         document = _document(body)
         document.setPageSize(_TEXT)
+        if turn or self._reached is None:
+            self._reached = None
+        else:
+            cursor = QTextCursor(document)
+            first, plain = document.begin().blockFormat(), QTextBlockFormat()
+            cursor.insertBlock(first)
+            # An empty line as high as what the page already holds.
+            plain.setLineHeight(self._reached, QTextBlockFormat.LineHeightTypes.FixedHeight.value)
+            QTextCursor(document.begin()).setBlockFormat(plain)
         _keep_headings(document)
         painter = self._painter
         for page in range(document.pageCount()):
-            self._turn()
-            shown = QRectF(0, page * _TEXT.height(), _TEXT.width(), _TEXT.height())
+            if page or self._reached is None:
+                self._turn()
+                self._number()
+            # Without the last half unit, where the first line of the next page would be written unseen.
+            shown = QRectF(0, page * _TEXT.height(), _TEXT.width(), _TEXT.height() - 0.5)
             painter.save()
             painter.translate(_MARGIN, _MARGIN - shown.top())
             document.drawContents(painter, shown)
             painter.restore()
-            font = document.defaultFont()
-            font.setPixelSize(PRINT_SIZES["foot"])
-            painter.setFont(font)
-            line = QRectF(_MARGIN, _HEIGHT - _MARGIN, _TEXT.width(), 24)
-            painter.setPen(QPen(QColor(_RULE), 1))
-            painter.drawLine(line.topLeft(), line.topRight())
-            painter.setPen(QColor(_MUTED))
-            painter.drawText(line, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, self._foot)
-            painter.drawText(line, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, str(self._pages))
+        self._reached = _end_of_text(document) - (document.pageCount() - 1) * _TEXT.height()
+
+    def _number(self) -> None:
+        painter = self._painter
+        font = _document("").defaultFont()
+        font.setPixelSize(PRINT_SIZES["foot"])
+        painter.setFont(font)
+        line = QRectF(_MARGIN, _HEIGHT - _MARGIN, _TEXT.width(), 24)
+        painter.setPen(QPen(QColor(_RULE), 1))
+        painter.drawLine(line.topLeft(), line.topRight())
+        painter.setPen(QColor(_MUTED))
+        painter.drawText(line, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, self._foot)
+        painter.drawText(line, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom, str(self._pages))
 
 
 def _cover(career: CareerRecord) -> str:
@@ -368,17 +421,17 @@ def write_book(path: str, career: CareerRecord, chapters: frozenset[Chapter]) ->
     if Chapter.COVER in chapters:
         photo = QImage.fromData(career.photo) if career.photo else QImage()
         press.plate(_cover(career), None if photo.isNull() else photo)
-    told = {Chapter.SERVICE: lambda: _service(career.record),
-            Chapter.FLIGHTS: lambda: _flights(career, Chapter.REPORTS in chapters),
-            Chapter.CLAIMS: lambda: _claims(career.claims), Chapter.FIGURES: lambda: _figures(career.figures)}
-    body = ""
+    told: dict[Chapter, Callable[[], list[str]]] = {
+        Chapter.SERVICE: lambda: [_service(career)],
+        Chapter.FLIGHTS: lambda: _flights(career, Chapter.REPORTS in chapters),
+        Chapter.CLAIMS: lambda: [_claims(career.claims)], Chapter.FIGURES: lambda: [_figures(career.figures)]}
     for chapter, tell in told.items():
         if chapter in chapters:
-            # The figures are short, so they may share the page of the claims.
-            turn = ' style="page-break-before: always; margin-top: 0"' if body and chapter is not Chapter.FIGURES else ""
-            body += f"<h1{turn}>{escape(chapter.title)}</h1>{tell()}"
-    if body:
-        press.chapters(body)
+            parts = [f"<h1>{escape(chapter.title)}</h1>", *tell()]
+            for start in range(0, len(parts), _AT_ONCE):
+                # The figures are short, so they may share the page of the claims.
+                press.flow("".join(parts[start:start + _AT_ONCE]),
+                           turn=not start and chapter is not Chapter.FIGURES)
     if career.memorial is not None:
         press.plate(_farewell(career.memorial))
     return painter.end() and file.commit()
