@@ -109,7 +109,12 @@ career = read_career(live, PilotId(OWNER), whole=True)
 (folder / "book.pdf").write_text("old")
 def fail(claims): raise RuntimeError("broken")
 book_pdf._claims = fail
-assert not write_book(str(folder / "book.pdf"), career, frozenset({Chapter.COVER, Chapter.CLAIMS}))
+try:
+    write_book(str(folder / "book.pdf"), career, frozenset({Chapter.COVER, Chapter.CLAIMS}))
+except book_pdf.BookError:
+    pass
+else:
+    raise AssertionError("the failure was not told apart from a folder that cannot be written")
 assert (folder / "book.pdf").read_text() == "old"
 """)
 
@@ -292,6 +297,27 @@ for choice in page().choices.values():
 assert not page().save.isEnabled()
 button("Back to reports").click()
 assert page() is None and window.heading.text() == "Reports"
+""")
+
+
+def test_a_failure_of_the_program_does_not_blame_the_folder(tmp_path: Path) -> None:
+    career_database(tmp_path)
+    _run(tmp_path, """
+from woff.p0_desktop import book_pdf
+from woff.p0_desktop.window import P0Window
+window = P0Window(live=live)
+window.show()
+window.career.setCurrentIndex(window.career.findData(OWNER))
+window.navigate("RPT-01")
+next(one for one in window.page.findChildren(QPushButton) if one.text() == "Make the career book").click()
+def fail(claims): raise RuntimeError("broken")
+book_pdf._claims = fail
+window._ask_where = lambda name: str(folder / name)
+page = window.page.findChild(CareerBookPage)
+page.save.click()
+note = page.place.note
+assert note.startswith("WoFF Mate could not make this book") and "choose another folder" not in note, note
+assert not list(folder.glob("*.pdf")) and QApplication.overrideCursor() is None
 """)
 
 
