@@ -234,8 +234,16 @@ w.navigate('RPT-01'); change(path, "UPDATE missions SET aircraft = 'Fictional Bo
 assert 'Fictional Bomber' not in said() and refresh() and 'Fictional Bomber' in said(), said()
 w.navigate('DOS-01'); change(path, "UPDATE pilots SET status = 'Deceased' WHERE id = ?", OWNER)
 assert refresh() and 'In memoriam' in said(), said()
+# A memorial that cannot be read says so, in its place, and can be asked for again.
+gone = 'The memorial could not be read. Your records were not changed.'
+assert gone not in said(); read = source.memorial; source.memorial = lambda career: None
+w.navigate('DOS-01'); shown = said(); assert 'In memoriam' in shown and gone in shown, shown
+source.memorial = read
+next(b for b in w.page.findChildren(QPushButton) if b.text() == 'Try again').click()
+assert 'In memoriam' in said() and gone not in said() and w.heading.hasFocus()
 change(path, "UPDATE pilots SET status = 'Active' WHERE id = ?", OWNER)
 assert refresh() and 'In memoriam' not in said()
+source.memorial = lambda career: None; w.navigate('DOS-01'); assert gone not in said(); source.memorial = read
 
 # A new career joins the list; the one on screen stays, and an open list is left alone.
 w.career.setCurrentIndex(1); active = w.active_career_id
@@ -299,9 +307,9 @@ w.show_feed(CampaignFeed.FAILED); assert 'New flights are not being read. Close 
 def test_the_report_of_the_flight_just_landed_opens_by_itself(tmp_path: Path) -> None:
     path = career_database(tmp_path)
     _python('''
-import sys
+import sqlite3, sys
 from pathlib import Path
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 from tests.career_database_support import HOMONYM, OWNER, change
 from woff.career_views import CampaignFeed
 from woff.p0_desktop.mission_report import MissionReportPage
@@ -346,6 +354,35 @@ def broken(screen, career, state='ready'):
     finally: change(path, 'ALTER TABLE gone RENAME TO missions')
 source.snapshot = broken; assert not w.refresh(); assert place()[2] is None
 source.snapshot = whole; refresh(); assert place() == ('MIS-01', OWNER, 'delayed')
+# The same with a database that is out of reach, or that stops answering while the report opens.
+queries = source._queries; connect = queries._connect
+def lost(): raise FileNotFoundError
+def locked(): raise sqlite3.OperationalError('locked')
+def absent(screen, career, state='ready'):
+    queries._connect = lost
+    try: return whole(screen, career, state)
+    finally: queries._connect = connect
+w.navigate('DOS-01'); fly('absent', '1917-06-04', time='08:00')
+source.snapshot = absent; assert not w.refresh(); assert place() == ('DOS-01', OWNER, None)
+source.snapshot = whole; refresh(); assert place() == ('MIS-01', OWNER, 'absent')
+unread = 'The report could not be read. Your records were not changed.'
+def said(): return [label.text() for label in w.page.findChildren(QLabel)]
+report = source.mission_report
+def failing(name, good):
+    # Every reading fails except the first ones, as many as asked for.
+    left = [good]
+    def read(*asked):
+        left[0] -= 1
+        queries._connect = connect if left[0] >= 0 else locked
+        try: return (report if name == 'mission_report' else whole)(*asked)
+        finally: queries._connect = connect
+    setattr(source, name, read)
+for hour, (name, good) in enumerate((('mission_report', 0), ('mission_report', 1), ('snapshot', 1), ('snapshot', 2)), 9):
+    w.navigate('DOS-01'); fly(f'busy-{hour}', '1917-06-04', time=f'{hour:02}:00')
+    assert source.read_careers(); source.facts = lambda career: 'the same'; w._facts = (w.active_career_id, 'the same')
+    failing(name, good); assert not w.refresh(), (name, good)
+    source.mission_report, source.snapshot = report, whole; del source.facts
+    refresh(); assert place() == ('MIS-01', OWNER, f'busy-{hour}') and unread not in said(), (name, good)
 w._flights = None; fly('unnoticed', '1917-06-05'); refresh(); fly('noticed', '1917-06-06'); refresh()
 assert place() == ('MIS-01', OWNER, 'noticed')
 ''', str(path))

@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..career_views import (
+    DEAD,
     AceStanding,
     CampaignFeed,
     CampaignMap,
@@ -77,6 +78,7 @@ from ..ui_contracts import (
     PilotId,
     ScreenState,
     SnapshotEnvelope,
+    SnapshotReason,
     SquadronSnapshot,
     SystemStatusSnapshot,
     WarDiarySnapshot,
@@ -113,7 +115,7 @@ from .overview import (
     operations_statistics,
 )
 from .painting import ASSETS, heading_families, svg_pixmap
-from .reports import MemorialCard, statistics_report
+from .reports import MemorialCard, UnreadMemorialCard, statistics_report
 from .service_record import ServiceRecordPage
 from .squadron import PilotProfile, SquadronBanner, SquadronRoster
 from .story import (
@@ -177,6 +179,8 @@ _FEED_STATUS = {
                            "files and never changes them.",
     **_NOT_READING,
 }
+# The database gave no answer now; any other reason is an answer, which a new reading would repeat.
+_NO_ANSWER = (SnapshotReason.QUERY_FAILED, SnapshotReason.SOURCE_UNAVAILABLE)
 _DIARY_PAGE = 50  # Entries built at once; hundreds of cards take seconds to lay out.
 _SHORT_NAME = 12  # Approximate characters of a name kept before the details shorten.
 
@@ -691,14 +695,20 @@ class P0Window(QMainWindow):
         owner = flights[mission]
         _, log = self._live.snapshot("MIS-01", owner)
         place = self.career.findData(owner.value)
-        if place < 0 or log.envelope.state is ScreenState.ERROR:
+        if place < 0 or log.envelope.reason in _NO_ANSWER:
             return False
-        self._flights = flights
         if not isinstance(log, MissionsSnapshot) or not log.missions or log.missions[0].mission_id != mission:
+            self._flights = flights
             return True  # Not the newest flight of its career.
+        if self._live.mission_report(owner, mission) is None:
+            return False
         self.career.setCurrentIndex(place)
         self.navigate("MIS-01")
         self._open_report(mission)
+        opened = self.page.findChild(MissionReportPage)
+        if opened is None or not opened.was_read:
+            return False  # The page reads the database again, which may have stopped answering.
+        self._flights = flights
         return True
 
     def _redraw(self, speak: bool) -> None:
@@ -1556,6 +1566,8 @@ class P0Window(QMainWindow):
                         if self._live is not None and self.active_career_id is not None else None)
             if memorial is not None:
                 self._place(MemorialCard(memorial))
+            elif self._live is not None and snapshot.pilot is not None and snapshot.pilot.status.value in DEAD:
+                self._place(UnreadMemorialCard(self._retry))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if self._live is not None and snapshot.envelope.state is ScreenState.READY:
@@ -1573,8 +1585,10 @@ class P0Window(QMainWindow):
             if self._live is not None:
                 notes, period = self._notes(), self._period
                 if snapshot.squadron:
-                    self._place(SquadronBanner(_field_text(snapshot.squadron.display_name),
-                                               period if isinstance(period, SquadronPeriod) else None,
+                    name = _field_text(snapshot.squadron.display_name)
+                    found = period if isinstance(period, SquadronPeriod) else None
+                    # After a transfer the Dossier may still name the earlier squadron.
+                    self._place(SquadronBanner(name if found is None else found.title(name), found,
                                                self._page_image))
                 story = self._story()
                 told = story if story is not None and story.is_told else None
