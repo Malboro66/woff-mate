@@ -235,6 +235,10 @@ class WoFFDecoration:
     citation:    str = ""
     source_file: str = ""
 
+# The role of a member who flies in the second seat; a pilot has none.
+OBSERVER = "observer"
+
+
 @dataclass
 class WoFFWingman:
     id:          str = field(default_factory=_uid)
@@ -257,4 +261,5 @@ class WoFFWingman:
     # ``None`` keeps backwards-compatible programmatic objects authoritative.
     # Parsed Dossier records carry an explicit set so absent fields can preserve
     # richer stored values while explicit zero/empty values remain writable.
+    role:        str = ""  # ``OBSERVER`` or empty.
     present_fields: frozenset[str] | None = None

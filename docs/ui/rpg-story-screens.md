@@ -9,7 +9,7 @@ Scope: it says how the first version of the
 [career window](career-desktop.md). By itself it authorizes no code, schema migration or issue, and it
 approves no Product Gate. It covers the first use of the social RPG, which is the step that
 adds activation, states, companions and Traits to the screen. Conversations are a later step,
-and section 9 only reserves their place.
+and section 9 describes them.
 
 ## 1. Decisions
 
@@ -92,7 +92,7 @@ for. Names are indicative.
   rejected, as in the closed contracts.
 - Bands arrive as names, not numbers. No simulated number reaches the window, not even in a
   tooltip, an accessible name or a log.
-- Reading stays read-only. Only the two actions of sections 4 and 8 write, and they go through
+- Reading stays read-only. Only the two actions of sections 4 and 8 and the answers of section 9 write, and they go through
   an application service, never through the connection that reads.
 
 ## 4. Beginning the story
@@ -277,7 +277,7 @@ When a newer ruleset exists for an active career, Operations shows a card on rul
 | Part | Text |
 |---|---|
 | Title | `The squadron story has new rules` |
-| Body | `WoFF Mate can replay your story with them. What happened stays the same, but your condition and what your companions think of you may change. A backup is made first.` |
+| Body | `WoFF Mate can replay your story with them. What happened stays the same, but your condition and what your companions think of you may change. A backup is made first.` Then `From now on, your companions and the men who fly with you can also come to talk to you.` |
 | Actions | `Use the new rules`, `Keep the current rules` |
 | It worked | `Your story now uses the new rules.` |
 | It failed | `The rules were not changed. Your story is as it was.` |
@@ -287,12 +287,54 @@ link `Use the new story rules`. The change never happens by itself. While it is 
 button reads `Changing…`. Until then the screens show the stored states, without
 `Since your last flight`, because the day before cannot be calculated with other rules.
 
-## 9. Conversations
+## 9. Encounters
 
-Conversations are not defined yet, so this version shows no button, empty place or announcement
-for them. When their rules are approved, this document receives a new section. The chosen
-drawing settles only this much: they open from Operations and from the page of a companion, they
-fill the content area instead of a dialog, and the player can leave without answering.
+Built as step 15 of the plan, by the [definition of the encounters](../architecture/rpg-encounters.md),
+which holds every rule and line. The maintainer approved the lines on 2026-12-26, and a
+test keeps the ones that ship equal to the definition.
+
+**Operations.** One card on ruled paper, before `Since your last flight`, says who waits: `{Name} wants a word`,
+at most three, the oldest first, each with the button `Hear him`. The mechanic and the adjutant keep
+`created by WoFF Mate` below the name. The page of a companion has the same button while he waits.
+
+**Everywhere else.** While somebody waits, the navigation reads `Operations (1)`, with the number of men, and
+its accessible name says who. The report of a mission, which opens by itself after a flight, has the same card
+above it. When somebody new waits, the taskbar button of the window asks for attention once.
+
+**Page of an encounter.** It replaces the content of the screen that opened it.
+
+```text
+( ruled paper )
+  Tom Birch
+  Your mechanic, created by WoFF Mate
+
+  "His opening"
+  Your answer is final.
+  [ "First answer" ]
+  [ "Second answer" ]
+  "Third answer"
+  You are too exhausted for this.
+  Not now
+  Part of the WoFF Mate story, not a game record.
+```
+
+| Situation | What appears |
+|---|---|
+| An answer that the condition closes | Its words in muted ink, without a button, and the reason below |
+| While the answer is kept | The buttons are disabled, and `He is listening…` replaces `Your answer is final.` |
+| Kept | The answer under `You`, his reply under his name, and `Go on`. Focus moves to the reply. |
+| Not kept | `Your answer was not kept. Your records were not changed.` Focus moves to this text, and he can be answered again. |
+| `Not now` | Back to the screen below. He still waits. |
+| The offer closed meanwhile | The screen below, without him |
+| Pilot wounded or on leave | No card. It returns with him, if the offer is still open. |
+| `woff_desktop.py`, or a story with older rules | No encounter |
+
+The window never says what an answer will change. Afterwards, the usual causes do.
+
+**Men who fly with you.** One card in Squadron, below the ground crew, only when there is somebody. Below
+the title, `Known to WoFF Mate by name, from your flights`. Those of the last 14 days come first. The
+others stay, with `You have not flown together lately.` From the date on which a Dossier details the
+same name, only the man of the Dossier appears. His page has no rank and no plain paper.
 
 ## 10. Sentences
 
@@ -345,7 +387,7 @@ was first known, so their sentence says `by {date}` and never `on {date}`.
 | Braggart | `Braggart` | `By {date}, most of your last five decided claims had been rejected.` |
 
 "Of this story" is needed because only events after activation count, and the statistics above show
-the whole career. Good Comrade and Aloof receive their text with the conversations.
+the whole career. The sentences of Good Comrade and Aloof, and those of a talk as a cause or a memory, are in the [definition of the encounters](../architecture/rpg-encounters.md#words-around-the-encounter).
 
 ## 11. States of the screen
 
@@ -404,4 +446,5 @@ Captures use an invented career. No capture with real data enters the repository
 | Pronouns in the sentences follow the contract, which calls companions "he". | Maintainer |
 | Reading these screens with a screen reader and in high contrast on Windows was not tested. | Check in the playtest |
 
-The War Diary, Missions, Reports and `woff-query` do not change with this document.
+The War Diary, Missions and Reports do not change with this document. `woff-query` and
+`diagnostico.py` show the same states in words, without their causes.

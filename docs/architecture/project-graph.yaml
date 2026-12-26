@@ -46,7 +46,10 @@ modules:
       - woff/normalization.py
       - woff/rpg_companions.py
       - woff/rpg_condition.py
+      - woff/rpg_encounters.py
       - woff/rpg_events.py
+      - woff/rpg_formation.py
+      - woff/rpg_observers.py
       - woff/rpg_ground_crew.py
       - woff/rpg_ranks.py
       - woff/rpg_social.py
@@ -136,6 +139,7 @@ modules:
       - woff_watchdog_entry.py
       - woff/career_selection.py
       - woff/career_views.py
+      - woff/story_summary.py
       - woff/gerar_relatorio.py
       - woff/ui_contracts.py
       - woff/ui_theme.py

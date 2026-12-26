@@ -172,11 +172,11 @@ class CareerReader:
             """, pilot_id)
 
     def members(self, pilot_id: str) -> list[Row]:
+        """Every stored column; a database not migrated yet lacks the role."""
         retired = WingmanRepository.load_retired_wingman_ids(self._connection, pilot_id)
         rows = self._rows(
             """
-            SELECT id, rank, fName, sName, status, missions, birthDate, bio FROM squad_members
-            WHERE pilotId = ? ORDER BY sName, fName, id
+            SELECT * FROM squad_members WHERE pilotId = ? ORDER BY sName, fName, id
             """, pilot_id)
         return [row for row in rows if row["id"] not in retired]
 

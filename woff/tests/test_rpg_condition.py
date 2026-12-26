@@ -14,6 +14,7 @@ from woff.rpg_condition import (
     project_condition,
     recover,
 )
+from woff.rpg_events import RULESET_VERSION
 
 from .rpg_career import (
     PILOT,
@@ -384,7 +385,7 @@ def test_the_trace_explains_every_value():
     for change in found.changes:
         assert change.before == condition
         assert bool(change.event_id) is (change.rule != "recovery")
-        assert change.ruleset_version == 1
+        assert change.ruleset_version == RULESET_VERSION
         condition = change.after
     assert condition == found.condition
     assert [change.rule for change in found.changes][:5] == [

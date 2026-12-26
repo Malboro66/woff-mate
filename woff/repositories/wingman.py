@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+from collections.abc import Sequence
 from typing import Any
 
 from ..identity import (
@@ -22,7 +23,7 @@ from ..identity import (
     resolve_wingman_identity,
     wingman_identity_key,
 )
-from ..models import WoFFWingman, _uid
+from ..models import OBSERVER, WoFFWingman, _uid
 from .base import BaseRepository
 
 log = logging.getLogger("WoFFWatch")
@@ -35,6 +36,7 @@ _MUTABLE_FIELDS = (
     "missions",
     "flminutes",
     "bio",
+    "role",
 )
 
 
@@ -127,6 +129,7 @@ class WingmanRepository(BaseRepository):
             birthDate=str(row[11] or ""),
             evidenceDate=str(row[12] or ""),
             evidenceLocation=str(row[13] or ""),
+            role=str(row[14] or ""),
         )
 
     def _stored_wingmen(self, pilot_id: str) -> list[WoFFWingman]:
@@ -134,7 +137,7 @@ class WingmanRepository(BaseRepository):
             """
             SELECT id, pilotId, rank, fName, sName, skill, morale,
                    status, missions, flminutes, bio,
-                   birthDate, evidenceDate, evidenceLocation
+                   birthDate, evidenceDate, evidenceLocation, role
             FROM squad_members
             WHERE pilotId = ?
             ORDER BY id
@@ -181,8 +184,8 @@ class WingmanRepository(BaseRepository):
             INSERT INTO squad_members (
                 id, pilotId, rank, fName, sName, skill, morale,
                 status, missions, flminutes, bio,
-                birthDate, evidenceDate, evidenceLocation
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                birthDate, evidenceDate, evidenceLocation, role
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 wingman.id,
@@ -199,6 +202,7 @@ class WingmanRepository(BaseRepository):
                 wingman.birthDate or None,
                 wingman.evidenceDate or None,
                 wingman.evidenceLocation or None,
+                value("role"),
             ),
         )
         return cursor.rowcount
@@ -212,7 +216,11 @@ class WingmanRepository(BaseRepository):
         fields = self._authoritative_fields(wingman)
         if not fields:
             return 0
-        assignments = ", ".join(f"{field} = ?" for field in fields)
+        # A role still unknown is left to learn_roles, which tells the squadron story of it.
+        assignments = ", ".join(
+            "role = CASE WHEN role IS NULL THEN NULL ELSE ? END" if field == "role" else f"{field} = ?"
+            for field in fields
+        )
         values = [getattr(wingman, field) for field in fields]
         cursor.execute(
             f"UPDATE squad_members SET {assignments} WHERE id = ?",
@@ -254,6 +262,27 @@ class WingmanRepository(BaseRepository):
                     "duplicate-incoming-evidence",
                 )
             seen.add(key)
+
+    def learn_roles(self, pilot_id: str, wingmen: Sequence[WoFFWingman]) -> bool:
+        """Give a role to the members stored before roles were, from a Dossier already applied.
+
+        Says whether one of them is an observer, which changes the squadron story.
+        """
+        unknown = {str(row[0]) for row in self._conn.execute(
+            "SELECT id FROM squad_members WHERE pilotId = ? AND role IS NULL", (pilot_id,))}
+        if not unknown:
+            return False
+        learned = False
+        active = self.active_wingmen(pilot_id)
+        for wingman in wingmen:
+            if "role" not in (wingman.present_fields or ()):
+                continue
+            found = resolve_wingman_identity(wingman, active)
+            if found.kind is WingmanIdentityResolutionKind.MATCHED and found.wingman_id in unknown:
+                self._conn.execute(
+                    "UPDATE squad_members SET role = ? WHERE id = ?", (wingman.role, found.wingman_id))
+                learned = learned or wingman.role == OBSERVER
+        return learned
 
     def upsert_wingmen_batch(
         self,

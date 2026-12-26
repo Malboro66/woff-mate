@@ -42,6 +42,7 @@ from .career_views import (
     ServiceRecord,
     StoryState,
 )
+from .models import OBSERVER
 from .nation import NationService
 from .normalization import (
     normalize_date,
@@ -290,7 +291,8 @@ def _member(row: Row, name: object, victories: object, own: bool = False) -> Car
     return CareerMember(
         own, _text(name).value or "", _text(row["rank"]).value or "", _text(row["status"]).value or "",
         _number(row["missions"]), _number(victories), _day(row["birthDate"]),
-        _text(row.get("bio")).value or "", "" if own else str(row["id"]))
+        _text(row.get("bio")).value or "", "" if own else str(row["id"]),
+        not own and row.get("role") == OBSERVER)
 
 
 def _flight_minutes(pilot: Row, missions: Sequence[Row]) -> FieldValue[int]:

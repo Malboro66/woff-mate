@@ -55,6 +55,11 @@ def worlds():
     with sqlite3.connect(path) as db: return db.execute('SELECT COUNT(*) FROM rpg_worlds').fetchone()[0]
 '''
 
+ONLY_DRAWS = '''
+from woff import rpg_encounters
+rpg_encounters.EVERYDAY_AFTER_SILENCE = rpg_encounters.EVERYDAY_BELOW
+'''
+
 
 def _window(tmp_path: Path, script: str) -> None:
     done = subprocess.run(
@@ -282,6 +287,142 @@ press('Keep the current rules'); assert not cards(ChoiceCard)
 w.navigate('DOS-01'); press('Use the new story rules'); press('Use the new rules')
 tell(0); answers[1].set_result(True); done = 'Your story now uses the new rules.'
 until(lambda: done in said()); assert focused() == done
+''')
+
+
+def test_an_encounter_from_the_card_to_the_reply(tmp_path: Path) -> None:
+    _window(tmp_path, ONLY_DRAWS + '''
+actions.begin(career.value).result(20); game.log(*FLIGHTS); refresh()
+[card] = cards(WaitingCard); encounter, = source.story(career).encounters
+assert card.accessibleName() == f'{encounter.name} wants a word' and said(card).count(FOOTNOTE) == 1
+assert 'Your mechanic, created by WoFF Mate' in said(card)
+press('Hear him'); page, = w.page.findChildren(EncounterPage); assert w.focusWidget() is page
+text = said(page); assert text.count(FOOTNOTE) == 1 and 'Your mechanic, created by WoFF Mate' in text
+assert any(t.startswith('\\u201cI have a machine to make ready for you') for t in text) and len(page.answers) == 3
+# Leaving without an answer changes nothing, and he still waits.
+press('Not now'); assert cards(WaitingCard) and focused() == 'Operations page heading'
+# From the page of the man himself too, and a refresh keeps the page.
+w._open_companion(encounter.person); press('Hear him'); assert w.page.findChildren(EncounterPage)
+game.log(*FLIGHTS, flight(5)); refresh(); page, = w.page.findChildren(EncounterPage)
+# An answer that was not kept can be given again.
+whole = RpgImport.answer
+def fails(self, *_): raise sqlite3.OperationalError('injected')
+RpgImport.answer = fails; page.answers[1].click(); app.processEvents()
+page, = w.page.findChildren(EncounterPage); assert not any(b.isEnabled() for b in page.answers)
+failure = 'Your answer was not kept. Your records were not changed.'
+until(lambda: failure in said()); assert focused() == failure
+RpgImport.answer = whole; page, = w.page.findChildren(EncounterPage); page.answers[1].click()
+until(lambda: any('let you down' in t for t in said())); assert 'let you down' in focused()
+assert failure not in said() and '\\u201cI trust your work.\\u201d' in said()
+press('Go on'); assert not w.page.findChildren(EncounterPage)
+w.navigate('OPR-01'); assert not cards(WaitingCard)
+# His origin goes with his name in the causes too.
+from woff.p0_desktop.story_text import condition_sentence
+assert condition_sentence(StoryCause('encounter', True, date(1916, 9, 2), 'Tom Birch', role='mechanic')) == (
+    'You talked with Tom Birch (your mechanic, created by WoFF Mate) on 2 Sep 1916.')
+# A window that only reads offers no conversation.
+plain = P0Window(live=source); plain.show(); app.processEvents(); assert not plain.page.findChildren(WaitingCard)
+''')
+
+
+def test_somebody_who_waits_is_announced_outside_operations(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+called = []; QApplication.alert = lambda *who: called.append(who)
+button = w.nav_buttons['OPR-01']; assert button.text() == 'Operations'
+actions.begin(career.value).result(20); refresh(); w.navigate('JRN-01'); assert not called
+# The first flight of a story always brings somebody, whatever the draw.
+game.log(flight(1)); refresh(); encounter, = source.story(career).encounters
+waits = f'{encounter.name} wants a word'
+assert w.destination == 'JRN-01' and button.text() == 'Operations (1)' and len(called) == 1
+assert button.accessibleName() == f'Operations. {waits}' and button.toolTip() == waits
+refresh(); w.navigate('SQD-01'); assert len(called) == 1 and button.text() == 'Operations (1)'
+# The report that opens after a flight says it too, and leads to him.
+w.navigate('MIS-01'); assert not cards(WaitingCard)
+w._open_report(source.snapshot('MIS-01', career)[1].missions[0].mission_id)
+assert [card.accessibleName() for card in cards(WaitingCard)] == [waits]
+press('Hear him'); page, = w.page.findChildren(EncounterPage); page.answers[1].click()
+until(lambda: button.text() == 'Operations')
+assert button.accessibleName() == 'Operations' and not button.toolTip() and len(called) == 1
+''')
+
+
+def test_a_failed_reading_or_another_career_does_not_confuse_the_call(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+called = []; QApplication.alert = lambda *who: called.append(who)
+button = w.nav_buttons['OPR-01']; actions.begin(career.value).result(20); game.log(flight(1)); refresh()
+assert len(called) == 1 and button.text() == 'Operations (1)'
+# A reading that failed forgets nobody, so he is not announced twice.
+true = source.story
+source.story = lambda owner: CareerStory(owner, StoryState.UNREADABLE); w.navigate('DOS-01'); app.processEvents()
+assert button.text() == 'Operations'
+source.story = true; w.navigate('JRN-01'); app.processEvents()
+assert len(called) == 1 and button.text() == 'Operations (1)'
+# A flight of a career that was never on screen opens its report, and calls.
+w._known_waiting.clear(); w._flights = {}; w.isActiveWindow = lambda: False
+assert w._welcome_back(); app.processEvents()
+assert w.destination == 'MIS-01' and cards(WaitingCard) and len(called) == 2
+''')
+
+
+def test_an_answer_in_progress_and_what_came_of_it_are_never_lost(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+from concurrent.futures import Future
+kept = []
+def keep(self, career, key, number): kept.append(Future()); return kept[-1]
+Service.answer = keep
+one, two = [StoryEncounter(o, k, crew[0].person, crew[0].name, 'mechanic', 4, 1) for k in 'ab']
+story = replace(whole, encounters=(one, two)); source.story = lambda career: story
+def page(): return w.page.findChildren(EncounterPage)[0]
+failure = 'Your answer was not kept. Your records were not changed.'
+w._open_encounter('a'); page().answers[0].click(); app.processEvents()
+# While one answer is kept, nobody else takes one; then he does.
+w._open_encounter('b'); assert not any(b.isEnabled() for b in page().answers)
+w.navigate('SQD-01'); kept[0].set_result(False); until(lambda: w._talk.worked is False)
+w._open_encounter('a'); assert failure in said() and page().answers[0].isEnabled()
+press('Not now'); w._open_encounter('a'); assert failure not in said()
+# Another window answered first: only his reply is told.
+page().answers[0].click(); story = replace(whole, encounters=(replace(one, answer=2), two))
+kept[1].set_result(False); until(lambda: 'Go on' in buttons()); assert failure not in said()
+# Kept while the database does not answer, a page returns only where it was open.
+w.navigate('SQD-01'); w._encounter = 'OPR-01', 'b'; w.navigate('MIS-01')
+assert not w.page.findChildren(EncounterPage)
+w.navigate('SQD-01'); assert not w.page.findChildren(EncounterPage)
+# An offer that closed meanwhile leads back to the page below.
+w._open_encounter('b'); page().answers[0].click(); story = replace(whole, encounters=())
+kept[2].set_result(False); until(lambda: not w.page.findChildren(EncounterPage)); assert focused() == 'Squadron page heading', focused()
+''')
+
+
+def test_every_encounter_fits_and_a_closed_answer_says_why(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+from woff.p0_desktop.encounter_lines import CLOSED, LINES
+def waits(number, opening, role, **more):
+    return StoryEncounter(o, f'{number}{opening}{role}', real[0].person, 'Alexander Fotheringham-Able', role, number, opening, 'Edward Marsh', **more)
+every = [waits(n, opening, role, closed=('E', '', ''), answer=answer) for n in LINES
+         for opening, role, answer in ((1, 'adjutant', 0), (2, '', 2))]
+story = replace(whole, encounters=tuple(every)); source.story = lambda career: story
+for size in ((1440, 900), (680, 520)):
+    w.resize(*size)
+    for one in every:
+        w._open_encounter(one.key); app.processEvents(); page, = w.page.findChildren(EncounterPage)
+        assert w.scroll_area.horizontalScrollBar().maximum() == 0, (size, one.key)
+        text = said(page); assert not any('{' in t for t in text)
+        assert (CLOSED['E'] in text and len(page.answers) == 2) if not one.answer else (not page.answers and 'Go on' in buttons())
+        for label in page.findChildren(RuledText):
+            top = label.mapTo(page, label.rect().topLeft()).y(); assert (top - 24) % 28 == 0 and label.height() % 28 == 0, (one.key, label.text())
+        for b in page.answers: assert b.height() >= b.sizeHint().height() - 28 and b.width() <= page.width()
+    story = replace(whole, encounters=tuple(every[0:6:2])); w.navigate('OPR-01'); assert len(cards(WaitingCard)[0].buttons) == 3
+    assert w.scroll_area.horizontalScrollBar().maximum() == 0
+    story = replace(whole, encounters=tuple(every))
+# The men of the flights have their own card and page.
+men = [replace(real[0], person=f'airman:{n}', name=n, from_flights=True, absent=n == 'Dan Dell') for n in ('Cy Cole', 'Dan Dell')]
+story = replace(whole, companions=(*whole.companions, *men)); w.navigate('SQD-01')
+[card] = cards(FlightCard); text = said(card)
+assert text[:2] == ['Men who fly with you', 'Known to WoFF Mate by name, from your flights'] and text.count(FOOTNOTE) == 1
+assert text.count('You have not flown together lately.') == 1
+press('Dan Dell'); page, = w.page.findChildren(CompanionPage)
+assert 'Known to WoFF Mate by name, from your flights' in said(page) and 'Rank' not in said(page)
+press('Back to the squadron'); assert focused().startswith('Page of Dan Dell')
 ''')
 
 

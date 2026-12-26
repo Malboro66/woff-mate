@@ -166,7 +166,7 @@ ALLOWED_MIGRATIONS: dict[str, dict[str, str]] = {
     "squad_members": {
         "skill": "INTEGER", "morale": "INTEGER", "missions": "INTEGER",
         "flminutes": "INTEGER", "birthDate": "TEXT",
-        "evidenceDate": "TEXT", "evidenceLocation": "TEXT"
+        "evidenceDate": "TEXT", "evidenceLocation": "TEXT", "role": "TEXT"
     },
     "victories": {
         "sector": "TEXT", "aircraft": "TEXT", "account": "TEXT",
@@ -186,7 +186,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "service_records": {"pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "region": "TEXT", "aerodrome": "TEXT", "squadron": "TEXT", "squadronName": "TEXT", "aircraft": "TEXT", "event": "TEXT", "position": "INTEGER"},
     "victory_source_records": {"pilotId": "TEXT", "source_record_key": "TEXT", "victoryId": "TEXT"},
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
-    "squad_members": {"id": "TEXT", "pilotId": "TEXT", "rank": "TEXT", "fName": "TEXT", "sName": "TEXT", "skill": "INTEGER", "morale": "INTEGER", "status": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "bio": "TEXT", "birthDate": "TEXT", "evidenceDate": "TEXT", "evidenceLocation": "TEXT"},
+    "squad_members": {"id": "TEXT", "pilotId": "TEXT", "rank": "TEXT", "fName": "TEXT", "sName": "TEXT", "skill": "INTEGER", "morale": "INTEGER", "status": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "bio": "TEXT", "birthDate": "TEXT", "evidenceDate": "TEXT", "evidenceLocation": "TEXT", "role": "TEXT"},
     "medals_catalog": {"id": "TEXT", "country": "TEXT", "name": "TEXT", "filename": "TEXT"},
     "squadrons": {"id": "TEXT", "name": "TEXT", "raw_data": "BLOB", "source_file": "TEXT"},
     "dossier_records": {"id": "TEXT", "pilotId": "TEXT", "campaign_date": "TEXT", "content_digest": "TEXT", "missions": "INTEGER", "status": "TEXT", "rank": "TEXT"},
@@ -719,7 +719,7 @@ class DatabaseManager:
                     id TEXT PRIMARY KEY, pilotId TEXT, rank TEXT, fName TEXT,
                     sName TEXT, skill INTEGER, morale INTEGER, status TEXT, missions INTEGER,
                     flminutes INTEGER, bio TEXT, birthDate TEXT, evidenceDate TEXT,
-                    evidenceLocation TEXT,
+                    evidenceLocation TEXT, role TEXT,
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
             """)
@@ -3027,7 +3027,7 @@ class DatabaseManager:
                     id TEXT PRIMARY KEY, pilotId TEXT, rank TEXT, fName TEXT,
                     sName TEXT, skill INTEGER, morale INTEGER, status TEXT,
                     missions INTEGER, flminutes INTEGER, bio TEXT, birthDate TEXT, evidenceDate TEXT,
-                    evidenceLocation TEXT,
+                    evidenceLocation TEXT, role TEXT,
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
             """,
@@ -3315,11 +3315,15 @@ class DatabaseManager:
     def record_dossier(
         self, pilot_id: str, pilot: WoFFPilot, wingmen: Sequence[WoFFWingman]
     ) -> bool:
-        """Keep what this Dossier stated, once per campaign date and content."""
+        """Keep what this Dossier stated, once per campaign date and content.
+
+        Says whether the squadron story has something new to read.
+        """
         with self.transaction():
+            learned = self._wingmen.learn_roles(pilot_id, wingmen)
             return self._dossiers.record(
                 pilot_id, pilot, wingmen, self._wingmen.active_wingmen(pilot_id)
-            )
+            ) or learned
 
     def record_flight(self, mission: WoFFMission, companions: Sequence[MissionCompanion],
                       plan: FlightPlan) -> bool:

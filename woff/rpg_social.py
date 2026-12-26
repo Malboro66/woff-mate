@@ -6,14 +6,16 @@ always rebuilt from the events, so corrections and late evidence need nothing sp
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from itertools import groupby
 
-from .rpg_companions import Companion, companions, level
+from .rpg_companions import KNOW_ONLY_PILOT, Companion, companions, level
 from .rpg_condition import CAREER_ENDED, died, fatal_missions, landing_of
 from .rpg_events import IN_SERVICE, RULESET_VERSION, UNKNOWN, Event, career_events
+from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
+from .rpg_observers import OBSERVER_COMPANION, is_two_seater
 from .rpg_traits import ACE, ALOOF, BRAGGART, GOOD_COMRADE, HARDENED, SURVIVOR, VETERAN
 
 RESTING_REGARD = {"low": 45, "middle": 50, "high": 55}
@@ -160,7 +162,8 @@ class _Effects:
 class SocialState:
     """The state on one campaign date. Build it with :func:`project_social`."""
 
-    def __init__(self, pilot: str, day: str, fatal: frozenset[str] = frozenset()) -> None:
+    def __init__(self, pilot: str, day: str, fatal: frozenset[str] = frozenset(),
+                 flights: Mapping[str, Collection[str]] | None = None) -> None:
         self.pilot = pilot
         self.date = day
         self.companions: dict[str, Companion] = {}
@@ -172,6 +175,10 @@ class SocialState:
         self._ended = False
         self._died_in_mission = False
         self._fatal = fatal
+        self._flights = flights or {}
+        """The dates on which each flight companion flew with the pilot."""
+        self._last_mission: tuple[str, ...] = ()
+        """Date, time and aircraft of the last mission of the pilot."""
         self._traits: dict[str, Event] = {}
         """The latest change of each Trait that the pilot has or had."""
         self._heard: dict[str, dict[str, Event]] = {}
@@ -236,7 +243,7 @@ class SocialState:
                 self._traits[event.facts["trait"]] = event
         held = self._held()
         for person, companion in self.companions.items():
-            if person in created or self.statuses.get(person) == IN_SERVICE:
+            if person in created or self._in_touch(person):
                 self._heard[person] = held
             regard = self._regards[person, self.pilot]
             if not regard.frozen:
@@ -304,7 +311,7 @@ class SocialState:
         person = companion.person
         values = {"priority": companion.priority, "credit": companion.credit}
         self._values[person] = _Values(values, dict(values))
-        for other in [self.pilot, *self.companions]:
+        for other in self._acquaintances(companion):
             self._regards[person, other] = self._new_regard(companion)
             if other != self.pilot:
                 self._regards[other, person] = self._new_regard(self.companions[other])
@@ -335,8 +342,10 @@ class SocialState:
         for event in events:
             if event.event_type == "status_changed":
                 self.statuses[event.aggregate_id] = event.facts["after"]
-            elif event.event_type == "mission_flown" and died(event):
-                self._died_in_mission = True
+            elif event.event_type == "mission_flown":
+                if event.key_parts[2]:
+                    self._last_mission = max(self._last_mission, tuple(map(str, event.key_parts)))
+                self._died_in_mission = self._died_in_mission or died(event)
         if self._died_in_mission:
             self.statuses[self.pilot] = "killed"
         self._ended = self.statuses.get(self.pilot) in CAREER_ENDED
@@ -369,8 +378,28 @@ class SocialState:
         """The companions who probably heard of an event about somebody else."""
         return [
             person for person in self.companions
-            if person != about and self.statuses.get(person) == IN_SERVICE
+            if person != about and self._in_touch(person)
         ]
+
+    def _in_touch(self, person: str) -> bool:
+        """Whether he is with the squadron, or lately flew with the pilot."""
+        companion = self.companions[person]
+        if companion.kind == FLIGHT_COMPANION:
+            return is_present(companion.until, self._flights.get(person, ()), self.date)
+        if companion.kind == OBSERVER_COMPANION and self._last_mission and not is_two_seater(self._last_mission[2]):
+            return False  # Before the first mission, he is there because the squadron flies two-seaters.
+        return self.statuses.get(person) == IN_SERVICE
+
+    def _acquaintances(self, companion: Companion) -> list[str]:
+        """The pilot, and the companions with whom he has a relationship."""
+        if companion.kind in KNOW_ONLY_PILOT:
+            return [self.pilot]
+        return [self.pilot, *(
+            other for other, known in self.companions.items() if known.kind not in KNOW_ONLY_PILOT
+        )]
+
+    def knows(self, owner: str, person: str) -> bool:
+        return (owner, person) in self._regards
 
     def _proud(self, owner: str) -> bool:
         return level(self.credit(owner)) == "high"
@@ -386,6 +415,8 @@ class SocialState:
 
     def _about_promotion(self, effects: _Effects, event: Event, person: str) -> None:
         for owner in self._informed(person):
+            if not self.knows(owner, person):
+                continue
             amount = -3 if self._proud(owner) else 2
             self._regard(effects, event, "promotion", owner, person, amount)
         if person in self.companions and self.statuses.get(person) != "killed":
@@ -395,7 +426,8 @@ class SocialState:
     def _about_wound(self, effects: _Effects, event: Event, person: str) -> None:
         kind = "pilot wounded" if person == self.pilot else "companion wounded"
         for owner in self._informed(person):
-            self._regard(effects, event, kind, owner, person, 3)
+            if self.knows(owner, person):
+                self._regard(effects, event, kind, owner, person, 3)
             self._remember(effects, event, kind, owner, person)
         if person in self.companions:
             self._value(effects, event, "own wound", person, "credit", -3)
@@ -404,9 +436,9 @@ class SocialState:
     def _about_death(self, effects: _Effects, event: Event, person: str) -> None:
         for owner in self._informed(person):
             for other in [self.pilot, *self.companions]:
-                if other not in {owner, person}:
+                if other not in {owner, person} and self.knows(owner, other):
                     self._regard(effects, event, "companion killed", owner, other, 4)
-            if self.regard(owner, person) >= FRIEND:
+            if self.knows(owner, person) and self.regard(owner, person) >= FRIEND:
                 self._value(
                     effects, event, "companion killed", owner, "priority", -5, "probable"
                 )
@@ -449,7 +481,7 @@ class SocialState:
         strength: int | None = None,
     ) -> None:
         initial = MEMORIES[kind][0] if strength is None else strength
-        if person != owner:
+        if self.knows(owner, person):
             regard = self.regard(owner, person)
             initial += SUBJECTIVE if regard >= FRIEND else -SUBJECTIVE if regard < COLD else 0
         effects.memories.append(Memory(
@@ -525,7 +557,7 @@ def project_social(ledger: Iterable[Event], until: str = "") -> SocialState:
     ledger = list(ledger)
     pilot, events = career_events(ledger, until)
     people = companions(ledger, until)
-    state = SocialState(pilot, until, fatal_missions(pilot, events))
+    state = SocialState(pilot, until, fatal_missions(pilot, events), flights_together(events))
     for day, group in groupby(events, key=lambda event: event.effective_at):
         state._advance(day, list(group), people)
     state.date = until or state.date

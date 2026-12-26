@@ -15,8 +15,8 @@ The rules for the events that come from the evidence are in `woff/rpg_events.py`
 only, and those for `trait_changed` in `woff/rpg_traits.py`. The tables are in `woff/repositories/rpg_tables.py` and are read and written by
 `woff/repositories/rpg_world.py`. `woff/rpg_import.py` activates a career and updates its
 world in the transaction of each import. The player activates it in the career window, so every other career
-is without it. `encounter_resolved` belongs to a later step of the
-[first version plan](rpg-first-version-plan.md).
+is without it. The flight companions are in `woff/rpg_formation.py`, and the encounters, by
+[their definition](rpg-encounters.md), in `woff/rpg_encounters.py`.
 
 ## Current identities
 
@@ -46,6 +46,7 @@ This inventory describes `main` at `dea23a6`.
 | Claim record | The claim key | Decision, when stated, and the campaign date when that decision was first observed |
 | Confirmation record | The mission key, the enemy aircraft and a number that separates equal confirmations | Date and time of the confirmation in PilotLog |
 | Dossier record | Campaign date and a digest of the kept values | The pilot's mission count, status and rank, and for each detailed companion the identity, status, rank and mission count |
+| Flight record | The mission key | Squadron and names of the pilot's formation in `mission.log`, and whether the game's files of real pilots have each name |
 
 - **Mission key:** date, start minute and aircraft, as the source writes them. PilotClaims
   repeats these fields for each claim. The mission type is not part of the key.
@@ -76,7 +77,7 @@ This inventory describes `main` at `dea23a6`.
 | Type | Key after the world and type | Produced from | Payload |
 |---|---|---|---|
 | `world_started` | None, one for each world | Activation by the player | Activation date, career |
-| `character_created` | Character identity, or the role for ground crew | A Dossier record, or activation | Kind of companion, whether he was known at activation, 12 draws, and the name and title for ground crew |
+| `character_created` | Character identity, or the role for ground crew | A Dossier record, or activation | Kind of companion, whether he was known at activation, 12 draws, and the name and title for ground crew. For a flight companion, his name and the date on which a Dossier detailed another man with it |
 | `mission_flown` | Mission key | Mission record and the claims linked to it | Task, result, damage, deductions with their certainty, and 2 draws |
 | `claim_submitted` | Claim key | Claim record | Event key of the mission |
 | `claim_decided` | Claim key | Claim and confirmation records | Confirmed or rejected |
@@ -84,8 +85,10 @@ This inventory describes `main` at `dea23a6`.
 | `rank_changed` | Person, date | Dossier records | Rank before and after, and whether it is a promotion, by the [rank order](rpg-rank-order.md) |
 | `days_together` | The two people, start date, end date | Two consecutive Dossier records that state both statuses, both in service | Number of days |
 | `shared_missions` | Companion, start date, end date | Two consecutive Dossier records that also state his mission count, with every known status between them in service, and the missions of the pilot | Number of missions |
+| `flown_together` | Flight companion, mission key | A flight record | One mission |
 | `trait_changed` | Trait, date | The Trait rules | Gained or lost, and the event keys that caused it |
-| `encounter_resolved` | Encounter instance | An encounter | Defined with the encounters |
+| `encounter_considered` | Campaign date | The [rules of the encounters](rpg-encounters.md#when-an-encounter-happens) | Three draws and the offer, or none |
+| `encounter_resolved` | The key of the offer | The answer of the player | Answer, class, and effects on people and on the pilot |
 
 - The career pilot is one of the people in `status_changed` and `rank_changed`.
 - `mission_flown` always stores both draws, for the minor injury and the aftermath, even
@@ -163,8 +166,8 @@ events that should exist, and compare it with the latest revision of each key.
   content adds nothing.
 - Projections read only the latest revision of each key and ignore withdrawn ones.
 - Draws belong to the key, not to the revision. They are never drawn again.
-- `encounter_resolved` does not come from evidence. A correction of an earlier event never
-  withdraws it, because the player lived that moment.
+- `encounter_considered` and `encounter_resolved` do not come from evidence. A correction of an earlier
+  event never withdraws them: it closes an open offer, and an answer was lived by the player.
 - `trait_changed` comes from the other events. It is calculated and compared in the same way,
   after the events of the evidence. Its payload names, by `event_key`, the events that were
   counted when the Trait changed.
@@ -182,7 +185,8 @@ Events are sorted by these four parts, all taken from the evidence:
 2. time of day, with events without a time after the others;
 3. type, in this order: `world_started`, `character_created`, `mission_flown`,
    `claim_submitted`, `claim_decided`, `encounter_resolved`, `days_together`,
-   `shared_missions`, `rank_changed`, `status_changed`, `trait_changed`;
+   `shared_missions`, `flown_together`, `rank_changed`, `status_changed`, `trait_changed`,
+   `encounter_considered`;
 4. the parts of the key, compared one by one in the order of the event types table. A claim
    decision also uses the number that separates equal claims.
 
@@ -195,7 +199,9 @@ Events are sorted by these four parts, all taken from the evidence:
 | `days_together`, `shared_missions` | The end date | None |
 | `encounter_resolved` | The campaign date when the player had it | None |
 | `character_created` | The earliest Dossier with complete identity, or activation | None, but before all others on its date except `world_started` |
-| `trait_changed` | The date of the event that completed the condition | None, and always last |
+| `flown_together` | The mission | Start of the mission |
+| `trait_changed` | The date of the event that completed the condition | None, after all the others except `encounter_considered` |
+| `encounter_considered` | The date considered | None, and always last |
 
 `claim_submitted` is applied together with its mission, at the place that the
 [order of the four states](rpg-psychological-state.md#order-late-evidence-and-corrections)
@@ -209,8 +215,8 @@ gives to claims.
 - A new `ruleset_version` never rewrites old events. The version in use is recorded, and
   changing the rules of an existing world is an explicit migration.
 - Until that migration, an update of the world keeps only the new evidence. Its events and
-  states wait, because the application has the numbers of one ruleset only. The version that
-  brings a second ruleset must decide whether it also keeps the numbers of the first.
+  states wait, because the application has the numbers of one ruleset only. Ruleset 2 brought the
+  encounters and changed no number of ruleset 1, whose numbers are therefore still the ones here.
 - If the database is lost, the draws, the names of the ground crew and the encounters are
   lost with it. The game files cannot restore them, so backups must include the ledger.
 
@@ -249,8 +255,9 @@ gives to claims.
 | 29 | A mission of 10:00 disappears, and one of 10:05 is in its place | Both missions are kept |
 | 30 | Activation on day 0, Dossiers of days 5 and 10, two ground crew | `days_together` of 5 and 5 days |
 
-Two things depend on when a file was read: the first observed date, and which reading of
-a changed record is the latest. They are the only exceptions to the rules that say
+Some things depend on when a file was read: the first observed date, which reading of
+a changed record is the latest, when a date was considered for an encounter, which offers were open, and
+which flight companion took the last place. They are the only exceptions to the rules that say
 "whatever the import order".
 
 In case 19 the number of revisions may differ, because it records how the evidence

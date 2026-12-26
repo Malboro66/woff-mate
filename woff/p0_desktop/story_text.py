@@ -9,6 +9,7 @@ from ..career_views import (
     HeldTrait,
     StoryCause,
     StoryChange,
+    StoryEncounter,
     StoryMemory,
     StorySubject,
 )
@@ -19,6 +20,8 @@ from .formatting import day_text
 log = logging.getLogger("WoFFWatch")
 FOOTNOTE = "Part of the WoFF Mate story, not a game record."
 TOWARD_NOTE = "Toward you is part of the WoFF Mate story, not a game record."
+FROM_FLIGHTS = "Known to WoFF Mate by name, from your flights"
+ABSENT = "You have not flown together lately."
 UNREADABLE = "The squadron story could not be read. Your records were not changed."
 NO_DATE = "The squadron story can begin after WoFF Mate reads a campaign date for this pilot."
 # The words of each scale, in their fixed order.
@@ -29,7 +32,8 @@ SCALES: Mapping[str, tuple[str, ...]] = {
 _ORDINALS = ("First", "Second", "Third", "Fourth", "Fifth")
 _COUNTS = {4: "four", 5: "five"}
 _ROLES = {"mechanic": "Your mechanic, created by WoFF Mate",
-          "adjutant": "Squadron adjutant, created by WoFF Mate"}
+          "adjutant": "Squadron adjutant, created by WoFF Mate",
+          "observer": "Observer in your squadron"}
 _FAMILIARITY = {
     "Barely known": "You barely know each other.",
     "Acquainted": "You know each other.",
@@ -56,6 +60,7 @@ _CONDITION = {
     "good news or good company": "Good news after {date}.",
     "bad news": "Bad news after {date}.",
     "the danger comes back to mind": "{date} came back to you.",
+    "encounter": "You talked with {name} on {date}.",
     "recovery": "This changed with time.",
 }
 _REGARD = {
@@ -65,6 +70,8 @@ _REGARD = {
     "companion killed": "You both lost {name}.",
     "pilot wounded": "You were wounded.",
     "promotion": "You were promoted.",
+    "encounter": "You talked on {date}.",
+    "overheard": "He heard what you said on {date}.",
     "recovery": "This changed with time.",
 }
 _MEMORIES = {
@@ -75,13 +82,18 @@ _MEMORIES = {
     "companion wounded": "The wound of {name}",
     "own wound": "His own wound",
     "own promotion": "His promotion",
+    "encounter": "Your talk",
+    "overheard": "What you said to the mechanic",
 }
+_DATED = frozenset({"pilot shot down", "encounter", "overheard"})
 _TRAITS = {
     "Veteran": "You flew your fiftieth mission of this story on {date}.",
     "Ace": "By {date}, five victories of this story had been confirmed.",
     "Survivor": "By {date}, you had survived five hard landings in this story.",
     "Hardened": "By {date}, dangerous tasks made up at least half of your last ten flights with a known task.",
     "Braggart": "By {date}, most of your last five decided claims had been rejected.",
+    "Good Comrade": "By {date}, you had stood by people in most of your last ten talks.",
+    "Aloof": "By {date}, you had turned people away in most of your last ten talks.",
 }
 _TITLES = {
     StorySubject.FATIGUE: ("You are {now}", "Before, you were {before}."),
@@ -107,7 +119,10 @@ def condition_sentence(cause: StoryCause) -> str | None:
     day = day_text(cause.on) if cause.on is not None else ""
     if cause.kind == "flights" and day:
         return f"You flew on {day}." if cause.count == 1 else f"{cause.count} flights since {day}."
-    return _filled(_CONDITION, cause.kind, day, cause.person)
+    # His origin goes with the name wherever it appears.
+    origin = _ROLES.get(cause.role, "")
+    name = f"{cause.person} ({origin[0].lower()}{origin[1:]})" if origin else cause.person
+    return _filled(_CONDITION, cause.kind, day, name)
 
 
 def regard_sentence(cause: StoryCause) -> str | None:
@@ -115,7 +130,7 @@ def regard_sentence(cause: StoryCause) -> str | None:
         if not cause.held:
             return f"Your past reputation still weighs: {cause.trait}."
         return (f"Your reputation counts {'with him' if cause.raised else 'against you'}: {cause.trait}.")
-    return _filled(_REGARD, cause.kind, "", cause.person)
+    return _filled(_REGARD, cause.kind, day_text(cause.on) if cause.on is not None else "", cause.person)
 
 
 def trait_sentence(trait: HeldTrait) -> str | None:
@@ -123,10 +138,10 @@ def trait_sentence(trait: HeldTrait) -> str | None:
 
 
 def memory_lines(memory: StoryMemory) -> tuple[str, str] | None:
-    """What he remembers, and its date: only a flight is dated by the game."""
+    """What he remembers, and its date: only a flight and a talk have a certain one."""
     said = _filled(_MEMORIES, memory.kind, "", memory.person)
     day = day_text(memory.on)
-    return None if said is None else (said, day if memory.kind == "pilot shot down" else f"known by {day}")
+    return None if said is None else (said, day if memory.kind in _DATED else f"known by {day}")
 
 
 def change_lines(change: StoryChange, name: str) -> tuple[str, str]:
@@ -150,8 +165,8 @@ def scale_name(caption: str, words: tuple[str, ...], current: str) -> str:
     return f"{caption}: {current}. {place} of {_COUNTS[len(words)]}, from {words[0]} to {words[-1]}."
 
 
-def role_text(companion: CompanionStory) -> str:
-    return _ROLES[companion.role]
+def role_text(person: CompanionStory | StoryEncounter) -> str:
+    return _ROLES[person.role]
 
 
 def descriptors_text(companion: CompanionStory) -> str:

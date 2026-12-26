@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from .rpg_events import GROUND_CREW, Event, career_events
+from .rpg_observers import OBSERVER_COMPANION
 
 # The descriptors of each dimension when it is low and when it is high.
 DESCRIPTORS = {
@@ -19,6 +20,9 @@ DESCRIPTORS = {
     "boldness": ("Cautious", "Bold"),
 }
 MAX_DESCRIPTORS = 2
+
+# Those whose only relationship is with the pilot.
+KNOW_ONLY_PILOT = frozenset({"flight companion", OBSERVER_COMPANION})
 
 KNOWN_AT_ACTIVATION = 20
 DAYS_STOP_AT = 60
@@ -61,7 +65,11 @@ class Companion:
     known_at_activation: bool
     name: str = ""
     title: str = ""
-    """Name and title are given only to the ground crew, whom WoFF Mate created."""
+    """The title is given only to the ground crew, whom WoFF Mate created."""
+    kind: str = "companion"
+    """``companion`` for a pilot of the Dossier, ``observer``, ``ground crew`` or ``flight companion``."""
+    until: str = ""
+    """When a Dossier detailed a man with the name of this flight companion."""
 
     @property
     def fictional(self) -> bool:
@@ -76,6 +84,7 @@ def _companion(event: Event) -> Companion:
         event.aggregate_id, event.effective_at, Personality(*scores[:4]), *scores[4:],
         known_at_activation=facts["known_at_activation"],
         name=facts.get("name", ""), title=facts.get("title", ""),
+        kind=facts["kind"], until=facts.get("until", ""),
     )
 
 
@@ -91,27 +100,33 @@ def companions(ledger: Iterable[Event], until: str = "") -> dict[str, Companion]
 def familiarities(ledger: Iterable[Event], until: str = "") -> dict[tuple[str, str], int]:
     """How well each two people know each other, by pair in alphabetical order."""
     pilot, events = career_events(ledger, until)
-    known = {
-        event.aggregate_id: event.facts["known_at_activation"]
-        for event in events if event.event_type == "character_created"
-    }
+    created = [event for event in events if event.event_type == "character_created"]
+    known = {event.aggregate_id: event.facts["known_at_activation"] for event in created}
+    # A flight companion and an observer know only the pilot.
+    fliers = {event.aggregate_id for event in created if event.facts["kind"] in KNOW_ONLY_PILOT}
     if pilot:
         known[pilot] = True
     days: dict[str, int] = {}
     missions: dict[str, int] = {}
+    talks: dict[str, int] = {}
     for event in events:
         for kind, totals, fact in (
-            ("days_together", days, "days"), ("shared_missions", missions, "missions")
+            ("days_together", days, "days"), ("shared_missions", missions, "missions"),
+            ("flown_together", missions, "missions"), ("encounter_resolved", talks, "familiarity"),
         ):
             if event.event_type == kind:
                 pair = event.aggregate_id
-                totals[pair] = totals.get(pair, 0) + event.facts[fact]
+                totals[pair] = totals.get(pair, 0) + event.facts.get(fact, 0)
     result = {}
     for one, other in combinations(sorted(known), 2):
+        if fliers & {one, other} and pilot not in {one, other}:
+            continue
         start = KNOWN_AT_ACTIVATION if known[one] and known[other] else 0
         relationship = f"{one}|{other}"
         together = min(days.get(relationship, 0), DAYS_STOP_AT - start)
-        result[one, other] = min(100, start + together + missions.get(relationship, 0))
+        result[one, other] = min(
+            100, start + together + missions.get(relationship, 0) + talks.get(relationship, 0)
+        )
     return result
 
 

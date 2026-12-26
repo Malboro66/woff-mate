@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
@@ -18,6 +19,7 @@ from ..career_views import (
     CompanionStory,
     StoryBand,
     StoryCause,
+    StoryMemory,
     StoryOwner,
     StoryState,
     StorySubject,
@@ -25,13 +27,26 @@ from ..career_views import (
 from ..database import DatabaseManager
 from ..repositories import rpg_world as rpg_world_module
 from ..rpg_condition import AFTERMATH, EFFECTS
+from ..rpg_encounters import ENCOUNTERS, MARKS
+from ..rpg_events import RULESET_VERSION
 from ..rpg_import import RpgImport
 from ..rpg_story import AT_REST, TracedChange, band_causes, moving_cause
 from ..rpg_traits import ACE, BRAGGART, VETERAN
 from ..story_service import StoryService
 from ..ui_contracts import PilotId
 from .rpg_career import day
-from .test_rpg_import import FLIGHTS, SHOT, A, B, Game, flight, member, played, rows
+from .test_rpg_import import (
+    FLIGHTS,
+    SHOT,
+    A,
+    B,
+    Game,
+    catalogue_draw,
+    flight,
+    member,
+    played,
+    rows,
+)
 
 
 @pytest.fixture
@@ -366,7 +381,7 @@ def test_newer_rules_wait_for_the_player_and_begin_with_a_backup(game, service, 
     game.log(*FLIGHTS)
     career, old = game.pilot, _everything(game.database_path)
     for module in (rpg_world_module, story_queries, story_service):
-        monkeypatch.setattr(module, "RULESET_VERSION", 2)
+        monkeypatch.setattr(module, "RULESET_VERSION", RULESET_VERSION + 1)
     monkeypatch.setitem(EFFECTS, "mission flown", (30, 0, 0))
     story = told(game)
     assert story.state is StoryState.NEWER_RULES and story.condition is not None
@@ -381,7 +396,7 @@ def test_newer_rules_wait_for_the_player_and_begin_with_a_backup(game, service, 
     assert service.use_new_rules(career).result(20) is True
     assert told(game).state is StoryState.ACTIVE and len(_backups(game)) == 2
     with closing(DatabaseManager(str(_backups(game)[-1]))) as copy:
-        assert rows(copy, "SELECT rulesetVersion FROM rpg_worlds") == [(1,)]
+        assert rows(copy, "SELECT rulesetVersion FROM rpg_worlds") == [(RULESET_VERSION,)]
 
 
 def test_the_choices_of_the_window_stay_outside_the_database(game, service, monkeypatch):
@@ -395,7 +410,7 @@ def test_the_choices_of_the_window_stay_outside_the_database(game, service, monk
     assert again.postponed(career) and again.keeps_rules(career)
     assert not again.postponed("another") and not again.keeps_rules("another")
     # The refusal was of these rules, not of every later ones.
-    monkeypatch.setattr(story_service, "RULESET_VERSION", 2)
+    monkeypatch.setattr(story_service, "RULESET_VERSION", RULESET_VERSION + 1)
     assert not again.keeps_rules(career)
     again.close()
     for damaged in ("not json", "[]", '{"not_now": 3}'):
@@ -419,10 +434,10 @@ def test_every_kind_of_the_rules_has_a_sentence(caplog):
         said = words.condition_sentence(StoryCause(kind, True, on(1), "Alex Able"))
         assert said and "{" not in said, kind
     for kind in ("pilot shot down", "claim confirmed", "claim rejected", "companion killed", "pilot wounded",
-                 "promotion", "recovery"):
+                 "promotion", "recovery", "encounter", "overheard"):
         assert words.regard_sentence(StoryCause(kind, True, on(1), "Alex Able")), kind
-    assert set(words._MEMORIES) == set(rpg_social.MEMORIES) - {"encounter"}
-    assert set(words._TRAITS) == set(rpg_social.INFLUENCE) - {rpg_social.GOOD_COMRADE, rpg_social.ALOOF}
+    assert set(words._MEMORIES) == set(rpg_social.MEMORIES) | {"overheard"}
+    assert set(words._TRAITS) == set(rpg_social.INFLUENCE)
     assert not caplog.records
     # The game does not date these facts: only the day when they were known is told.
     for kind in ("wounded", "companion killed", "claim confirmed", "claim rejected"):
@@ -431,6 +446,110 @@ def test_every_kind_of_the_rules_has_a_sentence(caplog):
     assert words.condition_sentence(StoryCause("invented kind", True, on(1))) is None
     assert words.condition_sentence(StoryCause("companion killed", True, on(1))) is None
     assert "invented kind" in caplog.text and len(caplog.records) == 2
+
+
+def test_the_lines_of_the_encounters_are_those_of_the_definition():
+    pytest.importorskip("PySide6")
+    from ..p0_desktop.encounter_lines import CLOSED, LINES, lines_of
+
+    root = Path(__file__).resolve().parents[2]
+    definition = (root / "docs/architecture/rpg-encounters.md").read_text(encoding="utf-8")
+    first = definition[definition.index("## The twenty encounters"):definition.index("### Rules for the lines")]
+    parts = re.split(r"^\*\*(\d+)\. ", first, flags=re.MULTILINE)
+    rows = {int(row.split("|")[1]): row for row in definition.splitlines() if re.match(r'\| \d+ \| "', row)}
+    assert set(LINES) == set(ENCOUNTERS) == {int(number) for number in parts[1::2]} == set(rows)
+    for number, text in zip(map(int, parts[1::2]), parts[2::2], strict=True):
+        lines = LINES[number]
+        assert re.findall(r'^\| "(.*?)" \|', text, flags=re.MULTILINE) == list(lines.answers), number
+        assert f'"{lines.openings[0]}"' in text, number
+        said = [lines.openings[1], *lines.replies, *(lines.own_way[key] for key in sorted(lines.own_way))]
+        assert re.findall(r'"([^"]+)"', rows[number]) == said, number
+        # The other exception of encounter 6 keeps the usual reply.
+        assert set(lines.own_way) == set(ENCOUNTERS[number].exception) - ({1} if number == 6 else set())
+    adjutant = lines_of(1, "adjutant")
+    assert f'"{adjutant.answers[1]}"' in definition and f'"{adjutant.replies[1]}"' in definition
+    assert set(CLOSED) == set(MARKS) and all(f"`{text}`" in definition for text in CLOSED.values())
+
+
+# ── Encounters ──
+
+
+@pytest.mark.usefixtures("only_draws")
+def test_an_encounter_waits_for_an_answer_and_then_explains_what_it_changed(game, service):
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1), flight(3, SHOT))
+    [encounter] = told(game).encounters
+    assert (encounter.encounter, encounter.role, encounter.opening, encounter.answer) == (4, "mechanic", 1, 0)
+    assert encounter.name and encounter.closed == ("", "", "")
+    assert service.answer(game.pilot, encounter.key, 3).result(20)
+    story = told(game)
+    [answered] = story.encounters
+    assert (answered.key, answered.answer, answered.own_way) == (encounter.key, 3, False)
+    mechanic = next(one for one in story.companions if one.role == "mechanic")
+    assert StoryMemory("encounter", "", on(3), "Vivid") in mechanic.memories
+    before = game.ledger
+    assert not service.answer(game.pilot, encounter.key, 1).result(20)  # An answer is final.
+    assert game.ledger == before
+
+
+def test_a_talk_is_told_to_the_man_who_only_heard_of_it(game, monkeypatch):
+    game.engine.rpg._draw = lambda key, count, highest: (
+        [0, 5000, 0] if ":encounter:" in key else catalogue_draw(key, count, highest))
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1))
+    [encounter] = told(game).encounters
+    assert encounter.encounter == 18
+    game.engine.rpg.answer(game.pilot, encounter.key, 1)
+    kinds = {one.role: [memory.kind for memory in one.memories] for one in told(game).companions if one.role}
+    assert kinds == {"mechanic": ["encounter"], "adjutant": ["overheard"]}
+
+
+def test_two_talks_of_one_day_are_two_memories_of_the_adjutant(game, monkeypatch):
+    places = iter(((0, 5000, 0), (0, 9999, 0)))
+    game.engine.rpg._draw = lambda key, count, highest: (
+        list(next(places)) if ":encounter:" in key else catalogue_draw(key, count, highest))
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1))
+    game.log(flight(1), flight(3))
+    game.log(flight(1), flight(3), flight(5))
+    waiting = told(game).encounters
+    assert [one.encounter for one in waiting] == [18, 20]
+    game.engine.rpg.answer(game.pilot, waiting[0].key, 1)
+    game.engine.rpg.answer(game.pilot, waiting[1].key, 3)
+    story = told(game)
+    adjutant = next(one for one in story.companions if one.role == "adjutant")
+    assert {memory.kind for memory in adjutant.memories} == {"overheard", "encounter"}
+
+
+def test_the_men_of_the_flights_are_told_apart_from_the_squadron(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    for number in (1, 2, 3):
+        game.log(*map(flight, range(1, number + 1)))
+        game.formation(number, "Cy Cole", "Real Pilot(HA)")
+    [man] = [one for one in told(game).companions if one.from_flights]
+    assert (man.name, man.role, man.absent, man.fictional) == ("Cy Cole", "", False, False)
+    assert man.regard is not None and man.familiarity
+    game.log(*map(flight, (1, 2, 3, 25)))
+    [man] = [one for one in told(game).companions if one.from_flights]
+    assert man.absent
+    # From the day when a Dossier details that name, only the man of the Dossier is told.
+    game.dossier(26, member(A), member(("Cy", "Cole")))
+    assert not any(one.from_flights for one in told(game).companions)
+
+
+def test_a_story_with_older_rules_shows_no_encounter(game):
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1), flight(3, SHOT))
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE rpg_worlds SET rulesetVersion = 1")
+    story = told(game)
+    assert story.state is StoryState.NEWER_RULES and story.encounters == ()
 
 
 def test_a_scale_is_read_as_one_phrase():

@@ -25,6 +25,7 @@ from woff.command_contract import ExitCode, emit_diagnostic
 from woff.config import InvalidConfigurationError, WatchdogConfig
 from woff.nation import NationService
 from woff.repositories.wingman import WingmanRepository
+from woff.story_summary import story_lines
 
 
 class QueryConfigurationError(ValueError):
@@ -244,6 +245,16 @@ def show_pilot_details(
     return True
 
 def show_rpg_stats(conn, pilot_id, c: Colors):
+    """The squadron story of the career, or the older values when it has none."""
+    story = story_lines(conn, pilot_id)
+    if story is not None:
+        print(f"\n{c.CYAN}📖 Squadron story{c.RESET}")
+        print("-" * 60)
+        for caption, words in story:
+            print(f"  {caption}: {words}")
+        print("  Part of the WoFF Mate story, not a game record.")
+        return
+
     cursor = conn.execute("SELECT * FROM pilot_rpg_stats WHERE pilotId = ?", (pilot_id,))
     stats = cursor.fetchone()
 

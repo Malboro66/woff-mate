@@ -34,12 +34,16 @@ from ..career_views import (
     PilotCondition,
     StoryBand,
     StoryChange,
+    StoryEncounter,
 )
 from ..ui_theme import COLORS, SIZES
+from .encounter_lines import CLOSED, lines_of
 from .formatting import day_text
 from .painting import PaperCard, theme_font
 from .story_text import (
+    ABSENT,
     FOOTNOTE,
+    FROM_FLIGHTS,
     NO_DATE,
     SCALES,
     UNREADABLE,
@@ -312,7 +316,8 @@ def rules_card(accept: Callable[[], None], decline: Callable[[], None], working:
     return ChoiceCard(
         "The squadron story has new rules",
         ["WoFF Mate can replay your story with them. What happened stays the same, but your condition and "
-         "what your companions think of you may change. A backup is made first."],
+         "what your companions think of you may change. A backup is made first.",
+        "From now on, your companions and the men who fly with you can also come to talk to you."],
         "Use the new rules", "Keep the current rules", accept, decline, "Changing…" if working else "",
         "The rules were not changed. Your story is as it was." if failed else "")
 
@@ -334,6 +339,110 @@ def no_date_card() -> RuledCard:
     sheet = RuledCard("The squadron story", heading=False)
     sheet.add(ruled(NO_DATE))
     return sheet
+
+
+# ── Encounters ──
+
+
+def _quoted(said: str) -> str:
+    return f"\u201c{said}\u201d"
+
+
+class WaitingCard(RuledCard):
+    """Who wants to talk to the pilot. There are at most three."""
+
+    def __init__(self, waiting: Sequence[StoryEncounter], hear: Callable[[str], None]) -> None:
+        titles = [f"{encounter.name} wants a word" for encounter in waiting]
+        super().__init__(". ".join(titles), heading=False)
+        self.buttons: dict[str, QPushButton] = {}
+        parts = []
+        for title, encounter in zip(titles, waiting, strict=True):
+            key = encounter.key
+            button = QPushButton("Hear him")
+            button.setAccessibleName(f"Hear {encounter.name}")
+            button.clicked.connect(lambda checked=False, key=key: hear(key))
+            self.buttons[key] = button
+            role = ruled(role_text(encounter), "paperMuted") if encounter.role else None
+            parts.append((_stack(ruled(title, "paperTitle"), role, _in_row(button)), 1))
+        self.add(RuledColumns(parts, MEDIUM, SHOWN_CHANGES))
+        self.blank()
+        self.footnote()
+
+
+def _in_row(*buttons: QPushButton) -> QWidget:
+    row = QWidget()
+    row.setFixedHeight(2 * RULE)
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(SIZES["space.3"])
+    for button in buttons:
+        layout.addWidget(button)
+    layout.addStretch(1)
+    return row
+
+
+class EncounterPage(QWidget):
+    """One encounter: what he says, and the answers or what came of the one given."""
+
+    def __init__(self, encounter: StoryEncounter, answer: Callable[[int], None], leave: Callable[[], None],
+                 working: bool = False, failed: bool = False) -> None:
+        super().__init__()
+        self.key = encounter.key
+        self.setAccessibleName(f"{encounter.name} wants a word")
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self.answers: list[QPushButton] = []
+        self.said: RuledText | None = None
+        """What the focus goes to after an answer: his reply, or that it was not kept."""
+        lines = lines_of(encounter.encounter, encounter.role)
+        sheet = RuledCard(self.accessibleName(), heading=False)
+        sheet.add(ruled(encounter.name, "paperHeading"))
+        if encounter.role:
+            sheet.add(ruled(role_text(encounter), "paperMuted"))
+        sheet.blank()
+        opening = lines.openings[encounter.opening - 1].replace("{name}", encounter.about)
+        sheet.add(ruled(_quoted(opening)))
+        sheet.blank()
+        if encounter.answer:
+            reply = lines.replies[encounter.answer - 1]
+            if encounter.own_way:
+                reply = lines.own_way.get(encounter.answer, reply)
+            sheet.add(ruled("You", "paperMuted"))
+            sheet.add(ruled(_quoted(lines.answers[encounter.answer - 1])))
+            sheet.blank()
+            sheet.add(ruled(encounter.name, "paperMuted"))
+            self.said = outcome(_quoted(reply))
+            sheet.add(self.said)
+        else:
+            self._offer(sheet, encounter, lines.answers, answer, working)
+        if failed and not encounter.answer:
+            self.said = outcome("Your answer was not kept. Your records were not changed.")
+            sheet.add(self.said)
+        if encounter.answer:
+            button = QPushButton("Go on")
+            button.clicked.connect(lambda: leave())
+            sheet.add(_in_row(button))
+        else:
+            sheet.add(_on_line(link("Not now", leave)))
+        sheet.blank()
+        sheet.footnote()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(sheet)
+
+    def _offer(self, sheet: RuledCard, encounter: StoryEncounter, answers: Sequence[str],
+               answer: Callable[[int], None], working: bool) -> None:
+        sheet.add(ruled("Your answer is final." if not working else "He is listening\u2026", "paperMuted"))
+        for number, said in enumerate(answers, start=1):
+            if mark := encounter.closed[number - 1]:
+                sheet.add(ruled(_quoted(said), "paperMuted"))
+                sheet.add(ruled(CLOSED[mark], "paperMuted"))
+                continue
+            button = QPushButton(_quoted(said))
+            button.setAccessibleName(f"Answer: {said}")
+            button.clicked.connect(lambda checked=False, number=number: answer(number))
+            button.setEnabled(not working)
+            self.answers.append(button)
+            sheet.add(_in_row(button))
 
 
 # ── Operations ──
@@ -420,29 +529,49 @@ class DossierStoryCard(RuledCard):
 # ── Squadron ──
 
 
-class GroundCrewCard(RuledCard):
-    """The two people whom WoFF Mate created. They are in no list or count of the game's people."""
+class PeopleCard(RuledCard):
+    """People who are in no list or count of the game, with what they think of the pilot."""
 
-    def __init__(self, crew: Sequence[CompanionStory], open_page: Callable[[str], None]) -> None:
-        super().__init__("Ground crew")
+    def __init__(self, title: str, people: Sequence[CompanionStory], about: Callable[[CompanionStory], str],
+                 open_page: Callable[[str], None], note: str = "") -> None:
+        super().__init__(title)
+        if note:
+            self.add(ruled(note, "paperMuted"))
+            self.blank()
         self.names: dict[str, QPushButton] = {}
-        for companion in crew:
-            person = companion.person
-            name = NameButton(companion.name, f"Page of {companion.name}, {role_text(companion)}",
+        for companion in people:
+            person, said = companion.person, about(companion)
+            name = NameButton(companion.name, ", ".join(filter(None, (f"Page of {companion.name}", said))),
                               lambda person=person: open_page(person))
             self.names[person] = name
             toward = ruled(companion.regard.band if companion.regard is not None else "")
             toward.setAccessibleName(f"Toward you: {toward.text()}")
-            self.add(RuledColumns([(_stack(_on_line(name), ruled(role_text(companion), "paperMuted")), 3),
+            self.add(RuledColumns([(_stack(_on_line(name), ruled(said, "paperMuted") if said else None), 3),
                                    (_stack(toward), 2)], below=0))
         self.blank()
         self.footnote()
 
 
+class GroundCrewCard(PeopleCard):
+    """The two people whom WoFF Mate created."""
+
+    def __init__(self, crew: Sequence[CompanionStory], open_page: Callable[[str], None]) -> None:
+        super().__init__("Ground crew", crew, role_text, open_page)
+
+
+class FlightCard(PeopleCard):
+    """The men whom the game names in the formations of the pilot, and nowhere else."""
+
+    def __init__(self, men: Sequence[CompanionStory], open_page: Callable[[str], None]) -> None:
+        super().__init__("Men who fly with you", men, lambda man: ABSENT if man.absent else "", open_page,
+                         FROM_FLIGHTS)
+
+
 class CompanionPage(QWidget):
     """Who one companion is to the pilot. Name and rank of a real one stay on plain paper."""
 
-    def __init__(self, companion: CompanionStory, rank: str, close: Callable[[], None]) -> None:
+    def __init__(self, companion: CompanionStory, rank: str, close: Callable[[], None],
+                 hear: Callable[[], None] | None = None) -> None:
         super().__init__()
         self.setAccessibleName(f"Page of {companion.name}")
         # A one-time target when the page opens; Tab goes on to the link below.
@@ -452,10 +581,12 @@ class CompanionPage(QWidget):
         layout.setSpacing(SIZES["space.6"])
         sheet = RuledCard(f"{companion.name} and you", heading=False)
         back = link("Back to the squadron", close)
-        if companion.fictional:
+        if companion.fictional or companion.from_flights:
             sheet.add(_on_line(back))
             sheet.add(ruled(companion.name, "paperHeading"))
-            sheet.add(ruled(role_text(companion), "paperMuted"))
+            sheet.add(ruled(role_text(companion) if companion.fictional else FROM_FLIGHTS, "paperMuted"))
+            if companion.absent:
+                sheet.add(ruled(ABSENT, "paperMuted"))
         else:
             record = PaperCard()
             inside = QVBoxLayout(record)
@@ -470,6 +601,12 @@ class CompanionPage(QWidget):
             sheet.hide()
             sheet.setParent(self)
             return
+        if hear is not None:
+            sheet.add(ruled(f"{companion.name} wants a word", "paperTitle"))
+            button = QPushButton("Hear him")
+            button.setAccessibleName(f"Hear {companion.name}")
+            button.clicked.connect(lambda: hear())
+            sheet.add(_in_row(button))
         self._tell(sheet, companion, companion.regard)
         layout.addWidget(sheet)
 

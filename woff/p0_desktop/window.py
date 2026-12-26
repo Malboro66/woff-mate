@@ -64,6 +64,7 @@ from ..career_views import (
     ServiceRecord,
     SquadronGap,
     SquadronPeriod,
+    StoryEncounter,
     StoryState,
 )
 from ..ui_contracts import (
@@ -120,9 +121,13 @@ from .story import (
     ChoiceCard,
     CompanionPage,
     DossierStoryCard,
+    EncounterPage,
+    FlightCard,
     GroundCrewCard,
     OutcomeCard,
+    PeopleCard,
     SinceCard,
+    WaitingCard,
     begin_card,
     link_card,
     no_date_card,
@@ -230,11 +235,13 @@ class LivePresentation(Presentation, Protocol):
 
 
 class StoryActions(Protocol):
-    """The only two actions that write, and the choices that the window remembers."""
+    """The only actions that write, and the choices that the window remembers."""
 
     def begin(self, career: str, squadron_names: tuple[str, ...]) -> Future[bool]: ...
 
     def use_new_rules(self, career: str, squadron_names: tuple[str, ...]) -> Future[bool]: ...
+
+    def answer(self, career: str, encounter: str, number: int) -> Future[bool]: ...
 
     def postponed(self, career: str) -> bool: ...
 
@@ -253,6 +260,17 @@ class _StoryWork:
     result: Future[bool]
     worked: bool | None = None
     told: bool = False  # Whether a page already showed what came of it.
+
+
+@dataclass
+class _Talk:
+    """An answer to one encounter: in progress while the result has no answer."""
+
+    career: PilotId
+    key: str
+    result: Future[bool]
+    worked: bool | None = None
+    told: bool = False  # Whether his page already showed what came of it.
 
 
 def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
@@ -345,6 +363,9 @@ class P0Window(QMainWindow):
         self._story_choice = False  # Whether the dossier shows the card that its link opens.
         # The next page shows this companion of the squadron story; every later one, the list.
         self._companion_id: str | None = None
+        # The next page of this destination is this encounter; every later one, the page below.
+        self._encounter: tuple[str, str] | None = None
+        self._talk: _Talk | None = None
         self._answered = QTimer(self, interval=100)
         self._answered.timeout.connect(self._read_answers)
         self.fixtures: Presentation = live or fixtures or FixturePresentation()
@@ -365,6 +386,7 @@ class P0Window(QMainWindow):
         self._image_ratio = 0.0
         # Page parts that change their layout with the content width.
         self._page_parts: list[Adaptive] = []
+        self._known_waiting: dict[PilotId, set[str]] = {}  # Who waited in each career when last drawn.
         self._story_place: object = None  # The page and career of the open card or answer.
         self._told = False  # Whether Operations shows a card of the squadron story.
         # The selected mission belongs to the active career, not to one page.
@@ -696,6 +718,7 @@ class P0Window(QMainWindow):
         self._flights = flights
         if not isinstance(log, MissionsSnapshot) or not log.missions or log.missions[0].mission_id != mission:
             return True  # Not the newest flight of its career.
+        self._known_waiting.setdefault(owner, set())  # Whoever waits after this flight is news.
         self.career.setCurrentIndex(place)
         self.navigate("MIS-01")
         self._open_report(mission)
@@ -713,6 +736,8 @@ class P0Window(QMainWindow):
                 self._service = True
             elif (aces := self.page.findChild(AcesPage)) is not None:
                 self._aces = aces.all_nations
+            elif (encounter := self.page.findChild(EncounterPage)) is not None:
+                self._encounter = self.destination, encounter.key
             elif (making := self.page.findChild(CareerBookPage)) is not None:
                 self._book = making.place
             elif (chart := self.page.findChild(CampaignMapPage)) is not None:
@@ -725,11 +750,12 @@ class P0Window(QMainWindow):
             focused.clearFocus()  # Or the heading would take it, and a screen reader would say so.
         table = self._mission_table()
         top = table.first_shown() if table is not None else None
-        opened = self._report_id, self._claims, self._service, self._aces, self._book, self._map
+        opened = self._report_id, self._claims, self._service, self._aces, self._book, self._map, self._encounter
         self._render(focus=False, speak=speak)
         if self.current_snapshot is not None and not _has_payload(self.current_snapshot):
             # The database did not answer; the report or the book returns when it does.
-            (self._report_id, self._claims, self._service, self._aces, self._book, self._map) = opened
+            (self._report_id, self._claims, self._service, self._aces, self._book, self._map,
+             self._encounter) = opened
         table = self._mission_table()
         if table is not None:
             table.show_first(top)
@@ -986,6 +1012,7 @@ class P0Window(QMainWindow):
         for screen, button in self.nav_buttons.items():
             button.setChecked(screen == self.destination)
         self._draw_navigation(self.devicePixelRatioF())
+        self._tell_who_waits()
         self._page_header(envelope, retained, detail.purpose if isinstance(detail, _BOOKS) else None)
         requested, self._requested = self._requested, None
         notice = notice_for(self.destination, envelope, retained, synthetic=self._live is None)
@@ -1004,6 +1031,9 @@ class P0Window(QMainWindow):
             self._undated_line(envelope)
         if detail is not None:
             self._arrival = detail
+            if isinstance(detail, MissionReportPage) and (waiting := self._waiting(self._story())):
+                # After a flight this page opens by itself, and Operations stays out of sight.
+                self._place(WaitingCard(waiting, self._open_encounter))
             self._place(detail, stretch=1 if isinstance(detail, CampaignMapPage) else 0)
         elif retained:
             self._told = False
@@ -1126,6 +1156,7 @@ class P0Window(QMainWindow):
         aces, self._aces = self._aces, None
         book, self._book = self._book, None
         chart, self._map = self._map, None
+        encounter, self._encounter = self._encounter, None
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
             if aces is not None:
@@ -1150,11 +1181,17 @@ class P0Window(QMainWindow):
             if service:
                 return ServiceRecordPage(self._live.service_record(self.active_career_id),
                                          lambda: self._close_book(_OPEN_SERVICE))
-        companion_id, self._companion_id = self._companion_id, None
-        if companion_id is not None and isinstance(snapshot, SquadronSnapshot):
-            page = self._companion_page(companion_id)
+        # Kept while the database did not answer, it returns only where it was open.
+        if (encounter is not None and encounter[0] == self.destination
+                and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY)):
+            page = self._encounter_page(encounter[1])
             if page is not None:
                 return page
+        companion_id, self._companion_id = self._companion_id, None
+        if companion_id is not None and isinstance(snapshot, SquadronSnapshot):
+            about = self._companion_page(companion_id)
+            if about is not None:
+                return about
         profile = self._squadron_profile(snapshot)
         if profile is not None and isinstance(self._period, SquadronPeriod):
             return PilotProfile(
@@ -1315,8 +1352,84 @@ class P0Window(QMainWindow):
         if companion is None:
             return None
         members = (notes.members if notes is not None else None) or ()
-        rank = next((member.rank for member in members if member.member_id == person), "")
-        return CompanionPage(companion, rank, lambda: self._close_companion(person))
+        rank = next((member.rank_and_role for member in members if member.member_id == person), "")
+        waiting = next((one.key for one in self._waiting(story) if one.person == person), None)
+        return CompanionPage(companion, rank, lambda: self._close_companion(person),
+                             partial(self._open_encounter, waiting) if waiting is not None else None)
+
+    def _waiting(self, story: CareerStory | None) -> list[StoryEncounter]:
+        """Who wants to talk, where the player can answer."""
+        if story is None or self._actions is None:
+            return []
+        return [encounter for encounter in story.encounters if not encounter.answer]
+
+    def _tell_who_waits(self) -> None:
+        """Mark Operations while somebody waits, and call for the player when somebody new does."""
+        career, story = self.active_career_id, self._story()
+        waiting = self._waiting(story)
+        button, title = self.nav_buttons["OPR-01"], next(name for key, name, _ in SCREENS if key == "OPR-01")
+        names = ", ".join(f"{encounter.name} wants a word" for encounter in waiting)
+        button.setText(f"{title} ({len(waiting)})" if waiting else title)
+        button.setAccessibleName(f"{title}. {names}" if waiting else title)
+        button.setToolTip(names)
+        if career is None or story is None or story.state is StoryState.UNREADABLE:
+            return  # A failed reading forgets nobody.
+        keys = {encounter.key for encounter in waiting}
+        known = self._known_waiting.get(career)
+        self._known_waiting[career] = keys
+        if known is not None and keys - known:
+            QApplication.alert(self)  # The taskbar button asks for attention until the window is used.
+            self._announce(names, urgent=False)
+
+    def _encounter_page(self, key: str) -> EncounterPage | None:
+        story, talk = self._story(), self._talk
+        encounter = next((one for one in story.encounters if one.key == key), None) if story else None
+        if encounter is None or self._actions is None:
+            return None  # It closed since.
+        own = talk if talk is not None and (talk.career, talk.key) == (self.active_career_id, key) else None
+        if own is not None and own.worked is not None:
+            own.told = True
+        # One answer is kept at a time, so nobody else takes one meanwhile.
+        return EncounterPage(encounter, partial(self._give_answer, key), self._leave_encounter,
+                             talk is not None and talk.worked is None, own is not None and own.worked is False)
+
+    def _open_encounter(self, key: str) -> None:
+        if self._talk is not None and self._talk.told:
+            self._talk = None  # A failure is told on one visit.
+        self._encounter = self.destination, key
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _leave_encounter(self) -> None:
+        self._render(focus=True)
+        self._scroll_to_top()
+        self._focus_heading()
+
+    def _give_answer(self, key: str, number: int) -> None:
+        career = self.active_career_id
+        if career is None or self._actions is None or (self._talk is not None and self._talk.worked is None):
+            return
+        self._talk = _Talk(career, key, self._actions.answer(career.value, key, number))
+        self._answered.start()
+        self._show_encounter(key)
+
+    def _read_talk(self) -> None:
+        talk = self._talk
+        if talk is None or talk.worked is not None or not talk.result.done():
+            return
+        talk.worked = talk.result.exception() is None and talk.result.result()
+        page = self.page.findChild(EncounterPage)
+        if page is not None:
+            self._show_encounter(page.key)
+
+    def _show_encounter(self, key: str) -> None:
+        self._encounter = self.destination, key
+        self._render(focus=False)
+        page = self.page.findChild(EncounterPage)
+        if page is not None:
+            self._arrive(page.said or page)
+        else:
+            self._focus_heading()  # He no longer waits.
 
     def _open_companion(self, person: str) -> None:
         if self.destination != "SQD-01":
@@ -1331,7 +1444,7 @@ class P0Window(QMainWindow):
         for roster in self.page.findChildren(SquadronRoster):
             if person in roster.companions:
                 self._arrive(roster.companions[person])
-        for crew in self.page.findChildren(GroundCrewCard):
+        for crew in self.page.findChildren(PeopleCard):
             if person in crew.names:
                 self._arrive(crew.names[person])
 
@@ -1401,6 +1514,7 @@ class P0Window(QMainWindow):
         self._render(focus=False)
 
     def _read_answers(self) -> None:
+        self._read_talk()
         for career, work in self._work.items():
             if work.worked is not None or not work.result.done():
                 continue
@@ -1410,7 +1524,8 @@ class P0Window(QMainWindow):
             if career == self.active_career_id and self.destination in ("OPR-01", "DOS-01") and not reading:
                 self._render(focus=False)
                 self._show_answer()
-        if all(work.worked is not None for work in self._work.values()):
+        if (all(work.worked is not None for work in self._work.values())
+                and (self._talk is None or self._talk.worked is not None)):
             self._answered.stop()
 
     def _show_answer(self) -> None:
@@ -1448,6 +1563,8 @@ class P0Window(QMainWindow):
             cards.append(no_date_card())
         if dossier and (story.condition is not None or story.traits):
             cards.append(DossierStoryCard(story.condition, story.traits))
+        if not dossier and (waiting := self._waiting(story)):
+            cards.append(WaitingCard(waiting, self._open_encounter))
         if not dossier and story.changes:
             cards.append(SinceCard(story, lambda: self.navigate("DOS-01"), self._open_companion))
         shown = [made for made in cards if made is not None]
@@ -1584,6 +1701,8 @@ class P0Window(QMainWindow):
                 if told is not None:
                     self._place(GroundCrewCard([one for one in told.companions if one.fictional],
                                                self._open_companion))
+                    if men := [one for one in told.companions if one.from_flights]:
+                        self._place(FlightCard(men, self._open_companion))
                 elif story is not None and story.state is StoryState.UNREADABLE:
                     self._place(unreadable_card(self._retry))
                 self._card(*squadron_history_card(period))
