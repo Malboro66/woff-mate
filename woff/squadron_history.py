@@ -52,6 +52,7 @@ _NATION_NAMES = {**_ACE_NATIONS, NationCode.US: "United States"}
 _ADJECTIVES = {NationCode.GB: "British", NationCode.FR: "French", NationCode.DE: "German",
                NationCode.US: "American", NationCode.BE: "Belgian"}
 _FIRST_PLACES = 10
+_NO_VICTORIES = {"0", "00"}
 _ESCADRILLE = re.compile(r"\b(N|MS|SPA|SOP) ?(\d+)\b")
 _FILE_NAME = re.compile(r"[\w' ()&-]+\.(txt|bmp)", re.IGNORECASE)  # The name comes from file content: never a path.
 
@@ -293,7 +294,7 @@ class SquadronHistory:
 
     def _pilot(self, ace: list[str], on: date, strangers: set[tuple[str, ...]]) -> HistoricalPilot:
         # Only a total of zero says something about one day of the war.
-        victories = 0 if ace[11] in {"0", "00"} else self._scored(ace, on, strangers)
+        victories = 0 if ace[11] in _NO_VICTORIES else self._scored(ace, on, strangers)
         return HistoricalPilot(
             ace[0], _full_name(ace), self._rank(ace, on), victories,
             self._from_file("Aces", ace[17], read_bitmap),
@@ -374,8 +375,8 @@ class SquadronHistory:
         """Where the career's pilot stands among the aces; None when the game's files cannot be read."""
         code = NationService(pilot.nation).nation_code
         every = all_nations or code is None
-        strangers = self._namesakes()
         try:
+            strangers = self._namesakes()
             # The pilot's own nation first: an airman whom two nations claim counts there.
             nations = sorted(_ACE_NATIONS, key=lambda one: one is not code) if every or code is None else [code]
             scores = [score for nation in nations for score in self._nation_scores(nation, pilot.on, strangers)]
@@ -444,7 +445,8 @@ class SquadronHistory:
     def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
         ids = list(dict.fromkeys(shown for value in record[39:49] if (shown := _shown(value))))
         aces = self._nation_pilots(record)
-        strangers = self._namesakes()
+        counted = any(ace in aces and aces[ace][11] not in _NO_VICTORIES for ace in ids)
+        strangers = self._namesakes() if counted else set()
         pilots = tuple(pilot for ace in ids if ace in aces
                        if (pilot := self._pilot(aces[ace], on, strangers)).name)
         aircraft = dict.fromkeys(shown for value in record[11:39:4] if (shown := _shown(value)))
