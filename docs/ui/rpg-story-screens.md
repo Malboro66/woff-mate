@@ -290,7 +290,7 @@ button reads `Changing…`. Until then the screens show the stored states, witho
 ## 9. Encounters
 
 Built as step 15 of the plan, by the [definition of the encounters](../architecture/rpg-encounters.md),
-which holds every rule and line. The lines are proposals until the maintainer has reviewed them, and a
+which holds every rule and line. The maintainer approved the lines on 2026-12-26, and a
 test keeps the ones that ship equal to the definition.
 
 **Operations.** One card on ruled paper, before `Since your last flight`, says who waits: `{Name} wants a word`,

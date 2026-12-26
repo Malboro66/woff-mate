@@ -1,6 +1,6 @@
 """The lines of the twenty encounters, from docs/architecture/rpg-encounters.md. None is generated.
 
-They are proposals until the maintainer has reviewed them. A test keeps both places equal.
+The maintainer approved them on 2026-12-26, and a change needs his review. A test keeps both places equal.
 """
 from __future__ import annotations
 
