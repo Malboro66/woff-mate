@@ -1,7 +1,7 @@
 """The statistics of a stored career, and the memorial of a pilot who died."""
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QVBoxLayout, QWidget
@@ -11,7 +11,7 @@ from ..ui_contracts import FieldValue
 from ..ui_theme import SIZES
 from .formatting import date_text, day_text, duration_text
 from .painting import PaperCard
-from .widgets import Columns, StatPanel, pad, text
+from .widgets import Columns, StatPanel, link, pad, text
 
 
 class FigureTable(PaperCard):
@@ -129,3 +129,18 @@ class MemorialCard(PaperCard):
         for part in (*parts, *(text(line, "paper") for line in epitaph(memorial))):
             part.setAlignment(Qt.AlignmentFlag.AlignHCenter)
             layout.addWidget(part)
+
+
+class UnreadMemorialCard(PaperCard):
+    """In the place of the memorial, when the database did not answer."""
+
+    def __init__(self, retry: Callable[[], None]) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        pad(layout)
+        layout.setSpacing(SIZES["space.2"])
+        for part in (text("In memoriam", "paperMuted"),
+                     text("The memorial could not be read. Your records were not changed.", "paper")):
+            part.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            layout.addWidget(part)
+        layout.addWidget(link("Try again", retry), 0, Qt.AlignmentFlag.AlignHCenter)

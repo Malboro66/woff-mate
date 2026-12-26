@@ -24,6 +24,7 @@ from .career_views import (
     HistoricalPilot,
     SquadronGap,
     SquadronPeriod,
+    squadron_unit,
 )
 from .nation import NationCode, NationService
 from .parsers.dossier_parser import WoFFDossierParser
@@ -191,11 +192,6 @@ def _shown(value: str) -> str:
     return "" if text.casefold() in _BLANKS else text
 
 
-def _unit(name: str) -> str:
-    """One spelling: the Dossier writes `Escadrille N 112` where the squadron file has `Esc N 112`, or the reverse."""
-    return " ".join("esc" if word == "escadrille" else word for word in name.casefold().split())
-
-
 def _full_name(ace: Sequence[str]) -> str:
     return " ".join(f"{ace[1]} {ace[2]}".split())
 
@@ -259,9 +255,9 @@ class SquadronHistory:
         if path not in self._read_files:
             self._read_files[path] = _periods(path)
         named = path.stem.casefold() == squadron.casefold()
-        wanted = _unit(squadron)
+        wanted = squadron_unit(squadron)
         for record in self._read_files[path]:
-            if not named and wanted not in {_unit(record[index]) for index in (1, 52)}:
+            if not named and wanted not in {squadron_unit(record[index]) for index in (1, 52)}:
                 continue
             try:
                 if _day(record[5:8]) <= on <= _day(record[8:11]):
@@ -456,4 +452,4 @@ class SquadronHistory:
             role=_shown(record[53]), quality=_shown(record[55]),
             supplies=_shown(record[58]), personnel=_shown(record[59]),
             pilots=pilots, unnamed_pilots=len(ids) - len(pilots),
-            emblem=self._emblem(record, path))
+            emblem=self._emblem(record, path), other_names=(record[52].strip(), path.stem))

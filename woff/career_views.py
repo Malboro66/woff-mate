@@ -316,6 +316,11 @@ class HistoricalPilot:
     biography: tuple[str, ...]  # Paragraphs, about the whole life.
 
 
+def squadron_unit(name: str) -> str:
+    """One spelling: the Dossier writes `Escadrille N 112` where the squadron file has `Esc N 112`, or the reverse."""
+    return " ".join("esc" if word == "escadrille" else word for word in name.casefold().split())
+
+
 @dataclass(frozen=True)
 class SquadronPeriod:
     """What the simulator itself records about a squadron between two dates, in any campaign."""
@@ -334,6 +339,12 @@ class SquadronPeriod:
     pilots: tuple[HistoricalPilot, ...]
     unnamed_pilots: int
     emblem: bytes | None
+    other_names: tuple[str, ...]  # The short name of the day and the name of the game's file.
+
+    def title(self, stated: str) -> str:
+        """The name that the career states, unless it is the one of another squadron."""
+        known = {squadron_unit(name) for name in (self.name, *self.other_names)}
+        return stated if squadron_unit(stated) in known else self.name or stated
 
 
 class StoryState(Enum):

@@ -1648,6 +1648,9 @@ def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Pa
     (tmp_path / 'Aces' / 'Alder.txt').write_text('Alder\nTestland\n\nA quiet life.')
     squadron_file(tmp_path, 'Cedar Squadron.txt', [period(
         ('01', '04', '1917'), ('05', '04', '1917'), short='Cedar Squadron')])
+    picture_file(tmp_path, 'Squadrons/Birch-7.bmp')
+    squadron_file(tmp_path, 'Birch-7.txt', [period(
+        ('01', '04', '1917'), ('05', '04', '1917'), short='7 Birch')])
     code = '''
 import sys
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton
@@ -1791,6 +1794,21 @@ size = w.size(); w.resize(800, 420); w.navigate('SQD-01'); said()
 w._open_profile('TestAce1'); said(); bar = w.scroll_area.verticalScrollBar(); bar.setValue(bar.maximum()); assert bar.value()
 w.navigate('SQD-01'); said(); assert w.scroll_area.verticalScrollBar().value() == 0 and w.heading.hasFocus()
 w.resize(size); said()
+# After a transfer the title goes with the emblem, although the Dossier still names the earlier squadron.
+import sqlite3
+def write(sql):
+    db = sqlite3.connect(sys.argv[1]); db.execute(sql); db.commit(); db.close(); w.navigate('SQD-01')
+def titles(): return [l.text() for l in w.page.findChildren(QLabel) if l.objectName() == 'paperDisplay']
+write("UPDATE missions SET squadron = 'Cedar Squadron'"); assert titles() == ['Cedar Squadron']
+write("UPDATE missions SET squadron = 'Birch-7'")
+assert titles() == ['7 Birch in full'] and pictures() == ['Emblem of 7 Birch in full'], (titles(), pictures())
+# The name of the day and the name of the file are both the same squadron.
+for same in ('7  BIRCH', 'Birch-7', '7 Birch in full'):
+    write(f"UPDATE pilots SET squadron = '{same}' WHERE id = 'career-aster-1'"); assert titles() == [same]
+write("UPDATE pilots SET squadron = 'Cedar Squadron' WHERE id = 'career-aster-1'")
+write("UPDATE missions SET squadron = 'Elm-3'")  # Without a file of the game there is no other name to show.
+assert titles() == ['Cedar Squadron'] and pictures() == []
+write("UPDATE missions SET squadron = NULL"); assert titles() == ['Cedar Squadron']
 w._open_profile('TestAce1'); w.career.setCurrentIndex(1); assert 'Squadron members' in said()
 from woff.p0_desktop.formatting import RosterRow
 long_name = 'Fictional Bartholomew Freiherr von Aldersleben'

@@ -45,6 +45,9 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The report of the mission you have just flown opens by itself also when the database is busy or out of reach at that moment: WoFF Mate tries again. Before, that report could be left unopened.
+- When the memorial of a pilot who died cannot be read, the Pilot Dossier says so and offers "Try again". Before, the memorial was missing without a word.
+- After a transfer, the title of the Squadron view names the squadron of the emblem below it. Before, it could keep the name of the earlier squadron until the Dossier was updated.
 - "Among the Aces" and the Squadron view open without delay when a file of the game that lists the aces is missing or cannot be read. Before, the other lists were read again for each ace.
 - When the career book cannot be made because of a failure in WoFF Mate, the page says so. Before, it blamed the folder and asked for another one.
 - The Squadron view finds a French squadron that the Dossier writes in full, such as "Escadrille N 112", and the squadron of a pilot who has not flown yet, or not since a transfer. Before, its emblem, base and aircraft were missing.
