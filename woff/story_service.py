@@ -1,4 +1,4 @@
-"""The two actions with which the player changes the squadron story of a career.
+"""The actions with which the player changes the squadron story of a career.
 
 Each one opens the database for itself, in a thread of its own, so the window never waits and
 the connection that reads stays read-only. ``Not now`` and ``Keep the current rules`` are
@@ -51,6 +51,11 @@ class StoryService:
             self._rpg(db).adopt_ruleset(career, names)
 
         return self._worker.submit(self._write, "new rules", move)
+
+    def answer(self, career: str, encounter: str, number: int) -> Future[bool]:
+        """Keep the final answer to one encounter. False when it was not kept."""
+        return self._worker.submit(
+            self._write, "answer", lambda db: self._rpg(db).answer(career, encounter, number))
 
     def _write(self, action: str, change: Callable[[DatabaseManager], object]) -> bool:
         try:

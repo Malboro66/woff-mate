@@ -910,6 +910,11 @@ They have no issue, so they have no entry in the graph's eval registry, which ne
 | 10 | `EVT` 1, 4, 19 and 20, `CON` 1 to 3, 5 to 10, 12, 14 and 15, through the complete import | `woff/tests/test_rpg_import.py` |
 | 11 | `S1` to `S17` of the [screen specification](../ui/rpg-story-screens.md#13-acceptance-criteria): causes, states, the two actions and their failures, and the sentences | `woff/tests/test_rpg_story.py` |
 | 11 | The same criteria on the screens, in three window sizes | `tests/test_story_desktop.py` |
+| 12 | The states in the terminal tools, and the older values for a career without the social RPG | `woff/tests/test_story_summary.py` |
+| 15 | What the window receives of an encounter and of the men of the flights, and every line equal to its definition | `woff/tests/test_rpg_story.py` |
+| 15 | An encounter from the card to the reply, a failure, closed answers and every encounter in two window sizes | `tests/test_story_desktop.py` |
+| 14 | The [cases of the encounters](../architecture/rpg-encounters.md#evaluation-cases), in memory | `woff/tests/test_rpg_encounters.py` |
+| 14 | Case 8 of the encounters, formations, answers and the move to ruleset 2, through the complete import | `woff/tests/test_rpg_import.py` |
 
 ### Implemented confirmation and duration semantic evals
 

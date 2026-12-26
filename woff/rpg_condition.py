@@ -55,6 +55,7 @@ AFTERMATH_STRESS = 25
 CAREER_ENDED = frozenset({"killed", "prisoner", "retired"})
 
 RESTING_MORALE = 75
+MAX_ENCOUNTER_EFFECT = 10
 BANDS = {
     "fatigue": ((25, "Rested"), (50, "Tired"), (75, "Worn"), (101, "Exhausted")),
     "morale": ((25, "Broken"), (50, "Low"), (85, "Steady"), (101, "High")),
@@ -138,6 +139,14 @@ class _Projection:
             keep=True,
         )
 
+    def talk(self, event: Event) -> None:
+        """What the answer of the pilot in an encounter costs or gives him."""
+        amounts = event.facts.get("pilot", (0, 0, 0))
+        if any(abs(amount) > MAX_ENCOUNTER_EFFECT for amount in amounts):
+            raise ValueError("an encounter exceeds the limits of its effects")
+        after = self.condition.changed(*amounts)
+        self._record(Change(event.effective_at, "encounter", self.condition, after, event.event_id))
+
     def _record(self, change: Change, keep: bool = False) -> None:
         if keep or change.after != change.before:
             self.changes.append(change)
@@ -191,6 +200,8 @@ def project_condition(
                 state.died_in_mission = True
         elif state.status in CAREER_ENDED:
             continue
+        elif event.event_type == "encounter_resolved":
+            state.talk(event)
         elif event.event_type == "claim_decided":
             state.apply(
                 f"claim {event.facts['decision']}", event,

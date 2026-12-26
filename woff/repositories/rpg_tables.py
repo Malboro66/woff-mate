@@ -97,6 +97,16 @@ RPG_TABLES: dict[str, Table] = {
         },
         key=_RECORD_KEY,
     ),
+    # The formation of each mission. ``historical`` is a name in the game's files of real pilots.
+    "rpg_flight_records": Table(
+        {
+            **_RECORD,
+            "squadron": "TEXT NOT NULL",
+            "name": "TEXT NOT NULL",
+            "historical": "INTEGER NOT NULL",
+        },
+        key=_RECORD_KEY,
+    ),
     # The ledger. Rows are only added.
     "rpg_events": Table(
         {

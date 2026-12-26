@@ -33,7 +33,7 @@ This describes `main` at `d7da552`.
 | Stable identity of missions and claims | Current identities can change, as [Current identities](rpg-events.md#current-identities) explains |
 | Event ledger, worlds and projections | Do not exist |
 | Order of ranks in each service | Does not exist. The parser knows which ranks are valid, not which is higher. |
-| Definition of encounters | Does not exist. The contract lists them as undefined. |
+| Definition of encounters | Does not exist. The contract lists them as undefined. Step 13 drafts it. |
 
 ## Steps
 
@@ -87,9 +87,13 @@ move that step 11 offers.
 
 | Step | Content | Visible change | After |
 |---:|---|---|---|
-| 13 | Definition of encounters: when they happen, who takes part, choices, effects, repetition and evaluation cases. Good Comrade and Aloof need 10 choices, so encounters must be able to repeat. Document only, with its own approval. | None | None |
-| 14 | Rules and storage of encounters, including the player's choice and the Traits Good Comrade and Aloof. A new ruleset, and a schema change if step 13 needs one. | None | 10, 13 |
-| 15 | 6 to 8 encounters with their text, on screen | Yes | 11, 14 |
+| 13 | Definition of encounters: when they happen, who takes part, choices, effects, repetition and evaluation cases. Good Comrade and Aloof need 10 choices, so encounters must be able to repeat. Document only, with its own approval. The draft is [RPG Encounters](rpg-encounters.md). | None | None |
+| 14 | Rules and storage of encounters, including the player's choice, the men who fly with the pilot and the Traits Good Comrade and Aloof. A new ruleset and a schema change. It begins by counting, in a real database, how often a name returns in the formation. | None | 10, 13 |
+| 15 | The 20 encounters with their text, on screen | Yes | 11, 14 |
+
+On 2026-12-25 the maintainer accepted step 13 before step 12, the men who fly with the pilot as
+companions, about 20 encounters, and a condition that changes them. Step 12 comes later, because it
+changes nothing in the window.
 
 A second playtest follows step 15. The Full Application Review, the demonstration and the
 SEC-GATE record that [Product Gate C](../engineering/product-milestones.md) requires come
@@ -137,7 +141,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 | Risk | What reduces it |
 |---|---|
-| After a schema change, an older version of the application no longer opens the database | Two known schema changes, and perhaps a third in step 14, each with a backup |
+| After a schema change, an older version of the application no longer opens the database | Two schema changes, and a third in step 14, each with a backup |
 | The ledger grows too much in a long career | Step 9 [measured it](rpg-events.md#estimated-size) with an invented career of 500 missions: 4 MB with one companion, 35 MB with ten. |
 | Rebuilding makes each import slow | Step 10 [measured it](rpg-events.md#estimated-size) with the same career: 0.4 s for a new mission with one companion, 3.1 s with ten. A file with nothing new calculates nothing. |
 | The real Dossier details one companion | The ground crew, and a complete experience that never depends on a second companion |
@@ -149,7 +153,7 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 
 1. **Where the RPG appears: decided on 2026-12-24.** It appears inside the current screens, not
    in a screen of its own. This settles the design of steps 11 and 15 and authorizes no code.
-2. **Authorization of code: steps 1 to 11, on 2026-12-24.** The other steps still need the
+2. **Authorization of code: steps 1 to 11, on 2026-12-24, and steps 12, 14 and 15, on 2026-12-25.** The other steps still need the
    maintainer's authorization before they start. Every step is a draft pull request, and
    merging it needs approval too.
 3. **Building before Gate C: authorized on 2026-12-24.** The
@@ -158,8 +162,8 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
    demonstrate. The maintainer authorized building it first. Gate C stays unapproved and then
    judges whether the social core is coherent and testable. Public release stays with Gate D.
    Steps 11 and 15 write real data from the window, which needs Gates A and B or an explicit
-   exception. On 2026-12-24 the maintainer gave the exception for step 11 only. It approves
-   neither gate, and step 15 still needs its own.
+   exception. On 2026-12-24 the maintainer gave the exception for step 11 only. On
+   2026-12-25 he gave it for the answers of the encounters, in step 15. It approves neither gate.
 4. **Text of the encounters: decided on 2026-12-24.** Claude writes it and the maintainer
    reviews it before it enters the application. The application does not generate it.
 5. **Historical sources.** Those for the order of ranks are in [RPG Rank Order](rpg-rank-order.md),

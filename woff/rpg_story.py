@@ -15,6 +15,7 @@ from .rpg_social import INFLUENCE
 FLIGHTS = "flights"
 RECOVERY = "recovery"
 LIMIT = "limit"
+ENCOUNTER = "encounter"
 _TASKS = frozenset({"usual task", "quiet task", "unknown task"})
 _REST = frozenset({"recovery", "return to rest"})
 # Bands in which nothing needs an explanation.
@@ -70,6 +71,8 @@ def _cause(change: TracedChange, events: Mapping[str, Event], held: Iterable[str
         return Cause("trait", change.amount > 0, change.date, trait=change.rule,
                      held=change.rule in held)
     event = events.get(change.event_id)
+    if change.rule == ENCOUNTER and event is not None:
+        return Cause(ENCOUNTER, change.amount > 0, change.date, event.facts.get("speaker", ""))
     about = (event.aggregate_id if event is not None and event.aggregate_type == "character" else "")
     return Cause(_kind(change), change.amount > 0, change.date, about)
 
@@ -81,7 +84,8 @@ def _grouped(items: Iterable[tuple[TracedChange, int]], events: Mapping[str, Eve
     flights: dict[object, set[str]] = {}
     for change, amount in items:
         cause = _cause(change, events, held)
-        together = by_kind or cause.kind in {FLIGHTS, RECOVERY}
+        # Each talk is told with its own date.
+        together = (by_kind and cause.kind != ENCOUNTER) or cause.kind in {FLIGHTS, RECOVERY}
         key = ((cause.kind, cause.person, cause.trait, cause.raised) if together
                else (cause.kind, cause.person, cause.date))
         found = groups.setdefault(key, _Item(cause, 0, change.date))
