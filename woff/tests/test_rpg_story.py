@@ -25,6 +25,7 @@ from ..career_views import (
 from ..database import DatabaseManager
 from ..repositories import rpg_world as rpg_world_module
 from ..rpg_condition import AFTERMATH, EFFECTS
+from ..rpg_events import RULESET_VERSION
 from ..rpg_import import RpgImport
 from ..rpg_story import AT_REST, TracedChange, band_causes, moving_cause
 from ..rpg_traits import ACE, BRAGGART, VETERAN
@@ -366,7 +367,7 @@ def test_newer_rules_wait_for_the_player_and_begin_with_a_backup(game, service, 
     game.log(*FLIGHTS)
     career, old = game.pilot, _everything(game.database_path)
     for module in (rpg_world_module, story_queries, story_service):
-        monkeypatch.setattr(module, "RULESET_VERSION", 2)
+        monkeypatch.setattr(module, "RULESET_VERSION", RULESET_VERSION + 1)
     monkeypatch.setitem(EFFECTS, "mission flown", (30, 0, 0))
     story = told(game)
     assert story.state is StoryState.NEWER_RULES and story.condition is not None
@@ -381,7 +382,7 @@ def test_newer_rules_wait_for_the_player_and_begin_with_a_backup(game, service, 
     assert service.use_new_rules(career).result(20) is True
     assert told(game).state is StoryState.ACTIVE and len(_backups(game)) == 2
     with closing(DatabaseManager(str(_backups(game)[-1]))) as copy:
-        assert rows(copy, "SELECT rulesetVersion FROM rpg_worlds") == [(1,)]
+        assert rows(copy, "SELECT rulesetVersion FROM rpg_worlds") == [(RULESET_VERSION,)]
 
 
 def test_the_choices_of_the_window_stay_outside_the_database(game, service, monkeypatch):
@@ -395,7 +396,7 @@ def test_the_choices_of_the_window_stay_outside_the_database(game, service, monk
     assert again.postponed(career) and again.keeps_rules(career)
     assert not again.postponed("another") and not again.keeps_rules("another")
     # The refusal was of these rules, not of every later ones.
-    monkeypatch.setattr(story_service, "RULESET_VERSION", 2)
+    monkeypatch.setattr(story_service, "RULESET_VERSION", RULESET_VERSION + 1)
     assert not again.keeps_rules(career)
     again.close()
     for damaged in ("not json", "[]", '{"not_now": 3}'):

@@ -18,6 +18,7 @@ from ..parsers.pilot_data_parser import WoFFPilotDataParser
 from ..repositories import rpg_world as rpg_world_module
 from ..repositories.rpg_tables import RPG_TABLES
 from ..rpg_companions import companions
+from ..rpg_encounters import OPEN, offers
 from ..rpg_events import current_events
 from ..rpg_ground_crew import GROUND_CREW, MECHANIC, crew_list
 from ..rpg_import import RpgImport, mission_record
@@ -117,13 +118,25 @@ class Game:
     def claims(self, *records: str) -> None:
         self.read("Pilot1Claims.txt", self.source(*records))
 
+    def formation(self, number: int, *names: str, squadron: str = "No. 56 Squadron") -> None:
+        """What mission.log says about the flight of 10:00 on one date."""
+        on = _date(number)
+        units = "".join(
+            '<Unit Type="SE5a" PilotFirstName="{}" PilotLastName="{}"/>'.format(*name.split())
+            for name in names
+        )
+        self.read("mission.log", (
+            f'2026/01/01 10:00:00 SIM MAIN\n<Mission><Params Date="{on.month}/{on.day}/{on.year}" Time="10:00"/>'
+            f'<AirFormation SquadName="{squadron}"><Unit Type="SE5a" IsPlayer="y"/>{units}</AirFormation>'
+            "</Mission>\n").encode())
+
     @staticmethod
     def source(*records: str) -> bytes:
         return f"{len(records)}\n{''.join(records)}".encode("cp1252")
 
     @property
     def pilot(self) -> str:
-        [(pilot,)] = rows(self.db, "SELECT id FROM pilots")
+        [(pilot,)] = rows(self.db, "SELECT id FROM pilots WHERE id <> 'other'")
         return pilot
 
     def activate(self) -> None:
@@ -211,7 +224,9 @@ def test_con_01_one_complete_career(tmp_path):
     assert (game.value("priority", alex), game.value("credit", alex)) == (50, 50)
     assert game.memories(A) == {"companion killed", "pilot shot down", "claim confirmed"}
     assert not game.current("trait_changed")
-    assert len(current_events(game.ledger)) == 23
+    # The flight and the hard landing were considered, and the second one has an offer.
+    assert [event.facts["encounter"] for event in game.current("encounter_considered")] == [0, 4]
+    assert len(current_events(game.ledger)) == 25
     game.db.close()
 
 
@@ -707,4 +722,185 @@ def test_what_changes_nothing_calculates_nothing(game, monkeypatch):
 
 
 def test_every_table_is_filled_by_an_import(game):
-    assert all(contents(played(game).db, *RPG_TABLES).values())
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    played(game)
+    game.formation(1, "Cy Cole")
+    assert all(contents(game.db, *RPG_TABLES).values())
+
+
+# ── Encounters and flight companions ──
+
+
+def _airmen(game: Game) -> list[str]:
+    return sorted(known.name for known in companions(game.ledger).values() if known.kind == "flight companion")
+
+
+def _flights(game: Game, *numbers: int, names: tuple[str, ...] = ("Cy Cole",)) -> None:
+    for place, number in enumerate(numbers, start=1):
+        game.log(*map(flight, numbers[:place]))
+        game.formation(number, *names)
+
+
+def test_the_formation_of_mission_log_gives_companions(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real  PILOT"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3, names=("Cy Cole", "Real Pilot", "Alex Able"))
+    # The real pilot and the man of the Dossier are not made again.
+    assert _airmen(game) == ["Cy Cole"]
+    before = contents(game.db)
+    game.formation(3, "Cy Cole", "Real Pilot", "Alex Able")
+    game.log(flight(1), flight(2), flight(3))
+    assert contents(game.db, "rpg_events") == {"rpg_events": before["rpg_events"]}
+    game.db.rpg_worlds.rebuild(game.pilot)
+    assert contents(game.db, "rpg_states") == {"rpg_states": before["rpg_states"]}
+    game.db.close()
+
+
+@pytest.mark.parametrize("answer", [None, lambda squadron: []])
+def test_formations_wait_for_the_files_of_the_real_pilots(game, answer):
+    game.engine.rpg.real_pilots = answer
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3)
+    assert _airmen(game) == [] and rows(game.db, "SELECT * FROM rpg_flight_records") == []
+    asked = []
+    game.engine.rpg.real_pilots = lambda squadron: (asked.append(squadron), ["Real Pilot"])[1]
+    game.log(*map(flight, (1, 2, 3, 5)))
+    assert _airmen(game) == ["Cy Cole"] and set(asked) == {"No. 56 Squadron"}
+    game.db.close()
+
+
+def test_enc_8_a_flight_of_two_careers_counts_for_nobody(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    game.log(flight(1))
+    with game.db.transaction() as connection:
+        connection.execute("INSERT INTO pilots (id, name) VALUES ('other', 'Another')")
+        columns = [row[1] for row in connection.execute("PRAGMA table_info(missions)")]
+        copied = ", ".join({"id": "'copy'", "pilotId": "'other'"}.get(name) or name for name in columns)
+        connection.execute(f"INSERT INTO missions SELECT {copied} FROM missions LIMIT 1")
+    game.formation(1, "Cy Cole")
+    assert rows(game.db, "SELECT * FROM rpg_flight_records") == []
+    game.db.close()
+
+
+def _another_career(game: Game, *numbers: int) -> None:
+    """The same flights, reported by the PilotLog of another career."""
+    with game.db.transaction() as connection:
+        connection.execute("INSERT INTO pilots (id, name) VALUES ('other', 'Another')")
+        columns = [row[1] for row in connection.execute("PRAGMA table_info(missions)")]
+        copied = ", ".join({"id": "'copy' || id", "pilotId": "'other'"}.get(name) or name for name in columns)
+        for number in numbers:
+            connection.execute(
+                f"INSERT INTO missions SELECT {copied} FROM missions WHERE date = ?",
+                (_date(number).isoformat(),))
+
+
+def test_enc_8_the_formation_of_another_career_takes_the_place_of_none(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3)
+    for number in (1, 2, 3):
+        game.formation(number, "Zed Zane")
+    assert _airmen(game) == ["Cy Cole"]
+    _another_career(game, 1, 2, 3)
+    game.log(*map(flight, (1, 2, 3, 4)))
+    assert _airmen(game) == [] and rows(game.db, "SELECT * FROM rpg_flight_records") == []
+    game.db.close()
+
+
+def test_two_missions_that_differ_in_the_task_keep_the_import(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3)
+    game.log(flight(1), flight(1, task="LINE PATROL"), flight(2), flight(3), flight(4))
+    assert rows(game.db, "SELECT COUNT(*) FROM missions") == [(5,)]
+    assert len(game.db.rpg_worlds.flights(game.world)) == 2
+    game.db.close()
+
+
+def test_an_answer_first_drops_what_another_career_made_ambiguous(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3, 4)
+    offer, state = offers(game.ledger, "1999-01-01")[-1]
+    assert offer.speaker.startswith("airman:")
+    _another_career(game, 1, 2, 3)
+    with pytest.raises(ValueError, match="not open"):
+        game.engine.rpg.answer(game.pilot, offer.key, 1)
+    assert _airmen(game) == [] and offers(game.ledger, game.ledger[-1].effective_at)[-1][1] != "open"
+    game.db.close()
+
+
+def test_enc_32_a_pilot_marked_as_historical(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3, names=("Cy Cole", "Fictional Birch(HA)"))
+    assert _airmen(game) == ["Cy Cole"]
+    assert ("Fictional Birch", 1) in rows(game.db, "SELECT name, historical FROM rpg_flight_records")
+    game.db.close()
+
+
+def test_a_career_that_fails_does_not_stop_the_others(game, monkeypatch):
+    asked = []
+
+    def update(pilot, read):
+        asked.append(pilot)
+        if pilot == "one":
+            raise ValueError("synthetic")
+
+    monkeypatch.setattr(game.db.rpg_worlds, "careers_flying", lambda day, time: ["one", "two"])
+    monkeypatch.setattr(game.engine.rpg, "_update", update)
+    with pytest.raises(ValueError, match="synthetic"):
+        game.engine.rpg.flight_recorded("1916-09-02", "10:00")
+    assert asked == ["one", "two"]
+
+
+def test_an_answer_is_kept_whole_or_not_at_all(game, monkeypatch):
+    played(game)
+    pilot, today = game.pilot, day(11)
+    [(offer, state)] = offers(game.ledger, today)
+    assert (offer.encounter, state) == (4, OPEN)
+    before = contents(game.db)
+    with pytest.raises(ValueError, match="no such answer"):
+        game.engine.rpg.answer(pilot, offer.key, 4)
+    monkeypatch.setattr(rpg_world_module.RpgWorldRepository, "_save_projections", _broken)
+    with pytest.raises(sqlite3.DatabaseError):
+        game.engine.rpg.answer(pilot, offer.key, 1)
+    assert contents(game.db) == before
+    monkeypatch.undo()
+    regard = game.value("regard", MECHANIC, pilot)
+    game.engine.rpg.answer(pilot, offer.key, 1)
+    assert game.value("regard", MECHANIC, pilot) == regard + 6
+    after = contents(game.db)
+    with pytest.raises(ValueError, match="not open"):
+        game.engine.rpg.answer(pilot, offer.key, 1)
+    game.db.rpg_worlds.rebuild(pilot)
+    assert contents(game.db) == after
+    game.db.close()
+
+
+def _broken(*_: object) -> None:
+    raise sqlite3.DatabaseError("injected failure")
+
+
+def test_a_career_that_receives_the_encounters_later(game):
+    """A world of the first ruleset: nothing is offered about what was flown before the move."""
+    played(game)
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE rpg_worlds SET rulesetVersion = 1")
+        connection.execute("DELETE FROM rpg_events WHERE eventType = 'encounter_considered'")
+    game.engine.rpg.adopt_ruleset(game.pilot)
+    [mark] = game.current("encounter_considered")
+    assert (mark.effective_at, mark.facts["encounter"], mark.facts["begins"]) == (day(10), 0, True)
+    game.log(*FLIGHTS, confirmed(1, 4), flight(12))
+    assert offers(game.ledger, day(12)) == []
+    game.log(*FLIGHTS, confirmed(1, 4), flight(12), flight(14, SHOT))
+    assert [offer.encounter for offer, _ in offers(game.ledger, day(14))] == [4]
+    game.db.close()

@@ -5,11 +5,13 @@ import json
 import random
 from datetime import date, timedelta
 
+from woff.rpg_encounters import consider
 from woff.rpg_events import (
     ClaimRecord,
     CompanionRecord,
     ConfirmationRecord,
     DossierRecord,
+    Draft,
     Event,
     Evidence,
     MissionRecord,
@@ -20,6 +22,7 @@ from woff.rpg_events import (
     event_key,
     reconcile,
 )
+from woff.rpg_formation import companions_in_flight, formation_drafts
 from woff.rpg_social import SocialState, project_social
 from woff.rpg_traits import reconcile_traits
 
@@ -64,6 +67,9 @@ def drawn_by_key(key: str, count: int, highest: int) -> list[int]:
 class Career:
     """One career whose ledger is updated by hand after each reading."""
 
+    encounters = False
+    """Whether an update also considers the encounters, as the application does."""
+
     def __init__(
         self, world_id: str = "world-1", activation: int = 0, seed: int = 1, **world
     ) -> None:
@@ -75,13 +81,27 @@ class Career:
     def draw(self, key: str, count: int, highest: int) -> list[int]:
         return [self.random.randint(0, highest) for _ in range(count)]
 
-    def update(self) -> list[Event]:
-        added = reconcile(
-            self.world, self.ledger, derive(self.world, self.evidence), self.draw, "import"
+    def drafts(self) -> list[Draft]:
+        return derive(self.world, self.evidence) + formation_drafts(
+            self.world, self.evidence, self.ledger
         )
+
+    def recorded_at(self) -> str:
+        return "import"
+
+    def update(self) -> list[Event]:
+        recorded_at = self.recorded_at()
+        added = reconcile(self.world, self.ledger, self.drafts(), self.draw, recorded_at)
         self.ledger += added
-        traits = reconcile_traits(self.world, self.ledger, "import")
+        traits = reconcile_traits(self.world, self.ledger, recorded_at)
         self.ledger += traits
+        if self.encounters:
+            offered = consider(
+                self.world, self.ledger, self.draw, recorded_at,
+                companions_in_flight(self.world, self.evidence, {key[0] for key in self.evidence.flights}),
+            )
+            self.ledger += offered
+            added += offered
         return added + traits
 
     def log(self, *records: MissionRecord | ConfirmationRecord) -> list[Event]:
@@ -146,7 +166,7 @@ class Mess(Career):
             return drawn_by_key(key, count, highest)
         people = {
             event_key(self.world.world_id, draft.event_type, draft.parts): draft.aggregate[1]
-            for draft in derive(self.world, self.evidence)
+            for draft in self.drafts()
         }
         wanted = self.scores.get(people[key], {})
         values = [wanted.get(name, 50) for name in SCORES]
