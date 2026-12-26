@@ -114,9 +114,8 @@ def _ace_records(path: Path) -> list[list[str]]:
 
 def _is_of(record: list[str], path: Path, squadron: str) -> bool:
     """Whether a period is of the squadron: by the name of its file, or by one that it repeats."""
-    wanted = " ".join(squadron.split()).casefold()
-    return path.stem.casefold() == squadron.casefold() or wanted in {
-        " ".join(record[index].split()).casefold() for index in (1, 52)}
+    return path.stem.casefold() == squadron.casefold() or _unit(squadron) in {
+        _unit(record[index]) for index in (1, 52)}
 
 
 def _victory_days(path: Path) -> tuple[date, ...]:
@@ -190,6 +189,11 @@ def _shown(value: str) -> str:
     return "" if text.casefold() in _BLANKS else text
 
 
+def _unit(name: str) -> str:
+    """One spelling: the Dossier writes `Escadrille N 112` where the squadron file has `Esc N 112`, or the reverse."""
+    return " ".join("esc" if word == "escadrille" else word for word in name.casefold().split())
+
+
 def _full_name(ace: Sequence[str]) -> str:
     return " ".join(f"{ace[1]} {ace[2]}".split())
 
@@ -215,7 +219,7 @@ class SquadronHistory:
     def period(self, squadron: str, on: date, flown: str = "") -> SquadronPeriod | SquadronGap:
         """The matching period, or why no file states one for this exact squadron.
 
-        ``flown`` is the squadron of the career's last flight, which may name the file.
+        ``flown`` is the squadron of the last flight or service record, which may name the file.
         """
         gap = SquadronGap.NO_PERIOD
         try:

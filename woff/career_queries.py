@@ -232,20 +232,23 @@ def _undated(missions: Sequence[Row]) -> list[Row]:
     return [row for row in missions if _moment(row["date"], row["time"]) is None]
 
 
-def _last_squadron(missions: Sequence[Row]) -> tuple[str, str]:
-    """The last day with a flight that names its squadron, and that squadron.
+def _last_squadron(missions: Sequence[Row]) -> tuple[str, str, str]:
+    """The last day with a flight that names its squadron, its time and that squadron.
 
     The squadron is empty when flights of that day name several and their times do not tell the last.
+    Without every time the end of the day stands for it.
     """
     named = [(_date(row["date"]), _moment(row["date"], row["time"]), _text(row["squadron"]).value or "")
              for row in missions if _date(row["date"]) and _text(row["squadron"]).value]
     day = max((flown for flown, _, _ in named), default="")
     of_day = [(moment, unit) for flown, moment, unit in named if flown == day]
     times = [moment for moment, _ in of_day if moment is not None]
+    clock = "24:00"
     if len(times) == len(of_day) and times:
         of_day = [flight for flight in of_day if flight[0] == max(times)]
+        clock = f"{max(times):%H:%M}"
     units = {unit for _, unit in of_day}
-    return day, units.pop() if len(units) == 1 else ""
+    return day, clock, units.pop() if len(units) == 1 else ""
 
 
 def _missions(owner: PilotId, pilot: Row, rows: Sequence[Row], claims: Sequence[Row]
@@ -788,7 +791,10 @@ class CareerQueries:
             return CareerStory(owner, StoryState.UNREADABLE)
 
     def squadron_day(self, owner: PilotId) -> tuple[str, date, str] | None:
-        """The squadron of the career, the day it is seen on and the squadron of the last flight.
+        """The squadron of the career, the day it is seen on and the name of its file in the game.
+
+        PilotLog and the service record write that name; the later of the two counts, so a pilot who
+        has not flown yet, or not since a transfer, has one too.
 
         The day is the last flight of a pilot who died, whose campaign clock may run on, or else the
         current campaign date. Some files of the game leave that date behind the last flight, and the
@@ -800,11 +806,19 @@ class CareerQueries:
             if pilot is None or name is None:
                 return None
             missions = reader.missions(owner.value)
-            stated, unit = _last_squadron(missions)
+            stated, clock, unit = _last_squadron(missions)
             day, flown = _day_seen(pilot, missions)
             if day is None:
                 return None
-            return (unit if flown and unit and stated == day.isoformat() else name), day, unit
+            served = [(since, normalize_time(str(row["time"] or "")) or "", posting) for row in reader.service_records(owner.value)
+                      if "" < (since := _date(row["date"])) <= day.isoformat()
+                      and (posting := _text(row["squadron"]).value)]
+            since, at, posted = served[-1] if served else ("", "", "")
+            if (stated, clock) < (since, at):
+                return posted, day, posted
+            if unit and flown and stated == day.isoformat():
+                return unit, day, unit
+            return name, day, unit
 
         return self._fact(read)
 
