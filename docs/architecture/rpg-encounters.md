@@ -1,7 +1,8 @@
 # RPG Encounters
 
 Status: Draft. On 2026-12-25 the maintainer authorized a test version with these rules, flight
-companions included. The lines await his review, and nothing enters `main` without his approval.
+companions included. On 2026-12-26 he approved the lines of the twenty encounters without a change.
+Nothing enters `main` without his approval.
 
 Date: 2026-12-25
 
@@ -172,8 +173,8 @@ at least two are always open.
 ## The twenty encounters
 
 In the tables, S is supportive, N neutral and D dismissive. F, m and s are fatigue, morale and
-stress. "Flier" is a flight companion, a Dossier companion or an observer. The lines are proposals for the
-maintainer to review. `{name}` is replaced when the encounter is offered.
+stress. "Flier" is a flight companion, a Dossier companion or an observer. The maintainer approved the
+lines on 2026-12-26. `{name}` is replaced when the encounter is offered.
 
 ### What happened
 
@@ -429,7 +430,7 @@ Exception: with high Credit, the second answer is 0.
 - Every line, and the condition to offer it, works for every service and nation. It uses no rank or "sir".
 - The screen marks an encounter as part of the WoFF Mate story, with the rule of ruled paper. A
   ground crew member keeps `created by WoFF Mate` beside his name.
-- The second openings and the replies are in the next section. The maintainer reviews all of them.
+- The second openings and the replies are in the next section. The maintainer approved all of them on 2026-12-26.
 
 ## Second openings and replies
 
@@ -598,4 +599,3 @@ are left out, except in cases 35 and 36.
 1. The changes to the approved contract, above all the men known only by name.
 2. The exclusion of historical pilots. In a famous squadron it may leave few companions.
 3. If the Dossier later details a man who is already a flight companion, he becomes a new person. Joining the two needs a real case first.
-4. The lines.
