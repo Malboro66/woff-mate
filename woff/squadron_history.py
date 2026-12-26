@@ -452,4 +452,5 @@ class SquadronHistory:
             role=_shown(record[53]), quality=_shown(record[55]),
             supplies=_shown(record[58]), personnel=_shown(record[59]),
             pilots=pilots, unnamed_pilots=len(ids) - len(pilots),
-            emblem=self._emblem(record, path), other_names=(record[52].strip(), path.stem))
+            emblem=self._emblem(record, path), other_names=(path.stem, *dict.fromkeys(
+                one[index].strip() for one in self._read_files[path] for index in (1, 52))))

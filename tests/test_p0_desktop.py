@@ -1650,7 +1650,8 @@ def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Pa
         ('01', '04', '1917'), ('05', '04', '1917'), short='Cedar Squadron')])
     picture_file(tmp_path, 'Squadrons/Birch-7.bmp')
     squadron_file(tmp_path, 'Birch-7.txt', [period(
-        ('01', '04', '1917'), ('05', '04', '1917'), short='7 Birch')])
+        ('01', '04', '1917'), ('05', '04', '1917'), short='7 Birch'), period(
+        ('01', '03', '1917'), ('31', '03', '1917'), short='7 Alder')])
     code = '''
 import sys
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton
@@ -1802,8 +1803,8 @@ def titles(): return [l.text() for l in w.page.findChildren(QLabel) if l.objectN
 write("UPDATE missions SET squadron = 'Cedar Squadron'"); assert titles() == ['Cedar Squadron']
 write("UPDATE missions SET squadron = 'Birch-7'")
 assert titles() == ['7 Birch in full'] and pictures() == ['Emblem of 7 Birch in full'], (titles(), pictures())
-# The name of the day and the name of the file are both the same squadron.
-for same in ('7  BIRCH', 'Birch-7', '7 Birch in full'):
+# The name of any day and the name of the file are all the same squadron, also after it was renamed.
+for same in ('7  BIRCH', 'Birch-7', '7 Birch in full', '7 Alder', '7 Alder in full'):
     write(f"UPDATE pilots SET squadron = '{same}' WHERE id = 'career-aster-1'"); assert titles() == [same]
 write("UPDATE pilots SET squadron = 'Cedar Squadron' WHERE id = 'career-aster-1'")
 write("UPDATE missions SET squadron = 'Elm-3'")  # Without a file of the game there is no other name to show.

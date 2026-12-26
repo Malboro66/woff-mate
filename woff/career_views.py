@@ -339,7 +339,7 @@ class SquadronPeriod:
     pilots: tuple[HistoricalPilot, ...]
     unnamed_pilots: int
     emblem: bytes | None
-    other_names: tuple[str, ...]  # The short name of the day and the name of the game's file.
+    other_names: tuple[str, ...]  # Of the game's file, and in every period of it.
 
     def title(self, stated: str) -> str:
         """The name that the career states, unless it is the one of another squadron."""
