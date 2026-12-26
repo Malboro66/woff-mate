@@ -404,8 +404,15 @@ def _farewell(memorial: Memorial) -> str:
             + "".join(f'<p align="center">{escape(line)}</p>' for line in epitaph(memorial)))
 
 
+class BookError(Exception):
+    """The program failed to make the book; another file or folder would not help."""
+
+
 def write_book(path: str, career: CareerRecord, chapters: frozenset[Chapter]) -> bool:
-    """Write the whole book, or leave whatever the path held; False when it could not be saved."""
+    """Write the whole book, or leave whatever the path held.
+
+    False when that file could not be saved; ``BookError`` when the book itself could not be made.
+    """
     file = QSaveFile(path)
     if not file.open(QSaveFile.OpenModeFlag.WriteOnly):
         return False
@@ -443,5 +450,5 @@ def write_book(path: str, career: CareerRecord, chapters: frozenset[Chapter]) ->
         log.error("the career book could not be written: %s", type(error).__name__)
         painter.end()  # Qt stops the whole program when a file goes away while it is painted on.
         file.cancelWriting()
-        return False
+        raise BookError from None  # The cause may hold the player's words too.
     return painter.end() and file.commit()

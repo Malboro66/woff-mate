@@ -52,6 +52,7 @@ _NATION_NAMES = {**_ACE_NATIONS, NationCode.US: "United States"}
 _ADJECTIVES = {NationCode.GB: "British", NationCode.FR: "French", NationCode.DE: "German",
                NationCode.US: "American", NationCode.BE: "Belgian"}
 _FIRST_PLACES = 10
+_NO_VICTORIES = {"0", "00"}
 _ESCADRILLE = re.compile(r"\b(N|MS|SPA|SOP) ?(\d+)\b")
 _FILE_NAME = re.compile(r"[\w' ()&-]+\.(txt|bmp)", re.IGNORECASE)  # The name comes from file content: never a path.
 
@@ -291,17 +292,21 @@ class SquadronHistory:
         return next((picture for name in names
                      if (picture := self._from_file("Squadrons", name, read_bitmap)) is not None), None)
 
-    def _pilot(self, ace: list[str], on: date) -> HistoricalPilot:
+    def _pilot(self, ace: list[str], on: date, strangers: set[tuple[str, ...]]) -> HistoricalPilot:
         # Only a total of zero says something about one day of the war.
-        victories = 0 if ace[11] in {"0", "00"} else self._scored(ace, on)
+        victories = 0 if ace[11] in _NO_VICTORIES else self._scored(ace, on, strangers)
         return HistoricalPilot(
             ace[0], _full_name(ace), self._rank(ace, on), victories,
             self._from_file("Aces", ace[17], read_bitmap),
             self._from_file("Aces", ace[18], _biography) or ())
 
-    def _scored(self, ace: list[str], on: date) -> int | None:
-        """Victories dated up to that day, the day included; None without a readable dated list."""
-        days = self._list(ace[9]) if tuple(ace) not in self._namesakes() else None
+    def _scored(self, ace: list[str], on: date, strangers: set[tuple[str, ...]]) -> int | None:
+        """Victories dated up to that day, the day included; None without a readable dated list.
+
+        ``strangers`` are the ``_namesakes``, asked once for all the aces of a page: while one of their
+        files cannot be read, each answer reads the aces of every nation again.
+        """
+        days = self._list(ace[9]) if tuple(ace) not in strangers else None
         return sum(day <= on for day in days) if days is not None else None
 
     def _list(self, name: str) -> tuple[date, ...] | None:
@@ -320,7 +325,8 @@ class SquadronHistory:
                  if ranks != ace[9] else None)
         return dated or _shown(ace[16])
 
-    def _nation_scores(self, code: NationCode, on: date) -> list[tuple[int, NationCode, list[str]]]:
+    def _nation_scores(self, code: NationCode, on: date,
+                       strangers: set[tuple[str, ...]]) -> list[tuple[int, NationCode, list[str]]]:
         """The aces of one nation with a victory dated by that day."""
         # Two real pilots carry one identifier, so it does not tell the airmen apart here.
         aces = {tuple(ace): ace for ace in _ace_records(self._folder / f"{_ACE_NATIONS[code]}Aces.txt")}.values()
@@ -333,7 +339,7 @@ class SquadronHistory:
                 # Real pilots carry the list of another one: only the pilot who gives it its name keeps it.
                 sharing = sorted((ace for ace in sharing if name.startswith(ace[2].casefold())),
                                  key=lambda ace: -len(ace[2]))[:1]
-            scores += [(victories, code, ace) for ace in sharing if (victories := self._scored(ace, on))]
+            scores += [(victories, code, ace) for ace in sharing if (victories := self._scored(ace, on, strangers))]
         return scores
 
     def _namesakes(self) -> set[tuple[str, ...]]:
@@ -370,9 +376,10 @@ class SquadronHistory:
         code = NationService(pilot.nation).nation_code
         every = all_nations or code is None
         try:
+            strangers = self._namesakes()
             # The pilot's own nation first: an airman whom two nations claim counts there.
             nations = sorted(_ACE_NATIONS, key=lambda one: one is not code) if every or code is None else [code]
-            scores = [score for nation in nations for score in self._nation_scores(nation, pilot.on)]
+            scores = [score for nation in nations for score in self._nation_scores(nation, pilot.on, strangers)]
         except (OSError, *_UNSUPPORTED):
             log.warning("ace-standing unavailable: unreadable-or-unsupported")
             return None
@@ -438,8 +445,10 @@ class SquadronHistory:
     def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
         ids = list(dict.fromkeys(shown for value in record[39:49] if (shown := _shown(value))))
         aces = self._nation_pilots(record)
+        counted = any(ace in aces and aces[ace][11] not in _NO_VICTORIES for ace in ids)
+        strangers = self._namesakes() if counted else set()
         pilots = tuple(pilot for ace in ids if ace in aces
-                       if (pilot := self._pilot(aces[ace], on)).name)
+                       if (pilot := self._pilot(aces[ace], on, strangers)).name)
         aircraft = dict.fromkeys(shown for value in record[11:39:4] if (shown := _shown(value)))
         return SquadronPeriod(
             name=record[1].strip(), seen_on=on, starts_on=_day(record[5:8]), ends_on=_day(record[8:11]),

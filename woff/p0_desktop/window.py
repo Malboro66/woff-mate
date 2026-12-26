@@ -84,7 +84,7 @@ from ..ui_contracts import (
 )
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .aces import AcesPage
-from .book_pdf import write_book
+from .book_pdf import BookError, write_book
 from .campaign_map import CampaignMapPage, MapPlaceShown
 from .career_book import BookPlace, CareerBookPage, file_name, read_career
 from .claims import ClaimsBookPage
@@ -1260,6 +1260,8 @@ class P0Window(QMainWindow):
                 note = f"Saved: {QDir.toNativeSeparators(path)}"
             else:
                 note = "The book could not be saved there. Close the file if it is open, or choose another folder."
+        except BookError:
+            note = "WoFF Mate could not make this book, so nothing was saved. Your records were not changed."
         finally:
             QApplication.restoreOverrideCursor()
         # New flights may have drawn the page again while the system asked for the file.
