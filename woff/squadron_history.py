@@ -21,6 +21,7 @@ from .career_views import (
     AcePilot,
     AceRow,
     AceStanding,
+    FallenAirman,
     HistoricalPilot,
     SquadronGap,
     SquadronPeriod,
@@ -109,9 +110,14 @@ def _plain_lines(path: Path, size: int) -> tuple[str, list[str]]:
     return lines[0], lines[2:]
 
 
+def read_records(path: Path, size: int) -> list[list[str]]:
+    """The records of an uncoded file."""
+    count, lines = _plain_lines(path, size)
+    return _records(lines, count, size)
+
+
 def _ace_records(path: Path) -> list[list[str]]:
-    count, lines = _plain_lines(path, _ACE_LINES)
-    return _records(lines, count, _ACE_LINES)
+    return read_records(path, _ACE_LINES)
 
 
 def _aces(path: Path) -> dict[str, list[str]]:
@@ -185,6 +191,9 @@ def _day(parts: Sequence[str]) -> date:
     if day == 31 and 1 <= month <= 12 and 1 <= year <= 9999:
         day = monthrange(year, month)[1]
     return date(year, month, day)
+
+
+read_day = _day
 
 
 def _shown(value: str) -> str:
@@ -412,6 +421,26 @@ class SquadronHistory:
         return AceStanding(
             pilot.on, _ADJECTIVES[code] if code is not None else "", every, pilot.victories,
             own + 1 if own is not None else None, len(order), row(own - 1) if own else None, tuple(rows), pilot.fallen)
+
+    def fallen(self, code: NationCode, first: date, last: date) -> tuple[FallenAirman, ...] | None:
+        """The airmen of that side who died between two days; None when a file of its nations cannot be read."""
+        # The pilot's own nation first: an airman whom two nations claim counts there.
+        allies = [one for one in _ACE_NATIONS if one not in (code, NationCode.DE)]
+        found: dict[tuple[str, date], FallenAirman] = {}
+        try:
+            for nation in [code] if code is NationCode.DE else [code, *allies]:
+                for ace in _ace_records(self._folder / f"{_ACE_NATIONS[nation]}Aces.txt"):
+                    died, name = _died(ace, last), _full_name(ace)
+                    if died is None or died < first or not name:
+                        continue
+                    found.setdefault((name.casefold(), died), FallenAirman(
+                        name, self._rank(ace, died), _ADJECTIVES[nation],
+                        int(ace[11]) if _COUNT.fullmatch(ace[11]) else None, died))
+        except (OSError, *_UNSUPPORTED):
+            log.warning("fallen-airmen unavailable: unreadable-or-unsupported")
+            return None
+        return tuple(sorted(found.values(),
+                            key=lambda airman: (airman.died_on, -(airman.victories or 0), airman.name)))
 
     def _nation_pilots(self, record: list[str]) -> dict[str, list[str]]:
         """The pilots of the nation that a squadron record names, by identifier."""

@@ -246,6 +246,51 @@ class AceStanding:
 
 
 @dataclass(frozen=True)
+class NewsStory:
+    """One story of the game's newspaper, in its own words."""
+
+    day: date
+    headline: str
+    text: str
+    picture: bytes | None
+
+
+@dataclass(frozen=True)
+class Masthead:
+    """The page of a newspaper of the game, and where its name is on it."""
+
+    page: bytes
+    edges: tuple[float, float, float, float]  # Left, top, right and bottom, as shares of the page.
+
+
+@dataclass(frozen=True)
+class FallenAirman:
+    """An airman of the pilot's side who died in the week, whatever the cause: the game records none."""
+
+    name: str
+    rank: str
+    nation: str  # "British"; empty for a companion of the career.
+    victories: int | None  # None when the game does not say, or for a companion.
+    died_on: date
+
+
+@dataclass(frozen=True)
+class WarWeek:
+    """What the player may know of one week of the war, from its Monday on."""
+
+    starts_on: date
+    known_until: date  # The Sunday, or the day of the career when that comes first.
+    side: str  # "Allied" or "German"; empty when the nation of the career is not known.
+    masthead: Masthead | None
+    stories: tuple[NewsStory, ...] | None  # Oldest first; None when they cannot be read.
+    fallen: tuple[FallenAirman, ...] | None  # In the same way.
+    companions: tuple[FallenAirman, ...]
+    has_earlier: bool
+    has_later: bool
+    over: bool = False  # The pilot died, so the last day is the one of the last flight.
+
+
+@dataclass(frozen=True)
 class MapPlace:
     """Decimal degrees, north and east positive."""
 
