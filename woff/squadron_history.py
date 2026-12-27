@@ -427,19 +427,15 @@ class SquadronHistory:
         # The pilot's own nation first: an airman whom two nations claim counts there.
         allies = [one for one in _ACE_NATIONS if one not in (code, NationCode.DE)]
         found: dict[tuple[str, date], FallenAirman] = {}
-        claimed: set[tuple[str, date]] = set()  # Two nations can write a first name differently.
         try:
             for nation in [code] if code is NationCode.DE else [code, *allies]:
-                own = set()
                 for ace in _ace_records(self._folder / f"{_ACE_NATIONS[nation]}Aces.txt"):
                     died, name = _died(ace, last), _full_name(ace)
-                    if died is None or died < first or not name or (ace[2].casefold(), died) in claimed:
+                    if died is None or died < first or not name:
                         continue
-                    own.add((ace[2].casefold(), died))
                     found.setdefault((name.casefold(), died), FallenAirman(
                         name, self._rank(ace, died), _ADJECTIVES[nation],
                         int(ace[11]) if _COUNT.fullmatch(ace[11]) else None, died))
-                claimed |= own
         except (OSError, *_UNSUPPORTED):
             log.warning("fallen-airmen unavailable: unreadable-or-unsupported")
             return None

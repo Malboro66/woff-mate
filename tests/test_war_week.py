@@ -120,11 +120,18 @@ def test_only_the_dead_of_the_pilot_side_are_listed_and_the_news_is_the_same(
 
 
 def test_an_airman_of_two_nations_counts_once_for_the_nation_of_the_career(game: Path) -> None:
-    _nation(game, "USA", [_dead("Ash", ("02", "04", "1917"), first="Fict.")])
+    _nation(game, "USA", [_dead("Ash", ("02", "04", "1917"))])
     for code, nation in ((NationCode.GB, "British"), (NationCode.US, "American")):
         fallen = SquadronHistory(game).fallen(code, MONDAY, ON)
         assert fallen is not None
         assert [airman.nation for airman in fallen if airman.name.endswith("Ash")] == [nation]
+
+
+def test_two_airmen_with_one_surname_lost_on_one_day_in_two_nations_are_both_listed(game: Path) -> None:
+    _nation(game, "USA", [_dead("Ash", ("02", "04", "1917"), first="Other")])
+    fallen = _week(game).fallen
+    assert fallen is not None and {(airman.name, airman.nation) for airman in fallen} >= {
+        ("Fictional Ash", "British"), ("Other Ash", "American")}
 
 
 def test_two_brothers_lost_on_one_day_are_both_listed(game: Path) -> None:
