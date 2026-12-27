@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from dataclasses import dataclass
+from datetime import date
 from functools import partial
 from typing import NamedTuple, Protocol
 
@@ -66,6 +67,7 @@ from ..career_views import (
     SquadronGap,
     SquadronPeriod,
     StoryState,
+    WarWeek,
 )
 from ..ui_contracts import (
     DiaryEntryId,
@@ -132,6 +134,7 @@ from .story import (
     unreadable_card,
 )
 from .story_text import TOWARD_NOTE
+from .war_week import WarWeekPage, WeekPlace
 from .widgets import (
     Adaptive,
     Columns,
@@ -157,8 +160,10 @@ _OPEN_CLAIMS = "Open the claims book"
 _OPEN_SERVICE = "Open the service record"
 _OPEN_ACES = "See your place among the aces"
 _OPEN_BOOK = "Make the career book"
+_OPEN_WEEK = "Read the news of the week"
 _OPEN_MAP = "See your flights on the map"
-_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage, CampaignMapPage)  # Pages with their own heading.
+# Pages with their own heading.
+_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage, CampaignMapPage, WarWeekPage)
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
 _PURPOSES = {
     "OPR-01": "Where this career stands.",
@@ -213,6 +218,8 @@ class LivePresentation(Presentation, Protocol):
     def service_record(self, career_id: PilotId) -> ServiceRecord | None: ...
 
     def ace_standing(self, career_id: PilotId, all_nations: bool) -> AceStanding | SquadronGap: ...
+
+    def war_week(self, career_id: PilotId, starts_on: date | None) -> WarWeek | SquadronGap: ...
 
     def campaign_map(self, career_id: PilotId) -> CampaignMap | None: ...
 
@@ -388,6 +395,8 @@ class P0Window(QMainWindow):
         self._aces: bool | None = None
         # Or the choices of the career book.
         self._book: BookPlace | None = None
+        # Or a week of the war.
+        self._week: WeekPlace | None = None
         # Or, over the mission log, the map.
         self._map: MapPlaceShown | None = None
         self._asking = False  # While the system asks where to save the book.
@@ -725,6 +734,8 @@ class P0Window(QMainWindow):
                 self._aces = aces.all_nations
             elif (making := self.page.findChild(CareerBookPage)) is not None:
                 self._book = making.place
+            elif (paper := self.page.findChild(WarWeekPage)) is not None:
+                self._week = paper.place
             elif (chart := self.page.findChild(CampaignMapPage)) is not None:
                 self._map = chart.place
             else:
@@ -735,11 +746,12 @@ class P0Window(QMainWindow):
             focused.clearFocus()  # Or the heading would take it, and a screen reader would say so.
         table = self._mission_table()
         top = table.first_shown() if table is not None else None
-        opened = self._report_id, self._claims, self._service, self._aces, self._book, self._map
+        opened = self._report_id, self._claims, self._service, self._aces, self._book, self._map, self._week
         self._render(focus=False, speak=speak)
         if self.current_snapshot is not None and not _has_payload(self.current_snapshot):
             # The database did not answer; the report or the book returns when it does.
-            (self._report_id, self._claims, self._service, self._aces, self._book, self._map) = opened
+            (self._report_id, self._claims, self._service, self._aces, self._book, self._map,
+             self._week) = opened
         table = self._mission_table()
         if table is not None:
             table.show_first(top)
@@ -858,7 +870,7 @@ class P0Window(QMainWindow):
         self.current_case_id = ""
         self._rendered = None
         self._scroll_offsets.clear()
-        self._mission_id = self._report_id = self._claims = self._aces = self._book = self._map = None
+        self._mission_id = self._report_id = self._claims = self._aces = self._book = self._map = self._week = None
         self._service = False
         self._diary_page = 0
         self.active_career_id = selected
@@ -1136,6 +1148,7 @@ class P0Window(QMainWindow):
         aces, self._aces = self._aces, None
         book, self._book = self._book, None
         chart, self._map = self._map, None
+        week, self._week = self._week, None
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
             if aces is not None:
@@ -1144,6 +1157,9 @@ class P0Window(QMainWindow):
             if book is not None:
                 return CareerBookPage(read_career(self._live, self.active_career_id, whole=False), book,
                                       self._save_book, lambda: self._close_book(_OPEN_BOOK))
+            if week is not None:
+                return WarWeekPage(self._live.war_week(self.active_career_id, week.starts_on), self._page_image,
+                                   self._choose_week, lambda: self._close_book(_OPEN_WEEK))
         if report_id is not None and isinstance(snapshot, MissionsSnapshot):
             return self._mission_report(snapshot, report_id)
         if (chart is not None and self._live is not None and self.active_career_id is not None
@@ -1225,6 +1241,21 @@ class P0Window(QMainWindow):
         page = self.page.findChild(AcesPage)
         if page is not None:
             self._arrive(page.scopes[all_nations])
+
+    def _open_week(self) -> None:
+        self._week = WeekPlace()
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _choose_week(self, place: WeekPlace, later: bool) -> None:
+        """Another week, with the focus on the button that asked for it while it still leads somewhere."""
+        self._week = place
+        self._render(focus=False)
+        self._scroll_to_top()
+        page = self.page.findChild(WarWeekPage)
+        if page is not None and page.earlier is not None and page.later is not None:
+            asked, other = (page.later, page.earlier) if later else (page.earlier, page.later)
+            self._arrive(asked if asked.isEnabled() else other)
 
     def _open_map(self) -> None:
         """The map, on the mission selected in the log when it has a place."""
@@ -1628,7 +1659,8 @@ class P0Window(QMainWindow):
                 self._place(text("Could not be read. Your records were not changed."))
             else:
                 parts = statistics_report(figures)
-                row = self._openers((_OPEN_ACES, self._open_aces), (_OPEN_BOOK, self._open_book))
+                row = self._openers((_OPEN_WEEK, self._open_week), (_OPEN_ACES, self._open_aces),
+                                    (_OPEN_BOOK, self._open_book))
                 # After the claims, and before the tables of the missions.
                 for part in (*parts[:-2], row, *parts[-2:]):
                     self._place(part)

@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- Reports, in the experimental window, opens "The War This Week": the game's own newspaper, one week at a time up to the day of your campaign, with the airmen of your side who died that week and the companions you lost. The news is the same for both sides, as in the game.
 - Missions, in the experimental window, opens "Campaign Map": the target of each flight on the simulator's own map, with your airfield, the planned route and the front line of the day. The target's position is stored from now on, and is added to earlier missions when the game's log is read again. Free and test flights have none.
 - Reports, in the experimental window, opens "Career Book": choose the chapters and save the career as a PDF, in A4 and ready to print, with cover, service record, missions and diary, claims, figures and, for a pilot who died, a memorial. The book is saved on your computer and nothing is sent.
 - Reports, in the experimental window, opens "Among the Aces": your place by confirmed victories among the historical aces of your nation or of all nations, on the day of your campaign, and who is next ahead of you. Only aces whose victories the game dates are counted.
