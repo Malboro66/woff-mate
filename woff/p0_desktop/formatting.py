@@ -61,6 +61,15 @@ def day_text(moment: date) -> str:
     return f"{moment.day} {_MONTHS[moment.month - 1]} {moment.year}"
 
 
+def days_text(first: date, last: date) -> str:
+    """Both days included: `2 Apr 1917`, `16 to 19 Feb 1916`, `30 Nov to 1 Dec 1916`."""
+    if first == last:
+        return day_text(first)
+    start = day_text(first).split()
+    kept = 1 if (first.year, first.month) == (last.year, last.month) else 2 if first.year == last.year else 3
+    return f"{' '.join(start[:kept])} to {day_text(last)}"
+
+
 def date_text(value: FieldValue[datetime]) -> str:
     return day_text(value.value) if value.value is not None else field_text(value)
 

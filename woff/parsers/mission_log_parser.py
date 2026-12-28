@@ -18,6 +18,7 @@ from xml.parsers import expat
 from ..models import (
     FlightPlan,
     MissionCompanion,
+    OtherAirman,
     RoutePoint,
     WoFFMission,
     WoFFPilot,
@@ -165,6 +166,31 @@ def _decoded(line: bytes) -> str:
         return line.decode("cp1252", errors="replace")
 
 
+_FLIGHT = re.compile(r"(.+)-[A-Z]")  # `RFC-11-B`: the squadron, then the letter of its flight.
+
+
+def _airman(unit: ET.Element) -> tuple[str, str]:
+    """Name and aircraft, as written; either may be empty."""
+    name = f"{unit.get('PilotFirstName', '')} {unit.get('PilotLastName', '')}"
+    return " ".join(name.split()), unit.get("Type", "").strip()
+
+
+def _other_flights(root: ET.Element, own: ET.Element) -> list[OtherAirman]:
+    """The airmen of the squadron's other flights; a name without a flight letter proves nothing."""
+    squadron = _FLIGHT.fullmatch(own.get("SquadName", "").strip())
+    if squadron is None:
+        return []
+    airmen = []
+    for formation in root.findall("AirFormation"):
+        name = formation.get("SquadName", "").strip()
+        other = _FLIGHT.fullmatch(name)
+        if (other is None or other[1] != squadron[1] or name == squadron[0]
+                or formation.get("Country") != own.get("Country")):
+            continue
+        airmen += [OtherAirman(name, *_airman(unit)) for unit in formation.findall("Unit") if any(_airman(unit))]
+    return airmen
+
+
 class WoFFMissionLogParser:
     def __init__(self):
         self.mission: WoFFMission | None = None
@@ -173,6 +199,7 @@ class WoFFMissionLogParser:
         self.debriefing: str = ""
         self.squad_members: list[str] = []
         self.companions: list[MissionCompanion] = []
+        self.other_flights: list[OtherAirman] = []
         self.route: list[RoutePoint] = []
         self.weather_file: str = ""
         # FIX: Atualizar a tipagem para aceitar dicionários (usado na Fase 3 para mapas)
@@ -208,6 +235,7 @@ class WoFFMissionLogParser:
         self.debriefing = ""
         self.squad_members = []
         self.companions = []
+        self.other_flights = []
         self.route = []
         self.weather_file = ""
         self.flight_plan = []
@@ -288,13 +316,15 @@ class WoFFMissionLogParser:
                     fname = u.get("PilotFirstName", "")
                     lname = u.get("PilotLastName", "")
                     role = "Player" if u.get("IsPlayer") == "y" else "Wingman"
-                    companion = MissionCompanion(" ".join(f"{fname} {lname}".split()), ac_type.strip())
+                    companion = MissionCompanion(*_airman(u))
                     if role == "Wingman" and (companion.name or companion.aircraft):
                         self.companions.append(companion)
                     if fname:
                         self.squad_members.append(f"{role}: {fname} {lname} ({ac_type})")
                     else:
                         self.squad_members.append(f"{role}: [Player] ({ac_type})")
+
+                self.other_flights = _other_flights(root, formation)
 
                 # Extrai Plano de Voo (Waypoints) com Coordenadas Decimais
                 route = formation.find("Route")

@@ -23,6 +23,7 @@ from woff.career_views import (
     CareerNotes,
     CareerStory,
     ClaimsBook,
+    DaysWithoutFlying,
     DossierPictures,
     Memorial,
     MissionReport,
@@ -48,6 +49,7 @@ from woff.ui_contracts import (
     UnavailableReason,
 )
 from woff.war_news import WarNews
+from woff.weather_calendar import WeatherCalendar
 from woff_query import QueryConfigurationError, connect_db, get_db_path, get_watch_paths
 
 
@@ -57,11 +59,12 @@ class DatabasePresentation:
     def __init__(self, queries: CareerQueries, history: SquadronHistory | None = None,
                  pictures: PilotPictures | None = None,
                  geography: CampaignGeography | None = None,
-                 news: WarNews | None = None) -> None:
+                 weather: WeatherCalendar | None = None, news: WarNews | None = None) -> None:
         self._queries = queries
         self._history = history
         self._pictures = pictures
         self._geography = geography
+        self._weather = weather
         self._news = news
         self.careers = self._stored_careers()
 
@@ -132,6 +135,11 @@ class DatabasePresentation:
     def map_picture(self) -> bytes | None:
         return self._geography.picture() if self._geography is not None else None
 
+    def days_without_flying(self, career_id: PilotId) -> tuple[DaysWithoutFlying, ...]:
+        if self._weather is None:
+            return ()
+        return self._weather.without_flying(*self._queries.days_flown(career_id))
+
     def story(self, career_id: PilotId) -> CareerStory | None:
         return self._queries.story(career_id)
 
@@ -197,6 +205,7 @@ def database_presentation(path: str, game: Path | None) -> DatabasePresentation:
         CareerQueries(lambda: connect_db(path)), SquadronHistory(game) if game is not None else None,
         PilotPictures(game) if game is not None else None,
         CampaignGeography(game) if game is not None else None,
+        WeatherCalendar(game) if game is not None else None,
         WarNews(game) if game is not None else None)
 
 
