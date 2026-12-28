@@ -29,6 +29,7 @@ from .career_views import (
     ClaimsBook,
     Companion,
     Decoration,
+    FallenAirman,
     FlightGroup,
     MapFlight,
     MapPlace,
@@ -835,6 +836,16 @@ class CareerQueries:
                             str(pilot["nation"] or ""), _number(pilot["killsCount"]).value, day, pilot["status"] in DEAD)
 
         return self._fact(read)
+
+    def fallen_companions(self, owner: PilotId) -> tuple[FallenAirman, ...]:
+        """The companions who died in this campaign, on the day that the Dossier first said so."""
+        def read(reader: CareerReader) -> tuple[FallenAirman, ...]:
+            return tuple(
+                FallenAirman(name, _text(row["rank"]).value or "", "", None, date.fromisoformat(day))
+                for row in reader.companion_deaths(owner.value)
+                if (day := _date(row["date"])) and (name := f"{row['fName'] or ''} {row['sName'] or ''}".strip()))
+
+        return self._fact(read) or ()
 
     def picture_keys(self, owner: PilotId) -> tuple[str, str, tuple[str, ...]] | None:
         """What names the pictures of this pilot in the game: nation, photo number and medals."""

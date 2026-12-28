@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from dataclasses import dataclass
+from datetime import date
 from functools import partial
 from typing import NamedTuple, Protocol
 
@@ -49,6 +50,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..career_views import (
+    DEAD,
     AceStanding,
     CampaignFeed,
     CampaignMap,
@@ -66,6 +68,7 @@ from ..career_views import (
     SquadronPeriod,
     StoryEncounter,
     StoryState,
+    WarWeek,
 )
 from ..ui_contracts import (
     DiaryEntryId,
@@ -78,6 +81,7 @@ from ..ui_contracts import (
     PilotId,
     ScreenState,
     SnapshotEnvelope,
+    SnapshotReason,
     SquadronSnapshot,
     SystemStatusSnapshot,
     WarDiarySnapshot,
@@ -85,7 +89,7 @@ from ..ui_contracts import (
 )
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .aces import AcesPage
-from .book_pdf import write_book
+from .book_pdf import BookError, write_book
 from .campaign_map import CampaignMapPage, MapPlaceShown
 from .career_book import BookPlace, CareerBookPage, file_name, read_career
 from .claims import ClaimsBookPage
@@ -114,7 +118,7 @@ from .overview import (
     operations_statistics,
 )
 from .painting import ASSETS, heading_families, svg_pixmap
-from .reports import MemorialCard, statistics_report
+from .reports import MemorialCard, UnreadMemorialCard, statistics_report
 from .service_record import ServiceRecordPage
 from .squadron import PilotProfile, SquadronBanner, SquadronRoster
 from .story import (
@@ -135,6 +139,7 @@ from .story import (
     unreadable_card,
 )
 from .story_text import TOWARD_NOTE
+from .war_week import WarWeekPage, WeekPlace
 from .widgets import (
     Adaptive,
     Columns,
@@ -160,8 +165,10 @@ _OPEN_CLAIMS = "Open the claims book"
 _OPEN_SERVICE = "Open the service record"
 _OPEN_ACES = "See your place among the aces"
 _OPEN_BOOK = "Make the career book"
+_OPEN_WEEK = "Read the news of the week"
 _OPEN_MAP = "See your flights on the map"
-_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage, CampaignMapPage)  # Pages with their own heading.
+# Pages with their own heading.
+_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage, CampaignMapPage, WarWeekPage)
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
 _PURPOSES = {
     "OPR-01": "Where this career stands.",
@@ -182,6 +189,8 @@ _FEED_STATUS = {
                            "files and never changes them.",
     **_NOT_READING,
 }
+# The database gave no answer now; any other reason is an answer, which a new reading would repeat.
+_NO_ANSWER = (SnapshotReason.QUERY_FAILED, SnapshotReason.SOURCE_UNAVAILABLE)
 _DIARY_PAGE = 50  # Entries built at once; hundreds of cards take seconds to lay out.
 _SHORT_NAME = 12  # Approximate characters of a name kept before the details shorten.
 
@@ -214,6 +223,8 @@ class LivePresentation(Presentation, Protocol):
     def service_record(self, career_id: PilotId) -> ServiceRecord | None: ...
 
     def ace_standing(self, career_id: PilotId, all_nations: bool) -> AceStanding | SquadronGap: ...
+
+    def war_week(self, career_id: PilotId, starts_on: date | None) -> WarWeek | SquadronGap: ...
 
     def campaign_map(self, career_id: PilotId) -> CampaignMap | None: ...
 
@@ -406,6 +417,8 @@ class P0Window(QMainWindow):
         self._aces: bool | None = None
         # Or the choices of the career book.
         self._book: BookPlace | None = None
+        # Or a week of the war.
+        self._week: WeekPlace | None = None
         # Or, over the mission log, the map.
         self._map: MapPlaceShown | None = None
         self._asking = False  # While the system asks where to save the book.
@@ -713,15 +726,21 @@ class P0Window(QMainWindow):
         owner = flights[mission]
         _, log = self._live.snapshot("MIS-01", owner)
         place = self.career.findData(owner.value)
-        if place < 0 or log.envelope.state is ScreenState.ERROR:
+        if place < 0 or log.envelope.reason in _NO_ANSWER:
             return False
-        self._flights = flights
         if not isinstance(log, MissionsSnapshot) or not log.missions or log.missions[0].mission_id != mission:
+            self._flights = flights
             return True  # Not the newest flight of its career.
+        if self._live.mission_report(owner, mission) is None:
+            return False
         self._known_waiting.setdefault(owner, set())  # Whoever waits after this flight is news.
         self.career.setCurrentIndex(place)
         self.navigate("MIS-01")
         self._open_report(mission)
+        opened = self.page.findChild(MissionReportPage)
+        if opened is None or not opened.was_read:
+            return False  # The page reads the database again, which may have stopped answering.
+        self._flights = flights
         return True
 
     def _redraw(self, speak: bool) -> None:
@@ -740,6 +759,8 @@ class P0Window(QMainWindow):
                 self._encounter = self.destination, encounter.key
             elif (making := self.page.findChild(CareerBookPage)) is not None:
                 self._book = making.place
+            elif (paper := self.page.findChild(WarWeekPage)) is not None:
+                self._week = paper.place
             elif (chart := self.page.findChild(CampaignMapPage)) is not None:
                 self._map = chart.place
             else:
@@ -750,12 +771,13 @@ class P0Window(QMainWindow):
             focused.clearFocus()  # Or the heading would take it, and a screen reader would say so.
         table = self._mission_table()
         top = table.first_shown() if table is not None else None
-        opened = self._report_id, self._claims, self._service, self._aces, self._book, self._map, self._encounter
+        opened = (self._report_id, self._claims, self._service, self._aces, self._book, self._map, self._week,
+                  self._encounter)
         self._render(focus=False, speak=speak)
         if self.current_snapshot is not None and not _has_payload(self.current_snapshot):
             # The database did not answer; the report or the book returns when it does.
             (self._report_id, self._claims, self._service, self._aces, self._book, self._map,
-             self._encounter) = opened
+             self._week, self._encounter) = opened
         table = self._mission_table()
         if table is not None:
             table.show_first(top)
@@ -874,7 +896,7 @@ class P0Window(QMainWindow):
         self.current_case_id = ""
         self._rendered = None
         self._scroll_offsets.clear()
-        self._mission_id = self._report_id = self._claims = self._aces = self._book = self._map = None
+        self._mission_id = self._report_id = self._claims = self._aces = self._book = self._map = self._week = None
         self._service = False
         self._diary_page = 0
         self.active_career_id = selected
@@ -1156,6 +1178,7 @@ class P0Window(QMainWindow):
         aces, self._aces = self._aces, None
         book, self._book = self._book, None
         chart, self._map = self._map, None
+        week, self._week = self._week, None
         encounter, self._encounter = self._encounter, None
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
@@ -1165,6 +1188,9 @@ class P0Window(QMainWindow):
             if book is not None:
                 return CareerBookPage(read_career(self._live, self.active_career_id, whole=False), book,
                                       self._save_book, lambda: self._close_book(_OPEN_BOOK))
+            if week is not None:
+                return WarWeekPage(self._live.war_week(self.active_career_id, week.starts_on), self._page_image,
+                                   self._choose_week, lambda: self._close_book(_OPEN_WEEK))
         if report_id is not None and isinstance(snapshot, MissionsSnapshot):
             return self._mission_report(snapshot, report_id)
         if (chart is not None and self._live is not None and self.active_career_id is not None
@@ -1253,6 +1279,21 @@ class P0Window(QMainWindow):
         if page is not None:
             self._arrive(page.scopes[all_nations])
 
+    def _open_week(self) -> None:
+        self._week = WeekPlace()
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _choose_week(self, place: WeekPlace, later: bool) -> None:
+        """Another week, with the focus on the button that asked for it while it still leads somewhere."""
+        self._week = place
+        self._render(focus=False)
+        self._scroll_to_top()
+        page = self.page.findChild(WarWeekPage)
+        if page is not None and page.earlier is not None and page.later is not None:
+            asked, other = (page.later, page.earlier) if later else (page.earlier, page.later)
+            self._arrive(asked if asked.isEnabled() else other)
+
     def _open_map(self) -> None:
         """The map, on the mission selected in the log when it has a place."""
         self._map = MapPlaceShown(self._mission_id)
@@ -1297,6 +1338,8 @@ class P0Window(QMainWindow):
                 note = f"Saved: {QDir.toNativeSeparators(path)}"
             else:
                 note = "The book could not be saved there. Close the file if it is open, or choose another folder."
+        except BookError:
+            note = "WoFF Mate could not make this book, so nothing was saved. Your records were not changed."
         finally:
             QApplication.restoreOverrideCursor()
         # New flights may have drawn the page again while the system asked for the file.
@@ -1671,6 +1714,8 @@ class P0Window(QMainWindow):
                         if self._live is not None and self.active_career_id is not None else None)
             if memorial is not None:
                 self._place(MemorialCard(memorial))
+            elif self._live is not None and snapshot.pilot is not None and snapshot.pilot.status.value in DEAD:
+                self._place(UnreadMemorialCard(self._retry))
             if snapshot.statistics is not None and not empty:
                 self._place(dossier_statistics(snapshot.statistics))
             if self._live is not None and snapshot.envelope.state is ScreenState.READY:
@@ -1688,8 +1733,10 @@ class P0Window(QMainWindow):
             if self._live is not None:
                 notes, period = self._notes(), self._period
                 if snapshot.squadron:
-                    self._place(SquadronBanner(_field_text(snapshot.squadron.display_name),
-                                               period if isinstance(period, SquadronPeriod) else None,
+                    name = _field_text(snapshot.squadron.display_name)
+                    found = period if isinstance(period, SquadronPeriod) else None
+                    # After a transfer the Dossier may still name the earlier squadron.
+                    self._place(SquadronBanner(name if found is None else found.title(name), found,
                                                self._page_image))
                 story = self._story()
                 told = story if story is not None and story.is_told else None
@@ -1731,7 +1778,8 @@ class P0Window(QMainWindow):
                 self._place(text("Could not be read. Your records were not changed."))
             else:
                 parts = statistics_report(figures)
-                row = self._openers((_OPEN_ACES, self._open_aces), (_OPEN_BOOK, self._open_book))
+                row = self._openers((_OPEN_WEEK, self._open_week), (_OPEN_ACES, self._open_aces),
+                                    (_OPEN_BOOK, self._open_book))
                 # After the claims, and before the tables of the missions.
                 for part in (*parts[:-2], row, *parts[-2:]):
                     self._place(part)

@@ -14,6 +14,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - Conversations start sooner in the squadron story: the first flight always brings somebody, and two flying days in a row never pass in silence when somebody could speak. While somebody waits, the navigation says `Operations (1)`, the report of the flight shows who it is, and the taskbar button asks for attention.
 - The squadron list says who is an observer. The Dossier lists the men of the second seat of the two-seaters apart from the pilots, and until now both looked the same. In the squadron story they talk to you only while your squadron flies two-seaters. The database moves to schema 3.18.
 - The squadron story has encounters: twenty situations in which a companion talks to you, with two or three answers that change his regard, your condition and what he remembers. The men who fly beside you on three dates inside 30 days become companions too. In the window, Operations says who wants a word, his page asks and answers, and Squadron lists the men who fly with you. The database moves to schema 3.16. A story that began before keeps its rules until you accept the new ones.
+- Reports, in the experimental window, opens "The War This Week": the game's own newspaper, one week at a time up to the day of your campaign, with the airmen of your side who died that week and the companions you lost. The news is the same for both sides, as in the game.
 - Missions, in the experimental window, opens "Campaign Map": the target of each flight on the simulator's own map, with your airfield, the planned route and the front line of the day. The target's position is stored from now on, and is added to earlier missions when the game's log is read again. Free and test flights have none.
 - Reports, in the experimental window, opens "Career Book": choose the chapters and save the career as a PDF, in A4 and ready to print, with cover, service record, missions and diary, claims, figures and, for a pilot who died, a memorial. The book is saved on your computer and nothing is sent.
 - The Pilot Dossier of the experimental window opens a service record: the squadrons of the career, newest first, with base, dates, missions and confirmed victories, and under each one the enlistment, the aircraft allocated to you, promotions, decorations and the end of the service.
@@ -49,6 +50,11 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The report of the mission you have just flown opens by itself also when the database is busy or out of reach at that moment: WoFF Mate tries again. Before, that report could be left unopened.
+- When the memorial of a pilot who died cannot be read, the Pilot Dossier says so and offers "Try again". Before, the memorial was missing without a word.
+- After a transfer, the title of the Squadron view names the squadron of the emblem below it. Before, it could keep the name of the earlier squadron until the Dossier was updated.
+- "Among the Aces" and the Squadron view open without delay when a file of the game that lists the aces is missing or cannot be read. Before, the other lists were read again for each ace.
+- When the career book cannot be made because of a failure in WoFF Mate, the page says so. Before, it blamed the folder and asked for another one.
 - The Squadron view finds a French squadron that the Dossier writes in full, such as "Escadrille N 112", and the squadron of a pilot who has not flown yet, or not since a transfer. Before, its emblem, base and aircraft were missing.
 - The claims book fits a narrow window without scrolling sideways, whatever the font of the system.
 - A claims book, or a medal, opened while "Begin the story" is still working no longer closes by itself.
