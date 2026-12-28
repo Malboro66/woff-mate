@@ -7,6 +7,7 @@ import pytest
 
 from woff.rpg_companions import companions, familiarity
 from woff.rpg_condition import project_condition
+from woff.rpg_events import RULESET_VERSION
 from woff.rpg_ground_crew import ADJUTANT, MECHANIC
 from woff.rpg_social import (
     MEMORIES,
@@ -535,7 +536,7 @@ def test_the_trace_adds_up_and_names_its_cause():
     state = career.on(20)
     known = {event.event_id: event for event in career.ledger}
     for change in state.changes:
-        assert change.ruleset_version == 1
+        assert change.ruleset_version == RULESET_VERSION
         if change.rule in {"limit", "return to rest"}:
             assert not change.event_id
         else:

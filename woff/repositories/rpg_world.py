@@ -19,6 +19,7 @@ from typing import Any
 from ..normalization import normalize_date
 from ..rpg_companions import familiarities
 from ..rpg_condition import project_condition
+from ..rpg_encounters import begin_encounters, consider, resolve
 from ..rpg_events import (
     RULESET_VERSION,
     ClaimGroup,
@@ -29,17 +30,21 @@ from ..rpg_events import (
     Draw,
     Event,
     Evidence,
+    FlightRecord,
+    MissionKey,
     MissionRecord,
     World,
     derive,
     reconcile,
 )
+from ..rpg_formation import companions_in_flight, formation_drafts
 from ..rpg_social import project_social
 from ..rpg_traits import reconcile_traits
 from .base import BaseRepository
 from .rpg_tables import PROJECTIONS, RPG_TABLES
 
 Row = tuple[Any, ...]
+_ENCOUNTERS_SINCE = 2  # The first ruleset with encounters.
 
 
 @dataclass(frozen=True)
@@ -192,7 +197,25 @@ class RpgWorldRepository(BaseRepository):
                 "UPDATE rpg_worlds SET rulesetVersion = ? WHERE id = ?",
                 (RULESET_VERSION, stored.world.world_id),
             )
-            return self._advance(stored.world, self.evidence(stored.world), draw, recorded_at)
+            evidence = self.evidence(stored.world)
+            if stored.ruleset_version < _ENCOUNTERS_SINCE:
+                ledger = self.ledger(stored.world.world_id)
+                today = max(stored.world.activation, evidence.latest_date())
+                self._add_events(begin_encounters(stored.world, ledger, today, recorded_at))
+            return self._advance(stored.world, evidence, draw, recorded_at)
+
+    def answer(self, pilot_id: str, offer: str, number: int, recorded_at: str) -> list[Event]:
+        """Keep the final answer of the player to an open encounter, and what it changes."""
+        with self._db.transaction(immediate=True):
+            stored = self._required(pilot_id)
+            if stored.ruleset_version != RULESET_VERSION or stored.projected_at is None:
+                raise ValueError("this world uses other rules than the application")
+            world, ledger = stored.world, self.ledger(stored.world.world_id)
+            added = resolve(world, ledger, offer, number, stored.projected_at, recorded_at)
+            added += reconcile_traits(world, [*ledger, *added], recorded_at)
+            self._add_events(added)
+            self._save_projections(world.world_id, [*ledger, *added], stored.projected_at)
+            return added
 
     def rebuild(self, pilot_id: str) -> None:
         """Calculate the states again from the stored events, adding none."""
@@ -210,8 +233,14 @@ class RpgWorldRepository(BaseRepository):
         self, world: World, evidence: Evidence, draw: Draw, recorded_at: str
     ) -> list[Event]:
         ledger = self.ledger(world.world_id)
-        added = reconcile(world, ledger, derive(world, evidence), draw, recorded_at)
+        drafts = derive(world, evidence) + formation_drafts(world, evidence, ledger)
+        added = reconcile(world, ledger, drafts, draw, recorded_at)
         added += reconcile_traits(world, [*ledger, *added], recorded_at)
+        dates = {key[0] for key in evidence.flights}
+        added += consider(
+            world, [*ledger, *added], draw, recorded_at,
+            companions_in_flight(world, evidence, dates),
+        )
         self._add_events(added)
         today = max(world.activation, evidence.latest_date())
         self._save_projections(world.world_id, [*ledger, *added], today)
@@ -284,9 +313,45 @@ class RpgWorldRepository(BaseRepository):
             evidence.confirmations.setdefault(self._group(text), []).append(
                 ConfirmationRecord(*values)
             )
+        evidence.flights = self.flights(world_id)
+        evidence.names = {
+            person: f"{first or ''} {last or ''}" for person, first, last in self._fetch_all(
+                "SELECT id, fName, sName FROM squad_members WHERE pilotId = ?", (world.career_id,)
+            )
+        }
         for dossier in self._dossiers(world.career_id):
             evidence.add_dossier(dossier)
         return evidence
+
+    def flights(self, world_id: str) -> dict[MissionKey, FlightRecord]:
+        """The formations read so far."""
+        found: dict[MissionKey, FlightRecord] = {}
+        for text, rows in groupby(
+            self._rows("rpg_flight_records", world_id, "recordKey, number"), key=lambda row: row[1]
+        ):
+            day, time, aircraft = _tuples(text)
+            airmen = list(rows)
+            found[day, time, aircraft] = FlightRecord(
+                airmen[0][3], tuple((row[4], bool(row[5])) for row in airmen)
+            )
+        return found
+
+    def missions_with_formation(self, world: World) -> list[Row]:
+        """Identity, date, time and aircraft of the missions that mission.log may describe."""
+        return [tuple(row) for row in self._fetch_all(
+            "SELECT id, date, time, aircraft FROM missions AS flown "
+            "WHERE pilotId = ? AND date > ? AND EXISTS (SELECT 1 FROM mission_companions AS kept "
+            "WHERE kept.date = flown.date AND kept.time = flown.time)",
+            (world.career_id, world.activation),
+        )]
+
+    def careers_flying(self, day: str, time: str) -> list[str]:
+        """The careers with a Campaign World and a mission at that moment."""
+        return [pilot for [pilot] in self._fetch_all(
+            "SELECT DISTINCT world.pilotId FROM rpg_worlds AS world "
+            "JOIN missions ON missions.pilotId = world.pilotId "
+            "WHERE missions.date = ? AND missions.time = ?", (day, time),
+        )]
 
     @staticmethod
     def _group(text: str) -> ClaimGroup:
@@ -329,6 +394,11 @@ class RpgWorldRepository(BaseRepository):
             )
             for group, records in evidence.claims.items()
             for number, item in enumerate(records, start=1)
+        ))
+        self._sync("rpg_flight_records", world_id, (
+            (world_id, _json(key), number, flight.squadron, name, historical)
+            for key, flight in evidence.flights.items()
+            for number, (name, historical) in enumerate(flight.airmen, start=1)
         ))
         self._sync("rpg_confirmation_records", world_id, (
             (
@@ -374,7 +444,7 @@ class RpgWorldRepository(BaseRepository):
             ]
             states += [
                 (world_id, person, other, "regard", social.regard(person, other))
-                for other in (pilot, *social.companions) if other != person
+                for other in (pilot, *social.companions) if social.knows(person, other)
             ]
         # Familiarity is the same in both directions, so each pair has one row.
         states += [

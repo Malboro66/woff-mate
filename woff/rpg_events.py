@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field, replace
@@ -21,18 +22,20 @@ from .rpg_ground_crew import GROUND_CREW, MECHANIC, crew_list, free_names
 from .rpg_ranks import is_promotion
 
 EVENT_SCHEMA_VERSION = 1
-RULESET_VERSION = 1
+RULESET_VERSION = 2
 
 # The order of the types within one date and time.
 EVENT_TYPES = (
     "world_started", "character_created", "mission_flown", "claim_submitted",
     "claim_decided", "encounter_resolved", "days_together", "shared_missions",
-    "rank_changed", "status_changed", "trait_changed",
+    "flown_together", "rank_changed", "status_changed", "trait_changed", "encounter_considered",
 )
-# Traits come from the other events. Encounters are lived by the player, so nothing
-# withdraws them.
+# Traits come from the other events. Encounters are offered once and lived by the player,
+# so nothing withdraws them.
 TRAIT_EVENTS = frozenset({"trait_changed"})
-EVIDENCE_EVENTS = frozenset(EVENT_TYPES) - TRAIT_EVENTS - {"encounter_resolved"}
+EVIDENCE_EVENTS = frozenset(EVENT_TYPES) - TRAIT_EVENTS - {
+    "encounter_considered", "encounter_resolved",
+}
 # Task names that the game writes and that need no entry in MISSION_TYPE_MAP.
 _UNMAPPED_TASKS = ("Test Flight", "Free Flight")
 
@@ -113,6 +116,25 @@ class DossierRecord:
     companions: tuple[CompanionRecord, ...] = ()
 
 
+@dataclass(frozen=True)
+class FlightRecord:
+    """The formation of one mission of the pilot, as mission.log names it."""
+
+    squadron: str
+    airmen: tuple[tuple[str, bool], ...] = ()
+    """Each name, and whether mission.log or the game's files say that he is a real pilot."""
+
+
+def plain_name(value: str) -> str:
+    """A name as it is compared, without the differences of case and spaces."""
+    return " ".join(_text(unmarked(value)).split())
+
+
+def unmarked(name: str) -> str:
+    """A name without the mark that mission.log gives to a historical pilot."""
+    return re.sub(r"\s*\(HA\)\s*$", "", name, flags=re.IGNORECASE)
+
+
 def _text(value: str) -> str:
     return unicodedata.normalize("NFC", value.strip()).casefold()
 
@@ -125,7 +147,7 @@ MissionKey = tuple[str, str, str]
 ClaimGroup = tuple[str, str, str, str]
 
 
-def _mission_key(day: str, time: str, aircraft: str) -> MissionKey:
+def mission_key(day: str, time: str, aircraft: str) -> MissionKey:
     return _text(day), _text(time), _text(aircraft)
 
 
@@ -142,6 +164,9 @@ class Evidence:
     claims: dict[ClaimGroup, list[ClaimRecord]] = field(default_factory=dict)
     confirmations: dict[ClaimGroup, list[ConfirmationRecord]] = field(default_factory=dict)
     dossiers: list[DossierRecord] = field(default_factory=list)
+    flights: dict[MissionKey, FlightRecord] = field(default_factory=dict)
+    names: dict[str, str] = field(default_factory=dict)
+    """The full name of each companion of the Dossiers."""
     # When a decision was first read, by claim and decision. Never calculated again.
     first_observed: dict[tuple[ClaimGroup, int, bool], str] = field(default_factory=dict)
 
@@ -154,7 +179,7 @@ class Evidence:
         read: dict[MissionKey, list[MissionRecord]] = {}
         for mission in missions:
             same = read.setdefault(
-                _mission_key(mission.date, mission.time, mission.aircraft), []
+                mission_key(mission.date, mission.time, mission.aircraft), []
             )
             if mission not in same:
                 same.append(mission)
@@ -171,7 +196,7 @@ class Evidence:
 
         groups: dict[ClaimGroup, list[ConfirmationRecord]] = {}
         for item in confirmations:
-            key = _mission_key(item.mission_date, item.mission_time, item.aircraft)
+            key = mission_key(item.mission_date, item.mission_time, item.aircraft)
             groups.setdefault((*key, _text(item.enemy)), []).append(item)
         for group, items in groups.items():
             self.confirmations[group] = items + self.confirmations.get(group, [])[len(items):]
@@ -180,7 +205,7 @@ class Evidence:
         """Add one complete reading of PilotClaims, in the order of the file."""
         groups: dict[ClaimGroup, list[ClaimRecord]] = {}
         for claim in claims:
-            key = _mission_key(claim.date, claim.time, claim.aircraft)
+            key = mission_key(claim.date, claim.time, claim.aircraft)
             groups.setdefault((*key, _text(claim.enemy)), []).append(claim)
         for group, items in groups.items():
             known = self.claims.get(group, [])
@@ -321,7 +346,7 @@ class Event:
     @property
     def order(self) -> tuple:
         """Position in the campaign, taken only from the evidence."""
-        place = {"character_created": 0, "trait_changed": 2}
+        place = {"character_created": 0, "trait_changed": 2, "encounter_considered": 3}
         return (
             self.event_type != "world_started",
             self.effective_at,
@@ -389,7 +414,10 @@ def _person(records: Iterable[tuple[DossierRecord, DossierRecord | CompanionReco
 
 
 def derive(world: World, evidence: Evidence) -> list[Draft]:
-    """Every event that the evidence supports now, except encounters and Traits."""
+    """The events that the evidence supports now, except encounters and Traits.
+
+    Those of the flight companions are in :mod:`woff.rpg_formation`.
+    """
     start = world.activation
     career = ("career", world.career_id)
     drafts = [Draft(

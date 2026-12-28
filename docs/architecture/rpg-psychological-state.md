@@ -96,6 +96,7 @@ the current formulas are not converted, because they have no recorded cause.
 | Claim submitted | A claim record of the pilot | 0 | +5 | 0 |
 | Claim confirmed | The record is explicitly confirmed | 0 | +3 | 0 |
 | Claim rejected | The record is explicitly unconfirmed or rejected | 0 | -5 | 0 |
+| Encounter | The [answer of the player](rpg-encounters.md#the-twenty-encounters) | -10 to +10 | -10 to +10 | -10 to +10 |
 | Companion killed | The Dossier states the death of an identified companion | 0 | -8 | +10 |
 | Pilot wounded | The Dossier status changes to wounded | 0 | -20 | +20 |
 

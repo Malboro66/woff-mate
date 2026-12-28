@@ -939,6 +939,8 @@ class FileProcessor:
                 recorded = parser.mission is not None and self.db_manager.record_flight(
                     parser.mission, parser.companions, parser.plan(weather)
                 )
+                if recorded and parser.mission is not None:
+                    self.campaign_engine.rpg.flight_recorded(parser.mission.date, parser.mission.time)
                 return None if recorded else ProcessingReason.PERSISTENCE_REJECTED
             return ProcessingReason.PARSER_REJECTED
 

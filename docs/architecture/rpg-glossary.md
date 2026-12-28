@@ -16,7 +16,7 @@ right and the glossary is corrected.
 | Career pilot | The pilot that the player flies as in WoFF. Has fatigue, morale, stress and Traits, but no Personality, Values, Memory or Regard. | Companion |
 | Character | Any person with stable identity in one Campaign World: the career pilot or a companion | Squadron member |
 | Squadron member | A person that the Dossier lists. Without complete identity evidence, is only displayed. | Companion |
-| Companion | A squadron member with complete identity evidence, or one of the ground crew. Owns Personality, Values, Memories and Relationships. | Historical pilot |
+| Companion | A squadron member with complete identity evidence, one of the ground crew, or a flight companion. Owns Personality, Values, Memories and Relationships. | Historical pilot |
 | Ground crew | The mechanic and the adjutant. Fictional, created by WoFF Mate. | Squadron member |
 | Historical pilot | A person in the game's squadron and ace files. Owns no simulated state. | Companion |
 | NPC | Any companion, when speaking of behavior and encounters | Career pilot |
@@ -84,7 +84,7 @@ right and the glossary is corrected.
 | Regard | How much he likes and trusts the other person |
 | Resting value | The value to which regard, morale, fatigue or stress returns |
 | Trait | What the career pilot has become known for, such as Ace. Earned from events. |
-| Encounter | An interaction between the career pilot and a companion. Defined in a later specification. |
+| Encounter | An interaction between the career pilot and a companion, with an answer of the player. Defined in [RPG Encounters](rpg-encounters.md). |
 
 `personality_trait` in the current database is a legacy label of a wingman. It is neither a
 descriptor nor a Trait.

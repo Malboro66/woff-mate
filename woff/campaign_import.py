@@ -11,6 +11,7 @@ from functools import partial
 
 from .career_views import CampaignFeed
 from .config import InvalidConfigurationError, WatchdogConfig
+from .squadron_history import SquadronHistory, find_campaign_data
 from .woff_watchdog import WoFFWatchdog
 
 log = logging.getLogger("WoFFWatch")
@@ -63,6 +64,8 @@ class CampaignImport:
                 self.feed = CampaignFeed.FAILED
                 self.database_ready.set()
                 return
+            if (game := find_campaign_data(config.watch_paths)) is not None:
+                watchdog.real_pilots = SquadronHistory(game).pilot_names
             self._current = watchdog
             self.database_ready.set()
             config = self._without_backup

@@ -1,7 +1,8 @@
 # RPG Encounters
 
 Status: Draft. On 2026-12-25 the maintainer authorized a test version with these rules, flight
-companions included. The lines await his review, and nothing enters `main` without his approval.
+companions included. On 2026-12-26 he approved the lines of the twenty encounters without a change.
+Nothing enters `main` without his approval.
 
 Date: 2026-12-25
 
@@ -38,7 +39,9 @@ mission report.
 | Present | He flew with the pilot in the last 14 campaign days |
 
 - Which career a flight belongs to is decided by the rule that the mission report already uses. An
-  ambiguous flight counts for nobody.
+  ambiguous flight counts for nobody. A flight that becomes ambiguous later stops counting. A man
+  whose three flights stop counting is withdrawn, unless the player already answered him. His offers
+  close. If he qualifies again, encounter 8 may be offered again.
 - Two airmen with the same name in one formation are not counted for that flight.
 - **Historical pilots are excluded.** An airman whose name ends with `(HA)` in `mission.log`, or is in the
   game's ace files for the country, never becomes a companion, because the application would then put invented words in the
@@ -50,7 +53,9 @@ mission report.
 - Once created, he stays. Files that later cannot be read, or a late flight which shows that another man
   qualified first, do not withdraw him.
 - If a Dossier later details a man of the same name, the flight companion is absent from that date on and
-  receives no more flights. The two are never present together.
+  receives no more flights. The two are never present together. An open offer of his closes.
+- A man whom a later flight marks `(HA)` is withdrawn and his offers close. If the player had already answered him,
+  he stays in the story but is absent from that flight on and speaks no more.
 - **He is never dead, wounded or transferred.** An airman who stops appearing is only absent. No
   text says why.
 - When the pilot changes squadron, the men of the old one become absent after 14 days.
@@ -145,8 +150,8 @@ at least two are always open.
 ## The twenty encounters
 
 In the tables, S is supportive, N neutral and D dismissive. F, m and s are fatigue, morale and
-stress. "Flier" is a flight companion or a Dossier companion. The lines are proposals for the
-maintainer to review. `{name}` is replaced when the encounter is offered.
+stress. "Flier" is a flight companion or a Dossier companion. The maintainer approved the lines on
+2026-12-26. `{name}` is replaced when the encounter is offered.
 
 ### What happened
 
@@ -402,7 +407,7 @@ Exception: with high Credit, the second answer is 0.
 - Every line, and the condition to offer it, works for every service and nation. It uses no rank or "sir".
 - The screen marks an encounter as part of the WoFF Mate story, with the rule of ruled paper. A
   ground crew member keeps `created by WoFF Mate` beside his name.
-- The second openings and the replies are in the next section. The maintainer reviews all of them.
+- The second openings and the replies are in the next section. The maintainer approved all of them on 2026-12-26.
 
 ## Second openings and replies
 
@@ -563,4 +568,3 @@ before and the draws bring no everyday encounter.
 1. The changes to the approved contract, above all the men known only by name.
 2. The exclusion of historical pilots. In a famous squadron it may leave few companions.
 3. If the Dossier later details a man who is already a flight companion, he becomes a new person. Joining the two needs a real case first.
-4. The lines.
