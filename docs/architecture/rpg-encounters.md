@@ -1,8 +1,8 @@
 # RPG Encounters
 
-Status: Draft. On 2026-12-25 the maintainer authorized a test version with these rules, flight
+Status: Approved. On 2026-12-25 the maintainer authorized a test version with these rules, flight
 companions included. On 2026-12-26 he approved the lines of the twenty encounters without a change.
-Nothing enters `main` without his approval.
+On 2026-12-27, after testing it on Windows, he approved merging it to `main`.
 
 Date: 2026-12-25
 

@@ -1,12 +1,17 @@
 """The observers of the Dossier in the social RPG. Data is invented."""
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
+
 import pytest
 
+from woff.database import DatabaseManager
 from woff.rpg_companions import companions, familiarity
 from woff.rpg_encounters import CLOSED, IN_A_FIGHT, OPEN, SHORT_TABLE, offers
 from woff.rpg_events import CompanionRecord, FlightRecord, current_events
 from woff.rpg_observers import flies_two_seaters, is_two_seater
+from woff.version import SCHEMA_VERSION
 
 from .rpg_career import PILOT, companion, day, dossier, mission
 from .test_rpg_encounters import DOWN, Talks
@@ -176,3 +181,21 @@ def test_the_observers_of_a_new_squadron_wait_for_its_two_seaters():
     talks.dossiers(dossier(32, observer("Q")))
     fly(talks, 40)
     assert kinds(talks)["Q"] == ("observer", day(40))
+
+
+@pytest.mark.parametrize("version", ["3.16", "3.17"])
+def test_a_database_of_an_earlier_step_gains_the_role(tmp_path, version):
+    path = tmp_path / "careers.db"
+    DatabaseManager(str(path)).close()
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("INSERT INTO pilots (id, name) VALUES ('p', 'Fictional Ash')")
+        connection.execute("INSERT INTO squad_members (id, pilotId) VALUES ('m', 'p')")
+        connection.execute("ALTER TABLE squad_members DROP COLUMN role")
+        if version == "3.16":
+            connection.execute("DROP TABLE mission_other_airmen")
+        connection.execute("UPDATE meta SET value = ? WHERE key = 'schema_version'", (version,))
+    DatabaseManager(str(path)).close()
+    with closing(sqlite3.connect(path)) as connection:
+        assert connection.execute("SELECT id, role FROM squad_members").fetchall() == [("m", None)]
+        assert connection.execute("SELECT COUNT(*) FROM mission_other_airmen").fetchone() == (0,)
+        assert connection.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone() == (SCHEMA_VERSION,)
