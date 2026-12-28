@@ -41,6 +41,7 @@ Put every token in **`woff/ui_theme.py`**, module `presentation` in `docs/archit
 | `color.border.control` | `#7E8C84` | Buttons and selectors on felt or shell. |
 | `color.selection.paper` | `#7D5A18` | Selected-row marker; same value as `color.focus.inner`. |
 | `color.decor.line` | `#5E6E65` | Biplane on Operations. In `error` use `color.border.dark`. |
+| `color.surface.paper-dim` | `#DCCBA6` | Rows of the mission log for days without flying |
 | `color.paper.confirmed` | `#24502F` | The answer "Confirmed" on paper. |
 | `color.paper.rejected` | `#8A2B1D` | The answer "Rejected" on paper. |
 | `color.map.airfield` | `#2F5B7C` | The star of the airfield on the Campaign Map. |
@@ -251,6 +252,8 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 | Confirmed, right-aligned | 112 | `confirmed_victories` |
 
 **Table.** One native table view over a read-only model that holds `MissionsSnapshot.missions`. No widget per row or cell, fixed row height `size.row`, fixed column widths, nothing measured from all rows. Cells use `type.body`; unavailable counts and results, and every cell under 720 except the title, use `type.small` so that no word is cut. Keep the contract order; headers do not sort. The selected row has raised paper, a marker and weight 600. Cell padding is `space.4`. Under 720, Date, Time and Result become 104, 60 and 88 with `space.2`, the Mission minimum no longer applies, and a line below the table says `Claims and confirmed victories are shown below for the selected mission.` A title stays on one line, supplied line breaks included; a long one ends in an ellipsis and appears in full in the panel. A selected row that is on screen stays on screen when the window is resized.
+
+**Days without flying.** Between two missions, one row over all columns for each period on which the simulator cancels operations and no flight is recorded: `color.surface.paper-dim`, `type.small` italic in the muted ink, the days, then `No flight.` and the simulator's own words. It is not a mission: the keys pass over it, a click does nothing, and the table name does not count it.
 
 **Selection.** The first row starts selected, without taking focus. Selection is a `MissionId` held by the view, not a row number: two missions may share date, time and title. Leave the contract's `selected_mission_id` empty, because it means a detail view. A new snapshot of the same career keeps the ID if present, otherwise the first row. Changing career clears it.
 

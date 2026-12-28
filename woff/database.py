@@ -42,6 +42,7 @@ from .identity import (
 from .models import (
     FlightPlan,
     MissionCompanion,
+    OtherAirman,
     WoFFClaimConfirmation,
     WoFFDecoration,
     WoFFMission,
@@ -192,6 +193,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "dossier_records": {"id": "TEXT", "pilotId": "TEXT", "campaign_date": "TEXT", "content_digest": "TEXT", "missions": "INTEGER", "status": "TEXT", "rank": "TEXT"},
     "dossier_record_members": {"recordId": "TEXT", "wingmanId": "TEXT", "rank": "TEXT", "status": "TEXT", "missions": "INTEGER"},
     "mission_companions": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "squadron": "TEXT", "position": "INTEGER", "name": "TEXT", "companionAircraft": "TEXT"},
+    "mission_other_airmen": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "squadron": "TEXT", "position": "INTEGER", "formation": "TEXT", "name": "TEXT", "companionAircraft": "TEXT"},
     "mission_plans": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "squadron": "TEXT", "orders": "TEXT", "weather": "TEXT"},
     "mission_route_points": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "squadron": "TEXT", "position": "INTEGER", "kind": "TEXT", "altitude": "INTEGER", "minutes": "INTEGER", "latitude": "REAL", "longitude": "REAL"},
     "pilot_rpg_stats": {"pilotId": "TEXT", "fatigue": "INTEGER", "morale": "INTEGER", "stress": "INTEGER", "last_updated": "TEXT"},
@@ -213,6 +215,7 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "service_records": ("pilotId", "date", "time", "region", "aerodrome", "squadron", "squadronName",
                         "aircraft", "event", "position"),
     "mission_companions": ("date", "time", "aircraft", "squadron", "position"),
+    "mission_other_airmen": ("date", "time", "aircraft", "squadron", "position", "formation"),
     "mission_plans": ("date", "time", "aircraft", "squadron"),
     "mission_route_points": ("date", "time", "aircraft", "squadron", "position", "kind"),
 }
@@ -226,6 +229,7 @@ SCHEMA_REQUIRED_NULLABLE: dict[str, tuple[str, ...]] = {
     "dossier_records": ("missions", "status", "rank"),
     "dossier_record_members": ("missions", "status", "rank"),
     "mission_companions": ("name", "companionAircraft"),
+    "mission_other_airmen": ("name", "companionAircraft"),
     "mission_plans": ("orders", "weather"),
     "mission_route_points": ("altitude", "minutes", "latitude", "longitude"),
 }
@@ -292,7 +296,7 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         else ("recordId", "wingmanId")
         if table == "dossier_record_members"
         else ("date", "time", "aircraft", "squadron", "position")
-        if table in ("mission_companions", "mission_route_points")
+        if table in ("mission_companions", "mission_other_airmen", "mission_route_points")
         else ("date", "time", "aircraft", "squadron")
         if table == "mission_plans"
         else ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account", "position")
@@ -761,6 +765,20 @@ class DatabaseManager:
                     aircraft TEXT NOT NULL COLLATE NOCASE,
                     squadron TEXT NOT NULL COLLATE NOCASE,
                     position INTEGER NOT NULL,
+                    name TEXT,
+                    companionAircraft TEXT,
+                    PRIMARY KEY(date, time, aircraft, squadron, position)
+                )
+            """)
+            # The other flights of the squadron, under the key of the player's flight.
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS mission_other_airmen (
+                    date TEXT NOT NULL,
+                    time TEXT NOT NULL,
+                    aircraft TEXT NOT NULL COLLATE NOCASE,
+                    squadron TEXT NOT NULL COLLATE NOCASE,
+                    position INTEGER NOT NULL,
+                    formation TEXT NOT NULL,
                     name TEXT,
                     companionAircraft TEXT,
                     PRIMARY KEY(date, time, aircraft, squadron, position)
@@ -3322,10 +3340,10 @@ class DatabaseManager:
             )
 
     def record_flight(self, mission: WoFFMission, companions: Sequence[MissionCompanion],
-                      plan: FlightPlan) -> bool:
-        """Keep who flew with the player and what was planned, without creating a career or a mission."""
+                      plan: FlightPlan, others: Sequence[OtherAirman] = ()) -> bool:
+        """Keep who flew with the player, the other flights of the squadron and what was planned, without creating a career or a mission."""
         with self.transaction():
-            return self._companions.record(mission, companions) and self._plans.record(mission, plan)
+            return self._companions.record(mission, companions, others) and self._plans.record(mission, plan)
 
     def record_confirmations(self, pilot_id: str, confirmations: Sequence[WoFFClaimConfirmation]) -> None:
         """Keep when each claim of the career was confirmed."""

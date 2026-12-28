@@ -172,7 +172,7 @@ def test_wingman_identity_migration_preserves_ids_relationships_and_reopens(
         columns = {
             str(row[1]) for row in conn.execute("PRAGMA table_info(squad_members)")
         }
-        assert SCHEMA_VERSION == "3.16"
+        assert SCHEMA_VERSION == "3.17"
         assert conn.execute(
             "SELECT value FROM meta WHERE key='schema_version'"
         ).fetchone() == (SCHEMA_VERSION,)
@@ -410,7 +410,7 @@ def test_previous_binary_rejects_wingman_schema_without_modification(
     with sqlite3.connect(path) as conn:
         before = list(conn.iterdump())
     monkeypatch.setattr(database, "SCHEMA_VERSION", "3.4")
-    with pytest.raises(database.UnsupportedSchemaVersion, match="future schema 3.16"):
+    with pytest.raises(database.UnsupportedSchemaVersion, match="future schema 3.17"):
 
         DatabaseManager(str(path))
     with sqlite3.connect(path) as conn:

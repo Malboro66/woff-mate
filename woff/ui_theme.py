@@ -16,6 +16,7 @@ COLORS: Mapping[str, str] = MappingProxyType({
     "color.surface.felt": "#26332D",
     "color.surface.paper": "#E7D8B8",
     "color.surface.paper-raised": "#F0E4CA",
+    "color.surface.paper-dim": "#DCCBA6",
     "color.border.dark": "#46534C",
     "color.border.paper": "#A99A7C",
     "color.border.control": "#7E8C84",

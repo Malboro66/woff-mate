@@ -168,6 +168,23 @@ class Companion:
 
 
 @dataclass(frozen=True)
+class OtherFlight:
+    """Another flight of the pilot's squadron, on the same mission."""
+
+    letter: str
+    airmen: tuple[Companion, ...]
+
+
+@dataclass(frozen=True)
+class DaysWithoutFlying:
+    """Days, both included, on which the simulator's calendar cancels operations and the pilot did not fly."""
+
+    first: date
+    last: date
+    weather: str  # The simulator's own words; may be empty.
+
+
+@dataclass(frozen=True)
 class PlannedPoint:
     """One point of the route planned before the flight."""
 
@@ -194,6 +211,8 @@ class MissionReport:
     orders: str = ""
     weather: str = ""
     route: tuple[PlannedPoint, ...] = ()
+    flight: str = ""  # The letter of the pilot's own flight, when the game's file of that flight was read.
+    other_flights: tuple[OtherFlight, ...] = ()
 
 
 @dataclass(frozen=True)

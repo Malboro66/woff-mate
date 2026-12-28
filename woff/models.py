@@ -153,6 +153,15 @@ class MissionCompanion:
 
 
 @dataclass(frozen=True)
+class OtherAirman:
+    """An airman of another flight of the player's squadron, on the same mission."""
+
+    formation: str  # The squadron with the letter of the flight, such as `RFC-11-A`.
+    name: str
+    aircraft: str
+
+
+@dataclass(frozen=True)
 class RoutePoint:
     """One point of the route planned for the player's formation, in the simulator's own word."""
 
