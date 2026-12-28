@@ -4,17 +4,18 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
 import pytest
 from career_database_support import OWNER, career_database, change
-from squadron_files_support import ace_record, victory_file
+from squadron_files_support import ace_record, period, squadron_file, victory_file
 
 from woff import squadron_history
 from woff.career_queries import CareerQueries
-from woff.career_views import AcePilot, AceRow, AceStanding
+from woff.career_views import AcePilot, AceRow, AceStanding, SquadronPeriod
 from woff.squadron_history import SquadronHistory
 from woff.ui_contracts import PilotId
 from woff_query import connect_db
@@ -111,7 +112,8 @@ def test_the_list_of_a_namesake_is_not_shown_in_the_squadron_either(game: Path) 
     _nation(game, "Britain", [roy])
     _nation(game, "Germany", [alfred])
     history = SquadronHistory(game)
-    assert (history._scored(roy, ON), history._scored(alfred, ON)) == (5, None)
+    strangers = history._namesakes()
+    assert (history._scored(roy, ON, strangers), history._scored(alfred, ON, strangers)) == (5, None)
 
 
 def test_pilots_of_one_nation_who_share_a_list_are_told_apart_by_its_name_only(game: Path) -> None:
@@ -142,6 +144,66 @@ def test_a_list_that_was_busy_is_read_the_next_time(game: Path, monkeypatch: pyt
     monkeypatch.setattr(squadron_history, "_read", read)
     second = history.ace_standing(pilot, False)
     assert first is not None and second is not None and (first.place, second.place) == (1, 2)
+
+
+@pytest.mark.parametrize("damage", ["nation-file-missing", "shared-list-empty"])
+def test_a_file_that_never_reads_does_not_repeat_the_search_for_each_ace(
+        game: Path, monkeypatch: pytest.MonkeyPatch, damage: str) -> None:
+    if damage == "nation-file-missing":
+        (game / "BelgiumAces.txt").unlink()
+    else:  # Real lists with a total of 00 hold one empty record.
+        roy, alfred = _ace("Oak"), _ace("Oak")
+        roy[11], alfred[1], alfred[11] = "06", "Alfred", "04"
+        _nation(game, "France", [roy])
+        _nation(game, "USA", [alfred])
+        victory_file(game, "OakKill.txt", [("", "", "")], count="00")
+    read, asked = squadron_history._read, Counter[str]()
+
+    def counted(path: Path, limit: int = 1 << 20) -> bytes:
+        asked[path.name] += 1
+        return read(path, limit)
+
+    monkeypatch.setattr(squadron_history, "_read", counted)
+    assert _standing(game, 3).place == 2
+    assert asked["GermanyAces.txt"] == 1 and asked["BritainAces.txt"] == 2, asked
+
+
+def test_the_squadron_reads_the_other_nations_once_when_one_is_missing(
+        game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (game / "BelgiumAces.txt").unlink()
+    squadron_file(game, "Cedar 9.txt", [period(("01", "01", "1917"), ("31", "12", "1917"), nation="Britain",
+                                               aces=("AshAce", "BirchAce", "CedarAce"))])
+    read, asked = squadron_history._read, Counter[str]()
+
+    def counted(path: Path, limit: int = 1 << 20) -> bytes:
+        asked[path.name] += 1
+        return read(path, limit)
+
+    monkeypatch.setattr(squadron_history, "_read", counted)
+    found = SquadronHistory(game).period("Cedar 9", ON)
+    assert isinstance(found, SquadronPeriod) and [pilot.victories for pilot in found.pilots] == [5, 3, 3]
+    assert asked["GermanyAces.txt"] == 1, asked
+
+
+def test_a_folder_of_lists_that_is_denied_does_not_stop_the_page(
+        game: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    roy, alfred = _ace("Ash"), _ace("Ash")
+    roy[11], alfred[1], alfred[11] = "06", "Alfred", "04"
+    _nation(game, "Britain", [roy])
+    _nation(game, "Germany", [alfred])
+    squadron_file(game, "Cedar 9.txt", [period(("01", "01", "1917"), ("31", "12", "1917"), nation="Britain", aces=())])
+    is_file = Path.is_file
+
+    def denied(path: Path) -> bool:
+        if path.parent.name == "Aces":
+            raise PermissionError
+        return is_file(path)
+
+    monkeypatch.setattr(Path, "is_file", denied)
+    history = SquadronHistory(game)
+    assert history.ace_standing(AcePilot("Own Pilot", "", "RFC", 3, ON), False) is None
+    # A squadron without aces needs none of those lists.
+    assert isinstance(history.period("Cedar 9", ON), SquadronPeriod)
 
 
 @pytest.mark.parametrize("victories", [0, None])

@@ -180,6 +180,15 @@ class CareerReader:
             """, pilot_id)
         return [row for row in rows if row["id"] not in retired]
 
+    def companion_deaths(self, pilot_id: str) -> list[Row]:
+        """The companions whose death a Dossier of this career stated, with the campaign day of that Dossier."""
+        return self._rows(
+            """
+            SELECT member.rank, member.fName, member.sName, meta.value AS date
+            FROM squad_members AS member JOIN meta ON meta.key = 'companion_death:' || member.id
+            WHERE member.pilotId = ? ORDER BY meta.value, member.sName, member.fName, member.id
+            """, pilot_id)
+
     def roster_is_partial(self, pilot_id: str) -> bool:
         """Whether the Dossier now bound to this career listed only part of its squadron."""
         return self._has_bindings() and bool(self._rows(
