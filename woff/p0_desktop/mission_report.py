@@ -190,6 +190,7 @@ class MissionReportPage(QWidget):
                  open_claims: Callable[[MissionId], None]) -> None:
         super().__init__()
         self.mission_id = mission.mission_id
+        self.was_read = report is not None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SIZES["space.6"])
