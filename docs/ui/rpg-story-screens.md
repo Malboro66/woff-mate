@@ -297,6 +297,10 @@ test keeps the ones that ship equal to the definition.
 at most three, the oldest first, each with the button `Hear him`. The mechanic and the adjutant keep
 `created by WoFF Mate` below the name. The page of a companion has the same button while he waits.
 
+**Everywhere else.** While somebody waits, the navigation reads `Operations (1)`, with the number of men, and
+its accessible name says who. The report of a mission, which opens by itself after a flight, has the same card
+above it. When somebody new waits, the taskbar button of the window asks for attention once.
+
 **Page of an encounter.** It replaces the content of the screen that opened it.
 
 ```text

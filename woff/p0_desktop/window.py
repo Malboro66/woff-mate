@@ -400,6 +400,7 @@ class P0Window(QMainWindow):
         self._image_ratio = 0.0
         # Page parts that change their layout with the content width.
         self._page_parts: list[Adaptive] = []
+        self._known_waiting: dict[PilotId, set[str]] = {}  # Who waited in each career when last drawn.
         self._story_place: object = None  # The page and career of the open card or answer.
         self._told = False  # Whether Operations shows a card of the squadron story.
         # The selected mission belongs to the active career, not to one page.
@@ -735,6 +736,7 @@ class P0Window(QMainWindow):
             return True  # Not the newest flight of its career.
         if self._live.mission_report(owner, mission) is None:
             return False
+        self._known_waiting.setdefault(owner, set())  # Whoever waits after this flight is news.
         self.career.setCurrentIndex(place)
         self.navigate("MIS-01")
         self._open_report(mission)
@@ -1035,6 +1037,7 @@ class P0Window(QMainWindow):
         for screen, button in self.nav_buttons.items():
             button.setChecked(screen == self.destination)
         self._draw_navigation(self.devicePixelRatioF())
+        self._tell_who_waits()
         self._page_header(envelope, retained, detail.purpose if isinstance(detail, _BOOKS) else None)
         requested, self._requested = self._requested, None
         notice = notice_for(self.destination, envelope, retained, synthetic=self._live is None)
@@ -1053,6 +1056,9 @@ class P0Window(QMainWindow):
             self._undated_line(envelope)
         if detail is not None:
             self._arrival = detail
+            if isinstance(detail, MissionReportPage) and (waiting := self._waiting(self._story())):
+                # After a flight this page opens by itself, and Operations stays out of sight.
+                self._place(WaitingCard(waiting, self._open_encounter))
             self._place(detail, stretch=1 if isinstance(detail, CampaignMapPage) else 0)
         elif retained:
             self._told = False
@@ -1176,10 +1182,10 @@ class P0Window(QMainWindow):
         claims, self._claims = self._claims, None
         service, self._service = self._service, False
         aces, self._aces = self._aces, None
-        encounter, self._encounter = self._encounter, None
         book, self._book = self._book, None
         chart, self._map = self._map, None
         week, self._week = self._week, None
+        encounter, self._encounter = self._encounter, None
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
             if aces is not None:
@@ -1395,7 +1401,7 @@ class P0Window(QMainWindow):
         if companion is None:
             return None
         members = (notes.members if notes is not None else None) or ()
-        rank = next((member.rank for member in members if member.member_id == person), "")
+        rank = next((member.rank_and_role for member in members if member.member_id == person), "")
         waiting = next((one.key for one in self._waiting(story) if one.person == person), None)
         return CompanionPage(companion, rank, lambda: self._close_companion(person),
                              partial(self._open_encounter, waiting) if waiting is not None else None)
@@ -1405,6 +1411,24 @@ class P0Window(QMainWindow):
         if story is None or self._actions is None:
             return []
         return [encounter for encounter in story.encounters if not encounter.answer]
+
+    def _tell_who_waits(self) -> None:
+        """Mark Operations while somebody waits, and call for the player when somebody new does."""
+        career, story = self.active_career_id, self._story()
+        waiting = self._waiting(story)
+        button, title = self.nav_buttons["OPR-01"], next(name for key, name, _ in SCREENS if key == "OPR-01")
+        names = ", ".join(f"{encounter.name} wants a word" for encounter in waiting)
+        button.setText(f"{title} ({len(waiting)})" if waiting else title)
+        button.setAccessibleName(f"{title}. {names}" if waiting else title)
+        button.setToolTip(names)
+        if career is None or story is None or story.state is StoryState.UNREADABLE:
+            return  # A failed reading forgets nobody.
+        keys = {encounter.key for encounter in waiting}
+        known = self._known_waiting.get(career)
+        self._known_waiting[career] = keys
+        if known is not None and keys - known:
+            QApplication.alert(self)  # The taskbar button asks for attention until the window is used.
+            self._announce(names, urgent=False)
 
     def _encounter_page(self, key: str) -> EncounterPage | None:
         story, talk = self._story(), self._talk

@@ -35,6 +35,7 @@ from .rpg_events import (
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
 from .rpg_ground_crew import GROUND_CREW, MECHANIC
+from .rpg_observers import OBSERVER_COMPANION
 from .rpg_social import RESTING_REGARD, Memory, memory_band, project_social, regard_band
 from .rpg_story import (
     ENCOUNTER,
@@ -160,13 +161,17 @@ class _Telling:
             one, two, three = (closed_by(offer.encounter, number, condition) for number in (1, 2, 3))
             given = answers.get(offer.key, {})
             found.append(StoryEncounter(
-                self._owner, offer.key, offer.speaker, name, self._role(offer.speaker), offer.encounter,
+                self._owner, offer.key, offer.speaker, name, self._origin(offer.speaker), offer.encounter,
                 offer.opening, about, (one, two, three), given.get("answer", 0), bool(given.get("own_way"))))
         return tuple(found)
 
     @staticmethod
     def _role(person: str) -> str:
         return "" if person not in GROUND_CREW else "mechanic" if person == MECHANIC else "adjutant"
+
+    def _origin(self, person: str) -> str:
+        made = self._people.get(person)
+        return "observer" if made is not None and made.kind == OBSERVER_COMPANION else self._role(person)
 
     def _standing(self, person: str) -> Standing:
         return self._standings.get(person, Standing())

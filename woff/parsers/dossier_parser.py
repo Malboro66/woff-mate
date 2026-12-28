@@ -20,7 +20,7 @@ from dataclasses import replace
 from datetime import datetime
 from enum import Enum
 
-from ..models import WoFFDecoration, WoFFPilot, WoFFWingman
+from ..models import OBSERVER, WoFFDecoration, WoFFPilot, WoFFWingman
 from ..nation import NationCode, ServiceCode, normalize_nation_evidence
 
 # FIX: Importa as funções de normalização para aplicar aos dados do Dossier.
@@ -754,6 +754,10 @@ class WoFFDossierParser:
                         )
                         w.rank = parts[0]
                         w.fName = parts[1]
+                        if observed_layout:
+                            # The slot is the only place where the game says it.
+                            w.role = OBSERVER if record_index in _OBSERVED_OBSERVER_POSITIONS else ""
+                            present_fields.add("role")
                         w.sName = parts[2]
                         if not observed_layout:
                             w.skill = wingman_numeric["skill"]

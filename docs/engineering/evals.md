@@ -914,6 +914,7 @@ They have no issue, so they have no entry in the graph's eval registry, which ne
 | 15 | What the window receives of an encounter and of the men of the flights, and every line equal to its definition | `woff/tests/test_rpg_story.py` |
 | 15 | An encounter from the card to the reply, a failure, closed answers and every encounter in two window sizes | `tests/test_story_desktop.py` |
 | 14 | The [cases of the encounters](../architecture/rpg-encounters.md#evaluation-cases), in memory | `woff/tests/test_rpg_encounters.py` |
+| 14 | Cases 33 and 34: when the observers of the squadron take part, and with whom | `woff/tests/test_rpg_observers.py` |
 | 14 | Case 8 of the encounters, formations, answers and the move to ruleset 2, through the complete import | `woff/tests/test_rpg_import.py` |
 
 ### Implemented confirmation and duration semantic evals

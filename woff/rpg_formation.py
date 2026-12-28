@@ -84,11 +84,12 @@ def _named(flight: FlightRecord) -> list[str]:
 
 
 def _detailed(evidence: Evidence) -> dict[str, str]:
-    """The names that a Dossier details, with the date of the first one that does."""
+    """The pilots whom a Dossier details by name, with the date of the first one that does."""
     found: dict[str, str] = {}
     for dossier in evidence.dossiers:
         for companion in dossier.companions:
-            if name := plain_name(evidence.names.get(companion.person, "")):
+            # The names of a formation are those of its pilots.
+            if not companion.observer and (name := plain_name(evidence.names.get(companion.person, ""))):
                 found[name] = min(found.get(name, dossier.date), dossier.date)
     return found
 

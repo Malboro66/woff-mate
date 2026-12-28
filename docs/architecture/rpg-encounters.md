@@ -1,8 +1,8 @@
 # RPG Encounters
 
-Status: Draft. On 2026-12-25 the maintainer authorized a test version with these rules, flight
+Status: Approved. On 2026-12-25 the maintainer authorized a test version with these rules, flight
 companions included. On 2026-12-26 he approved the lines of the twenty encounters without a change.
-Nothing enters `main` without his approval.
+On 2026-12-27, after testing it on Windows, he approved merging it to `main`.
 
 Date: 2026-12-25
 
@@ -77,6 +77,26 @@ He has Personality, Values, Memories and a relationship with the pilot, by the
 One relationship each, without a total of days, keeps the ledger small: `days_together` is most of
 its [estimated size](rpg-events.md#estimated-size).
 
+### Observers
+
+The Dossier lists the observers of the squadron apart from its pilots, with birth date and status, also in
+a squadron that flies single-seaters. On 2026-12-25 the maintainer decided that they take part in the
+story only while the squadron flies two-seaters.
+
+| Rule | Definition |
+|---|---|
+| Who | A man in the observer records of the Dossier |
+| What the squadron flies | What the pilot flew on his last mission up to that date, a deduction. The two-seaters are the aircraft of the game with a gun for an observer, without the airships. |
+| When he enters | When a Dossier lists him, or at activation, if the squadron flies two-seaters then. Otherwise on the next date with a mission in one. |
+| Present | In service, while the squadron flies two-seaters. Otherwise he hears of nothing, and nothing changes his regard. |
+| Relationships | Only his toward the pilot, as for a flight companion |
+| Familiarity | Starts at 20 if he was known at activation, otherwise at 0. +1 for each day in the squadron together. No shared missions, because the game never says who flew with whom. |
+| Encounters | Those of a flier, except 5 and 17. `mission.log` never names him, and he does not choose where the machine goes. |
+
+- Status, rank, promotion and death follow the rules of a Dossier companion.
+- A story written before the observers were told from the pilots withdraws them, and they enter by this
+  table. One whom the player had already answered stays.
+
 ### What must be checked first
 
 The parser was confirmed with one real `mission.log`. Nobody has seen yet how often a name returns in the flights of
@@ -97,7 +117,10 @@ A date that rule 1 excludes stores nothing, and is looked at again until a later
 3. An encounter does not return before **30 campaign days and 20 counted missions**.
 4. If a candidate of the first four groups below exists, the first one in the order of the list is offered.
 5. Otherwise the first draw decides. Below 5000, one everyday encounter is offered, chosen by the second
-   draw. From 5000, nothing happens.
+   draw. From 5000, nothing happens. After a date considered without an offer, and on the first date of a
+   story, the first draw is not used: an everyday encounter is offered if there is a candidate. So the
+   first flight brings somebody, and no two considered dates in a row pass in silence. The maintainer's
+   first test asked for it: five flights without a conversation.
 6. If several people fit, the third draw chooses among them. A man with high Sociability has weight 4,
    one with middle Sociability 2, and one with low Sociability 1.
 
@@ -150,8 +173,8 @@ at least two are always open.
 ## The twenty encounters
 
 In the tables, S is supportive, N neutral and D dismissive. F, m and s are fatigue, morale and
-stress. "Flier" is a flight companion or a Dossier companion. The maintainer approved the lines on
-2026-12-26. `{name}` is replaced when the encounter is offered.
+stress. "Flier" is a flight companion, a Dossier companion or an observer. The maintainer approved the
+lines on 2026-12-26. `{name}` is replaced when the encounter is offered.
 
 ### What happened
 
@@ -499,6 +522,9 @@ Approving this document approves these changes. Step 14 writes them in the defin
 
 ## Balance check
 
+These numbers were calculated before rule 5 ended long silences, so real careers have more encounters
+and a little more repetition than the table says.
+
 A simulation ran 600 careers of 50 missions for each line. The rates per mission are those of
 the [other balance check](rpg-psychological-state.md#balance-check), rounded, and are assumptions. The squadron has
 ten airmen, and three of them, chosen at random, fly with the pilot each time. This is a guess, not a
@@ -526,7 +552,8 @@ measurement. Encounters 1 and 2 were left out, and every answer was worth 6, 0 o
 ## Evaluation cases
 
 Unless stated, the pilot is at 0, 75, 0, everybody has 50 in every score, regard is 50, no encounter was offered
-before and the draws bring no everyday encounter.
+before and the draws bring no everyday encounter. The encounters that rule 5 brings after a silence
+are left out, except in cases 35 and 36.
 
 | # | Given | Event | Expected |
 |---:|---|---|---|
@@ -562,6 +589,10 @@ before and the draws bring no everyday encounter.
 | 30 | An open encounter 4 | A Dossier read later states the pilot wounded | It takes no answer until he is back in service |
 | 31 | Three machines took off and only the pilot landed | The date is considered | A man of that formation does not speak in encounter 5 |
 | 32 | An airman written as `Fictional Birch (HA)`, absent from the ace files | Ten flights together | No companion |
+| 33 | An observer, and a squadron of single-seaters | The first mission in a two-seater | He is created on that date |
+| 34 | An observer in the story | The pilot flies single-seaters again | He speaks in no encounter |
+| 35 | A new story, and a draw that brings nothing | The first date with a mission | An everyday encounter is offered |
+| 36 | A date was considered without an offer, and the draw brings nothing | The next date with a mission | An everyday encounter is offered |
 
 ## Open points for the maintainer
 

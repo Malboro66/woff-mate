@@ -55,6 +55,11 @@ def worlds():
     with sqlite3.connect(path) as db: return db.execute('SELECT COUNT(*) FROM rpg_worlds').fetchone()[0]
 '''
 
+ONLY_DRAWS = '''
+from woff import rpg_encounters
+rpg_encounters.EVERYDAY_AFTER_SILENCE = rpg_encounters.EVERYDAY_BELOW
+'''
+
 
 def _window(tmp_path: Path, script: str) -> None:
     done = subprocess.run(
@@ -286,7 +291,7 @@ until(lambda: done in said()); assert focused() == done
 
 
 def test_an_encounter_from_the_card_to_the_reply(tmp_path: Path) -> None:
-    _window(tmp_path, '''
+    _window(tmp_path, ONLY_DRAWS + '''
 actions.begin(career.value).result(20); game.log(*FLIGHTS); refresh()
 [card] = cards(WaitingCard); encounter, = source.story(career).encounters
 assert card.accessibleName() == f'{encounter.name} wants a word' and said(card).count(FOOTNOTE) == 1
@@ -317,6 +322,45 @@ assert condition_sentence(StoryCause('encounter', True, date(1916, 9, 2), 'Tom B
     'You talked with Tom Birch (your mechanic, created by WoFF Mate) on 2 Sep 1916.')
 # A window that only reads offers no conversation.
 plain = P0Window(live=source); plain.show(); app.processEvents(); assert not plain.page.findChildren(WaitingCard)
+''')
+
+
+def test_somebody_who_waits_is_announced_outside_operations(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+called = []; QApplication.alert = lambda *who: called.append(who)
+button = w.nav_buttons['OPR-01']; assert button.text() == 'Operations'
+actions.begin(career.value).result(20); refresh(); w.navigate('JRN-01'); assert not called
+# The first flight of a story always brings somebody, whatever the draw.
+game.log(flight(1)); refresh(); encounter, = source.story(career).encounters
+waits = f'{encounter.name} wants a word'
+assert w.destination == 'JRN-01' and button.text() == 'Operations (1)' and len(called) == 1
+assert button.accessibleName() == f'Operations. {waits}' and button.toolTip() == waits
+refresh(); w.navigate('SQD-01'); assert len(called) == 1 and button.text() == 'Operations (1)'
+# The report that opens after a flight says it too, and leads to him.
+w.navigate('MIS-01'); assert not cards(WaitingCard)
+w._open_report(source.snapshot('MIS-01', career)[1].missions[0].mission_id)
+assert [card.accessibleName() for card in cards(WaitingCard)] == [waits]
+press('Hear him'); page, = w.page.findChildren(EncounterPage); page.answers[1].click()
+until(lambda: button.text() == 'Operations')
+assert button.accessibleName() == 'Operations' and not button.toolTip() and len(called) == 1
+''')
+
+
+def test_a_failed_reading_or_another_career_does_not_confuse_the_call(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+called = []; QApplication.alert = lambda *who: called.append(who)
+button = w.nav_buttons['OPR-01']; actions.begin(career.value).result(20); game.log(flight(1)); refresh()
+assert len(called) == 1 and button.text() == 'Operations (1)'
+# A reading that failed forgets nobody, so he is not announced twice.
+true = source.story
+source.story = lambda owner: CareerStory(owner, StoryState.UNREADABLE); w.navigate('DOS-01'); app.processEvents()
+assert button.text() == 'Operations'
+source.story = true; w.navigate('JRN-01'); app.processEvents()
+assert len(called) == 1 and button.text() == 'Operations (1)'
+# A flight of a career that was never on screen opens its report, and calls.
+w._known_waiting.clear(); w._flights = {}; w.isActiveWindow = lambda: False
+assert w._welcome_back(); app.processEvents()
+assert w.destination == 'MIS-01' and cards(WaitingCard) and len(called) == 2
 ''')
 
 

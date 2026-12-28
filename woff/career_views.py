@@ -30,6 +30,13 @@ class CareerMember:
     born_on: FieldValue[datetime]
     biography: str
     member_id: str = ""  # The stable identity of a companion; two of them may share a name.
+    observer: bool = False  # He flies in the second seat of the two-seaters.
+
+    @property
+    def rank_and_role(self) -> str:
+        if not self.observer:
+            return self.rank
+        return f"{self.rank}, observer" if self.rank else "Observer"
 
 
 @dataclass(frozen=True)
@@ -524,7 +531,7 @@ class StoryEncounter:
     key: str
     person: str
     name: str
-    role: str  # As in ``CompanionStory``.
+    role: str  # As in ``CompanionStory``, or ``observer``.
     encounter: int
     opening: int  # 2 when he had already asked once.
     about: str = ""  # The man whom the opening names.

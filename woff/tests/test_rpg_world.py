@@ -70,8 +70,8 @@ class StoredCareer:
                 )
                 for member in record.companions:
                     connection.execute(
-                        "INSERT OR IGNORE INTO squad_members (id, pilotId) VALUES (?, ?)",
-                        (member.person, self.pilot),
+                        "INSERT OR IGNORE INTO squad_members (id, pilotId, role) VALUES (?, ?, ?)",
+                        (member.person, self.pilot, "observer" if member.observer else ""),
                     )
                     connection.execute(
                         "INSERT OR IGNORE INTO dossier_record_members "
@@ -355,6 +355,7 @@ def test_con_11_the_trace_of_the_morale(db):
         assert rule == "recovery" or event_type
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_con_13_newer_rules_wait_for_an_explicit_move(db, monkeypatch):
     career = played(db)
     before = contents(db)
@@ -512,7 +513,7 @@ def test_an_application_that_supports_310_refuses_the_new_database(tmp_path, mon
     path = tmp_path / "career.sqlite"
     DatabaseManager(str(path)).close()
     monkeypatch.setattr(database_module, "SCHEMA_VERSION", "3.10")
-    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.17"):
+    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.18"):
         DatabaseManager(str(path))
 
 

@@ -199,6 +199,7 @@ def played(game: Game) -> Game:
     return game
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_con_01_one_complete_career(tmp_path):
     game = Game(tmp_path)
     expected = [(0, 75, 0), (12, 80, 6), (22, 68, 30), (15, 72, 24), (0, 67, 15)]
@@ -847,6 +848,20 @@ def test_enc_32_a_pilot_marked_as_historical(game):
     game.db.close()
 
 
+def test_a_mark_that_a_known_formation_gains_later_withdraws_the_man(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3, names=("Cy Cole", "Fictional Birch"))
+    assert _airmen(game) == ["Cy Cole", "Fictional Birch"]
+    game.formation(3, "Cy Cole", "Fictional Birch(HA)")
+    assert _airmen(game) == ["Cy Cole"]
+    before = contents(game.db)
+    game.formation(3, "Cy Cole", "Fictional Birch(HA)")
+    assert contents(game.db) == before
+    game.db.close()
+
+
 def test_a_career_that_fails_does_not_stop_the_others(game, monkeypatch):
     asked = []
 
@@ -862,6 +877,7 @@ def test_a_career_that_fails_does_not_stop_the_others(game, monkeypatch):
     assert asked == ["one", "two"]
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_an_answer_is_kept_whole_or_not_at_all(game, monkeypatch):
     played(game)
     pilot, today = game.pilot, day(11)
@@ -890,6 +906,7 @@ def _broken(*_: object) -> None:
     raise sqlite3.DatabaseError("injected failure")
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_a_career_that_receives_the_encounters_later(game):
     """A world of the first ruleset: nothing is offered about what was flown before the move."""
     played(game)
@@ -903,4 +920,61 @@ def test_a_career_that_receives_the_encounters_later(game):
     assert offers(game.ledger, day(12)) == []
     game.log(*FLIGHTS, confirmed(1, 4), flight(12), flight(14, SHOT))
     assert [offer.encounter for offer, _ in offers(game.ledger, day(14))] == [4]
+    game.db.close()
+
+
+def test_the_dossier_tells_the_observers_from_the_pilots(tmp_path):
+    game = Game(tmp_path)
+    lines = _physical_lines()
+    for place, first in enumerate(("Abel", "Bruno")):
+        lines[113 + place] = _member("Lieutenant", first, "Fictional", observer=True)
+    dossier = _encode_dossier(lines, "Pilot1Dossier.txt")
+    game.read("Pilot1Dossier.txt", dossier)
+    roles = "SELECT fName, role FROM squad_members ORDER BY fName"
+    told = [("Abel", "observer"), ("Alex", ""), ("Blair", ""), ("Bruno", "observer")]
+    assert rows(game.db, roles) == told
+    # After the migration no role is known, and the same Dossier is read again.
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE squad_members SET role = NULL")
+    game.db.close()
+    game.open()
+    game.read("Pilot1Dossier.txt", dossier)
+    assert rows(game.db, roles) == told
+    game.db.close()
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_a_story_learns_of_the_observers_after_the_migration(tmp_path, same):
+    game = Game(tmp_path)
+    lines = _physical_lines()
+    lines[113] = _member("Lieutenant", "Abel", "Fictional", observer=True)
+    name = "Pilot1Dossier.txt"
+    game.read(name, _encode_dossier(lines, name))
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE squad_members SET role = NULL")
+    game.activate()
+    assert "companion" in {known.kind for known in companions(game.ledger).values()}
+    [(abel,)] = rows(game.db, "SELECT id FROM squad_members WHERE fName = 'Abel'")
+    assert companions(game.ledger)[abel].kind == "companion"
+    game.db.close()
+    game.open()
+    if not same:
+        lines[47] = "7"
+    game.read(name, _encode_dossier(lines, name))
+    assert abel not in companions(game.ledger)
+    game.db.close()
+
+
+def test_a_story_that_begins_among_two_seaters_has_the_observers(tmp_path):
+    game = Game(tmp_path)
+    lines = _physical_lines()
+    lines[113] = _member("Lieutenant", "Abel", "Fictional", observer=True)
+    game.read("Pilot1Dossier.txt", _encode_dossier(lines, "Pilot1Dossier.txt"))
+    game.log(flight(1).replace("SE.5a", "F.E.2b"))
+    game.activate()
+    assert [known.known_at_activation for known in companions(game.ledger).values()
+            if known.kind == "observer"] == [True]
+    before = game.ledger
+    game.log(flight(1).replace("SE.5a", "F.E.2b"))
+    assert game.ledger == before
     game.db.close()

@@ -427,6 +427,7 @@ def test_a_corrected_death_does_not_open_the_offer_again():
     assert talks.last(3)[1] == CLOSED
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_a_man_who_qualifies_again_speaks_in_a_new_offer():
     talks = career()
     for number in (1, 2, 3, 4):
@@ -505,6 +506,7 @@ def test_the_mechanic_who_lost_heard_it_himself():
     assert (offer.encounter, offer.speaker, offer.opening) == (12, MECHANIC, 2)
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_enc_27_a_death_read_after_its_date():
     talks = with_dossier()
     talks.fly(3)
@@ -515,6 +517,7 @@ def test_enc_27_a_death_read_after_its_date():
     assert (offer.encounter, offer.about, offer.speaker) == (1, "A", ADJUTANT)
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_enc_28_the_speaker_is_known_to_be_dead():
     talks = with_dossier()
     talks.claims(claim(1))
@@ -532,6 +535,22 @@ def test_enc_30_a_wounded_pilot_answers_later():
         talks.answer(2, 1)
     talks.dossiers(dossier(5))
     assert talks.last(5)[1] == OPEN
+
+
+def test_enc_35_and_36_no_long_silence():
+    talks = career()  # The draws bring nothing.
+    for number in range(1, 9):
+        talks.fly(number)
+    # The first date, and then every date after one that was considered in silence.
+    assert [number for number, _ in talks.offered()] == [1, 4, 7]
+
+
+def test_enc_36_the_draw_still_brings_somebody_sooner():
+    talks = career()
+    talks.chance = (0, 0, 0)
+    for number in range(1, 7):
+        talks.fly(number)
+    assert [number for number, _ in talks.offered()] == [1, 3, 5]
 
 
 def test_an_offer_does_not_survive_captivity():
@@ -556,6 +575,7 @@ def test_enc_31_who_waits_outside_was_not_in_the_air():
     assert (other.last(1)[0].encounter, other.last(1)[0].speaker) == (5, MECHANIC)
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_a_new_comrade_speaks_once():
     talks = career()
     for number in (1, 2, 3):

@@ -474,6 +474,7 @@ def test_the_lines_of_the_encounters_are_those_of_the_definition():
 # ── Encounters ──
 
 
+@pytest.mark.usefixtures("only_draws")
 def test_an_encounter_waits_for_an_answer_and_then_explains_what_it_changed(game, service):
     game.dossier(0, member(A))
     game.activate()

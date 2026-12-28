@@ -4,6 +4,7 @@ import tempfile
 
 import pytest
 
+from .. import rpg_encounters
 from ..campaign_engine import CampaignEngine
 from ..database import DatabaseManager
 from ..handler import FileProcessor
@@ -82,3 +83,9 @@ def dossier_runtime(tmp_path):
     dossier_path = tmp_path / "Pilot1Dossier.txt"
     yield database, processor, dossier_path
     database.close()
+
+
+@pytest.fixture
+def only_draws(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Everyday life comes by the draw alone, also after a silence, for tests about something else."""
+    monkeypatch.setattr(rpg_encounters, "EVERYDAY_AFTER_SILENCE", rpg_encounters.EVERYDAY_BELOW)
