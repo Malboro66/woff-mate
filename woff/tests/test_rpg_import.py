@@ -848,6 +848,20 @@ def test_enc_32_a_pilot_marked_as_historical(game):
     game.db.close()
 
 
+def test_a_mark_that_a_known_formation_gains_later_withdraws_the_man(game):
+    game.engine.rpg.real_pilots = lambda squadron: ["Real Pilot"]
+    game.dossier(0, member(A))
+    game.activate()
+    _flights(game, 1, 2, 3, names=("Cy Cole", "Fictional Birch"))
+    assert _airmen(game) == ["Cy Cole", "Fictional Birch"]
+    game.formation(3, "Cy Cole", "Fictional Birch(HA)")
+    assert _airmen(game) == ["Cy Cole"]
+    before = contents(game.db)
+    game.formation(3, "Cy Cole", "Fictional Birch(HA)")
+    assert contents(game.db) == before
+    game.db.close()
+
+
 def test_a_career_that_fails_does_not_stop_the_others(game, monkeypatch):
     asked = []
 

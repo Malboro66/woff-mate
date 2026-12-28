@@ -187,7 +187,7 @@ class RpgImport:
         """The formations that the evidence does not have yet, and those that no longer count.
 
         A name is only used after the files of the game say whether it is that of a real pilot.
-        A formation that is known only grows: other names at the same moment are of a flight
+        A formation that is known only grows, or learns that a man is historical: other names at the same moment are of a flight
         whose career is not known yet, and when it is, the flight counts for nobody.
         """
         reader = CareerReader(connection)
@@ -203,8 +203,11 @@ class RpgImport:
                 continue
             written = [str(row["name"]) for row in rows if row["name"]]
             names = [unmarked(name) for name in written]
-            if not names or self.real_pilots is None or key in known and not (
-                {name for name, _ in known[key].airmen} < set(names)
+            stored = dict(known[key].airmen) if key in known else {}
+            marked = {name for name, as_written in zip(names, written, strict=True) if name != as_written}
+            if not names or self.real_pilots is None or stored and not (
+                stored.keys() < set(names)
+                or stored.keys() == set(names) and any(not stored[name] for name in marked)
             ):
                 continue
             squadron = str(rows[0]["squadron"])
