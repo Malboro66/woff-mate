@@ -11,6 +11,7 @@ import sqlite3
 import sys
 from collections.abc import Mapping
 from dataclasses import fields
+from datetime import date
 from pathlib import Path
 
 from woff.campaign_map import CampaignGeography
@@ -29,6 +30,7 @@ from woff.career_views import (
     ServiceRecord,
     SquadronGap,
     SquadronPeriod,
+    WarWeek,
 )
 from woff.command_contract import ExitCode, emit_diagnostic
 from woff.p0_desktop.fixtures import CareerOption, ReportSummary, ReportsView, Snapshot
@@ -46,6 +48,7 @@ from woff.ui_contracts import (
     SourceAuthority,
     UnavailableReason,
 )
+from woff.war_news import WarNews
 from woff.weather_calendar import WeatherCalendar
 from woff_query import QueryConfigurationError, connect_db, get_db_path, get_watch_paths
 
@@ -56,12 +59,13 @@ class DatabasePresentation:
     def __init__(self, queries: CareerQueries, history: SquadronHistory | None = None,
                  pictures: PilotPictures | None = None,
                  geography: CampaignGeography | None = None,
-                 weather: WeatherCalendar | None = None) -> None:
+                 weather: WeatherCalendar | None = None, news: WarNews | None = None) -> None:
         self._queries = queries
         self._history = history
         self._pictures = pictures
         self._geography = geography
         self._weather = weather
+        self._news = news
         self.careers = self._stored_careers()
 
     def _stored_careers(self) -> tuple[CareerOption, ...]:
@@ -114,6 +118,15 @@ class DatabasePresentation:
         if pilot is None:
             return SquadronGap.NO_SQUADRON_OR_DATE
         return self._history.ace_standing(pilot, all_nations) or SquadronGap.UNREADABLE
+
+    def war_week(self, career_id: PilotId, starts_on: date | None) -> WarWeek | SquadronGap:
+        """The week from that Monday on, never past the day of the career; the newest one without a day."""
+        if self._history is None or self._news is None:
+            return SquadronGap.NO_GAME_FOLDER
+        pilot = self._queries.ace_pilot(career_id)
+        if pilot is None:
+            return SquadronGap.NO_SQUADRON_OR_DATE
+        return self._news.week(pilot, self._queries.fallen_companions(career_id), self._history, starts_on)
 
     def campaign_map(self, career_id: PilotId) -> CampaignMap | None:
         career = self._queries.campaign_map(career_id)
@@ -192,7 +205,8 @@ def database_presentation(path: str, game: Path | None) -> DatabasePresentation:
         CareerQueries(lambda: connect_db(path)), SquadronHistory(game) if game is not None else None,
         PilotPictures(game) if game is not None else None,
         CampaignGeography(game) if game is not None else None,
-        WeatherCalendar(game) if game is not None else None)
+        WeatherCalendar(game) if game is not None else None,
+        WarNews(game) if game is not None else None)
 
 
 def _no_reports(career_id: PilotId | None) -> ReportsView:

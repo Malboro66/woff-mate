@@ -12,10 +12,13 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 - When two flights of your squadron take part in the same mission, the mission report of the experimental window says which flight was yours and lists the airmen of the other one. The game keeps these names only until the next flight, so they appear from now on, starting with the last flight.
 - Missions, in the experimental window, has a quiet row for the days between two flights on which the game's weather calendar cancels operations and you did not fly, with the game's own words. It does not count as a mission.
+- Reports, in the experimental window, opens "Among the Aces": your place by confirmed victories among the historical aces of your nation or of all nations, on the day of your campaign, and who is next ahead of you. Only aces whose victories the game dates are counted.
+- The squadron story has encounters: twenty situations in which a companion talks to you, with two or three answers that change his regard, your condition and what he remembers. The men who fly beside you on three dates inside 30 days become companions too. In the window, Operations says who wants a word, his page asks and answers, and Squadron lists the men who fly with you. The database moves to schema 3.16. A story that began before keeps its rules until you accept the new ones.
+- Reports, in the experimental window, opens "The War This Week": the game's own newspaper, one week at a time up to the day of your campaign, with the airmen of your side who died that week and the companions you lost. The news is the same for both sides, as in the game.
 - Missions, in the experimental window, opens "Campaign Map": the target of each flight on the simulator's own map, with your airfield, the planned route and the front line of the day. The target's position is stored from now on, and is added to earlier missions when the game's log is read again. Free and test flights have none.
 - Reports, in the experimental window, opens "Career Book": choose the chapters and save the career as a PDF, in A4 and ready to print, with cover, service record, missions and diary, claims, figures and, for a pilot who died, a memorial. The book is saved on your computer and nothing is sent.
-- Reports, in the experimental window, opens "Among the Aces": your place by confirmed victories among the historical aces of your nation or of all nations, on the day of your campaign, and who is next ahead of you. Only aces whose victories the game dates are counted.
 - The Pilot Dossier of the experimental window opens a service record: the squadrons of the career, newest first, with base, dates, missions and confirmed victories, and under each one the enlistment, the aircraft allocated to you, promotions, decorations and the end of the service.
+- `woff-query` and `diagnostico.py` show the squadron story of a career that has one, in words. The other careers keep the values they had.
 - The experimental window has a claims book, opened from the Pilot Dossier or from a mission report: every victory claimed, the answer, the day of each confirmation, the witness, the enemy unit and your own account.
 - The squadron story, in the window that `WoFF Mate.cmd` opens. For a career where you press "Begin the story", your companions, a mechanic and an adjutant remember what happens and form their own opinion of you, your pilot tires and recovers, and he can earn a reputation. Everything is shown in words, with its causes, apart from the game's records. It is off until you begin it, counts only the missions after that day, and cannot be stopped in this version.
 - The mission report of the experimental window shows your orders, the planned route and the weather of the flight. The game keeps them only until the next flight, so they appear from now on, starting with the last flight, when the game's `Logs` folder is in `watch_paths`.
@@ -47,6 +50,12 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- The report of the mission you have just flown opens by itself also when the database is busy or out of reach at that moment: WoFF Mate tries again. Before, that report could be left unopened.
+- When the memorial of a pilot who died cannot be read, the Pilot Dossier says so and offers "Try again". Before, the memorial was missing without a word.
+- After a transfer, the title of the Squadron view names the squadron of the emblem below it. Before, it could keep the name of the earlier squadron until the Dossier was updated.
+- "Among the Aces" and the Squadron view open without delay when a file of the game that lists the aces is missing or cannot be read. Before, the other lists were read again for each ace.
+- When the career book cannot be made because of a failure in WoFF Mate, the page says so. Before, it blamed the folder and asked for another one.
+- The Squadron view finds a French squadron that the Dossier writes in full, such as "Escadrille N 112", and the squadron of a pilot who has not flown yet, or not since a transfer. Before, its emblem, base and aircraft were missing.
 - The claims book fits a narrow window without scrolling sideways, whatever the font of the system.
 - A claims book, or a medal, opened while "Begin the story" is still working no longer closes by itself.
 - The witness of a claim is the one named in the player's words. Before, the enemy's unit and airman were stored as the witness. Stored claims are corrected when the database is updated.

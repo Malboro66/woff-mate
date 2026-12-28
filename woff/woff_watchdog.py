@@ -32,7 +32,7 @@ import stat
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import nullcontext
 from fnmatch import fnmatch
 from pathlib import Path
@@ -302,6 +302,8 @@ class WoFFWatchdog:
         self.observers: list[Any] = []
         self._watched_roots: list[str] = []
         self._handler: WoFFEventHandler | None = None
+        self.real_pilots: Callable[[str], Sequence[str]] | None = None
+        """The pilots of the war whom the game knows in the service of a squadron."""
         self._stop_event = threading.Event()
 
     def start(self) -> bool:
@@ -333,6 +335,7 @@ class WoFFWatchdog:
         # so changes during startup enter the same bounded/coalesced scheduler.
         try:
             self.campaign_engine = CampaignEngine(self.db_manager)
+            self.campaign_engine.rpg.real_pilots = self.real_pilots
             self._handler = WoFFEventHandler(
                 self.config, self.db_manager, self.campaign_engine, self.discovery
             )

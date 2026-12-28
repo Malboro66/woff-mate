@@ -349,7 +349,7 @@ for the player.
   [Deductions](rpg-psychological-state.md#deductions).
 - Good Comrade and Aloof are how the player shapes the pilot. Each encounter states which
   of its choices are supportive, dismissive or neither. A neutral choice also counts as
-  one of the last 10. Until encounters exist, nobody has these two Traits.
+  one of the last 10.
 
 ### Influence on companions
 
@@ -491,6 +491,8 @@ These properties must also hold:
 - Changing only nationality, service or rank at creation changes no draw and no value,
   except the name and title of ground crew.
 - A squadron member with incomplete identity owns none of these states.
+- A [flight companion](rpg-encounters.md#flight-companions) is a third kind of companion, with a
+  relationship only toward the pilot.
 - No memory names a person, date or fact that its evidence does not contain.
 - An absent row, an unknown status, mission count or date changes nothing.
 
@@ -540,7 +542,7 @@ The regard table above does not include Traits, because it was made without them
   confirmed with real files.
 - Rank order must be listed for each service before a promotion can be recognized.
 - The mission count of a companion needs more real Dossiers before it is trusted.
-- Which encounter choices are supportive or dismissive is defined with the encounters.
-- Encounter effects are defined with the encounters, inside the limits given here.
+- Which encounter choices are supportive or dismissive, and their effects, are in the
+  [definition of the encounters](rpg-encounters.md), inside the limits given here.
 - Slow changes of Personality, competence and grief need their own specification.
 - The numbers need a playtest before the ruleset becomes final.

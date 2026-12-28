@@ -12,15 +12,15 @@ Schema versions use `MAJOR.MINOR`:
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
 - `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, `3.10`, `3.11`, `3.12`, `3.13`, and `3.15` to `3.17` are tested current migration paths; and
+- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, `3.10`, `3.11`, `3.12`, `3.13`, `3.15`, and `3.16` to `3.17` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
 
 ## Schema 3.17 other flights of the squadron
 
-Schema **3.17** adds the table `mission_other_airmen` and changes no existing one. Schema 3.16 is
-reserved for the social RPG, and 3.14 was never released.
+Schema **3.17** adds the table `mission_other_airmen` and changes no existing one. Schemas 3.14 and
+3.16 belong to the social RPG.
 
 - It holds the airmen of the other flights of the player's squadron, from the same `mission.log` as
   `mission_companions` and with the same key, which is that of the player's own flight. `formation` is the
@@ -33,10 +33,23 @@ reserved for the social RPG, and 3.14 was never released.
 A validated backup is made before the change. A binary that supports only an
 earlier schema rejects a 3.17 database before any write.
 
+## Schema 3.16 formations of the social RPG
+
+Schema **3.16** adds the table `rpg_flight_records` and changes no existing one.
+
+- It has one row for each airman of the pilot's formation, for careers with a squadron story: the mission, his
+  squadron, his name, and whether the game's files of real pilots have that name.
+- It is filled from `mission_companions` when the career is read again. A formation waits while the files of the
+  real pilots cannot be read. The terminal command `woff-watchdog` does not read them, so there formations wait too.
+- A story that began before keeps its rules until the player accepts the new ones in the window.
+
+A validated backup is made before the change. A binary that supports only an
+earlier schema rejects a 3.16 database before any write.
+
 ## Schema 3.15 places of the targets
 
 Schema **3.15** adds `targetLatitude` and `targetLongitude` to `missions`, both text, and changes no
-existing column. Schema 3.14 is reserved for the encounters of the social RPG.
+existing column. No schema 3.14 was released.
 
 - They hold the coordinates of the target as PilotLog writes them, such as `N49*53'43.7182`. A record
   with only one readable coordinate stores neither, and neither does one with exchanged axes. Free and test flights have no target.
