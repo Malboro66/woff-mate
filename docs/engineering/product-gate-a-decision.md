@@ -2,12 +2,14 @@
 
 | Field | Recorded value |
 |---|---|
-| Decision | **NOT APPROVED.** Waiting for the maintainer |
-| Revision under decision | `47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf` (`main`, schema 3.20) |
+| Decision | **APPROVED by the maintainer on 2026-12-31**, who accepted the points below |
+| Approved revision | `47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf` (`main`, schema 3.20) |
 | Prepared on | 2026-12-31 |
 
 Gate A asks whether the data that WoFF Mate keeps can be trusted. A change of code after this
-revision needs a check of what it affects before the decision.
+revision is outside the approval until a check of what it affects.
+
+The approval covers Gate A alone. Product Gates B, C and D stay unapproved, and with Gate B, P1 stays unauthorized.
 
 ## Repeated R1
 
@@ -17,12 +19,12 @@ the corrections on integrated `main`, with synthetic data on Linux:
 | Revision | Scope | Verdict |
 |---|---|---|
 | `34649044ae0b0b874dd1da58e14245bd9650ce65` | The corrections of N1 to N6 and N11, and what they could break | **PASS.** Full suites: 3810 and 1157 passed |
-| `47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf` | The new screens (#321), and the pilot's papers with schema 3.20 (#324) | **PASS only if the maintainer accepts A1 below.** No defect in migration, atomicity, identity or privacy |
+| `47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf` | The new screens (#321), and the pilot's papers with schema 3.20 (#324) | **PASS**, because the maintainer accepted A1 below. No defect in migration, atomicity, identity or privacy |
 
 At the second revision, 1027 failures were injected into the migrations of 18 schemas and 90 processes were killed in them.
 An import was killed at each of its 76 writes. No result was wrong. A program of schema 3.19 refuses a 3.20 database and leaves it intact.
 
-## What the maintainer has to accept
+## What the maintainer accepted
 
 | # | Priority | What remains |
 |---|---|---|
@@ -55,4 +57,4 @@ An import was killed at each of its 76 writes. No result was wrong. A program of
 3. No finding with `priority:P0` or `priority:P1` is open. The open issues are #101 (P2), #131 (P3) and #155 (P3).
 4. The gaps are listed above.
 
-Passing `SEC-GATE` approves no Product Gate. Only the maintainer's explicit approval does.
+Passing `SEC-GATE` approves no Product Gate. The maintainer's explicit approval does.

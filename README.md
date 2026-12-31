@@ -29,7 +29,7 @@
 ![Game files](https://img.shields.io/badge/WOFF%20files-read--only-3A785A)
 ![Project](https://img.shields.io/badge/status-active%20development-C1782A)
 
-> **Development software, not a public release.** There is no installer yet: WoFF Mate runs from its source code. **Product Gates A–D are not approved**, so the desktop window is experimental, and the launcher, the social RPG and public distribution are neither complete nor authorized.
+> **Development software, not a public release.** There is no installer yet: WoFF Mate runs from its source code. **Product Gate A, reliable data, is approved; Gates B–D are not**, so the desktop window is experimental, and the launcher, the social RPG and public distribution are neither complete nor authorized.
 
 ## What is WoFF Mate?
 
@@ -66,7 +66,7 @@ Reports counts the recorded missions by aircraft, type and result, and the claim
 
 ## Quick Start
 
-> **Use a copy of your campaign.** Until the reliability gates are approved, try WoFF Mate with a disposable copy of the campaign files and a separate database, not with a career you cannot replace.
+> **Use a copy of your campaign.** Until there is a public release, try WoFF Mate with a disposable copy of the campaign files and a separate database, not with a career you cannot replace.
 
 ### Requirements
 
@@ -234,11 +234,11 @@ versão exata do WoFF ainda não foi confirmada
 
 ## Project Status
 
-**Active development — no public release or approved Product Gate A–D.** The application version comes from `woff/version.py`; the database schema and configuration versions evolve independently. See the [changelog](CHANGELOG.md) for recent changes.
+**Active development — no public release. Only Product Gate A is approved.** The application version comes from `woff/version.py`; the database schema and configuration versions evolve independently. See the [changelog](CHANGELOG.md) for recent changes.
 
 | Area | State | Boundary |
 |---|---|---|
-| **Campaign import, database and commands** | Implemented and tested. | **Product Gate A** still needs a new review, a recovery demonstration with real data, the security record (`SEC-GATE`) and the maintainer's approval. |
+| **Campaign import, database and commands** | Implemented and tested. **Product Gate A approved on 2026-12-31.** | The [decision record](docs/engineering/product-gate-a-decision.md) lists the accepted risks. |
 | **Career window** | [Experimental, read-only](docs/ui/career-desktop.md), over the local database. | Approves no Product Gate and does **not** complete P1. |
 | **P0 desktop prototype** | [Synthetic data only](docs/ui/p0-functional-desktop.md), `python -m woff.p0_desktop`. | Demonstration of the interface; reads no campaign. |
 | **Source preview** | [Diagnostic preview](docs/ui/real-source-preview.md) of explicitly selected local copies. | Not connected to the database. |
@@ -249,8 +249,8 @@ The desktop toolkit is **PySide6 + Qt Widgets 6.11.2**, accepted on 2026-10-05 i
 
 ## Development roadmap
 
-1. **Reliable companion (Gate A):** close the remaining evidence on career identity, repeat the integrity review, and demonstrate import and recovery with real data.
-2. **Read-only desktop (applicable Gates A–B):** turn the experimental career window into an approved part of the product.
+1. **Reliable companion (Gate A):** approved on 2026-12-31.
+2. **Read-only desktop (applicable Gate B):** turn the experimental career window into an approved part of the product.
 3. **Installable alpha and beta:** installer, diagnostics and ordinary use, each with its own packaging and recovery evidence.
 4. **Headquarters and social RPG (Gate C):** squadron relationships, memory, morale, promotions, transfers and encounters, never inferring events without evidence.
 5. **Public release (Gate D):** distribution only after the final product, privacy, compatibility and release reviews.

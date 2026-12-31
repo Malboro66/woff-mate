@@ -15,9 +15,10 @@ document defines the human-readable contract and cycle aggregation rules.
 The [integrated governance checkpoint of 2026-12-23](governance-checkpoint-2026-12-23.md)
 distinguishes implemented evals from pending aggregate product decisions.
 This catalog's recorded `implemented` status proves only the linked scoped
-evidence, **not** that R1/Gate A, another aggregate cycle, a Draft PR, or a real
+evidence, **not** that another aggregate cycle, a Draft PR, or a real
 WOFF data capture has passed. In particular, completed #96/#142/#146/#184/#193/#195
-and the completed cycle 3.3.0 do not waive the Gate A review and demonstration.
+and the completed cycle 3.3.0 did not waive the review and demonstration of the
+[Gate A decision](product-gate-a-decision.md), approved on 2026-12-31.
 Do not change executable eval statuses to satisfy this checkpoint; modify the
 graph only when supported implementation/review evidence justifies it.
 
@@ -236,7 +237,7 @@ Implemented for the completed technical review. Neither review state independent
 separate maintainer decision was made on 2026-10-05.
 A scope-impact determination may cover only unrelated, non-material intervening
 changes between the audited revision and the final decision; it cannot replace
-review of material changes. P1 remains unauthorized and Product Gates A–D remain
+review of material changes. P1 remains unauthorized and Product Gates B–D remain
 unapproved. `review-r2` remains a repository review work item outside engineering
 cycle membership, not a newly numbered GitHub issue.
 
@@ -318,7 +319,7 @@ The [2026-09-10 Security Baseline record](security-baseline-2026-09-10.md)
 audited integrated `main` at
 `736c43df86d686c07aadd549c14105feaf59f89d`. It preserves the reproduced and
 observed finding ownership without duplicating the R1 record or creating a
-parallel security roadmap. Product Gate A and public distribution remain
+parallel security roadmap. Public distribution remains
 unapproved.
 
 | Eval | Work item | Status | Required evidence |
