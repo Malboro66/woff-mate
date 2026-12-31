@@ -82,4 +82,4 @@ def test_a_demonstration_without_interruptions_is_refused(tmp_path: Path) -> Non
     config.write_text("{}", encoding="utf-8")
     result = subprocess.run([sys.executable, str(SCRIPT), "--config", str(config), "--kills", "0"],
                             capture_output=True, text=True, timeout=60)
-    assert result.returncode == 2 and "--kills" in result.stderr and "PASS" not in result.stdout
+    assert result.returncode == 2 and "at least 1" in result.stderr and "PASS" not in result.stdout
