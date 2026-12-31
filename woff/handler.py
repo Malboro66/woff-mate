@@ -518,9 +518,6 @@ class FileProcessor:
             identity = self._dependent_identity(
                 snapshot.path, snapshot.name, retained.slot_epoch
             )
-            if os.path.exists(snapshot.path):
-                # While it waited, the slot may have passed to yet another pilot.
-                snapshot = self.guard.acquire(snapshot.path)
         except SnapshotFailure:
             return self._dependency_pending(retained)
         except PilotIdentityError as error:
@@ -899,21 +896,25 @@ class FileProcessor:
         stored = self.db_manager.enlistment(binding.pilot_id) if binding is not None else None
         if binding is None or stored is None:
             return None
-        if parser is None:
-            source = os.path.join(os.path.dirname(path), f"Pilot{slot_key[1]}Squads.txt")
-            if not os.path.exists(source):
-                return None
-            try:
-                snapshot = self.guard.acquire(source)
-            except SnapshotFailure as failure:
-                if failure.kind is SnapshotFailureKind.OVERSIZED:
-                    return None
-                raise _PilotSourceUnsettled("unreadable-pilot-source", slot_key[1]) from failure
-            parser = WoFFPilotDataParser()
-            if not parser.parse_bytes(snapshot.data, snapshot.name) or not getattr(parser, "is_complete", True):
-                return None
-        found = enlistment_of(getattr(parser, "service_records", ()))
+        found = (self._enlistment_on_disk(path, slot_key[1]) if parser is None
+                 else enlistment_of(parser.service_records))
         return (binding, stored[0], found[0]) if found is not None and found != stored else None
+
+    def _enlistment_on_disk(self, path: str, slot: int) -> tuple[str, str] | None:
+        """The enlistment in the PilotSquads beside this file."""
+        source = os.path.join(os.path.dirname(path), f"Pilot{slot}Squads.txt")
+        if not os.path.exists(source):
+            return None
+        try:
+            snapshot = self.guard.acquire(source)
+        except SnapshotFailure as failure:
+            if failure.kind is SnapshotFailureKind.OVERSIZED:
+                return None
+            raise _PilotSourceUnsettled("unreadable-pilot-source", slot) from failure
+        parser = WoFFPilotDataParser()
+        if not parser.parse_bytes(snapshot.data, snapshot.name) or not getattr(parser, "is_complete", True):
+            return None
+        return enlistment_of(getattr(parser, "service_records", ()))
 
     def _process_text(
         self,
@@ -1009,9 +1010,15 @@ class FileProcessor:
             return None
         if parsed and parser.pilot:
             slot_key = self._dependent_binding_key(path, name)
-            other = self._other_enlistment(path, slot_key, parser if getattr(parser, "service_records", None) else None)
+            own = parser if getattr(parser, "service_records", None) else None
+            if (own is not None and not verify_generation
+                    and self._enlistment_on_disk(path, slot_key[1]) not in (None, enlistment_of(own.service_records))):
+                # While this PilotSquads waited, the slot passed to yet another pilot, whose file has its own event.
+                raise PilotIdentityRejected("superseded-enlistment", slot_key[1])
+            other = self._other_enlistment(path, slot_key, own)
             if other is not None and (
-                    other[1] == other[2] or other[2] != self.db_manager.enlistment_day(other[0].pilot_id)):
+                    other[1] == other[2]
+                    or self.db_manager.enlistment_day(other[0].pilot_id) not in ("", other[2])):
                 # The file is of the next pilot, whose Dossier is still to come. Only a career that
                 # an earlier version joined has the day of this file and another one stored.
                 raise PilotIdentityUnavailable("another-enlistment", slot_key[1])

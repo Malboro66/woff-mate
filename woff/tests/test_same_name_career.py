@@ -148,12 +148,13 @@ def test_a_career_joined_by_an_earlier_version_still_takes_its_files(slot: Slot)
     assert slot.careers() == [("08,09", "11:47")]
 
 
-def test_a_file_that_waited_is_read_again_before_it_enters_the_next_career(slot: Slot) -> None:
+def test_a_file_that_waited_never_enters_the_career_of_yet_another_pilot(slot: Slot) -> None:
     processor = slot.handler.processor
     waiting = processor.process(str(slot.squads(NEW)), "modified")
-    slot.squads("15h;20")
+    squads = slot.squads("15h;20")
     slot.read(slot.dossier(2))
-    assert processor.replay_dependency(waiting, "modified").status is ProcessingStatus.SUCCESS
+    assert processor.replay_dependency(waiting, "modified").status is ProcessingStatus.PERMANENT_REJECTION
+    slot.read(squads)
     assert [time for _missions, time in slot.careers()] == ["00:02", "15:20"]
 
 
