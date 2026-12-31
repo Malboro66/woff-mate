@@ -52,6 +52,7 @@ from .normalization import (
     normalize_place,
     normalize_status,
     normalize_time,
+    status_group,
 )
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
@@ -768,12 +769,17 @@ class CareerQueries:
             # The count behind a leave may also start again when the pilot joins another squadron.
             moved = {_date(after["date"]) for before, after in zip(postings, postings[1:])
                      if before["squadron"] != after["squadron"]}
+            flown = {_date(row["date"]) for row in reader.missions(owner.value)}
             found = []
             for row in reader.leaves(owner.value):
                 if row["firstDay"] in moved:
                     continue
                 first = date.fromisoformat(str(row["firstDay"]))
                 back = date.fromisoformat(str(row["back"])) if row["back"] else None
+                # He may fly before he leaves, and the shortest leave lasts two days.
+                away = (first + timedelta(days=n) for n in range(1, (back - first).days if back else 2))
+                if any(day.isoformat() in flown for day in away):
+                    continue
                 found.append(DaysWithoutFlying(
                     first, back - timedelta(days=1) if back else first, on_leave=True, back=back))
             return tuple(found)
@@ -920,10 +926,15 @@ class CareerQueries:
     def fallen_companions(self, owner: PilotId) -> tuple[FallenAirman, ...]:
         """The companions who died in this campaign, on the day that the Dossier first said so."""
         def read(reader: CareerReader) -> tuple[FallenAirman, ...]:
+            stated: dict[str, object] = {}
+            for row in reader.companion_statuses(owner.value):
+                if status_group(_text(row["status"]).value) == "killed":
+                    stated.setdefault(str(row["wingmanId"]), row["date"])
+            # Until version 3.19 the stored day could be that of an earlier flight.
             return tuple(
                 FallenAirman(name, _text(row["rank"]).value or "", "", None, date.fromisoformat(day))
                 for row in reader.companion_deaths(owner.value)
-                if (day := _date(row["date"])) and (name := f"{row['fName'] or ''} {row['sName'] or ''}".strip()))
+                if (day := _date(stated.get(str(row["id"]), row["date"]))) and (name := f"{row['fName'] or ''} {row['sName'] or ''}".strip()))
 
         return self._fact(read) or ()
 

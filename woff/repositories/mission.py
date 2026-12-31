@@ -14,7 +14,7 @@ import logging
 import ntpath
 import re
 import sqlite3
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -38,6 +38,7 @@ MissionIdentityKey = tuple[str, str, str, str]
 class MissionMergeCounts:
     """Observable outcomes for every valid incoming mission record."""
 
+    corrected_from: Mapping[str, Mapping[str, Any]]
     inserted: int = 0
     updated: int = 0
     unchanged: int = 0
@@ -461,8 +462,8 @@ def _mission_merge_updates(
 
 def _merge_existing_mission(
     cursor: sqlite3.Cursor, stored_mission_id: str, incoming: WoFFMission
-) -> tuple[bool, bool]:
-    """Whether the stored mission changed, and whether the change corrects what it said.
+) -> tuple[bool, dict[str, Any] | None]:
+    """Whether the stored mission changed, and what it said when the change corrects it.
 
     Facts for the mission report, and a report that was missing or that earlier
     versions cut, only complete the mission.
@@ -484,7 +485,7 @@ def _merge_existing_mission(
     }
     updates = _mission_merge_updates(stored, incoming)
     if not updates:
-        return False, False
+        return False, None
     assignments = ", ".join(f"{field} = ?" for field in updates)
     cursor.execute(
         f"UPDATE missions SET {assignments} WHERE id = ?",
@@ -494,7 +495,7 @@ def _merge_existing_mission(
     said = str(stored.get("notes") or "").strip()
     if str(updates.get("notes", "")).startswith(said):
         corrected -= {"notes"}
-    return True, bool(corrected)
+    return True, stored if corrected else None
 
 
 def mission_identity_key(
@@ -1155,6 +1156,7 @@ class MissionRepository(BaseRepository):
         rejected_mission_ids: set[str] = set()
         changed_mission_ids: set[str] = set()
         updated_mission_ids: set[str] = set()
+        corrected_from: dict[str, Mapping[str, Any]] = {}
         inserted_mission_ids: set[str] = set()
         inserted_m = 0
         updated_m = 0
@@ -1194,8 +1196,9 @@ class MissionRepository(BaseRepository):
                     changed_mission_ids.add(stored_mission_id)
                     # An updated mission gets its diary entry written again, which would
                     # discard the player's own text for a change that the diary never shows.
-                    if corrected:
+                    if corrected is not None:
                         updated_mission_ids.add(stored_mission_id)
+                        corrected_from.setdefault(stored_mission_id, corrected)
                 else:
                     unchanged_m += 1
                 continue
@@ -1209,11 +1212,17 @@ class MissionRepository(BaseRepository):
             if legacy_mission_id is not None:
                 if m.id and m.id != legacy_mission_id:
                     mission_id_remap[m.id] = legacy_mission_id
+                [former_type] = cursor.execute(
+                    "SELECT missionType FROM missions WHERE id=?", (legacy_mission_id,)
+                ).fetchone()
                 cursor.execute(
                     "UPDATE missions SET missionType=? WHERE id=?",
                     (identity[2], legacy_mission_id),
                 )
-                _merge_existing_mission(cursor, legacy_mission_id, m)
+                _, corrected = _merge_existing_mission(cursor, legacy_mission_id, m)
+                corrected_from.setdefault(
+                    legacy_mission_id, {**(corrected or {}), "missionType": former_type}
+                )
                 updated_m += 1
                 changed_mission_ids.add(legacy_mission_id)
                 updated_mission_ids.add(legacy_mission_id)
@@ -1264,6 +1273,7 @@ class MissionRepository(BaseRepository):
 
         return (
             MissionMergeCounts(
+                corrected_from,
                 inserted_m,
                 updated_m,
                 unchanged_m,

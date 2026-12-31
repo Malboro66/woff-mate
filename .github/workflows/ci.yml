@@ -127,6 +127,8 @@ jobs:
           woff/tests/test_pilot_vacancy.py
           woff/tests/test_same_name_career.py
           woff/tests/test_partial_source_overview.py
+          woff/tests/test_repeated_r1_findings.py
+          woff/tests/test_demonstrate_recovery.py
       - name: Exercise output-path isolation on Windows
         run: python -m pytest woff/tests/test_output_path_isolation.py -q
       - name: Exercise startup reconciliation and live recovery on Windows
