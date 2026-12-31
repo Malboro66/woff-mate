@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -172,10 +173,39 @@ class _Index(QWidget):
             layout.addSpacing(SIZES["space.4"])
             self._months.append((month.name, button, counted))
 
-    def mark(self, name: str) -> None:
+    def mark(self, name: str) -> QWidget | None:
+        """Mark this month and return its last line."""
+        here = None
         for month, *parts in self._months:
             for part in parts:
                 restyle(part, "here", "true" if month == name else "false")
+                here = part if month == name else here
+        return here
+
+
+class _IndexFrame(QScrollArea):
+    """The months in the height that the window has; a long career scrolls them on their own."""
+
+    def __init__(self, index: _Index, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setWidgetResizable(True)
+        index.setMinimumWidth(_INDEX - SIZES["space.6"])  # Clear of the scroll bar.
+        self.setWidget(index)
+        self._index = index
+        self._shown: tuple[str, int] | None = None
+
+    def whole(self) -> int:
+        return self._index.sizeHint().height() + 2 * self.frameWidth()
+
+    def mark(self, name: str) -> None:
+        """Bring the month into sight when it changes, so that the player can scroll the list meanwhile."""
+        here = self._index.mark(name)
+        if here is not None and self._shown != (name, self.height()):
+            self._shown = name, self.height()
+            self._index.resize(self._index.width(), max(self._index.sizeHint().height(), self.viewport().height()))
+            self.ensureVisible(0, here.geometry().bottom(), 0, SIZES["space.12"])
 
 
 class DiaryPage(QWidget):
@@ -186,7 +216,7 @@ class DiaryPage(QWidget):
                  pick: Callable[[DiaryEntryId], None]) -> None:
         super().__init__()
         self._titles, self._stamps, self._open_report = titles, stamps, open_report
-        self._place = (0, 0)
+        self._place = (0, 0, 0)
         self._entries: list[_Entry] = []
         parts: list[QWidget] = []
         self._months: list[tuple[str, _MonthBand]] = []
@@ -199,12 +229,10 @@ class DiaryPage(QWidget):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(SIZES["space.6"])
         grid.setColumnStretch(1, 1)
-        grid.addWidget(self.sheet, 0, 1)
+        grid.addWidget(self.sheet, 0, 1, Qt.AlignmentFlag.AlignTop)
         self._beside = QWidget()
         self._beside.setFixedWidth(_INDEX)
-        self._index = _Index(months(entries), pick)
-        self._index.setParent(self._beside)
-        self._index.setFixedWidth(_INDEX)
+        self._index = _IndexFrame(_Index(months(entries), pick), self._beside)
         grid.addWidget(self._beside, 0, 0)
 
     def _written(self, entries: Sequence[DiaryEntryView]) -> list[_Entry]:
@@ -251,17 +279,23 @@ class DiaryPage(QWidget):
         self._months[0][1].setVisible(not shown)
         self.sheet.adapt(width - (_INDEX if shown else 0))
 
-    def follow(self, top: int, height: int) -> None:
-        """Keep the months in sight while the page moves; `top` is the first visible line of this widget."""
-        self._place = top, height
-        self._index.adjustSize()
-        room = self.height() - self._index.height()
-        fits = top > 0 and self._index.height() <= height
-        self._index.move(0, max(0, min(top + SIZES["space.4"], room)) if fits else 0)
+    def follow(self, top: int, height: int, above: int = 0) -> None:
+        """Keep the months in sight while the page moves; `top` is the first visible line of this widget,
+        and `above` is what the scrolled page has over it."""
+        self._place = top, height, above
+        gap, least = SIZES["space.4"], SIZES["size.row"]
+        # The heading stands above the page until it is scrolled away. A short page keeps one height meanwhile.
+        kept = min(self._index.whole(), max(height - above - 2 * gap, least))
+        self._beside.setMinimumHeight(kept)
+        shown = min(self._index.whole(), max(height - max(-top, 0) - 2 * gap, least), max(self.height(), kept))
+        self._index.resize(_INDEX, shown)
+        self._index.move(0, max(0, min(top + gap, self.height() - shown)) if top > 0 else 0)
         here = self._months[0][0]
         for name, band in self._months[1:]:
             if band.y() <= top + SIZES["space.12"]:
                 here = name
+        if top + above > 0 and top + height >= self.height():  # The last months cannot come any higher.
+            here = self._months[-1][0]
         self._index.mark(here)
 
     def resizeEvent(self, event: QResizeEvent) -> None:

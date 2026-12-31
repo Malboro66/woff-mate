@@ -64,9 +64,10 @@ def _column(*parts: QWidget) -> QWidget:
 class SquadronHistory(PaperCard):
     """What the simulator records of the squadron: where it stands, and the rest on request."""
 
-    def __init__(self, name: str, period: SquadronPeriod | SquadronGap, image: ImageHook) -> None:
+    def __init__(self, name: str, period: SquadronPeriod | SquadronGap, image: ImageHook,
+                 opened: bool = False, told: Callable[[bool], None] | None = None) -> None:
         super().__init__()
-        self.name = name
+        self.name, self._told = name, told
         layout = QVBoxLayout(self)
         pad(layout)
         title, lines = squadron_history_card(period)
@@ -86,11 +87,15 @@ class SquadronHistory(PaperCard):
         self._columns.align(self.read, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(_beside(game_picture(period.emblem, QSize(96, 110), f"Emblem of {name}", image),
                                  self._columns))
-        for line in self._rest:
-            line.hide()
+        self._show_rest(opened)
 
     def _open(self) -> None:
         shown = self._rest[0].isHidden()
+        self._show_rest(shown)
+        if self._told is not None:
+            self._told(shown)
+
+    def _show_rest(self, shown: bool) -> None:
         for line in self._rest:
             line.setVisible(shown)
         self.read.setText("Close the squadron history" if shown else "Read the squadron history")
@@ -190,6 +195,8 @@ class ManCard(QFrame):
         for caption, line in (("Rank", row.rank), *(("", line) for line in row.lines)):
             label = text(line, "paperMuted")
             label.setAccessibleName(f"{caption}: {line}" if caption else line)
+            if opens is not None:  # Text that can be selected would keep the click from the card.
+                label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
             layout.addWidget(label)
         layout.addStretch(1)
 

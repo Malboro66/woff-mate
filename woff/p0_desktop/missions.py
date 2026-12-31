@@ -309,7 +309,7 @@ class _RowPainter(QStyledItemDelegate):
         padding = SIZES["space.2"]
         area = QRectF(rect).adjusted(self._table.edge if column == DATE else padding, 0, -SIZES["space.1"], 0)
         answers = self._table.flights.stamps.get(row.mission_id, ()) if column == CLAIMS else ()
-        if len(answers) == 1 and "," not in shown and self._paint_stamp(painter, area, shown, answers[0][1]):
+        if len(answers) == 1 and not absent and "," not in shown and self._paint_stamp(painter, area, shown, answers[0][1]):
             painter.restore()
             return
         bad = column == RESULT and not absent and ended_badly(row.result)

@@ -119,7 +119,8 @@ class DatabasePresentation:
             return None
         record = self._queries.service_record(career_id)
         base = record.postings[0].base.value if record is not None and record.postings else None
-        return CampaignPlace(base or "", seen[1])
+        # The region that follows the aerodrome stays in the service record.
+        return CampaignPlace((base or "").partition(", ")[0], seen[1])
 
     def flight_minutes(self, career_id: PilotId) -> Mapping[MissionId, FieldValue[int]]:
         return self._queries.flight_minutes(career_id)

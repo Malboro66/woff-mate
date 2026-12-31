@@ -100,7 +100,7 @@ Front view, line only, drawn by the toolkit; no caption, marking, nationality or
 
 - **Rail:** 256 wide, dark wood drawn with a gradient and a brass edge, items `size.nav` high with 20-pixel icon and text. The current item has a brass marker, the color of the page behind it, filled icon and weight 600.
 - **Context bar:** felt, padding `space.3` by `space.8`. The selector shows `{display_name}, {service}, {squadron} (WoFF Pilot {source_slot})` from `CareerOption`; its value is `pilot_id`. The part in parentheses appears only when another career has the same name; if the slot is then unavailable, end with `(career {pilot_id})` so that namesakes stay distinct. Omit an unavailable service or squadron here; the Dossier explains it.
-- **Brass plate**, for a stored career: at the right of the context bar, the last base that the game stated and the day of the career, `Bailleul | 15 August 1917`. Only the day without a base, nothing without a day. The compact bar leaves it out. While the campaign is being read, `Reading your campaign…` stands beside it.
+- **Brass plate**, for a stored career: at the right of the context bar, the last base that the game stated and the day of the career, `Bailleul | 15 August 1917`. Only the day without a base, nothing without a day. The region is left to the service record. The compact bar leaves the plate out. While the campaign is being read, `Reading your campaign…` stands beside it. A bar without room for all of it drops that note first, then the base, which stays in the tooltip.
 - **Purpose of a stored career:** on the line of the title where it fits, otherwise below it.
 - **Page header:** `type.display` title, then `type.small` purpose. On Operations and Missions the coverage line sits at the right of the purpose.
 - **Demonstration strip:** full width under rail and content, graphite, `type.small`, 32-pixel selector. Text: `{screen ID} · Synthetic · {case ID} · {state} · {freshness}`. It keeps the selector labelled `P0 FIXTURE STATE` and replaces the line under the title and the second row of the context bar. It is visible in every state.
@@ -289,7 +289,7 @@ The synthetic catalog keeps the layout above. A stored career shows, in this ord
 
 **Months.** The first row of each month is taller by `size.nav` and draws the band of the month above itself: `August 1917` and `9 flights, 10 h 15 min`. The time is left out unless every flight of the month states its own. The band is no row: neither the keys nor the counts know it.
 
-**Claims.** `None`, a stamp such as `1 confirmed` or `1 rejected`, or `1 without an answer`. While no answer of the career is known, only `1 claim`. A flight with two different answers has them in words, whole in the tooltip and in the panel. A result that tells a loss uses `color.paper.rejected`.
+**Claims.** `None`, a stamp such as `1 confirmed` or `1 rejected`, or `1 waiting`. While no answer of the career is known, only `1 claim`. A flight with two different answers has them in words, whole in the tooltip and in the panel. A result that tells a loss uses `color.paper.rejected`.
 
 **Days without flying.** Between two missions, before the first one or after the last one, one row over all columns for each period on which the simulator cancels operations and no flight is recorded: `type.small` italic in the muted ink, the days, then `No flight.` and the simulator's own words. It is not a mission: the keys pass over it, a click does nothing, and the table name does not count it. A leave has the same row, with `On leave for 48 hours. Back on 24 Jul 1916.`, or `Went on leave.` when its end is not known.
 
@@ -322,7 +322,7 @@ MIS-02 is outside this specification.
 - The margin holds the day and the weekday, once for all entries of a day. The entry has the mission type (`Career event` without a mission), the text and `Open mission report`. An entry without a date says so in the margin, under `Date unknown`.
 - The first line of a stored text is left out only when it is exactly the date in the margin. The stored text never changes.
 - Stamps repeat the claims book: `Claim confirmed`, `Claim rejected`, or `2 claims confirmed`. A claim without an answer has no stamp.
-- A list of all months, each with its number of entries, stands at the left, stays in sight and marks the month being read. A month opens the page where it begins and focuses its first entry. Below 720 px the list is hidden, the first month has its band too, and the pages remain.
+- A list of all months, each with its number of entries, stands at the left, stays in sight and marks the month being read. A list taller than the window scrolls on its own and follows that month. A month opens the page where it begins and focuses its first entry. Below 720 px the list is hidden, the first month has its band too, and the pages remain.
 
 ### Squadron (`SQD-01`) of a stored career
 

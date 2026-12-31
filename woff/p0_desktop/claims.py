@@ -65,7 +65,7 @@ def stamp(words: str, answer: str) -> QLabel:
 
 
 def claim_words(mission: MissionSummary, stamps: Stamps) -> str:
-    """The claims of a flight in words: `None`, `1 confirmed`, `2 confirmed, 1 without an answer`."""
+    """The claims of a flight in words: `None`, `1 confirmed`, `2 confirmed, 1 waiting`."""
     claims, confirmed = mission.claims, mission.confirmed_victories
     if claims.value is None:
         return field_text(claims)
@@ -77,7 +77,7 @@ def claim_words(mission: MissionSummary, stamps: Stamps) -> str:
     said = [f"{count} {tone}" for tone, count in answers.items()]
     left = claims.value - sum(answers.values())
     if left > 0:
-        said.append(f"{left} without an answer" if stamps  # Otherwise the answers may be unread.
+        said.append(f"{left} waiting" if stamps  # Otherwise the answers may be unread.
                     else f"{left} {'claim' if left == 1 else 'claims'}")
     return ", ".join(said) or field_text(claims)
 
