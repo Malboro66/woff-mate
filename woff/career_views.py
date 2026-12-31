@@ -184,11 +184,13 @@ class OtherFlight:
 
 @dataclass(frozen=True)
 class DaysWithoutFlying:
-    """Days, both included, on which the simulator's calendar cancels operations and the pilot did not fly."""
+    """Days, both included, on which the pilot did not fly: the weather cancelled operations, or he was on leave."""
 
     first: date
     last: date
-    weather: str  # The simulator's own words; may be empty.
+    weather: str = ""  # The simulator's own words; may be empty.
+    on_leave: bool = False
+    back: date | None = None  # The day he was back from the leave; without it, only its first day is known.
 
 
 @dataclass(frozen=True)

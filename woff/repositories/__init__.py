@@ -13,6 +13,7 @@ from .claim_confirmations import ClaimConfirmationRepository
 from .companions import MissionCompanionRepository
 from .dossier import DossierRecordRepository
 from .flight_plan import FlightPlanRepository
+from .leaves import LeaveRepository
 from .mission import MissionRepository
 from .pilot import PilotRepository
 from .rpg import RpgRepository
@@ -24,6 +25,7 @@ __all__ = [
     "ClaimConfirmationRepository",
     "DossierRecordRepository",
     "FlightPlanRepository",
+    "LeaveRepository",
     "PilotRepository",
     "MissionCompanionRepository",
     "MissionRepository",

@@ -83,7 +83,7 @@ again = P0Window(live=source, story_actions=Service(path)); again.show(); app.pr
 assert not again.page.findChildren(RuledCard); again.close()
 # A failure keeps the card, with the focus on what happened.
 whole = RpgImport.activate
-def fails(self, *_): raise sqlite3.OperationalError('injected')
+def fails(self, *_): time.sleep(.3); raise sqlite3.OperationalError('injected')  # The wait can be seen.
 RpgImport.activate = fails
 press('Begin the story'); assert 'Beginning\\u2026' in buttons()
 assert not any(b.isEnabled() for c in cards(ChoiceCard) for b in c.findChildren(QPushButton))

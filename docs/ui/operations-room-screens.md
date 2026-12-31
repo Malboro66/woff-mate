@@ -291,7 +291,7 @@ The synthetic catalog keeps the layout above. A stored career shows, in this ord
 
 **Claims.** `None`, a stamp such as `1 confirmed` or `1 rejected`, or `1 without an answer`. While no answer of the career is known, only `1 claim`. A flight with two different answers has them in words, whole in the tooltip and in the panel. A result that tells a loss uses `color.paper.rejected`.
 
-**Days without flying.** Between two missions, before the first one or after the last one, one row over all columns for each period on which the simulator cancels operations and no flight is recorded: `type.small` italic in the muted ink, the days, then `No flight.` and the simulator's own words. It is not a mission: the keys pass over it, a click does nothing, and the table name does not count it.
+**Days without flying.** Between two missions, before the first one or after the last one, one row over all columns for each period on which the simulator cancels operations and no flight is recorded: `type.small` italic in the muted ink, the days, then `No flight.` and the simulator's own words. It is not a mission: the keys pass over it, a click does nothing, and the table name does not count it. A leave has the same row, with `On leave for 48 hours. Back on 24 Jul 1916.`, or `Went on leave.` when its end is not known.
 
 **Selection.** The first row starts selected, without taking focus. Selection is a `MissionId` held by the view, not a row number: two missions may share date, time and title. Leave the contract's `selected_mission_id` empty, because it means a detail view. A new snapshot of the same career keeps the ID if present, otherwise the first row. Changing career clears it.
 

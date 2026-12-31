@@ -28,6 +28,7 @@ from .career_views import (
     ClaimRecord,
     ClaimsBook,
     Companion,
+    DaysWithoutFlying,
     Decoration,
     FallenAirman,
     FlightGroup,
@@ -759,6 +760,25 @@ class CareerQueries:
                     date.fromisoformat(today) - timedelta(days=1) if today and fit else None)
 
         return self._fact(read) or (None, None)
+
+    def leaves(self, owner: PilotId) -> tuple[DaysWithoutFlying, ...]:
+        """The leaves of the pilot, oldest first."""
+        def read(reader: CareerReader) -> tuple[DaysWithoutFlying, ...]:
+            postings = reader.service_records(owner.value)
+            # The count behind a leave may also start again when the pilot joins another squadron.
+            moved = {_date(after["date"]) for before, after in zip(postings, postings[1:])
+                     if before["squadron"] != after["squadron"]}
+            found = []
+            for row in reader.leaves(owner.value):
+                if row["firstDay"] in moved:
+                    continue
+                first = date.fromisoformat(str(row["firstDay"]))
+                back = date.fromisoformat(str(row["back"])) if row["back"] else None
+                found.append(DaysWithoutFlying(
+                    first, back - timedelta(days=1) if back else first, on_leave=True, back=back))
+            return tuple(found)
+
+        return self._fact(read) or ()
 
     def campaign_map(self, owner: PilotId) -> CampaignMap | None:
         """The flights with the place of their target; None when they cannot be read."""

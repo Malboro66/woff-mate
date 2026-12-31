@@ -11,7 +11,7 @@ import sqlite3
 import sys
 from collections.abc import Mapping
 from dataclasses import fields
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from woff.campaign_map import CampaignGeography
@@ -90,7 +90,7 @@ class DatabasePresentation:
             self._queries.operations, self._queries.dossier, self._queries.missions,
             self._queries.squadron, self._queries.diary)]
         return (self.careers, self.notes(career_id), self._queries.picture_keys(career_id),
-                self._queries.squadron_day(career_id), self._queries.days_of_service(career_id), self.figures(career_id), self.memorial(career_id),
+                self._queries.squadron_day(career_id), self._queries.days_of_service(career_id), self._queries.leaves(career_id), self.figures(career_id), self.memorial(career_id),
                 self.service_record(career_id),
                 self._queries.mission_records(career_id), self.story(career_id),
                 [(view.envelope.state, view.envelope.reason, view.envelope.warnings,
@@ -149,10 +149,15 @@ class DatabasePresentation:
         return self._geography.picture() if self._geography is not None else None
 
     def days_without_flying(self, career_id: PilotId) -> tuple[DaysWithoutFlying, ...]:
+        leaves = self._queries.leaves(career_id)
         if self._weather is None:
-            return ()
+            return leaves[::-1]
         begins, ends = self._queries.days_of_service(career_id)
-        return self._weather.without_flying(*self._queries.days_flown(career_id), begins=begins, ends=ends)
+        listed, flown = self._queries.days_flown(career_id)
+        away = {leave.first + timedelta(days=day) for leave in leaves
+                for day in range((leave.last - leave.first).days + 1)}
+        weather = self._weather.without_flying(listed, flown | away, begins=begins, ends=ends)
+        return tuple(sorted((*leaves, *weather), key=lambda days: (days.first, days.last), reverse=True))
 
     def story(self, career_id: PilotId) -> CareerStory | None:
         return self._queries.story(career_id)
