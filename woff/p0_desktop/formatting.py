@@ -224,8 +224,11 @@ def _historical_row(pilot: HistoricalPilot) -> RosterRow:
 
 def squadron_roster(members: Sequence[CareerMember] | None, period: SquadronPeriod | SquadronGap,
                     story: CareerStory | None = None) -> tuple[list[RosterRow], list[str]]:
-    """Everyone known in the squadron, the career first, and what the list cannot say."""
-    rows = [_career_row(member, story) for member in members or ()]
+    """Everyone known in the squadron, and what the list cannot say.
+
+    The career comes first, then the historical pilots, and the observers after every pilot.
+    """
+    rows = [_career_row(member, story) for member in members or () if not member.observer]
     notes = []
     if members is None:
         notes.append("The members of this career could not be read.")
@@ -236,4 +239,5 @@ def squadron_roster(members: Sequence[CareerMember] | None, period: SquadronPeri
             notes.append(f"{period.unnamed_pilots} more listed {noun} could not be named.")
         if period.pilots:
             notes.append("Select the name of a historical pilot to read the profile.")
+    rows += [_career_row(member, story) for member in members or () if member.observer]
     return rows, notes
