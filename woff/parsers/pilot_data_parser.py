@@ -125,7 +125,7 @@ class WoFFPilotDataParser:
             re.split(r"[.!]", opening, maxsplit=1)[0]
             if opening.startswith("final status:") else opening
         )
-        if "killed" in own_fate:
+        if "killed" in own_fate and not own_fate.startswith("final status: your observer"):
             return "Shot Down — KIA"
         if own_fate.startswith("final status: you were forced to land"):
             if crashed:
@@ -133,7 +133,7 @@ class WoFFPilotDataParser:
             if "within friendly lines" in own_fate:
                 return "Force-Landed (Friendly Lines)"
             return "Force-Landed"
-        if "crash" in opening:
+        if crashed:
             return "Crash Landing — Survived"
         # A fate that the simulator states in unknown words is not a safe landing.
         return "" if opening.startswith("final status:") else "Completed"

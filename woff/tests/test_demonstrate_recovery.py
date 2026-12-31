@@ -1,13 +1,18 @@
 """The Gate A demonstration passes on a sound campaign, tells a failure, and prints no name."""
 from __future__ import annotations
 
+import importlib.util
 import json
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
+from ..config import WatchdogConfig
 from .test_same_name_career import OLD, Slot
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demonstrate_recovery.py"
@@ -35,3 +40,38 @@ def test_the_demonstration(tmp_path: Path, sound: bool) -> None:
     assert ("[FAIL]" in done.stdout) is not sound
     assert str(root) not in done.stdout and "Hartley" not in done.stdout
     assert not (tmp_path / "none.sqlite").exists()
+
+
+def _script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("demonstrate_recovery", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("damage", [
+    "", "DELETE FROM diary_entries", "UPDATE missions SET result = ''", "DELETE FROM squad_members",
+])
+def test_a_loss_in_the_own_database_is_seen(tmp_path: Path, damage: str) -> None:
+    script = _script()
+    root = tmp_path / "Pilots"
+    root.mkdir()
+    slot = Slot(root, None, None)
+    slot.dossier(1)
+    slot.log(8)
+    database = tmp_path / "own.sqlite"
+    assert script.run_import(WatchdogConfig(
+        watch_paths=[str(root)], export_path=str(database), discovery_log_path=str(tmp_path / "d.log"),
+        stability_timeout_sec=0.5, stability_check_interval_sec=0.01))
+    had = script.records(database)
+    assert script.stored(database) == {1: {"log": 1, "claims": 0}}
+    if damage:
+        with closing(sqlite3.connect(database)) as connection, connection:
+            connection.execute(damage)
+    assert bool(script.lost_records(had, database)) is bool(damage)
+
+
+def test_files_without_a_dossier_are_not_a_pilot(tmp_path: Path) -> None:
+    Slot(tmp_path, None, None).log(8)
+    assert _script().stated([str(tmp_path)]) == {}

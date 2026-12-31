@@ -57,7 +57,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 - A career that began before schema 3.5 goes on importing. The companions stored without a birth date or place refused every later Dossier.
 - The game's correction of your last flight no longer replaces a diary entry that you edited.
 - A change to a lower rank is no longer written in the diary as a promotion.
-- A flight whose end the game describes in words that WoFF Mate does not know has no result, instead of "Completed", and the diary does not say that you landed safely.
+- A flight whose end the game describes in words that WoFF Mate does not know has no result, instead of "Completed", and the diary does not say that you landed safely. Flights already stored keep "Completed".
 - The return of a two-seater is understood ("Your Observer is relieved"), with its damage, and so is the commander's report of a French career.
 - Missions does not show a leave that a recorded flight contradicts.
 - Missions also shows the days without flying before your first flight and after the last one. The first mission of a career, called off because of the weather, was missing from the list.

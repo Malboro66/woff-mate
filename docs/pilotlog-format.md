@@ -113,9 +113,9 @@ Result classification is case-insensitive and applies the first matching rule:
    commander's report, rule 7 applies instead. The report opens with `Kommandant Report`
    in a German career, with `C.O. Report` in a British one
    and with `Commandant Report` in a French one.
-7. The notes contain `crash`: `Crash Landing — Survived`.
+7. The notes contain `crash` before the commander's report: `Crash Landing — Survived`.
 8. The notes start with `Final Status:` in any other words: no result. Neither the result nor the
-   diary then says that the pilot landed safely.
+   diary then says that the pilot landed safely. A `Completed` stored for such a flight by an earlier version stays.
 9. Anything else: `Completed`.
 
 The fixed wording was observed in real logs and is matched at fixed

@@ -14,6 +14,7 @@ import hashlib
 import logging
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -37,27 +38,26 @@ WAIT_SECONDS = 120
 _PILOT_FILE = re.compile(r"pilot(\d+)(dossier|log|claims|squads)\.txt", re.I)
 _WRITES = ("INSERT", "UPDATE", "DELETE", "REPLACE")
 _VOLATILE = re.compile(r"id|.*Id|.*_id|.*[aA]t|content_digest|dossier_digest|last_.*")
-# What a player would miss, by what identifies it.
-_KEPT = {
-    "careers": "SELECT id, name FROM pilots",
-    "missions": "SELECT pilotId, date, time, missionType, aircraft FROM missions",
-    "claims": "SELECT id FROM victories",
-    "diary entries": "SELECT id, narrative FROM diary_entries",
-    "story events": "SELECT * FROM rpg_events",
-}
+# Tables that WoFF Mate writes again from others, or whose keys are not records of the campaign.
+_DERIVED = {"meta", "pilot_rpg_stats", "rpg_states", "rpg_memories", "rpg_changes"}
+_NAMES = {"pilots": "careers", "missions": "missions", "victories": "claims", "diary_entries": "diary entries",
+          "rpg_events": "story events"}
 
 
 def run_import(config: WatchdogConfig) -> bool:
     """One start of WoFF Mate: every file that is already there, then a normal end."""
-    watchdog = WoFFWatchdog(config)
-    if not watchdog.start():
+    try:
+        watchdog = WoFFWatchdog(config)
+        if not watchdog.start():
+            return False
+        limit = time.monotonic() + WAIT_SECONDS
+        while not watchdog.reconciliation_complete and time.monotonic() < limit:
+            time.sleep(0.05)
+        complete = watchdog.reconciliation_complete
+        watchdog.stop()
+        return complete
+    except Exception:  # noqa: BLE001 - a refusal; its text may have a path
         return False
-    limit = time.monotonic() + WAIT_SECONDS
-    while not watchdog.reconciliation_complete and time.monotonic() < limit:
-        time.sleep(0.05)
-    complete = watchdog.reconciliation_complete
-    watchdog.stop()
-    return complete
 
 
 def import_and_die(config: WatchdogConfig, at: int) -> None:
@@ -83,9 +83,10 @@ def import_and_die(config: WatchdogConfig, at: int) -> None:
 
 
 def copy_database(source: Path, target: Path) -> None:
-    with closing(sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)) as old:
-        with closing(sqlite3.connect(target)) as new:
-            old.backup(new)
+    """Copy the closed files, because opening the source would leave others beside it."""
+    for suffix in ("", "-wal"):
+        if (part := Path(f"{source}{suffix}")).is_file():
+            shutil.copyfile(part, f"{target}{suffix}")
 
 
 def rows(database: Path, sql: str) -> list[tuple[Any, ...]]:
@@ -117,6 +118,35 @@ def contents(database: Path) -> dict[str, Counter[tuple[str, ...]]]:
             for row in connection.execute(f'SELECT * FROM "{table}"')) for table in tables}
 
 
+def records(database: Path) -> dict[str, dict[tuple[Any, ...], dict[str, Any]]]:
+    """Every record of the campaign by its key."""
+    with closing(sqlite3.connect(database)) as connection:
+        connection.row_factory = sqlite3.Row
+        found: dict[str, dict[tuple[Any, ...], dict[str, Any]]] = {}
+        for [table] in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():
+            key = [row["name"] for row in connection.execute(f'PRAGMA table_info("{table}")') if row["pk"]]
+            if table not in _DERIVED and key:
+                found[table] = {tuple(row[name] for name in key): dict(row)
+                                for row in connection.execute(f'SELECT * FROM "{table}"')}
+        return found
+
+
+def lost_records(had: dict[str, dict[tuple[Any, ...], dict[str, Any]]], database: Path) -> dict[str, int]:
+    """By table, how many records disappeared or lost a value that they had."""
+    has = records(database)
+
+    def emptied(old: dict[str, Any], new: dict[str, Any]) -> bool:
+        # The migration to schema 3.12 moves a wrong witness to its right column.
+        return any(value not in (None, "") and new.get(name) in (None, "")
+                   for name, value in old.items() if name != "witnesses") or (
+                       bool(old.get("confirmed")) and not new.get("confirmed"))
+
+    lost = {table: sum(key not in has.get(table, {}) or emptied(old, has[table][key]) for key, old in rows_.items())
+            for table, rows_ in had.items()}
+    return {table: count for table, count in lost.items() if count}
+
+
 def fingerprint(folders: Sequence[str]) -> dict[str, str]:
     return {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
             for folder in folders for path in sorted(Path(folder).rglob("*"))
@@ -124,15 +154,20 @@ def fingerprint(folders: Sequence[str]) -> dict[str, str]:
 
 
 def stated(folders: Sequence[str]) -> dict[int, dict[str, int]]:
-    """How many flights and claims the game's own files list for each pilot slot."""
+    """How many flights and claims the game's own files list for each pilot that has a Dossier."""
     found: dict[int, dict[str, int]] = {}
-    for name in fingerprint(folders):
+    names = list(fingerprint(folders))
+    for name in names:
         match = _PILOT_FILE.fullmatch(Path(name).name)
-        if match is None or match[2].casefold() not in ("log", "claims"):
+        if match is not None and match[2].casefold() == "dossier":
+            found[int(match[1])] = {}
+    for name in names:
+        match = _PILOT_FILE.fullmatch(Path(name).name)
+        if match is None or match[2].casefold() not in ("log", "claims") or int(match[1]) not in found:
             continue
         records = [line for line in Path(name).read_text(encoding="cp1252", errors="replace").splitlines()[1:]
                    if re.match(r"\s*\d", line) and "confirmation received of claim" not in line.casefold()]
-        found.setdefault(int(match[1]), {})[match[2].casefold()] = len(records)
+        found[int(match[1])][match[2].casefold()] = len(records)
     return found
 
 
@@ -170,7 +205,7 @@ def demonstrate(config_path: Path, config: WatchdogConfig, kills: int) -> bool:
         whole, whole_config = on("whole")
         check(run_import(whole_config) and healthy(whole), "a complete import into a new database")
         listed, kept = stated(config.watch_paths), stored(whole)
-        same = [slot for slot in listed if all(kept.get(slot, {}).get(kind) == n for kind, n in listed[slot].items())]
+        same = [slot for slot in listed if slot in kept and all(kept.get(slot, {}).get(kind) == n for kind, n in listed[slot].items())]
         flights = sum(counts.get("log", 0) for counts in listed.values())
         claims = sum(counts.get("claims", 0) for counts in listed.values())
         check(bool(listed) and len(same) == len(listed),
@@ -194,11 +229,7 @@ def demonstrate(config_path: Path, config: WatchdogConfig, kills: int) -> bool:
         copy_database(whole, home / "backup.sqlite")
         lost.write_bytes(whole.read_bytes()[:2048] + b"\xff" * 4096)
         damaged = lost.read_bytes()
-        try:
-            refused = not run_import(lost_config)
-        except Exception:  # noqa: BLE001 - any refusal is good, a silent new database is not
-            refused = True
-        check(refused and lost.read_bytes() == damaged, "a damaged database is refused and not replaced")
+        check(not run_import(lost_config) and lost.read_bytes() == damaged, "a damaged database is refused and not replaced")
         for leftover in lost.parent.glob("campaign.sqlite*"):
             leftover.unlink()
         copy_database(home / "backup.sqlite", lost)
@@ -209,14 +240,19 @@ def demonstrate(config_path: Path, config: WatchdogConfig, kills: int) -> bool:
         if own.is_file():
             mine, mine_config = on("mine")
             copy_database(own, mine)
-            had = {name: set(rows(mine, sql)) for name, sql in _KEPT.items()}
+            had = records(mine)
             done = run_import(mine_config)
-            has = {name: set(rows(mine, sql)) for name, sql in _KEPT.items()}
-            missing = {name: len(had[name] - has[name]) for name in _KEPT}
-            check(done and healthy(mine) and not any(missing.values()),
-                  "a copy of your database keeps all it had: "
-                  + ", ".join(f"{len(had[name])} {name}" for name in _KEPT)
-                  + "".join(f"; {n} {name} missing" for name, n in missing.items() if n))
+            gone = lost_records(had, mine)
+            check(done and healthy(mine) and not gone,
+                  f"a copy of your database lost nothing of its {sum(map(len, had.values()))} records: "
+                  + ", ".join(f"{len(had.get(table, {}))} {name}" for table, name in _NAMES.items())
+                  + "".join(f"; {count} lost in {table}" for table, count in gone.items()))
+            kept = stored(mine)
+            whole_slots = [slot for slot in listed
+                           if all(kept.get(slot, {}).get(kind, -1) >= n for kind, n in listed[slot].items())
+                           and slot in kept]
+            check(len(whole_slots) == len(listed),
+                  f"in that copy, {len(whole_slots)} of {len(listed)} pilots have all the flights and claims of the files")
             after = contents(mine)
             run_import(mine_config)
             check(contents(mine) == after, "importing again into that copy changes nothing")
@@ -238,11 +274,17 @@ def main() -> int:
         parser.error("the configuration file does not exist")
     logging.disable(logging.CRITICAL)
     config = load_config(str(options.config))
+    if len({Path(name).parent for name in fingerprint(config.watch_paths) if "dossier" in Path(name).name.casefold()}) != 1:
+        parser.error("this needs exactly one folder with the files of the pilots")
     if options.die is not None:
         import_and_die(replace(config, export_path=options.into, backup_export=False,
                                discovery_log_path=options.into + ".log"), options.die)
         return 0
-    return 0 if demonstrate(options.config, config, options.kills) else 1
+    try:
+        return 0 if demonstrate(options.config, config, options.kills) else 1
+    except Exception as error:  # noqa: BLE001 - its text may have a path
+        print("RESULT: FAIL,", type(error).__name__)
+        return 1
 
 
 if __name__ == "__main__":

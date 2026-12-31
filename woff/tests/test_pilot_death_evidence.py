@@ -93,6 +93,8 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
         (AT_HOME + " Commandant Report: One machine crashed.", "", "Never Got Going"),
         # A fate in unknown words is not a safe landing.
         ("Final Status: You were captured by the enemy.", "", ""),
+        ("Final Status: You were captured. C.O. Report: One machine crashed.", "", ""),
+        ("Final Status: Your Observer was killed - you landed back at your home field.", "", ""),
         (LANDED, "Claims Submitted", "Completed"),
         # Another airman's fate or a pilot's own prose is not this evidence.
         (LANDED + " Kommandant Report: Two of our men were shot down.", "", "Completed"),

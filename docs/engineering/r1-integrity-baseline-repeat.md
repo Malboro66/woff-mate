@@ -27,7 +27,7 @@ result was right; for #74, only in part. R1-020 is closed. **R1-009, the demonst
 | N3 | P2 | A correction of the last flight replaced the player's own diary text | Corrected |
 | N4 | P2 | A leave was shown against the recorded flights | Corrected. That a leave is a deduction remains a limit |
 | N5 | P2 | A lower rank was written as a promotion | Corrected |
-| N6 | P2 | An unknown end of a flight was stored as "Completed" | Corrected |
+| N6 | P2 | An unknown end of a flight was stored as "Completed" | Corrected for new flights. One already stored keeps "Completed" |
 | N7 | P3 | The migration guide listed real schema 2.2 databases as supported | Guide corrected. They are refused and left intact |
 | N8 | P3 | `mission.log` names no career: two careers at the same minute in one squadron can exchange companions | Risk kept, documented under schema 3.9 |
 | N9 | P3 | Observers that the simulator leaves in the Dossier of another career of the same nation enter the squadron | Risk kept, documented in [compatibility](../compatibility.md) |
@@ -62,8 +62,10 @@ older ones of the same behavior.
 
 `python scripts/demonstrate_recovery.py --config config.json` reads the campaign of the computer where it runs and
 works only on copies. It checks a complete import against the number of flights and claims in the
-game's files, a repeated import, imports killed while writing, a damaged database, the return of a backup, a copy of the
-player's own database, and that no campaign file changed. The report has counts and no name.
+game's files, a repeated import, imports killed while writing, a damaged database, the return of a backup, and
+that no campaign file changed. In a copy of the player's own database it checks that the careers in the game have all
+the flights and claims of the files, and that no record disappeared or lost a value. It does not judge
+whether a changed value is right. The report has counts and no name.
 
 On 2026-12-31 it passed on Linux with copies of the maintainer's files: four pilots, 16 flights and
 3 claims. The run on the maintainer's Windows computer, on integrated `main`, is still needed.
