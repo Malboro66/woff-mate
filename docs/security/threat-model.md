@@ -27,7 +27,7 @@ Game files include those that the window reads since December 2026: `Logs\OFFLog
 read, never written, and a missing or unreadable one only hides its part of the screen.
 
 The player's texts also go into the backups. The diary and the biography go into the career book that the player saves
-as a PDF. `woff-editor` puts the diary in a text file in the user's temporary folder, and keeps the file when it could not
+as a PDF. `woff_editor.py` puts the diary in a text file in the user's temporary folder, and keeps the file when it could not
 import what the player changed.
 `scripts/demonstrate_recovery.py` puts copies of the database in the user's temporary folder and deletes them at the end;
 on Windows one can stay there if a file is still open.

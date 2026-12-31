@@ -2,7 +2,7 @@
 
 | Field | Recorded value |
 |---|---|
-| Decision | **APPROVED by the maintainer on 2026-12-31**, who accepted the points below. The question named A1, N8, N9 and the three tests that nobody ran, and linked this record for the other risks and gaps |
+| Decision | **APPROVED by the maintainer on 2026-12-31**, who accepted the points below. The question named A1, N8, N9 and the three tests that nobody ran, and linked this record, which lists the other risks and gaps |
 | Approved revision | `47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf` (`main`, schema 3.20) |
 | Prepared on | 2026-12-31 |
 
