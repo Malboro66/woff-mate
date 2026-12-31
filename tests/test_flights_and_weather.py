@@ -246,6 +246,42 @@ assert low > high and [at(key) for key in (keys.Key_Down, keys.Key_Up, keys.Key_
 ''')
 
 
+LEAVE = "INSERT INTO leaves (pilotId, firstDay, back) VALUES (?, ?, ?)"
+
+
+def test_a_leave_is_a_row_with_its_length(tmp_path: Path, game: Path) -> None:
+    path = career_database(tmp_path)
+    change(path, "UPDATE pilots SET enlisted = '1917-03-01', startDate = '1917-05-20' WHERE id = ?", OWNER)
+    change(path, LEAVE, OWNER, "1917-04-03", "1917-04-05")  # After the flights of that day.
+    change(path, LEAVE, OWNER, "1917-04-12", "1917-04-17")
+    change(path, LEAVE, OWNER, "1917-05-05", None)
+    script = '''
+rows = [row(n)[:2] for n in range(table().model().rowCount())]
+quiet = [line for line in rows if line[1][:1] in 'NOW']
+assert picked() == 'm-3' and table().accessibleName() == 'Mission log, 3 missions'
+'''
+    leaves = [["5 May 1917", "Went on leave."],
+              ["12 to 16 Apr 1917", "On leave for 5 days. Back on 17 Apr 1917."],
+              ["3 to 4 Apr 1917", "On leave for 48 hours. Back on 5 Apr 1917."]]
+    snow = ["10 to 11 Apr 1917", f"No flight. {SNOW}"]
+    _run(path, game, script + f"assert rows[:4] == {[*leaves[:2], snow, leaves[2]]!r}, rows")
+    _run(path, "", script + f"assert quiet == {leaves!r}, quiet")
+    change(path, "DROP TABLE leaves")  # A database that was not migrated yet.
+    _run(path, "", script + "assert not quiet")
+
+
+def test_a_day_on_which_he_joined_another_squadron_is_not_a_leave(tmp_path: Path) -> None:
+    path = career_database(tmp_path)
+    change(path, LEAVE, OWNER, "1917-04-12", None)
+    for position, (day, squadron) in enumerate((("1917-04-01", "RFC-99"), ("1917-04-12", "RFC-98"))):
+        change(path, "INSERT INTO service_records VALUES (?, ?, '08:00', '', '', ?, ?, '', '', ?)",
+               OWNER, day, squadron, squadron, position)
+    assert _queries(path).leaves(PilotId(OWNER)) == ()
+    change(path, "UPDATE service_records SET squadron = 'RFC-99'")
+    assert _queries(path).leaves(PilotId(OWNER)) == (
+        DaysWithoutFlying(date(1917, 4, 12), date(1917, 4, 12), on_leave=True),)
+
+
 def test_a_day_without_flying_is_a_row_that_is_not_a_mission(tmp_path: Path, game: Path) -> None:
     path = career_database(tmp_path)
     _run(path, game, f'''
