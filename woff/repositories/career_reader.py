@@ -192,9 +192,20 @@ class CareerReader:
         """The companions whose death a Dossier of this career stated, with the campaign day of that Dossier."""
         return self._rows(
             """
-            SELECT member.rank, member.fName, member.sName, meta.value AS date
+            SELECT member.id, member.rank, member.fName, member.sName, meta.value AS date
             FROM squad_members AS member JOIN meta ON meta.key = 'companion_death:' || member.id
             WHERE member.pilotId = ? ORDER BY meta.value, member.sName, member.fName, member.id
+            """, pilot_id)
+
+    def companion_statuses(self, pilot_id: str) -> list[Row]:
+        """What each dated Dossier of this career states about each companion, oldest first."""
+        if not self._has_table("dossier_record_members"):
+            return []
+        return self._rows(
+            """
+            SELECT member.wingmanId, member.status, record.campaign_date AS date
+            FROM dossier_record_members AS member JOIN dossier_records AS record ON record.id = member.recordId
+            WHERE record.pilotId = ? ORDER BY record.campaign_date, record.rowid
             """, pilot_id)
 
     def roster_is_partial(self, pilot_id: str) -> bool:

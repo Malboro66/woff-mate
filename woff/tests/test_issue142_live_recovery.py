@@ -429,7 +429,7 @@ def test_duplicate_found_while_replaying_startup_notifications_recovers(running)
 def test_domain_rejection_keeps_its_typed_reason(running, caplog):
     """A rank change without any game date is rejected, not an internal error."""
     root, source, watchdog = running
-    source.write_bytes(_dossier("Alpha", 1, rank="Lieutenant"))
+    source.write_bytes(_dossier("Alpha", 1, rank="Major"))
     outcome = watchdog._handler.processor.process(str(source), "modified")
     assert outcome.reason is ProcessingReason.PERSISTENCE_REJECTED
     assert not [r for r in caplog.records if r.exc_info]

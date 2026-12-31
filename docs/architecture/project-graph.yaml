@@ -134,6 +134,7 @@ modules:
     responsibility: User-facing commands, reports, diagnostics, and diary editing.
     paths:
       - diagnostico.py
+      - scripts/demonstrate_recovery.py
       - woff_editor.py
       - woff_query.py
       - woff_watchdog_entry.py

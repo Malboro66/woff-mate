@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -280,6 +280,19 @@ def test_a_day_on_which_he_joined_another_squadron_is_not_a_leave(tmp_path: Path
     change(path, "UPDATE service_records SET squadron = 'RFC-99'")
     assert _queries(path).leaves(PilotId(OWNER)) == (
         DaysWithoutFlying(date(1917, 4, 12), date(1917, 4, 12), on_leave=True),)
+
+
+def test_a_flight_contradicts_the_deduced_leave(tmp_path: Path) -> None:
+    path = career_database(tmp_path)
+    flown = max(m.occurred_at.value for m in _queries(path).missions(PilotId(OWNER)).missions
+                if m.occurred_at.value is not None).date()
+    for first, back, shown in ((flown, None, 1), (flown - timedelta(days=1), None, 0),
+                               (flown - timedelta(days=2), flown, 1),
+                               (flown - timedelta(days=2), flown + timedelta(days=1), 0)):
+        change(path, "DELETE FROM leaves")
+        change(path, "DELETE FROM missions WHERE pilotId = ? AND date < ?", OWNER, flown.isoformat())
+        change(path, LEAVE, OWNER, first.isoformat(), back.isoformat() if back else None)
+        assert len(_queries(path).leaves(PilotId(OWNER))) == shown
 
 
 def test_a_day_without_flying_is_a_row_that_is_not_a_mission(tmp_path: Path, game: Path) -> None:

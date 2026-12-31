@@ -11,8 +11,9 @@ Schema versions use `MAJOR.MINOR`:
 - schema versions identify stored database formats;
 - future schema versions are rejected;
 - an automatic migration is supported only when the installed application has a compatible migration path and the resulting schema passes certification;
-- `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths;
-- `2.2`, `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, `3.10`, `3.11`, `3.12`, `3.13`, `3.15`, `3.16`, `3.17`, and `3.18` to `3.19` are tested current migration paths; and
+- `2.2` to `3.2` and `3.1` to `3.2` remain tested historical migration paths, with a synthetic `2.2` layout: a real
+  database of `3.0` or earlier is refused and left as it was, as [explained below](#issue-96-wingman-identity-and-roster-state);
+- `3.1`, `3.2`, `3.3`, `3.4`, `3.5`, `3.6`, `3.7`, `3.8`, `3.9`, `3.10`, `3.11`, `3.12`, `3.13`, `3.15`, `3.16`, `3.17`, and `3.18` to `3.19` are tested current migration paths; and
 - the **MAJOR** component alone does not determine whether migration is automatic.
 
 The application persists the new schema version in the same transaction as the schema and data changes. A database declaring a future schema is rejected before application DDL, a migration backup, or any downgrade. During the read-only compatibility probe, SQLite may open or create WAL coordination sidecars such as `-shm`; this is SQLite coordination rather than application DDL or migration. Use a compatible newer version instead.
@@ -336,6 +337,13 @@ Dossier generation. Replaying the same digest cannot confirm a candidate or
 repeat diary events. Transfers establish a fresh baseline (or a pending one
 when the roster is absent), retaining historical member rows and relationships.
 
+Companions stored before schema 3.5 have no personal evidence. The first Dossier that lists only
+part of the squadron, as those of the simulator do, sets all of them apart in `retired_wingman_ids` and
+starts a pending baseline. Their rows, personalities and memories are kept and never joined by name, and
+the companions of the Dossier enter as new rows. Until 3.19 such a row refused every later Dossier
+with a companion of the same name, which stopped the whole career without a notice.
+
+The rest of this section describes a Dossier with the complete squadron, which no observed file is.
 Legacy list and version-1 payloads remain readable with unknown member IDs.
 No name-based upgrade is attempted, even when a name currently looks unique:
 a historical occurrence cannot be proven from that name. A trusted legacy
