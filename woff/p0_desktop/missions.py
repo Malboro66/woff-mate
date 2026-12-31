@@ -376,10 +376,11 @@ class MissionTable(QTableView):
             return QModelIndex()
         first, last = missions[0], missions[-1]
         current = self.currentIndex()
+        step = 0
         if action == actions.MoveHome or not current.isValid():  # Nothing selected yet: start at the first one.
             place = first
         elif action == actions.MoveEnd:
-            place = last
+            place, step = last, 1
         else:
             reached = super().moveCursor(action, modifiers)
             if not reached.isValid():
@@ -389,8 +390,10 @@ class MissionTable(QTableView):
             while isinstance(self.row(place), DaysWithoutFlying):
                 place += step
         target = self._model.index(place, max(current.column(), DATE))
-        if place in (first, last):  # No key reaches the days outside the flights, so they come into view.
-            self.scrollTo(self._model.index(0 if place == first else self._model.rowCount() - 1, DATE))
+        # No key reaches the days outside the flights, so they come into view.
+        down = step > 0 or action in (actions.MoveDown, actions.MovePageDown, actions.MoveNext)
+        if place == (last if down else first):
+            self.scrollTo(self._model.index(self._model.rowCount() - 1 if down else 0, DATE))
             self.scrollTo(target)
         return target
 

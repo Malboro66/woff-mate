@@ -736,10 +736,16 @@ class CareerQueries:
         return self._fact(read) or (set(), set())
 
     def days_of_service(self, owner: PilotId) -> tuple[date | None, date | None]:
-        """From the enlistment to the last day that is over, which only a pilot fit to fly has."""
+        """From the enlistment to the last day that is over, which only a pilot fit to fly has.
+
+        Unknown while the Dossier counts more missions than are stored: one of them may be on those days.
+        """
         def read(reader: CareerReader) -> tuple[date | None, date | None]:
             pilot = reader.pilot(owner.value)
             if pilot is None:
+                return None, None
+            stated = pilot["missions"]
+            if isinstance(stated, int) and stated > len(reader.missions(owner.value)):
                 return None, None
             enlisted, today = _date(pilot["enlisted"]), _date(pilot["startDate"])
             fit = str(pilot["status"] or "").strip().casefold() in _FIT_TO_FLY

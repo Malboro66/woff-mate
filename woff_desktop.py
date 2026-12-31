@@ -89,7 +89,7 @@ class DatabasePresentation:
             self._queries.operations, self._queries.dossier, self._queries.missions,
             self._queries.squadron, self._queries.diary)]
         return (self.careers, self.notes(career_id), self._queries.picture_keys(career_id),
-                self._queries.squadron_day(career_id), self.figures(career_id), self.memorial(career_id),
+                self._queries.squadron_day(career_id), self._queries.days_of_service(career_id), self.figures(career_id), self.memorial(career_id),
                 self.service_record(career_id),
                 self._queries.mission_records(career_id), self.story(career_id),
                 [(view.envelope.state, view.envelope.reason, view.envelope.warnings,

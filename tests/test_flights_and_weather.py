@@ -80,6 +80,10 @@ def test_the_service_runs_from_enlistment_to_the_day_before_the_campaign_date(tm
     assert _queries(path).days_of_service(PilotId(OWNER)) == (date(1917, 3, 30), date(1917, 4, 11))
     change(path, "UPDATE pilots SET status = 'In Service' WHERE id = ?", OWNER)
     assert _queries(path).days_of_service(PilotId(OWNER)) == (date(1917, 3, 30), date(1917, 4, 11))
+    # A flight that the log lost may be on any day outside the stored ones.
+    change(path, "UPDATE pilots SET missions = 4 WHERE id = ?", OWNER)
+    assert _queries(path).days_of_service(PilotId(OWNER)) == (None, None)
+    change(path, "UPDATE pilots SET missions = 3 WHERE id = ?", OWNER)
     for status in ("Deceased", "In Hospital", "Prisoner"):  # He could not have flown.
         change(path, "UPDATE pilots SET status = ? WHERE id = ?", status, OWNER)
         assert _queries(path).days_of_service(PilotId(OWNER)) == (date(1917, 3, 30), None)
@@ -220,6 +224,25 @@ w.resize(1440, 600); app.processEvents(); table().setFocus()
 bar = table().verticalScrollBar(); assert bar.maximum() > 0
 QTest.keyClick(table(), Qt.Key.Key_End); assert picked() == 'm-1' and bar.value() == bar.maximum()
 QTest.keyClick(table(), Qt.Key.Key_Home); assert picked() == 'x-9' and bar.value() == 0
+''')
+
+
+def test_the_keys_show_the_days_around_a_single_flight(tmp_path: Path, game: Path) -> None:
+    path = career_database(tmp_path)
+    change(path, "DELETE FROM missions WHERE id <> 'm-1'")
+    change(path, "UPDATE pilots SET enlisted = '1917-03-01', startDate = '1917-05-01', missions = 1 WHERE id = ?", OWNER)
+    _write(game, 1917, _calendar(*(_record(date(1917, month, day), date(1917, month, day), RAIN)
+                                   for month in (3, 4) for day in range(2, 30, 2))))
+    _run(path, game, '''
+w.resize(1440, 600); app.processEvents(); table().setFocus()
+bar = table().verticalScrollBar(); assert bar.maximum() > 0
+def at(key):
+    QTest.keyClick(table(), key); assert picked() == 'm-1'
+    return bar.value()
+keys = Qt.Key
+low, high = at(keys.Key_End), at(keys.Key_Home)
+assert low > high and [at(key) for key in (keys.Key_Down, keys.Key_Up, keys.Key_PageDown, keys.Key_PageUp)] == [
+    low, high, low, high]
 ''')
 
 
