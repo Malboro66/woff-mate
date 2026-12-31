@@ -20,10 +20,12 @@ class Slot:
     def __init__(self, root: Path, handler, database) -> None:
         self.root, self.handler, self.database = root, handler, database
 
-    def dossier(self, missions: int, enlisted: int = 6) -> Path:
+    def dossier(self, missions: int, enlisted: int = 6, rank: str = "") -> Path:
         lines = _dossier_fixture("current_full_sanitized.txt")
         lines[12:15] = [str(enlisted), "4", "1917"]
+        lines[6:9] = [str(7 + missions), "4", "1917"]  # The day that the campaign has reached.
         lines[MISSIONS] = str(missions)
+        lines[3] = rank or lines[3]
         path = self.root / "Pilot1Dossier.txt"
         path.write_bytes(_encode_dossier(lines, path.name))
         return path

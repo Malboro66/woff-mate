@@ -228,7 +228,7 @@ The [first R1 Integrity Baseline](r1-integrity-baseline.md) audited integrated
 `main` `f8da6c3d4da3264c025303d851f8bd2fcf1d8f4b` and returned
 **FAIL — confirmed blocking defects exist**. **Product Gate A is not approved.**
 Gate A consideration requires correction or existing-governance disposition of
-the blocking R1 findings, the applicable #87/cycle evidence, revision-valid Full Application Review
+the blocking R1 findings, the applicable cycle evidence, revision-valid Full Application Review
 evidence for the corrected integrated revision, a reproducible
 reliable-companion/recovery demonstration, and explicit maintainer approval.
 CI success alone cannot satisfy or approve this gate.
@@ -240,8 +240,8 @@ correctly identified #151 as a blocker at its historical audited revision.
 native Windows CI step verify the output/input-isolation contract. PR #174
 reconciled the versioned governance state, and GitHub Issue #151 is closed as
 Completed. It is not a current implementation or Gate A blocker. The R1 findings
-#142 to #147 are also corrected and closed. Gate A remains unapproved: #87, the
-required affected-scope R1 repeat, applicable cycle evidence, the
+#142 to #147 are also corrected and closed. Cycle 3.3.0, with #87, is
+[complete](cycle-3.3.0-review.md). Gate A remains unapproved: the required affected-scope R1 repeat, the
 reliable-companion/recovery demonstration and explicit maintainer approval remain
 outstanding. Issue #96 was completed through PR #182 and is no longer an open
 blocker. The #152
@@ -379,8 +379,8 @@ startup, and independent roots. The focused suite runs on Windows as well as
 within the Linux full-suite matrix. Q0 records the earlier identity, namespace,
 snapshot, and dependency fixes plus the pre-fix live-deletion/startup failures
 in the [eval catalog](evals.md#implemented-pilot-slot-vacancy-evals-122).
-Issue #87's independent evidence gap and maintainer approval still keep the
-aggregate gate pending; this change does not declare cycle completion.
+The [cycle review](cycle-3.3.0-review.md) records the evidence of each condition. The
+maintainer's approval completes the gate. It approves no Product Gate.
 
 ## Q6-CYCLE-3.4.0: parser, roster, presentation, and RPG integrity
 

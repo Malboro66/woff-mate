@@ -366,10 +366,16 @@ class PilotRepository(BaseRepository):
             else None
         )
         dossier_timestamp = None
+        row = self._conn.execute(
+            "SELECT last_updated, startDate FROM pilots WHERE id=?", (pilot_id,)
+        ).fetchone()
+        # The last record of PilotSquads can be much older than the day that the Dossier has
+        # reached. Then it only fills gaps: read again, it would undo a promotion.
+        older = bool(
+            identity_kind is not PilotIdentityKind.DOSSIER
+            and row and row[1] and pilot.startDate and pilot.startDate < row[1]
+        )
         if identity_kind is PilotIdentityKind.DOSSIER:
-            row = self._conn.execute(
-                "SELECT last_updated FROM pilots WHERE id=?", (pilot_id,)
-            ).fetchone()
             dossier_timestamp = self._authoritative_timestamp(
                 row[0] if row else None, pilot.last_updated
             )
@@ -380,12 +386,12 @@ class PilotRepository(BaseRepository):
                 fName=COALESCE(NULLIF(?, ''), fName),
                 sName=COALESCE(NULLIF(?, ''), sName),
                 nation=COALESCE(NULLIF(?, ''), nation),
-                rank=COALESCE(NULLIF(?, ''), rank),
-                squadron=COALESCE(NULLIF(?, ''), squadron),
-                aircraft=COALESCE(NULLIF(?, ''), aircraft),
-                aerodrome=COALESCE(NULLIF(?, ''), aerodrome),
-                sector=COALESCE(NULLIF(?, ''), sector),
-                startDate=COALESCE(NULLIF(?, ''), startDate),
+                rank=CASE WHEN ? AND rank <> '' THEN rank ELSE COALESCE(NULLIF(?, ''), rank) END,
+                squadron=CASE WHEN ? AND squadron <> '' THEN squadron ELSE COALESCE(NULLIF(?, ''), squadron) END,
+                aircraft=CASE WHEN ? AND aircraft <> '' THEN aircraft ELSE COALESCE(NULLIF(?, ''), aircraft) END,
+                aerodrome=CASE WHEN ? AND aerodrome <> '' THEN aerodrome ELSE COALESCE(NULLIF(?, ''), aerodrome) END,
+                sector=CASE WHEN ? AND sector <> '' THEN sector ELSE COALESCE(NULLIF(?, ''), sector) END,
+                startDate=CASE WHEN ? AND startDate <> '' THEN startDate ELSE COALESCE(NULLIF(?, ''), startDate) END,
                 enlisted=COALESCE(NULLIF(?, ''), enlisted),
                 status=COALESCE(?, status),
                 notes=COALESCE(NULLIF(?, ''), notes),
@@ -407,12 +413,12 @@ class PilotRepository(BaseRepository):
                 pilot.fName,
                 pilot.sName,
                 pilot.nation_raw,
-                pilot.rank,
-                pilot.squadron,
-                pilot.aircraft,
-                pilot.aerodrome,
-                pilot.sector,
-                pilot.startDate,
+                older, pilot.rank,
+                older, pilot.squadron,
+                older, pilot.aircraft,
+                older, pilot.aerodrome,
+                older, pilot.sector,
+                older, pilot.startDate,
                 pilot.enlisted,
                 status,
                 pilot.notes,

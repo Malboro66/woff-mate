@@ -1098,8 +1098,11 @@ evals:
       - issue-73
       - issue-27
       - issue-122
-    status: planned
+    status: implemented
     evidence: Every 3.3.0 member passes its acceptance criteria and applicable evals before the tracker closes.
+    enforced_by:
+      - docs/engineering/cycle-3.3.0-review.md
+      - woff/tests/test_product_milestones.py
   EVAL-CYCLE-340-001:
     work_items:
       - issue-41
@@ -1302,7 +1305,7 @@ work_items:
   issue-50:
     title: WoFF Mate 3.3.0, integrity and ingestion tracker
     module: governance
-    state: tracking
+    state: done
     evals: [EVAL-CYCLE-330-001]
     gates: [Q6-CYCLE-3.3.0]
     depends_on: []
@@ -1431,7 +1434,7 @@ work_items:
   issue-87:
     title: Validate same-name career reuse in the same pilot slot
     module: persistence
-    state: in_progress
+    state: done
     evals: [EVAL-CAREER-REUSE-EVIDENCE-001]
     gates: [Q0, Q1, Q3, Q6-CYCLE-3.3.0]
     depends_on: []
@@ -1713,7 +1716,7 @@ cycles:
     gate: Q1
     release_status: not recorded as published by this graph
   cycle-3.3.0:
-    state: active
+    state: completed
     tracker: issue-50
     members:
       - issue-34

@@ -20,7 +20,7 @@ ADR and the observed open and closed issue/PR states. **R1's
 original FAIL, the first R2 HOLD and the repeated R2 GO remain immutable
 historical results for their specific audited SHAs.** Issue #96 and the
 Windows/SQLite work #184/#193 were completed, and so were #142, #146, #195 and
-#98. #87 still needs its own resolution or disposition. This is a status snapshot, not a new R1
+#98. #87 was resolved on 2026-12-31, and [cycle 3.3.0 is complete](cycle-3.3.0-review.md). This is a status snapshot, not a new R1
 Full Application Review.
 
 **Product Gates A, B, C and D remain unapproved.** PySide6 + Qt Widgets 6.11.2
@@ -156,8 +156,8 @@ The current priority is to convert the strong foundation into demonstrable produ
 
 1. Repeat the affected **R1** scope. The blocking findings of the failed first review, #142 to #147, are corrected.
 2. Preserve the deterministic native Windows/local validation completed through #145.
-3. Resolve the remaining cycle 3.3.0 evidence/gate decision, including #87 and maintainer approval.
-4. Treat #151's real-root output/input isolation as implemented by merge commit `a585525caca2767fa373c2cbf185431c9fcea76c`, already present in the R2-audited `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is now closed as Completed. #152's repository controls are also enforced and recorded. Before Gate A consideration, repeat the affected R1 scope against the corrected integrated revision, resolve the remaining evidence gap #87 (#96 and #142 are completed), and produce the reliable-companion/recovery demonstration.
+3. Preserve the completed [cycle 3.3.0](cycle-3.3.0-review.md), including the resolution of #87.
+4. Treat #151's real-root output/input isolation as implemented by merge commit `a585525caca2767fa373c2cbf185431c9fcea76c`, already present in the R2-audited `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is now closed as Completed. #152's repository controls are also enforced and recorded. Before Gate A consideration, repeat the affected R1 scope against the corrected integrated revision, and produce the reliable-companion/recovery demonstration.
 5. Use the completed and integrated **#81** immutable read-only presentation/query contracts, built on the #136 domain contract integrated through PR #164, as authoritative input to the remaining UI evidence sequence.
 6. Use the completed and integrated **#82** Conditional Go feasibility evidence and the [explicit post-spike P0 authorization](../architecture/adr-ui-toolkit.md#post-spike-p0-authorization-2026-09-28): PySide6 + Qt Widgets 6.11.2 for the experimental fixture-backed prototype; the ADR was still Proposed at this historical P0 checkpoint.
 7. Preserve the integrated and completed **#140 — P0 Functional Desktop Prototype** at `bfa7647ac94cafba658a077e52a55a3c2240a4dd` as experimental, fixture-backed product-demonstrability evidence.
