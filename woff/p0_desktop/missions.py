@@ -118,20 +118,15 @@ def _optional(mission: MissionSummary, column: int) -> FieldValue | None:
 
 
 def _in_order(missions: tuple[MissionSummary, ...], days: tuple[DaysWithoutFlying, ...]) -> tuple[Row, ...]:
-    """The missions in their own order, newest first, with the days without flying between them.
-
-    The first and the last row are always missions.
-    """
+    """The missions in their own order, newest first, with the days without flying in their places."""
     rows: list[Row] = []
     left = list(days)
     for mission in missions:
         flown = mission.occurred_at.value
         while left and flown is not None and left[0].first > flown.date():
-            between = left.pop(0)
-            if rows:
-                rows.append(between)
+            rows.append(left.pop(0))
         rows.append(mission)
-    return tuple(rows)
+    return (*rows, *left)
 
 
 class MissionModel(QAbstractTableModel):
@@ -376,20 +371,28 @@ class MissionTable(QTableView):
     def moveCursor(self, action: QAbstractItemView.CursorAction,
                    modifiers: Qt.KeyboardModifier) -> QModelIndex:
         actions = QAbstractItemView.CursorAction
-        last = self._model.rowCount() - 1
-        column = max(self.currentIndex().column(), DATE)
-        if action == actions.MoveHome:
-            return self._model.index(0, column)
-        if action == actions.MoveEnd:
-            return self._model.index(last, column)
-        if not self.currentIndex().isValid():
-            return self._model.index(0, DATE)  # Nothing selected yet: start at the first row.
-        reached = super().moveCursor(action, modifiers)
-        # The first and the last row are missions, so a step out of other rows always finds one.
-        step = 1 if reached.row() > self.currentIndex().row() else -1
-        while reached.isValid() and isinstance(self.row(reached.row()), DaysWithoutFlying):
-            reached = self._model.index(reached.row() + step, column)
-        return reached
+        missions = [place for place, row in enumerate(self._model.rows) if isinstance(row, MissionSummary)]
+        if not missions:
+            return QModelIndex()
+        first, last = missions[0], missions[-1]
+        current = self.currentIndex()
+        if action == actions.MoveHome or not current.isValid():  # Nothing selected yet: start at the first one.
+            place = first
+        elif action == actions.MoveEnd:
+            place = last
+        else:
+            reached = super().moveCursor(action, modifiers)
+            if not reached.isValid():
+                return reached
+            step = 1 if reached.row() > current.row() else -1
+            place = min(max(reached.row(), first), last)
+            while isinstance(self.row(place), DaysWithoutFlying):
+                place += step
+        target = self._model.index(place, max(current.column(), DATE))
+        if place in (first, last):  # No key reaches the days outside the flights, so they come into view.
+            self.scrollTo(self._model.index(0 if place == first else self._model.rowCount() - 1, DATE))
+            self.scrollTo(target)
+        return target
 
     def selectionCommand(self, index: Index, event: QEvent | None = None
                          ) -> QItemSelectionModel.SelectionFlag:

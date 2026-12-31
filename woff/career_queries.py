@@ -12,7 +12,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import TypeVar
 
 from .career_selection import list_careers
@@ -98,6 +98,7 @@ _NOT_SUPPLIED = UnavailableReason.NOT_SUPPLIED
 _UNKNOWN = UnavailableReason.UNKNOWN
 _SERVICE_ENDED = {"KIA", "PoW", "MIA", "Invalided Out", "Survived War"}  # As normalize_status writes them.
 _DEATH_RESULTS = ("died in line of duty", "kia")
+_FIT_TO_FLY = frozenset({"active", "in service"})
 # The sentences of PilotSquads seen in real files.
 _ENLISTED = re.compile(r"Enlisted\b", re.IGNORECASE)
 _ALLOCATED = re.compile(r"New Personal Aircraft Allocated:\s*(.*\S)", re.IGNORECASE)
@@ -733,6 +734,20 @@ class CareerQueries:
                     {date.fromisoformat(day) for day in days})
 
         return self._fact(read) or (set(), set())
+
+    def days_of_service(self, owner: PilotId) -> tuple[date | None, date | None]:
+        """From the enlistment to the last day that is over, which only a pilot fit to fly has."""
+        def read(reader: CareerReader) -> tuple[date | None, date | None]:
+            pilot = reader.pilot(owner.value)
+            if pilot is None:
+                return None, None
+            enlisted, today = _date(pilot["enlisted"]), _date(pilot["startDate"])
+            fit = str(pilot["status"] or "").strip().casefold() in _FIT_TO_FLY
+            # The campaign stands on a day whose flight is still to be decided.
+            return (date.fromisoformat(enlisted) if enlisted else None,
+                    date.fromisoformat(today) - timedelta(days=1) if today and fit else None)
+
+        return self._fact(read) or (None, None)
 
     def campaign_map(self, owner: PilotId) -> CampaignMap | None:
         """The flights with the place of their target; None when they cannot be read."""

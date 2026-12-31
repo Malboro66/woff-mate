@@ -138,7 +138,8 @@ class DatabasePresentation:
     def days_without_flying(self, career_id: PilotId) -> tuple[DaysWithoutFlying, ...]:
         if self._weather is None:
             return ()
-        return self._weather.without_flying(*self._queries.days_flown(career_id))
+        begins, ends = self._queries.days_of_service(career_id)
+        return self._weather.without_flying(*self._queries.days_flown(career_id), begins=begins, ends=ends)
 
     def story(self, career_id: PilotId) -> CareerStory | None:
         return self._queries.story(career_id)

@@ -40,7 +40,7 @@ class CareerReader:
     def pilot(self, pilot_id: str) -> Row | None:
         rows = self._rows(
             """
-            SELECT id, name, rank, nation, squadron, birthDate, startDate, status, missions, claimsCount,
+            SELECT id, name, rank, nation, squadron, birthDate, startDate, enlisted, status, missions, claimsCount,
                    killsCount, skill, reputation, photo, last_updated
             FROM pilots WHERE id = ?
             """, pilot_id)
