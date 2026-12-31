@@ -32,6 +32,11 @@ class ServiceRecordRepository(BaseRepository):
             "SELECT date, time, event FROM service_records WHERE pilotId = ? ORDER BY position LIMIT 1", (pilot_id,))
         return enlistment_of([WoFFServiceRecord(row[0], row[1], "", "", "", "", row[2], "")]) if row else None
 
+    def enlistment_day(self, pilot_id: str) -> str:
+        """The day of the enlistment that the last Dossier states."""
+        row = self._fetch_one("SELECT enlisted FROM pilots WHERE id = ?", (pilot_id,))
+        return (row[0] or "") if row else ""
+
     def record(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
         rows = [(index, item.date, item.time, item.region, item.aerodrome, item.squadron, item.squadronName,
                  item.aircraft, item.event) for index, item in enumerate(records)]

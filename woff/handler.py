@@ -63,6 +63,7 @@ from .ingestion.scheduler import EventScheduler
 from .ingestion.snapshot import (
     FileGeneration,
     SnapshotFailure,
+    SnapshotFailureKind,
     StableFileSnapshot,
     StableSnapshotReader,
     digest_expected_bytes,
@@ -517,6 +518,9 @@ class FileProcessor:
             identity = self._dependent_identity(
                 snapshot.path, snapshot.name, retained.slot_epoch
             )
+            if os.path.exists(snapshot.path):
+                # While it waited, the slot may have passed to yet another pilot.
+                snapshot = self.guard.acquire(snapshot.path)
         except SnapshotFailure:
             return self._dependency_pending(retained)
         except PilotIdentityError as error:
@@ -889,7 +893,7 @@ class FileProcessor:
 
         The first record of PilotSquads keeps the date and time of the enlistment for the
         whole career. The game writes the file before the Dossier, so a new Dossier finds
-        its own. No file, or one that can't be read, proves nothing.
+        its own. No file, or one cut short, proves nothing; a locked one is tried again.
         """
         binding = self.db_manager.get_slot_binding(*slot_key)
         stored = self.db_manager.enlistment(binding.pilot_id) if binding is not None else None
@@ -897,10 +901,14 @@ class FileProcessor:
             return None
         if parser is None:
             source = os.path.join(os.path.dirname(path), f"Pilot{slot_key[1]}Squads.txt")
+            if not os.path.exists(source):
+                return None
             try:
                 snapshot = self.guard.acquire(source)
-            except SnapshotFailure:
-                return None
+            except SnapshotFailure as failure:
+                if failure.kind is SnapshotFailureKind.OVERSIZED:
+                    return None
+                raise _PilotSourceUnsettled("unreadable-pilot-source", slot_key[1]) from failure
             parser = WoFFPilotDataParser()
             if not parser.parse_bytes(snapshot.data, snapshot.name) or not getattr(parser, "is_complete", True):
                 return None
@@ -1002,8 +1010,10 @@ class FileProcessor:
         if parsed and parser.pilot:
             slot_key = self._dependent_binding_key(path, name)
             other = self._other_enlistment(path, slot_key, parser if getattr(parser, "service_records", None) else None)
-            if other is not None and other[1] == other[2]:
-                # Same day, another time: the file is of the next pilot, whose Dossier is still to come.
+            if other is not None and (
+                    other[1] == other[2] or other[2] != self.db_manager.enlistment_day(other[0].pilot_id)):
+                # The file is of the next pilot, whose Dossier is still to come. Only a career that
+                # an earlier version joined has the day of this file and another one stored.
                 raise PilotIdentityUnavailable("another-enlistment", slot_key[1])
             persisted_pilot_id = self._merge_and_process_latest_mission(
                 parser,

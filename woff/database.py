@@ -3357,6 +3357,10 @@ class DatabaseManager:
         """The stored date and time of the enlistment of a career."""
         return self._service.enlistment(pilot_id)
 
+    def enlistment_day(self, pilot_id: str) -> str:
+        """The day of the enlistment that the last Dossier of a career states."""
+        return self._service.enlistment_day(pilot_id)
+
     def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
         """Keep every squadron, base and aircraft that the game lists for this career."""
         self._service.record(pilot_id, records)

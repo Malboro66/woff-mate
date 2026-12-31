@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from ..ingestion.outcome import ProcessingStatus
+from ..ingestion.snapshot import SnapshotFailure, SnapshotFailureKind
 from .test_dossier_parser import _encode_dossier
 from .test_pilot_vacancy import _dossier_fixture, runtime  # noqa: F401
 
@@ -19,9 +20,9 @@ class Slot:
     def __init__(self, root: Path, handler, database) -> None:
         self.root, self.handler, self.database = root, handler, database
 
-    def dossier(self, missions: int) -> Path:
+    def dossier(self, missions: int, enlisted: int = 6) -> Path:
         lines = _dossier_fixture("current_full_sanitized.txt")
-        lines[12:15] = ["6", "4", "1917"]
+        lines[12:15] = [str(enlisted), "4", "1917"]
         lines[MISSIONS] = str(missions)
         path = self.root / "Pilot1Dossier.txt"
         path.write_bytes(_encode_dossier(lines, path.name))
@@ -128,3 +129,55 @@ def test_an_unchanged_dossier_never_starts_a_career(slot: Slot) -> None:
     slot.squads(NEW)
     slot.read(slot.root / "Pilot1Dossier.txt")
     assert len(slot.careers()) == 1
+
+
+def test_files_of_a_pilot_of_another_day_wait_too(slot: Slot) -> None:
+    before = slot.rows("SELECT * FROM pilots"), slot.careers()
+    paths = [slot.squads(NEW, day=7), slot.log(9)]
+    assert slot.read(*paths) == [ProcessingStatus.DEPENDENCY_PENDING] * 2
+    assert (slot.rows("SELECT * FROM pilots"), slot.careers()) == before
+    slot.read(slot.dossier(2, enlisted=7), *paths)
+    assert [missions for missions, _time in slot.careers()] == ["08", "09"]
+
+
+def test_a_career_joined_by_an_earlier_version_still_takes_its_files(slot: Slot) -> None:
+    connection = slot.database._get_conn()
+    connection.execute("UPDATE pilots SET enlisted = '1917-04-07'")
+    connection.commit()
+    assert slot.read(slot.squads(NEW, day=7), slot.log(9)) == [ProcessingStatus.SUCCESS] * 2
+    assert slot.careers() == [("08,09", "11:47")]
+
+
+def test_a_file_that_waited_is_read_again_before_it_enters_the_next_career(slot: Slot) -> None:
+    processor = slot.handler.processor
+    waiting = processor.process(str(slot.squads(NEW)), "modified")
+    slot.squads("15h;20")
+    slot.read(slot.dossier(2))
+    assert processor.replay_dependency(waiting, "modified").status is ProcessingStatus.SUCCESS
+    assert [time for _missions, time in slot.careers()] == ["00:02", "15:20"]
+
+
+def test_a_locked_squads_file_is_tried_again(slot: Slot, monkeypatch: pytest.MonkeyPatch) -> None:
+    squads, dossier = slot.squads(NEW), slot.dossier(2)
+    guard, locked = slot.handler.processor.guard, [True, True]
+    acquire = guard.acquire
+
+    def busy(path):
+        if str(path).endswith("Squads.txt") and locked:
+            locked.pop()
+            raise SnapshotFailure(SnapshotFailureKind.INACCESSIBLE, 1)
+        return acquire(path)
+
+    monkeypatch.setattr(guard, "acquire", busy)
+    assert slot.read(dossier, squads) == [ProcessingStatus.SUCCESS] * 2
+    assert len(slot.careers()) == 2
+
+
+def test_a_missing_squads_file_costs_no_wait(slot: Slot, monkeypatch: pytest.MonkeyPatch) -> None:
+    (slot.root / "Pilot1Squads.txt").unlink()
+    asked: list[str] = []
+    acquire = slot.handler.processor.guard.acquire
+    monkeypatch.setattr(slot.handler.processor.guard, "acquire",
+                        lambda path: (asked.append(str(path)), acquire(path))[1])
+    slot.read(slot.log(9))
+    assert not [path for path in asked if path.endswith("Squads.txt")]
