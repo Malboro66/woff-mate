@@ -27,7 +27,7 @@ Se o Codex Review estiver sem cota, siga a regra de [revisão antes do merge](do
 
 ## Governança de escopo e proporcionalidade
 
-- Consulte o [checkpoint integrado de 2026-12-23](docs/engineering/governance-checkpoint-2026-12-23.md) para distinguir estado atual, decisões, evidências históricas e restrições dos Product Gates. Revalide `main`, issues e PRs antes de tomar decisões.
+- Consulte o [checkpoint integrado de 2026-12-23](docs/engineering/governance-checkpoint-2026-12-23.md) para distinguir estado atual, decisões, evidências históricas e restrições dos Product Gates. O Gate A foi aprovado depois dele, em 2026-12-31 ([registro](docs/engineering/product-gate-a-decision.md)). Revalide `main`, issues e PRs antes de tomar decisões.
 - Não amplie critérios de aceite para campanhas de infraestrutura, plataformas secundárias, máquinas virtuais, testes especializados de acessibilidade, certificações ou revisões repetidas sem demonstrar que respondem a um requisito aprovado e modificam uma decisão concreta. Registre limitações ou evidência ausente e peça decisão do mantenedor para expansão material de custo ou escopo. Isso não dispensa gates aplicáveis.
 - Spikes encerram quando há evidência suficiente para a decisão delimitada. Um review independente da PR não substitui um Full Application Review da `main` integrada.
 - Nunca interprete CI verde, PR Draft, fixture/protótipo, suporte declarado pelo fornecedor ou toolkit ADR aceita como aprovação de Product Gates A–D, P1 com dados reais, launcher, RPG social ou release.

@@ -5,7 +5,7 @@
 | Review checkpoint | R1, repeated for the scope affected since the [first one](r1-integrity-baseline.md) |
 | Audited integrated revision | `0ca056b5dee3cbff3e78754377a0b41d6f4fca39` (`main`) |
 | Verdict | **FAIL: two P1 defects of data safety** |
-| Product Gate A | **NOT APPROVED** |
+| Product Gate A | **NOT APPROVED** at this audit; [decided later](product-gate-a-decision.md) |
 
 An independent reviewer audited that revision with synthetic data, on Linux with Python 3.10. The
 corrections below came later, with this record. The verdict does not change with them: they need
@@ -71,6 +71,8 @@ On 2026-12-31 it passed on Linux with copies of the maintainer's files: four pil
 3 claims. The run on the maintainer's Windows computer, on integrated `main`, is still needed.
 
 ## What Gate A still needs
+
+The [Gate A record](product-gate-a-decision.md) follows these points. At this audit they were:
 
 1. A check of these corrections on integrated `main`.
 2. The demonstration on Windows with the maintainer's own campaign and database.

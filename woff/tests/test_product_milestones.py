@@ -305,7 +305,7 @@ def test_first_r1_record_and_gate_a_disposition_are_revision_bound() -> None:
     }.items():
         assert audited_sha in text
         assert "FAIL — confirmed blocking defects exist" in text
-        assert "Product Gate A is not approved." in text, source
+    assert "Product Gate A is not approved." in record
     assert "CI success alone" in record
     assert classification_by_finding == expected_classifications
     assert recorded_result_by_command == expected_recorded_validation
@@ -498,11 +498,16 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
     assert "#151 must be resolved" not in quality
     assert "#151 is now implemented" in quality
     assert "#142 remains an unresolved" not in quality
-    assert "Gate A remains unapproved: the [repeated R1](r1-integrity-baseline-repeat.md) failed at `0ca056b`" in quality
+    assert "The [repeated R1](r1-integrity-baseline-repeat.md) failed at `0ca056b`" in quality
     assert "The #152 repository-protection guardrail is complete" in quality
     assert "#153 and #154 are implemented" in quality
     assert "#155 is pre-release work" in quality
-    assert "Product Gate A remains unapproved." in quality
+    assert "The maintainer approved Product Gate A on 2026-12-31" in quality
+    assert "Product Gates B, C and D remain unapproved" in policy
+    decision = _text("docs/engineering/product-gate-a-decision.md")
+    assert "47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf" in decision
+    assert "Product Gates B, C and D stay unapproved, and with Gate B, P1 stays unauthorized" in decision
+    assert "every Product Gate remains" not in quality
     assert "Treat #151's real-root output/input isolation as implemented" in policy
     assert "#152's repository controls are also enforced and recorded" in policy
     assert "#153 supply-chain hardening and #154 permanent security-governance" in policy

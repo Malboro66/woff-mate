@@ -27,7 +27,7 @@ PySide6 + Qt Widgets 6.11.2**. This is a technical recommendation, not acceptanc
 of this ADR. At that historical checkpoint, a separate explicit maintainer
 decision was still required; that acceptance occurred on 2026-10-05. P1 remains
 unauthorized and Product
-Gates A–D remain unapproved. Historical authorization/re-scope sections below
+Gates B–D remain unapproved; Gate A was approved on 2026-12-31. Historical authorization/re-scope sections below
 retain their original decision context.
 
 ## Context and evidence boundary
@@ -226,8 +226,8 @@ architecture remains gated by:
    adoption-readiness changes are integrated; and
 9. explicit maintainer acceptance of this ADR after that repeated R2.
 
-Product Gate A (reliable data) and Product Gate B (viable launcher) remain
-unapproved and fully authoritative for the capabilities they govern. They are
+Product Gate A (reliable data, approved on 2026-12-31) and Product Gate B (viable launcher,
+unapproved) remain fully authoritative for the capabilities they govern. They are
 not toolkit-retention prerequisites. P1/live integration requires the retained
 architecture decision **and explicit approval of every applicable Product Gate
 A/B decision under Q5**; satisfying a gate's technical conditions without the

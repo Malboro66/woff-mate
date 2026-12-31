@@ -442,7 +442,7 @@ Captures use an invented career. No capture with real data enters the repository
 | Point | Who decides |
 |---|---|
 | Titles and names of the ground crew for each service. "Mechanic" and "adjutant" are used here in English. The titles and names are in [RPG Ground Crew](../architecture/rpg-ground-crew.md). | Approved by the maintainer on 2026-12-24 |
-| The two actions that write need Gates A and B or an explicit exception. | The maintainer gave the exception on 2026-12-24, for step 11 of the plan only. Neither gate is approved. |
+| The two actions that write need Gates A and B or an explicit exception. | The maintainer gave the exception on 2026-12-24, for step 11 of the plan only. Gate A was approved on 2026-12-31; Gate B is not approved. |
 | Pronouns in the sentences follow the contract, which calls companions "he". | Maintainer |
 | Reading these screens with a screen reader and in high contrast on Windows was not tested. | Check in the playtest |
 

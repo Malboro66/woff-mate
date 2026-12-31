@@ -114,7 +114,7 @@ def test_clean_machine_and_release_obligations_remain_deferred_not_waived() -> N
     assert "does not block toolkit retention" in ui_gate
     assert "clean-machine" in ui_gate
     assert "full-Q4/release/Product-Gate-D evidence" in ui_gate
-    assert "Product Gate A and Product Gate B remain fully authoritative and unapproved" in ui_gate
+    assert "Gate A was approved on 2026-12-31, and Gate B is unapproved" in ui_gate
     assert "Their completion alone approves no gate" in ui_gate
     assert "explicit approval of every applicable Product Gate A/B decision under Q5" in ui_gate
 

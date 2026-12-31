@@ -23,14 +23,13 @@ Windows/SQLite work #184/#193 were completed, and so were #142, #146, #195 and
 #98. #87 was resolved on 2026-12-31, and [cycle 3.3.0 is complete](cycle-3.3.0-review.md). This is a status snapshot, not a new R1
 Full Application Review.
 
-**Product Gates A, B, C and D remain unapproved.** PySide6 + Qt Widgets 6.11.2
+**Product Gate A was [approved on 2026-12-31](product-gate-a-decision.md). Product Gates B, C and D remain unapproved.** PySide6 + Qt Widgets 6.11.2
 was separately accepted on 2026-10-05, but P1/live WoFF binding, launcher,
 social RPG and release are not thereby authorized. A maintainer's test flight,
 sanitized real-source decoding and any experimental read-only preview are
 valuable *scoped observations*, not an automatic reliable-data/recovery PASS.
-A Gate A decision still needs current integrated-revision evidence, the
-applicable repeated R1 review, a bounded real-WoFF data/recovery demonstration,
-and explicit maintainer approval. Perform only proportional validation
+A later gate decision needs its own current evidence, review, demonstration and explicit
+maintainer approval. Perform only proportional validation
 material to the next decision; record other gaps without altering older audit
 verdicts or Q4 release obligations.
 
@@ -58,8 +57,7 @@ A Full Application Review is mandatory before approving each major Product Gate 
 
 The first formal [R1 Integrity Baseline record](r1-integrity-baseline.md) audited
 integrated `main` at `f8da6c3d4da3264c025303d851f8bd2fcf1d8f4b` and
-returned **FAIL — confirmed blocking defects exist**. Product Gate A is not
-approved. That record owns the revision-bound finding classification and links
+returned **FAIL — confirmed blocking defects exist**. That record owns the revision-bound finding classification and links
 each finding to its focused issue or governance disposition.
 
 The first formal [R2 UI Architecture review record](r2-ui-architecture-review.md)
@@ -154,10 +152,10 @@ A long engineering sequence can legitimately have no new user-visible capability
 
 The current priority is to convert the strong foundation into demonstrable product increments without weakening reliability.
 
-1. Check the corrections of the [repeated **R1**](r1-integrity-baseline-repeat.md) on integrated `main`. The blocking findings of the failed first review, #142 to #147, are corrected.
+1. Preserve the approved state of [Gate A](product-gate-a-decision.md): the corrections of the [repeated **R1**](r1-integrity-baseline-repeat.md) passed on integrated `main`. The blocking findings of the failed first review, #142 to #147, are corrected.
 2. Preserve the deterministic native Windows/local validation completed through #145.
 3. Preserve the completed [cycle 3.3.0](cycle-3.3.0-review.md), including the resolution of #87.
-4. Treat #151's real-root output/input isolation as implemented by merge commit `a585525caca2767fa373c2cbf185431c9fcea76c`, already present in the R2-audited `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is now closed as Completed. #152's repository controls are also enforced and recorded. Before Gate A consideration, repeat the affected R1 scope against the corrected integrated revision, and produce the reliable-companion/recovery demonstration.
+4. Treat #151's real-root output/input isolation as implemented by merge commit `a585525caca2767fa373c2cbf185431c9fcea76c`, already present in the R2-audited `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is now closed as Completed. #152's repository controls are also enforced and recorded. The affected R1 scope was repeated and the recovery demonstration produced for the [Gate A decision](product-gate-a-decision.md).
 5. Use the completed and integrated **#81** immutable read-only presentation/query contracts, built on the #136 domain contract integrated through PR #164, as authoritative input to the remaining UI evidence sequence.
 6. Use the completed and integrated **#82** Conditional Go feasibility evidence and the [explicit post-spike P0 authorization](../architecture/adr-ui-toolkit.md#post-spike-p0-authorization-2026-09-28): PySide6 + Qt Widgets 6.11.2 for the experimental fixture-backed prototype; the ADR was still Proposed at this historical P0 checkpoint.
 7. Preserve the integrated and completed **#140 — P0 Functional Desktop Prototype** at `bfa7647ac94cafba658a077e52a55a3c2240a4dd` as experimental, fixture-backed product-demonstrability evidence.

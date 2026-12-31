@@ -226,8 +226,10 @@ This adds no exception to privacy, data safety, Codex Review or human approval.
 
 The [first R1 Integrity Baseline](r1-integrity-baseline.md) audited integrated
 `main` `f8da6c3d4da3264c025303d851f8bd2fcf1d8f4b` and returned
-**FAIL — confirmed blocking defects exist**. **Product Gate A is not approved.**
-Gate A consideration requires correction or existing-governance disposition of
+**FAIL — confirmed blocking defects exist**. Its findings were corrected and the review repeated.
+**The maintainer approved Product Gate A on 2026-12-31**, for the revision and with the accepted risks of the
+[decision record](product-gate-a-decision.md).
+Gate A consideration required correction or existing-governance disposition of
 the blocking R1 findings, the applicable cycle evidence, revision-valid Full Application Review
 evidence for the corrected integrated revision, a reproducible
 reliable-companion/recovery demonstration, and explicit maintainer approval.
@@ -241,9 +243,8 @@ native Windows CI step verify the output/input-isolation contract. PR #174
 reconciled the versioned governance state, and GitHub Issue #151 is closed as
 Completed. It is not a current implementation or Gate A blocker. The R1 findings
 #142 to #147 are also corrected and closed. Cycle 3.3.0, with #87, is
-[complete](cycle-3.3.0-review.md). Gate A remains unapproved: the [repeated R1](r1-integrity-baseline-repeat.md) failed at `0ca056b`, and its corrections must
-be checked on integrated `main`. The reliable-companion/recovery demonstration on the maintainer's computer and
-explicit maintainer approval remain outstanding. Issue #96 was completed through PR #182 and is no longer an open
+[complete](cycle-3.3.0-review.md). The [repeated R1](r1-integrity-baseline-repeat.md) failed at `0ca056b`, and its corrections passed on integrated
+`main`, as did the recovery demonstration on the maintainer's computer. Issue #96 was completed through PR #182 and is no longer an open
 blocker. The #152
 repository-protection guardrail is complete: active GitHub ruleset `24065034` and its
 [revision-bound evidence](main-protection-2026-09-27.md) enforce and record the
@@ -251,8 +252,7 @@ required control. This completion is repository governance, not an application
 or data-integrity change, and does not approve a Product Gate. #153 and #154
 are implemented: the [dependency policy](dependency-policy.md) and `SEC-GATE`
 apply to later decisions. #155 is pre-release
-work rather than a current development priority. Product Gate A remains
-unapproved.
+work rather than a current development priority.
 
 ### Q5-UI-ARCHITECTURE: R2 toolkit-retention decision
 
@@ -274,8 +274,8 @@ toolkit-selection prerequisite. Applicable keyboard/focus/accessibility/UIA,
 Python 3.10–3.14 compatibility, optional-dependency/entry-point, bundle inventory
 and Qt licensing/plugin evidence remain required.
 
-Product Gate A and Product Gate B remain fully authoritative and unapproved.
-They are not evidence of whether PySide6 itself is a suitable retained toolkit.
+Product Gate A and Product Gate B remain fully authoritative. Gate A was approved on 2026-12-31, and Gate B is
+unapproved. They are not evidence of whether PySide6 itself is a suitable retained toolkit.
 Accepting the toolkit on 2026-10-05 did **not** authorize P1, live WoFF/SQLite data,
 watchdog/query-service integration or launcher behavior. P1/live integration
 requires the retained architecture decision **and explicit approval of every
@@ -420,7 +420,7 @@ and #81, #82 and #140/P0 are integrated and complete. The first R2 review of
 that integrated state returned HOLD and remains unchanged. Bounded readiness is
 now integrated through PR #178; the repeated R2 at `f394ece9` recommends retention.
 `review-r2` is done and its eval Implemented as a technical review, while the
-explicit ADR decision was accepted on 2026-10-05 and every Product Gate remains
+explicit ADR decision was accepted on 2026-10-05 while Product Gates B–D remain
 unapproved. The review is a
 product-review checkpoint, not another release-cycle issue. Issue #101
 remains incomplete; #43, #44, #76 and #96 are completed.

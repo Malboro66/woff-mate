@@ -3,8 +3,9 @@
 R0.3 adds an independent PySide6 window with source-only values from explicitly
 selected, previously acquired copies. The maintainer authorized Option A of the
 private R0.3 integration plan. This is an experimental diagnostic capability.
-The toolkit ADR was accepted on 2026-10-05, but Product Gates remain
-unapproved, production P1 is unauthorized and R1/Gate A remains blocked.
+The toolkit ADR was accepted on 2026-10-05, and Product Gate A was
+[approved on 2026-12-31](../engineering/product-gate-a-decision.md). Product Gates B–D remain unapproved and production
+P1 is unauthorized.
 Synthetic P0 is unchanged.
 
 From the dedicated source checkout, use the existing approved isolated

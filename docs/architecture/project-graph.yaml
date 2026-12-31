@@ -1045,7 +1045,7 @@ evals:
   EVAL-R1-GOVERNANCE-001:
     work_items: [issue-148]
     status: implemented
-    evidence: R1 ownership, issue and dependency states, cycle separation, revision validity, Windows evidence limits, and the unapproved Gate A decision path agree across the review record, graph, eval catalog, milestone policy, and quality gates.
+    evidence: R1 ownership, issue and dependency states, cycle separation, revision validity, Windows evidence limits, and the Gate A decision path agree across the review record, graph, eval catalog, milestone policy, and quality gates.
     enforced_by: [woff/tests/test_product_milestones.py]
   EVAL-SDD-GOVERNANCE-001:
     work_items: [issue-157]
