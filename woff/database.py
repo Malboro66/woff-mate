@@ -3353,6 +3353,10 @@ class DatabaseManager:
         """Keep when each claim of the career was confirmed."""
         self._confirmations.record(pilot_id, confirmations)
 
+    def enlistment(self, pilot_id: str) -> tuple[str, str] | None:
+        """The stored date and time of the enlistment of a career."""
+        return self._service.enlistment(pilot_id)
+
     def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
         """Keep every squadron, base and aircraft that the game lists for this career."""
         self._service.record(pilot_id, records)

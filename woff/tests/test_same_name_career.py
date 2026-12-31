@@ -1,0 +1,130 @@
+"""A new pilot with the name and slot of the last one never inherits that career (#87)."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from ..ingestion.outcome import ProcessingStatus
+from .test_dossier_parser import _encode_dossier
+from .test_pilot_vacancy import _dossier_fixture, runtime  # noqa: F401
+
+OLD, NEW = "0h;02", "11h;47"
+MISSIONS = 46  # The line of the Dossier that counts the missions flown.
+
+
+class Slot:
+    """The three files of pilot slot 1, written the way the game writes them."""
+
+    def __init__(self, root: Path, handler, database) -> None:
+        self.root, self.handler, self.database = root, handler, database
+
+    def dossier(self, missions: int) -> Path:
+        lines = _dossier_fixture("current_full_sanitized.txt")
+        lines[12:15] = ["6", "4", "1917"]
+        lines[MISSIONS] = str(missions)
+        path = self.root / "Pilot1Dossier.txt"
+        path.write_bytes(_encode_dossier(lines, path.name))
+        return path
+
+    def squads(self, clock: str, day: int = 6, records: int = 1) -> Path:
+        path = self.root / "Pilot1Squads.txt"
+        rows = [f"{day}/;4/;1917;{clock};Flanders;Savy;RFC-11;Airco DH2;DH2;"
+                "Enlisted, based at Savy, rank: 2nd Lieutenant.;11 RFC\n",
+                f"{day + 1}/;4/;1917;8h;15;Flanders;Savy;RFC-11;Airco DH2;DH2;"
+                "New Personal Aircraft Allocated: Airco DH2;11 RFC\n"][:records]
+        path.write_text(f"{len(rows)}\n" + "".join(rows), encoding="cp1252")
+        return path
+
+    def log(self, day: int) -> Path:
+        path = self.root / "Pilot1Log.txt"
+        path.write_text(f"1\n{day};4;1917;10;30;Arras;A Field;OP;SE.5a;;45;100;"
+                        "SE.5a;A Squadron;troops;Target;N50;E2;;Synthetic mission.\n", encoding="ascii")
+        return path
+
+    def read(self, *paths: Path) -> list[ProcessingStatus]:
+        return [self.handler.processor.process(str(path), "modified").status for path in paths]
+
+    def rows(self, sql: str) -> list[tuple]:
+        return [tuple(row) for row in self.database._get_conn().execute(sql).fetchall()]
+
+    def careers(self) -> list[tuple]:
+        """Each career by age: its missions, and the time of its enlistment."""
+        return self.rows(
+            "SELECT (SELECT group_concat(substr(date, -2)) FROM missions WHERE pilotId = p.id), "
+            "(SELECT time FROM service_records WHERE pilotId = p.id AND position = 0) "
+            "FROM pilots AS p ORDER BY p.rowid")
+
+
+
+
+@pytest.fixture
+def slot(runtime):  # noqa: F811
+    root, _config, database, handler = runtime
+    played = Slot(root, handler, database)
+    played.read(played.dossier(1), played.log(8), played.squads(OLD))
+    assert [missions for missions, _time in played.careers()] == ["08"]
+    return played
+
+
+def test_a_replacement_made_while_the_app_was_closed_is_another_career(slot: Slot) -> None:
+    [(old,)] = slot.rows("SELECT id FROM pilots")
+    squads, log, dossier = slot.squads(NEW), slot.log(9), slot.dossier(2)
+    slot.read(dossier, log, squads)
+    assert [missions for missions, _time in slot.careers()] == ["08", "09"]
+    assert len({time for _missions, time in slot.careers()}) == 2
+    [(bound,)] = slot.rows("SELECT pilotId FROM pilot_slot_bindings")
+    assert bound != old
+    members = slot.rows("SELECT pilotId, COUNT(*) FROM squad_members GROUP BY pilotId")
+    assert len(members) == 2 and members[0][1] == members[1][1]
+
+
+def test_the_next_flight_of_the_same_pilot_stays_in_the_career(slot: Slot) -> None:
+    squads, log, dossier = slot.squads(OLD, records=2), slot.log(9), slot.dossier(2)
+    slot.read(dossier, log, squads)
+    assert [missions for missions, _time in slot.careers()] == ["08,09"]
+
+
+def test_the_new_career_goes_on_as_one(slot: Slot) -> None:
+    for day, count in ((9, 2), (10, 3), (11, 4)):
+        squads, log, dossier = slot.squads(NEW), slot.log(day), slot.dossier(count)
+        slot.read(dossier, log, squads, dossier)
+    assert [missions for missions, _time in slot.careers()] == ["08", "09,10,11"]
+
+
+def test_files_of_the_new_pilot_wait_for_the_dossier(slot: Slot) -> None:
+    before = slot.careers()
+    paths = [slot.squads(NEW), slot.log(9)]
+    assert slot.read(*paths) == [ProcessingStatus.DEPENDENCY_PENDING] * 2
+    assert slot.careers() == before
+    slot.read(slot.dossier(2), *paths)
+    assert [missions for missions, _time in slot.careers()] == ["08", "09"]
+
+
+def test_a_squads_file_of_another_enlistment_day_proves_nothing(slot: Slot) -> None:
+    slot.squads(NEW, day=7)
+    slot.read(slot.dossier(2))
+    assert len(slot.careers()) == 1
+
+
+def test_without_a_readable_squads_file_the_career_goes_on(slot: Slot) -> None:
+    (slot.root / "Pilot1Squads.txt").unlink()
+    slot.read(slot.dossier(2))
+    slot.squads(NEW).write_text("2\n", encoding="cp1252")
+    slot.read(slot.dossier(3))
+    assert len(slot.careers()) == 1
+
+
+def test_a_career_without_a_stored_enlistment_goes_on(slot: Slot) -> None:
+    connection = slot.database._get_conn()
+    connection.execute("DELETE FROM service_records")
+    connection.commit()
+    slot.squads(NEW)
+    slot.read(slot.dossier(2))
+    assert len(slot.careers()) == 1
+
+
+def test_an_unchanged_dossier_never_starts_a_career(slot: Slot) -> None:
+    slot.squads(NEW)
+    slot.read(slot.root / "Pilot1Dossier.txt")
+    assert len(slot.careers()) == 1

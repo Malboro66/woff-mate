@@ -679,6 +679,7 @@ def test_unresolved_identity_does_not_acknowledge_coalesced_generation(monkeypat
 
     pilot = MagicMock()
     database.get_slot_epoch.return_value = 0
+    database.get_slot_binding.return_value = None
     pilot.name = "Pilot 1"
     pilot.source_file = "Pilot1Log.txt"
 

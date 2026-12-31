@@ -474,9 +474,18 @@ career and rotates only the current binding. The prior pilot row, relationships,
 RPG state, and diary remain attached to the prior ID. A matching-name Dossier in
 the same slot is treated as a replay only while that binding remains current.
 Confirmed vacancy releases the binding, so even a same-name arrival starts a new
-career. Distinguishing replacement without an observed vacancy requires
-sanitized longitudinal WOFF fixtures and remains tracked separately in #87
-with `needs-real-fixture`.
+career.
+
+A replacement that nobody observed is recognized by the enlistment (#87). The
+first record of `PilotSquads` keeps its date and time for the whole career, and
+a new pilot has another one. When a new Dossier arrives for a bound slot with
+the same name, and `PilotSquads` states another time than the one stored in
+`service_records`, a new career starts and the binding rotates, as for a new
+name. The enlistment day must agree with the Dossier. `Log`, `Claims` and
+`Squads` of the new pilot wait for that Dossier. Without a stored enlistment or
+a readable file, and for two pilots with the same name, slot, enlistment date
+and time, the current career goes on. Careers already joined by an earlier
+version are not separated.
 
 Live XML and `Mission.log` ingestion cannot establish a supported career
 identity and performs no persistent write. Slot-dependent files require both a
