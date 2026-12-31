@@ -6,7 +6,7 @@ from functools import partial
 from itertools import groupby
 from typing import NamedTuple
 
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QEvent, QObject, QRect, Qt
 from PySide6.QtGui import QColor, QPainter, QPaintEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
@@ -173,14 +173,20 @@ class _Index(QWidget):
             layout.addSpacing(SIZES["space.4"])
             self._months.append((month.name, button, counted))
 
-    def mark(self, name: str) -> QWidget | None:
-        """Mark this month and return its last line."""
-        here = None
+    def mark(self, name: str) -> None:
         for month, *parts in self._months:
             for part in parts:
                 restyle(part, "here", "true" if month == name else "false")
-                here = part if month == name else here
-        return here
+
+    def buttons(self) -> list[QPushButton]:
+        return [button for _, button, _ in self._months]
+
+    def span(self, name: str) -> tuple[int, int]:
+        """Where the button and the count of a month begin and end."""
+        for month, button, counted in self._months:
+            if month == name:
+                return button.geometry().top(), counted.geometry().bottom()
+        return 0, 0
 
 
 class _IndexFrame(QScrollArea):
@@ -195,17 +201,34 @@ class _IndexFrame(QScrollArea):
         self.setWidget(index)
         self._index = index
         self._shown: tuple[str, int] | None = None
+        for button in index.buttons():
+            button.installEventFilter(self)
 
     def whole(self) -> int:
         return self._index.sizeHint().height() + 2 * self.frameWidth()
 
     def mark(self, name: str) -> None:
         """Bring the month into sight when it changes, so that the player can scroll the list meanwhile."""
-        here = self._index.mark(name)
-        if here is not None and self._shown != (name, self.height()):
+        self._index.mark(name)
+        if self._shown != (name, self.height()):
             self._shown = name, self.height()
-            self._index.resize(self._index.width(), max(self._index.sizeHint().height(), self.viewport().height()))
-            self.ensureVisible(0, here.geometry().bottom(), 0, SIZES["space.12"])
+            focused = next((button.text() for button in self._index.buttons() if button.hasFocus()), None)
+            self._bring(focused or name)
+
+    def _bring(self, name: str) -> None:
+        self._index.resize(self._index.width(), max(self._index.sizeHint().height(), self.viewport().height()))
+        layout, bar, gap = self._index.layout(), self.verticalScrollBar(), SIZES["space.2"]
+        if layout is not None:
+            layout.activate()
+        bar.setRange(0, max(0, self._index.height() - self.viewport().height()))
+        top, bottom = self._index.span(name)
+        bar.setValue(min(max(bar.value(), bottom + gap - self.viewport().height()), top - gap))
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        # Before the page looks for the control with the focus, so that it finds it in sight and stays.
+        if event.type() == QEvent.Type.FocusIn and isinstance(watched, QPushButton):
+            self._bring(watched.text())
+        return super().eventFilter(watched, event)
 
 
 class DiaryPage(QWidget):
@@ -217,6 +240,7 @@ class DiaryPage(QWidget):
         super().__init__()
         self._titles, self._stamps, self._open_report = titles, stamps, open_report
         self._place = (0, 0, 0)
+        self._picked: tuple[int, str] | None = None
         self._entries: list[_Entry] = []
         parts: list[QWidget] = []
         self._months: list[tuple[str, _MonthBand]] = []
@@ -287,16 +311,28 @@ class DiaryPage(QWidget):
         # The heading stands above the page until it is scrolled away. A short page keeps one height meanwhile.
         kept = min(self._index.whole(), max(height - above - 2 * gap, least))
         self._beside.setMinimumHeight(kept)
-        shown = min(self._index.whole(), max(height - max(-top, 0) - 2 * gap, least), max(self.height(), kept))
+        at = top + gap if top > 0 else 0
+        # What follows the page takes some of the window at its end, and the list becomes shorter there.
+        ends = max(self.height(), kept) - at
+        shown = min(self._index.whole(), max(min(height - max(-top, 0) - 2 * gap, ends), least))
         self._index.resize(_INDEX, shown)
-        self._index.move(0, max(0, min(top + gap, self.height() - shown)) if top > 0 else 0)
+        self._index.move(0, at)
         here = self._months[0][0]
         for name, band in self._months[1:]:
             if band.y() <= top + SIZES["space.12"]:
                 here = name
         if top + above > 0 and top + height >= self.height():  # The last months cannot come any higher.
             here = self._months[-1][0]
+        if self._picked is not None and self._picked[0] == top:
+            here = self._picked[1]
         self._index.mark(here)
+
+    def pick(self, wanted: DiaryEntryId) -> None:
+        """Mark the month of this entry until the page moves, also when it cannot come up to the top."""
+        entry = self.entry(wanted)
+        if entry is not None:
+            self._picked = self._place[0], [name for name, band in self._months if band.y() <= entry.y()][-1]
+            self.follow(*self._place)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
