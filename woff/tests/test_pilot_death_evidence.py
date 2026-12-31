@@ -17,6 +17,7 @@ from ..rpg_system import RPGSystem
 from .test_dossier_parser import _encode_dossier
 from .test_issue96_observed_partial_roster import _member, _physical_lines
 
+TWO_SEATER = "Final Status: Your Observer is relieved - you landed back at your home field."
 LANDED = "Final Status: You landed at your home field."
 SHOT = "Final Status: You were shot down by direct enemy action.  Aircraft Destroyed"
 FORCED = (
@@ -87,6 +88,11 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
         (SHOT, "", "Shot Down"),
         (LANDED, DIED, "Died in Line of Duty"),
         (LANDED, "", "Completed"),
+        (TWO_SEATER, "", "Completed"),
+        # A French commander's report, as the British and the German ones.
+        (AT_HOME + " Commandant Report: One machine crashed.", "", "Never Got Going"),
+        # A fate in unknown words is not a safe landing.
+        ("Final Status: You were captured by the enemy.", "", ""),
         (LANDED, "Claims Submitted", "Completed"),
         # Another airman's fate or a pilot's own prose is not this evidence.
         (LANDED + " Kommandant Report: Two of our men were shot down.", "", "Completed"),
@@ -123,7 +129,7 @@ def test_death_replaces_the_stored_service_status(dossier_runtime) -> None:
         (FORCED + " You crash-landed.", "", "Crash Landing — Survived"),
         (
             "Final Status: You landed on the ground within friendly lines. "
-            "Leutnant Example was killed.", "", "Completed",
+            "Leutnant Example was killed.", "", "",
         ),
         ("Final Status: You were killed in the crash.", "", "Shot Down — KIA"),
         # The simulator marks the player's own death at index 9, not here.
@@ -145,6 +151,8 @@ def test_mission_result_uses_only_attested_evidence(
     [
         (FORCED + DAMAGED, True),
         (LANDED + DAMAGED, True),
+        (TWO_SEATER + DAMAGED, True),
+        (TWO_SEATER, False),
         (NEVER_GOING + DAMAGED, True),
         (NEVER_GOING + "  Aircraft badly damaged, 4 days to repair.", True),
         (NEVER_GOING, False),

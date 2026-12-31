@@ -98,7 +98,8 @@ Result classification is case-insensitive and applies the first matching rule:
    `Shot Down — Died in Line of Duty` when the notes also match rule 2.
 2. The notes start with `Final Status: You were shot down`: `Shot Down`. This
    does not state whether the pilot survived.
-3. The notes start with `Final Status: You landed at your home field`:
+3. The notes start with `Final Status: You landed at your home field`, or, in a two-seater, with
+   `Final Status: Your Observer is relieved - you landed back at your home field`:
    `Completed`.
 4. The notes start with `Final Status: You landed on the ground - but you never really
    got going` or `Final Status: Still at home field - you never really got going`:
@@ -110,14 +111,17 @@ Result classification is case-insensitive and applies the first matching rule:
    `Force-Landed (Friendly Lines)` when that sentence says `within friendly lines`,
    otherwise `Force-Landed`. If the notes contain `crash` before the
    commander's report, rule 7 applies instead. The report opens with `Kommandant Report`
-   in a German career and with `C.O. Report` in a British one.
+   in a German career, with `C.O. Report` in a British one
+   and with `Commandant Report` in a French one.
 7. The notes contain `crash`: `Crash Landing — Survived`.
-8. Anything else: `Completed`.
+8. The notes start with `Final Status:` in any other words: no result. Neither the result nor the
+   diary then says that the pilot landed safely.
+9. Anything else: `Completed`.
 
 The fixed wording was observed in real logs and is matched at fixed
 positions, because later report text may describe other airmen. Reimporting a log
-corrects stored results, but only the latest mission's diary entry is rewritten:
-older entries may have been edited by the user. A mission result never changes the pilot's status, which comes only from the Dossier.
+corrects stored results, but only the latest mission's diary entry is rewritten, and only while it
+still holds the text that WoFF Mate generated: any entry may have been edited by the user. A mission result never changes the pilot's status, which comes only from the Dossier.
 
 ## Formation outcome
 

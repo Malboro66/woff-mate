@@ -164,6 +164,12 @@ def test_the_companions_who_died_come_from_the_record_of_the_career(tmp_path: Pa
     change(path, "INSERT INTO meta VALUES ('companion_death:w-1', '1917-04-03')")
     assert [(airman.name, airman.died_on) for airman in queries.fallen_companions(owner)] == [("Fictional Birch", ON)]
     assert queries.fallen_companions(PilotId("nobody")) == ()
+    # The dated Dossiers correct a day that an earlier version took from the flight before.
+    for day, status in (("1917-04-03", "In Service"), ("1917-04-06", "Killed In Action"), ("1917-04-09", "Killed In Action")):
+        change(path, "INSERT INTO dossier_records (id, pilotId, campaign_date, content_digest) VALUES (?, ?, ?, '')",
+               day, OWNER, day)
+        change(path, "INSERT INTO dossier_record_members (recordId, wingmanId, status) VALUES (?, 'w-1', ?)", day, status)
+    assert [airman.died_on for airman in queries.fallen_companions(owner)] == [date(1917, 4, 6)]
 
 
 _CODE = """

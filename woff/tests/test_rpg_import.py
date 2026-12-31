@@ -676,6 +676,8 @@ def test_silence_does_not_deny_what_the_report_said(game):
     [
         (LANDED, "", "Completed", True, None),
         (LANDED + DAMAGED, "", "Completed", True, True),
+        ("Final Status: Your Observer is relieved - you landed back at your home field.", "",
+         "Completed", True, None),
         (SHOT, "", "Shot Down", False, None),
         (SHOT, DIED, "Shot Down — Died in Line of Duty", False, None),
         (FORCED, "", "Force-Landed (Friendly Lines)", False, None),
@@ -694,7 +696,8 @@ def test_only_an_observed_wording_gives_a_result(report, marker, result, home, d
     assert parser.parse_bytes(Game.source(flight(1, report, marker=marker)), "Pilot1Log.txt")
     record = mission_record(parser.missions[0])
     assert (record.result, record.landed_home, record.damaged) == (result, home, damaged)
-    assert parser.missions[0].result
+    # Only a stated fate in unknown words leaves the imported mission without a result.
+    assert bool(parser.missions[0].result) is (report != "Final Status: You landed somewhere.")
     assert record.raw_type == "OP"
 
 

@@ -7,8 +7,8 @@ o NarrativeGenerator, e guarda os resultados.
 ══════════════════════════════════════════════════════════════════
 """
 import logging
-from collections.abc import Collection, Sequence
-from typing import Literal
+from collections.abc import Collection, Mapping, Sequence
+from typing import Any, Literal
 
 from .database import DatabaseManager, DossierState, DossierWingmanState
 from .identity import PilotIdentityEvidence, PilotIdentityKind
@@ -46,7 +46,14 @@ class CampaignEngine:
         mission_id: str,
         *,
         replace_existing_diary: bool = False,
+        before: Mapping[str, Any] | None = None,
+        linked_victory_ids: Collection[str] = (),
     ):
+        """Derive the state and the diary entry of one mission.
+
+        ``before`` is what a corrected mission said. Its entry is replaced only while it
+        still holds the text generated from that, so the player's own text is never lost.
+        """
         log.info(f"[RPG] Processing the end of a mission for pilot {pilot_id}...")
 
         db_result = self.db_manager.get_mission_and_history(pilot_id, mission_id)
@@ -100,12 +107,17 @@ class CampaignEngine:
                 self.db_manager.update_pilot_rpg_stats(
                     real_pilot_id, fatigue, morale, stress
                 )
-                if not self.db_manager.save_diary_entry(
+                if replace_existing_diary and self.db_manager.mission_has_diary(
+                    real_pilot_id, mission_id
+                ):
+                    self._replace_generated_text(
+                        pilot_dict, {**current_mission, **(before or {})}, narrative, linked_victory_ids
+                    )
+                elif not self.db_manager.save_diary_entry(
                     pilot_id=real_pilot_id,
                     mission_id=mission_id,
                     entry_date=entry_date,
                     narrative=narrative,
-                    replace_existing=replace_existing_diary,
                 ):
                     raise _DiaryWriteRejected
         except _DiaryWriteRejected:
@@ -146,6 +158,23 @@ class CampaignEngine:
         except _DiaryWriteRejected:
             return False
         return True
+
+    def _replace_generated_text(
+        self,
+        pilot: Mapping[str, Any],
+        former: Mapping[str, Any],
+        narrative: str,
+        linked_victory_ids: Collection[str],
+    ) -> None:
+        """Replace the entry of one mission only while it holds a text generated from ``former``."""
+        earlier = [v for v in former["victories"] if v["id"] not in linked_victory_ids]
+        for victories in (earlier, former["victories"]):
+            text = narrative_generator.generate(pilot["name"], {**former, "victories": victories})
+            for expected in dict.fromkeys((text, text.replace(NO_CONTACT_TEXT, OLD_NO_CONTACT_TEXT))):
+                if self.db_manager.replace_mission_diary_text(
+                    pilot["id"], former["id"], expected, narrative
+                ):
+                    return
 
     def refresh_claim_diaries(
         self, pilot_id: str, linked_victory_ids: Collection[str]
@@ -425,11 +454,20 @@ class CampaignEngine:
                 else:
                     event_date: str | None = None
                     if stored is not None:
-                        event_date = self.db_manager.get_pilot_game_date(
-                            stored.pilot_id
-                        ) or normalize_date(pilot.startDate)
+                        # The day of the Dossier that reports the change. The clock of the
+                        # simulator goes on after the pilot's death, and his diary does not.
+                        last_day = self.db_manager.get_pilot_game_date(stored.pilot_id)
+                        stated_day = normalize_date(pilot.startDate)
+                        dead = status_group(pilot.status or stored.status) == "killed"
+                        event_date = (last_day or stated_day) if dead else (stated_day or last_day)
 
                     retired_ids = stored.retired_wingman_ids if stored else frozenset()
+                    # Companions stored before schema 3.5 have no evidence of who they are.
+                    # One of the same name would refuse every later Dossier of the career.
+                    if stored is not None and not roster_complete and (
+                        self.db_manager.identityless_wingman_ids(stored.pilot_id) - retired_ids
+                    ):
+                        legacy_partial_upgrade = True
                     if legacy_partial_upgrade and stored is not None:
                         # Legacy detailed-only rosters were once marked as
                         # complete. An identity-less historical row cannot be

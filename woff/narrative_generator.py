@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from .normalization import status_group
+from .rpg_ranks import is_promotion
 
 log = logging.getLogger("WoFFWatch")
 
@@ -113,7 +114,7 @@ class NarrativeGenerator:
                 narrative += " My aircraft was damaged and will need repair."
         elif damage > 0:
             narrative += "\nI returned to base with a damaged aircraft. The workshop will be busy, but I am alive to tell the tale."
-        else:
+        elif result:  # Without a result, nobody knows how the flight ended.
             narrative += "\nI landed safely at base. One more day in this war that seems to have no end."
 
         return narrative
@@ -181,7 +182,8 @@ class NarrativeGenerator:
                     event_text += "I am back from leave. The peace and quiet are over, but it is good to be with the lads again.\n"
 
         # Promoção: sem posto anterior conhecido não há mudança a narrar.
-        if old_rank and new_rank and old_rank != new_rank:
+        # Um posto mais baixo, ou que não se compara, também não é uma promoção.
+        if old_rank and is_promotion(old_rank, new_rank):
             if event_text:
                 event_text += "\n"
             event_text += f"I was promoted to {new_rank}! It is an honour, but also an extra weight on my shoulders. My comrades celebrated in the mess tonight."

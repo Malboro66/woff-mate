@@ -330,7 +330,7 @@ def test_compatibility_cannot_reintroduce_an_explicitly_retired_id(tmp_path):
         db.close()
 
 
-def test_changed_partial_cannot_retire_a_trusted_legacy_complete_baseline(tmp_path):
+def test_changed_partial_sets_a_trusted_legacy_baseline_apart_and_goes_on(tmp_path):
     path, source = tmp_path / "legacy.sqlite", tmp_path / "Pilot1Dossier.txt"
     _, pilot_id, historical = _legacy(path, source, "v1")
     complete = _dossier_bytes(wingmen=(
@@ -348,17 +348,23 @@ def test_changed_partial_cannot_retire_a_trusted_legacy_complete_baseline(tmp_pa
             )
         before = _dump(db)
         outcome = _apply(processor, source, _homonyms(day=11))
-        assert outcome.reason is ProcessingReason.IDENTITY_REJECTED
-        assert outcome.acknowledged_generation is None
-        assert _dump(db) == before
-        assert not _state(db, source).roster_baseline_pending
-        assert _state(db, source).retired_wingman_ids == frozenset()
-        assert {row["id"] for row in db.get_wingmen_with_identity_by_pilot(pilot_id)} == historical
+        # Refusing it stopped the whole career for ever, because every later Dossier has
+        # the same companions. The old rows are kept, and are never joined by name.
+        assert outcome.acknowledged_generation
+        assert _state(db, source).retired_wingman_ids == historical
+        current = {row["id"] for row in db.get_wingmen_with_identity_by_pilot(pilot_id)}
+        assert len(current) == 3 and not current & historical
+        kept = [line for line in before if "history-" in line and '"meta"' not in line]
+        assert kept and set(kept) <= set(_dump(db))
+        assert db._get_conn().execute("SELECT COUNT(*) FROM diary_entries").fetchone() == (0,)
+        _healthy(db)
         _close(db)
         db, processor = _open(path)
-        assert _dump(db) == before
-        assert _apply(processor, source, _homonyms(day=11)).acknowledged_generation is None
-        assert _dump(db) == before
+        assert _apply(processor, source, _homonyms(day=12)).acknowledged_generation
+        assert {
+            row["id"] for row in db.get_wingmen_with_identity_by_pilot(pilot_id)
+        } == current
+        assert _state(db, source).retired_wingman_ids == historical
     finally:
         db.close()
 

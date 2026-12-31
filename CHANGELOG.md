@@ -53,6 +53,13 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- A companion's death has the day of the Dossier that reports it. When the window was opened after the flight, the day of an earlier flight was taken, in the diary and in "The War This Week". The newspaper corrects the days already stored; diary entries stay as they are.
+- A career that began before schema 3.5 goes on importing. The companions stored without a birth date or place refused every later Dossier.
+- The game's correction of your last flight no longer replaces a diary entry that you edited.
+- A change to a lower rank is no longer written in the diary as a promotion.
+- A flight whose end the game describes in words that WoFF Mate does not know has no result, instead of "Completed", and the diary does not say that you landed safely.
+- The return of a two-seater is understood ("Your Observer is relieved"), with its damage, and so is the commander's report of a French career.
+- Missions does not show a leave that a recorded flight contradicts.
 - Missions also shows the days without flying before your first flight and after the last one. The first mission of a career, called off because of the weather, was missing from the list.
 - A career is read again when the game leaves in its Dossier the observers of another career, of another nation, played in the same session. WoFF Mate refused the whole Dossier, so the squadron, the pilot's rank and state and the campaign date stopped changing. Now only those observers are left out.
 - The report of the mission you have just flown opens by itself also when the database is busy or out of reach at that moment: WoFF Mate tries again. Before, that report could be left unopened.
