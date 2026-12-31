@@ -76,7 +76,6 @@ try:
     from .medal_cataloger import catalog_medals
 
     # Importar os Parsers para a ferramenta de debug e leitura inicial
-    from .parsers.campaign_log import CAMPAIGN_LOG
     from .parsers.dossier_parser import WoFFDossierParser
     from .parsers.mission_log_parser import WoFFMissionLogParser
     from .parsers.pilot_data_parser import WoFFPilotDataParser
@@ -452,22 +451,20 @@ class WoFFWatchdog:
         return bool(handler is not None and handler.reconciliation_complete)
 
     def _submit_last_flight(self, roots: list[str]) -> None:
-        """Read the mission.log of the last flight and the campaign log, which the game soon writes again.
+        """Read the mission.log of the last flight, which the game keeps only until the next one.
 
         It is not part of the pilot inventory, so nothing about it can fail startup.
         """
-        if self._handler is None:
+        if self._handler is None or ".log" not in self.config.watched_extensions:
             return
-        names = [name for name in ("mission.log", CAMPAIGN_LOG)
-                 if os.path.splitext(name)[1] in self.config.watched_extensions]
         for root in roots:
-            for path in (os.path.join(root, folder, name) for name in names for folder in ("", "Logs")):
+            for path in (os.path.join(root, "mission.log"), os.path.join(root, "Logs", "mission.log")):
                 try:
                     queued = not os.path.isfile(path) or self._handler.submit_initial(path)
                 except RuntimeError:  # The scheduler could not start its worker.
                     queued = False
                 if not queued:
-                    log.warning("The last %s could not be queued.", os.path.basename(path))
+                    log.warning("The last mission.log could not be queued.")
 
     def _submit_source_phases(self, sources: list[dict[str, list[str]]]) -> None:
         """Import a verified inventory, Dossiers before their dependents."""

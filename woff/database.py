@@ -185,7 +185,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "missions": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionType": "TEXT", "aircraft": "TEXT", "duration": "TEXT", "altitude": "TEXT", "sector": "TEXT", "squadron": "TEXT", "weather": "TEXT", "enemyContacts": "INTEGER", "claimsCount": "INTEGER", "result": "TEXT", "damageReceived": "INTEGER", "woundsReceived": "INTEGER", "notes": "TEXT", "source_file": "TEXT", "aerodrome": "TEXT", "targetType": "TEXT", "targetName": "TEXT", "targetLatitude": "TEXT", "targetLongitude": "TEXT"},
     "victories": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionId": "TEXT", "enemyType": "TEXT", "victoryType": "TEXT", "location": "TEXT", "confirmed": "INTEGER", "witnesses": "TEXT", "notes": "TEXT", "sector": "TEXT", "aircraft": "TEXT", "source_file": "TEXT", "account": "TEXT", "enemyUnit": "TEXT", "enemyAirman": "TEXT"},
     "claim_confirmations": {"pilotId": "TEXT", "missionDate": "TEXT", "missionTime": "TEXT", "aircraft": "TEXT", "enemyType": "TEXT", "account": "TEXT", "position": "INTEGER", "date": "TEXT", "time": "TEXT"},
-    "leaves": {"pilotId": "TEXT", "firstDay": "TEXT", "squadron": "TEXT", "back": "TEXT"},
+    "leaves": {"pilotId": "TEXT", "firstDay": "TEXT", "back": "TEXT"},
     "service_records": {"pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "region": "TEXT", "aerodrome": "TEXT", "squadron": "TEXT", "squadronName": "TEXT", "aircraft": "TEXT", "event": "TEXT", "position": "INTEGER"},
     "victory_source_records": {"pilotId": "TEXT", "source_record_key": "TEXT", "victoryId": "TEXT"},
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
@@ -214,7 +214,7 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "dossier_record_members": ("recordId", "wingmanId"),
     "claim_confirmations": ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account",
                             "position", "date", "time"),
-    "leaves": ("pilotId", "firstDay", "squadron"),
+    "leaves": ("pilotId", "firstDay"),
     "service_records": ("pilotId", "date", "time", "region", "aerodrome", "squadron", "squadronName",
                         "aircraft", "event", "position"),
     "mission_companions": ("date", "time", "aircraft", "squadron", "position"),
@@ -703,7 +703,6 @@ class DatabaseManager:
                 CREATE TABLE IF NOT EXISTS leaves (
                     pilotId TEXT NOT NULL,
                     firstDay TEXT NOT NULL,
-                    squadron TEXT NOT NULL,
                     back TEXT,
                     PRIMARY KEY(pilotId, firstDay),
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
@@ -3380,14 +3379,10 @@ class DatabaseManager:
         """The day of the enlistment that the last Dossier of a career states."""
         return self._service.enlistment_day(pilot_id)
 
-    def record_leave(self, pilot_id: str, pilot: WoFFPilot) -> None:
-        """Keep the last leave that the Dossier states, if there was one."""
+    def record_leave(self, pilot_id: str, pilot: WoFFPilot, steps: Mapping[tuple[str, str], Collection[str]]) -> None:
+        """Keep the last leave that the Dossier states, if there was one; `steps` come from the simulator's log."""
         if pilot.leaveStarted:
-            self._leaves.record(pilot_id, pilot.leaveStarted, pilot.unit)
-
-    def learn_returns(self, steps: Mapping[tuple[str, str], Collection[str]]) -> None:
-        """Complete the leaves whose end the simulator's log tells."""
-        self._leaves.learn_return(steps)
+            self._leaves.record(pilot_id, pilot.leaveStarted, pilot.unit, pilot.startDate, steps)
 
     def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
         """Keep every squadron, base and aircraft that the game lists for this career."""

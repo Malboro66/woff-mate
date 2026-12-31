@@ -21,12 +21,14 @@ The application persists the new schema version in the same transaction as the s
 
 Schema **3.19** adds the table `leaves` and changes no existing one.
 
-- It has one row for each leave of a career: its first day, the squadron as the Dossier names it, and the day the
-  pilot was back, which is empty while it is not known.
+- It has one row for each leave of a career: its first day and the day the pilot was back, which is
+  empty while it is not known.
 - The first day is the campaign date of the Dossier less its count of days since the last leave. The Dossier states
-  only the last leave, so earlier ones cannot be recovered. A day less than 15 days from a stored one is the same leave.
-- The day of return comes from `Logs\OFFLog.txt`, which the simulator begins again each time it starts. It stays empty
-  when that log was not read in the same session, or when it tells more than one answer.
+  only the last leave, so earlier ones cannot be recovered. A day less than 15 days from a stored one is the same leave,
+  and a day less than 15 days after the enlistment is not taken for one.
+- The day of return comes from `Logs\OFFLog.txt`, read together with the Dossier. The simulator begins that log again
+  each time it starts. The day stays empty when no Dossier was read in that session, when the log tells more than one
+  answer, or when the answer is later than the day of the Dossier.
 
 A validated backup is made before the change. A binary that supports only an
 earlier schema rejects a 3.19 database before any write.

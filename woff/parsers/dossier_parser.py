@@ -20,7 +20,13 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from enum import Enum
 
-from ..models import OBSERVER, WoFFDecoration, WoFFPilot, WoFFWingman
+from ..models import (
+    DAYS_BETWEEN_LEAVES,
+    OBSERVER,
+    WoFFDecoration,
+    WoFFPilot,
+    WoFFWingman,
+)
 from ..nation import NationCode, ServiceCode, normalize_nation_evidence
 
 # FIX: Importa as funções de normalização para aplicar aos dados do Dossier.
@@ -110,8 +116,9 @@ def _last_leave(pilot: WoFFPilot, counted: str) -> str:
     if not re.fullmatch(r"[0-9]{1,4}", counted) or not pilot.startDate or not pilot.enlisted:
         return ""
     began = date.fromisoformat(pilot.startDate) - timedelta(days=int(counted))
+    served = (began - date.fromisoformat(pilot.enlisted)).days
     # On the day itself he has not come back yet.
-    return began.isoformat() if int(counted) and began > date.fromisoformat(pilot.enlisted) else ""
+    return began.isoformat() if int(counted) and served >= DAYS_BETWEEN_LEAVES else ""
 
 
 def _stated_nation(record: str) -> str | None:

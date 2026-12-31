@@ -246,7 +246,7 @@ assert low > high and [at(key) for key in (keys.Key_Down, keys.Key_Up, keys.Key_
 ''')
 
 
-LEAVE = "INSERT INTO leaves (pilotId, firstDay, squadron, back) VALUES (?, ?, 'RFC-99', ?)"
+LEAVE = "INSERT INTO leaves (pilotId, firstDay, back) VALUES (?, ?, ?)"
 
 
 def test_a_leave_is_a_row_with_its_length(tmp_path: Path, game: Path) -> None:

@@ -250,6 +250,8 @@ class WoFFDecoration:
 
 # The role of a member who flies in the second seat; a pilot has none.
 OBSERVER = "observer"
+# The simulator grants a leave only so many days after the enlistment or the last leave.
+DAYS_BETWEEN_LEAVES = 15
 
 
 @dataclass

@@ -16,18 +16,18 @@ from ..handler import FileProcessor
 from ..parsers.campaign_log import campaign_steps
 from ..parsers.dossier_parser import WoFFDossierParser
 from ..version import SCHEMA_VERSION
-from ..woff_watchdog import WatchdogConfig, WoFFWatchdog
 from .test_dossier_parser import _encode_dossier
 from .test_issue96_observed_partial_roster import _physical_lines
 
 ENLISTED = 3  # November 1915, as the Dossier of the other tests states it.
 
 
-def _dossier(day: int, counted: object, enlisted: int = ENLISTED) -> bytes:
+def _dossier(day: int, counted: object, slot: int = 1, month: int = 11, name: str = "Tester") -> bytes:
     lines = _physical_lines(day=day)
+    lines[5], lines[7] = name, str(month)
     lines[2], lines[153] = "Esc 999", str(counted)
-    lines[12:15] = [str(enlisted), "11", "1915"]
-    return _encode_dossier(lines, "Pilot1Dossier.txt")
+    lines[12:15] = [str(ENLISTED), "11", "1915"]
+    return _encode_dossier(lines, f"Pilot{slot}Dossier.txt")
 
 
 def _stands(day: int, squadron: str = "Esc 999", month: str = "Nov.", where: str = "") -> str:
@@ -44,16 +44,16 @@ class Game:
         self.processor = FileProcessor(self.database, CampaignEngine(self.database),
                                        stability_timeout=0.1, stability_interval=0.001)
 
-    def dossier(self, day: int, counted: object) -> None:
-        path = self.pilots / "Pilot1Dossier.txt"
-        path.write_bytes(_dossier(day, counted))
+    def dossier(self, day: int, counted: object, slot: int = 1, month: int = 11, name: str = "Tester") -> None:
+        path = self.pilots / f"Pilot{slot}Dossier.txt"
+        path.write_bytes(_dossier(day, counted, slot, month, name))
         assert self.processor.process(str(path), "modified").acknowledged_generation is not None
 
     def write_log(self, *lines: str) -> None:
         self.log.write_bytes(("Other line\r\n" + "".join(lines)).encode("cp1252"))
 
     def leaves(self) -> list[tuple[str, str | None]]:
-        rows = self.database._get_conn().execute("SELECT firstDay, back FROM leaves ORDER BY firstDay")
+        rows = self.database._get_conn().execute("SELECT firstDay, back FROM leaves ORDER BY firstDay, back")
         return [(first, back) for first, back in rows.fetchall()]
 
 
@@ -66,6 +66,8 @@ def game(tmp_path: Path):
 
 @pytest.mark.parametrize(("day", "counted", "began"), [
     (24, 2, "1915-11-22"),
+    (24, 6, "1915-11-18"),
+    (24, 7, ""),  # Too soon after the enlistment for a leave.
     (24, 21, ""),  # Counted from the enlistment: no leave.
     (24, 0, ""),
     (24, 40, ""),
@@ -96,50 +98,28 @@ def test_a_leave_is_stored_with_its_end_when_the_log_tells_it(game: Game) -> Non
     assert game.leaves() == [("1915-11-22", "1915-11-24")]
 
 
-def test_a_log_written_after_the_dossier_completes_the_leave(game: Game) -> None:
+def test_the_next_dossier_completes_the_leave_from_a_log_written_later(game: Game) -> None:
     game.dossier(24, 2)
-    assert game.leaves() == [("1915-11-22", None)]
     game.write_log(_stands(22, "Esc 998"), _stands(23, "Esc 998"))
-    assert game.processor.process(str(game.log), "modified").acknowledged_generation is not None
+    game.dossier(25, 3)
     assert game.leaves() == [("1915-11-22", None)]
     game.write_log(_stands(22), _stands(24))
-    game.processor.process(str(game.log), "modified")
+    game.dossier(26, 4)
     assert game.leaves() == [("1915-11-22", "1915-11-24")]
 
 
-def test_the_log_is_read_at_the_start_and_while_playing_without_disturbing_the_inventory(tmp_path: Path) -> None:
-    played = Game(tmp_path)
-    played.dossier(8, 2)
-    played.dossier(24, 2)
-    played.database.close()
-    played.write_log(_stands(6), _stands(8))
-    watchdog = WoFFWatchdog(WatchdogConfig(
-        watch_paths=[str(played.log.parent)], export_path=str(tmp_path / "careers.db"),
-        stability_timeout_sec=2, stability_check_interval_sec=0.01))
-
-    def leaves() -> list[tuple[str, str | None]]:
-        with closing(sqlite3.connect(tmp_path / "careers.db")) as connection:
-            return connection.execute("SELECT firstDay, back FROM leaves ORDER BY firstDay").fetchall()
-
-    try:
-        assert watchdog.start()
-        handler = watchdog._handler
-        assert handler is not None and handler.wait_initial([str(played.log)], 20)
-        assert leaves() == [("1915-11-06", "1915-11-08"), ("1915-11-22", None)]
-        played.write_log(_stands(20), _stands(22), _stands(24))
-        handler._handle(str(played.log), "modified")
-        assert handler.wait_initial([str(played.log)], 20)
-        assert leaves() == [("1915-11-06", "1915-11-08"), ("1915-11-22", "1915-11-24")]
-        assert not handler._handle(str(played.log), "deleted")
-        assert watchdog.reconciliation_complete
-    finally:
-        watchdog._cleanup(suppress_errors=True)
+def test_the_log_completes_only_the_leave_of_the_dossier_that_is_read(game: Game) -> None:
+    game.dossier(24, 2)
+    game.write_log(_stands(22), _stands(23))  # Another career in the same squadron.
+    game.dossier(24, 2, slot=2, name="Fictional Birch")
+    assert game.leaves() == [("1915-11-22", None), ("1915-11-22", "1915-11-23")]
 
 
 @pytest.mark.parametrize("lines", [
     (_stands(22), _stands(24), _stands(22), _stands(23)),  # Two careers in one squadron.
     (_stands(22), _stands(22, month="Dec.")),
     (_stands(23), _stands(24)),
+    (_stands(22), _stands(27)),  # After the day of his Dossier.
 ])
 def test_a_doubtful_end_stays_unknown(game: Game, lines: tuple[str, ...]) -> None:
     game.write_log(*lines)
@@ -148,11 +128,11 @@ def test_a_doubtful_end_stays_unknown(game: Game, lines: tuple[str, ...]) -> Non
 
 
 def test_leaves_are_added_and_a_near_day_is_the_same_leave(game: Game) -> None:
-    game.dossier(8, 2)
-    game.dossier(9, 2)
-    assert game.leaves() == [("1915-11-06", None)]
-    game.dossier(25, 1)
-    assert game.leaves() == [("1915-11-06", None), ("1915-11-24", None)]
+    game.dossier(20, 2)
+    game.dossier(21, 2)
+    assert game.leaves() == [("1915-11-18", None)]
+    game.dossier(5, 2, month=12)
+    assert game.leaves() == [("1915-11-18", None), ("1915-12-03", None)]
 
 
 def test_a_database_of_schema_318_gains_the_empty_table(tmp_path: Path) -> None:

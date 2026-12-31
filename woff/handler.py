@@ -73,7 +73,7 @@ from .ingestion.vacancy import (
     VacancyState,
 )
 from .normalization import canonical_mission_order_key
-from .parsers.campaign_log import CAMPAIGN_LOG, campaign_steps, steps_beside
+from .parsers.campaign_log import steps_beside
 from .parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 from .parsers.mission_log_parser import WoFFMissionLogParser
 from .parsers.mission_weather import weather_of_flight
@@ -91,10 +91,6 @@ class _MissionDerivedWriteRejected(Exception):
 def _safe_filename(path: str) -> str:
     """Return only the final component for native or Windows-style paths."""
     return ntpath.basename(path.replace("/", "\\"))
-
-
-def _is_campaign_log(path: str) -> bool:
-    return _safe_filename(path).lower() == CAMPAIGN_LOG.lower()
 
 
 def _requires_dependent_identity(source_name: str) -> bool:
@@ -340,7 +336,7 @@ class FileProcessor:
                     else previous_generation.acknowledged_generation
                 )
             ext = os.path.splitext(path)[1].lower()
-            if ext in {".txt", ".log"} and not is_preview_allowed(path) and not _is_campaign_log(path):
+            if ext in {".txt", ".log"} and not is_preview_allowed(path):
                 log.debug("Unsupported WoFF filename ignored: %s", _safe_filename(path))
                 return ProcessingOutcome.permanent(
                     ProcessingReason.UNSUPPORTED_SOURCE
@@ -972,8 +968,7 @@ class FileProcessor:
                             # The engine already marked this transaction for
                             # rollback. Unwind it before reporting the reason.
                             raise _DossierImportRejected
-                        self.db_manager.record_leave(real_pilot_id, parser.pilot)
-                        self.db_manager.learn_returns(steps)
+                        self.db_manager.record_leave(real_pilot_id, parser.pilot, steps)
                         if guard is not None and snapshot is not None:
                             guard(path, snapshot, verify_generation=verify_generation)
                 except _DossierImportRejected:
@@ -985,11 +980,6 @@ class FileProcessor:
                 is DossierValidationStatus.UNSUPPORTED_LAYOUT
                 else ProcessingReason.PARSER_REJECTED
             )
-
-        if _is_campaign_log(path):
-            # It names no career, so it only completes the leaves that a Dossier has stated.
-            self.db_manager.learn_returns(campaign_steps(data))
-            return None
 
         if fname == "mission.log":
             parser = WoFFMissionLogParser()
@@ -1526,9 +1516,6 @@ class WoFFEventHandler(FileSystemEventHandler):
             ext = os.path.splitext(path)[1].lower()
             if ext not in self.watched_extensions or any(p in bn for p in self.IGNORED):
                 return False
-            if _is_campaign_log(path):
-                # Not a pilot source: it neither takes part in the inventory nor can invalidate it.
-                return event_type not in {"deleted", "moved-away"} and self.scheduler.submit(path, event_type)
             if ext in {".txt", ".log"} and not is_preview_allowed(path):
                 if self.discovery:
                     self.discovery.log_file(path, event_type)
