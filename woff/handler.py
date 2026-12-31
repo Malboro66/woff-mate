@@ -20,6 +20,7 @@ import weakref
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import replace
+from functools import partial
 from typing import Any
 
 from watchdog.events import FileSystemEventHandler
@@ -73,7 +74,7 @@ from .ingestion.vacancy import (
     VacancyState,
 )
 from .normalization import canonical_mission_order_key
-from .parsers.campaign_log import steps_beside
+from .parsers.campaign_log import day_after, runs_beside
 from .parsers.dossier_parser import DossierValidationStatus, WoFFDossierParser
 from .parsers.mission_log_parser import WoFFMissionLogParser
 from .parsers.mission_weather import weather_of_flight
@@ -944,7 +945,7 @@ class FileProcessor:
                         and other[0].dossier_digest != identity.dossier_digest):
                     log.info("New career: another enlistment under the same slot=%d", identity.slot or 0)
                     identity = replace(identity, replaced_pilot_id=other[0].pilot_id)
-                steps = steps_beside(path) if parser.pilot.leaveStarted else {}
+                runs = runs_beside(path) if parser.pilot.leaveStarted else ()
                 guard = self._source_commit_guard
                 # The outer transaction is composable with CampaignEngine's
                 # own Dossier transaction, so postflight failure rolls back
@@ -968,7 +969,9 @@ class FileProcessor:
                             # The engine already marked this transaction for
                             # rollback. Unwind it before reporting the reason.
                             raise _DossierImportRejected
-                        self.db_manager.record_leave(real_pilot_id, parser.pilot, steps)
+                        self.db_manager.record_leave(
+                            real_pilot_id, parser.pilot,
+                            partial(day_after, runs, parser.pilot.unit, today=parser.pilot.startDate))
                         if guard is not None and snapshot is not None:
                             guard(path, snapshot, verify_generation=verify_generation)
                 except _DossierImportRejected:

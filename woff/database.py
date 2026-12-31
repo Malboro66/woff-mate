@@ -21,7 +21,7 @@ import shutil
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -3379,10 +3379,10 @@ class DatabaseManager:
         """The day of the enlistment that the last Dossier of a career states."""
         return self._service.enlistment_day(pilot_id)
 
-    def record_leave(self, pilot_id: str, pilot: WoFFPilot, steps: Mapping[tuple[str, str], Collection[str]]) -> None:
-        """Keep the last leave that the Dossier states, if there was one; `steps` come from the simulator's log."""
+    def record_leave(self, pilot_id: str, pilot: WoFFPilot, day_after: Callable[[str], str | None]) -> None:
+        """Keep the last leave that the Dossier states, if there was one, and its end when `day_after` knows it."""
         if pilot.leaveStarted:
-            self._leaves.record(pilot_id, pilot.leaveStarted, pilot.unit, pilot.startDate, steps)
+            self._leaves.record(pilot_id, pilot.leaveStarted, day_after)
 
     def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
         """Keep every squadron, base and aircraft that the game lists for this career."""

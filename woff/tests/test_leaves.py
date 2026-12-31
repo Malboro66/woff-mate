@@ -13,7 +13,7 @@ import pytest
 from ..campaign_engine import CampaignEngine
 from ..database import DatabaseManager
 from ..handler import FileProcessor
-from ..parsers.campaign_log import campaign_steps
+from ..parsers.campaign_log import CampaignRun, campaign_runs
 from ..parsers.dossier_parser import WoFFDossierParser
 from ..version import SCHEMA_VERSION
 from .test_dossier_parser import _encode_dossier
@@ -32,6 +32,9 @@ def _dossier(day: int, counted: object, slot: int = 1, month: int = 11, name: st
 
 def _stands(day: int, squadron: str = "Esc 999", month: str = "Nov.", where: str = "") -> str:
     return f"--Campaign Player Stats: {squadron}{where} Date: {day} {month} 1915 Time: 05h40\r\n"
+
+
+ENTERING = "--Campaign: Entering State\r\n"
 
 
 class Game:
@@ -81,12 +84,15 @@ def test_the_dossier_states_the_day_the_last_leave_began(day: int, counted: obje
     assert (parser.pilot.leaveStarted, parser.pilot.unit) == (began, "Esc 999")
 
 
-def test_the_log_tells_where_the_campaign_went_from_each_day() -> None:
-    text = (_stands(20, where=" in Verdun") + _stands(22) + _stands(22) + _stands(1, "RFC-9", "Dec.")
-            + _stands(24) + _stands(22) + _stands(23) + _stands(31) + _stands(25, month="Foo"))
-    assert campaign_steps(text.encode("cp1252")) == {
-        ("esc 999", "1915-11-20"): {"1915-11-22"}, ("esc 999", "1915-11-22"): {"1915-11-23", "1915-11-24"}}
-    assert campaign_steps(b"\xff\x00") == {}
+def test_the_log_tells_the_days_of_each_time_a_career_was_played() -> None:
+    text = (_stands(20, where=" in Verdun") + _stands(22) + _stands(22) + _stands(1, "RFC-9", "Dec.") + ENTERING
+            + _stands(24) + _stands(22) + _stands(23) + _stands(31) + _stands(25, month="Foo") + ENTERING
+            + _stands(27))
+    assert campaign_runs(text.encode("cp1252")) == (
+        CampaignRun("Esc 999", ("1915-11-20", "1915-11-22")), CampaignRun("RFC-9", ("1915-12-01",)),
+        CampaignRun("Esc 999", ("1915-11-24",)), CampaignRun("Esc 999", ("1915-11-22", "1915-11-23")),
+        CampaignRun("Esc 999", ("1915-11-27",)))
+    assert campaign_runs(b"\xff\x00") == ()
 
 
 def test_a_leave_is_stored_with_its_end_when_the_log_tells_it(game: Game) -> None:
@@ -100,26 +106,35 @@ def test_a_leave_is_stored_with_its_end_when_the_log_tells_it(game: Game) -> Non
 
 def test_the_next_dossier_completes_the_leave_from_a_log_written_later(game: Game) -> None:
     game.dossier(24, 2)
-    game.write_log(_stands(22, "Esc 998"), _stands(23, "Esc 998"))
+    game.write_log(_stands(22, "Esc 998"), _stands(23, "Esc 998"), _stands(25, "Esc 998"))
     game.dossier(25, 3)
     assert game.leaves() == [("1915-11-22", None)]
-    game.write_log(_stands(22), _stands(24))
+    game.write_log(_stands(22), _stands(24), _stands(26))
     game.dossier(26, 4)
     assert game.leaves() == [("1915-11-22", "1915-11-24")]
 
 
-def test_the_log_completes_only_the_leave_of_the_dossier_that_is_read(game: Game) -> None:
+def test_a_career_played_in_another_session_does_not_complete_the_leave_of_this_one(game: Game) -> None:
     game.dossier(24, 2)
     game.write_log(_stands(22), _stands(23))  # Another career in the same squadron.
-    game.dossier(24, 2, slot=2, name="Fictional Birch")
+    game.dossier(23, 1, slot=2, name="Fictional Birch")
+    game.dossier(24, 2)  # As at each start of the application.
     assert game.leaves() == [("1915-11-22", None), ("1915-11-22", "1915-11-23")]
 
 
+def test_each_of_two_careers_of_one_session_keeps_its_own_end(game: Game) -> None:
+    game.write_log(ENTERING, _stands(22), _stands(24), ENTERING, _stands(22), _stands(23))
+    game.dossier(24, 2)
+    game.dossier(23, 1, slot=2, name="Fictional Birch")
+    assert game.leaves() == [("1915-11-22", "1915-11-23"), ("1915-11-22", "1915-11-24")]
+
+
 @pytest.mark.parametrize("lines", [
-    (_stands(22), _stands(24), _stands(22), _stands(23)),  # Two careers in one squadron.
+    (_stands(22), _stands(24), _stands(22), _stands(23), _stands(24)),  # Two careers passed the same days.
+    (_stands(22), _stands(23)),  # It never stood on the day of his Dossier.
     (_stands(22), _stands(22, month="Dec.")),
     (_stands(23), _stands(24)),
-    (_stands(22), _stands(27)),  # After the day of his Dossier.
+    (_stands(22), ENTERING, _stands(24)),
 ])
 def test_a_doubtful_end_stays_unknown(game: Game, lines: tuple[str, ...]) -> None:
     game.write_log(*lines)

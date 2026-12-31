@@ -27,8 +27,8 @@ Schema **3.19** adds the table `leaves` and changes no existing one.
   only the last leave, so earlier ones cannot be recovered. A day less than 15 days from a stored one is the same leave,
   and a day less than 15 days after the enlistment is not taken for one.
 - The day of return comes from `Logs\OFFLog.txt`, read together with the Dossier. The simulator begins that log again
-  each time it starts. The day stays empty when no Dossier was read in that session, when the log tells more than one
-  answer, or when the answer is later than the day of the Dossier.
+  each time it starts. The day stays empty when no Dossier was read in that session, when the career in the log
+  never stood on the day of the Dossier, or when the log tells more than one answer.
 
 A validated backup is made before the change. A binary that supports only an
 earlier schema rejects a 3.19 database before any write.
