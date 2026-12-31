@@ -49,7 +49,8 @@ def test_the_words_of_the_player_take_the_place_of_the_suggestion(path: Path) ->
 
 
 @pytest.mark.parametrize(("day", "lowest", "highest"), [
-    ("3 Jan 1915", 453, 700), ("1915-01-03", 453, 700), ("January 1915", 453, 700)])
+    ("3 Jan 1915", 453, 700), ("1915-01-03", 453, 700), ("January 1915", 453, 700),
+    ("Sept. 1916", 4500, 4700), ("Sept, 1916", 4500, 4700), ("15 Sept 1916", 4500, 4700)])
 def test_the_suggested_number_follows_the_date_of_the_player(
         path: Path, day: str, lowest: int, highest: int) -> None:
     change(path, "INSERT INTO pilot_papers VALUES (?, NULL, ?, '')", OWNER, day)
@@ -210,7 +211,7 @@ def test_a_failure_is_told_wherever_the_player_is(path: Path) -> None:
 answers = []
 def later(*words): answers.append(Future()); return answers[-1]
 service.keep_papers = later
-told = 'What you wrote about Fictional Aster was not kept. Open his papers in the Pilot Dossier and save again.'
+told = 'What you wrote about Fictional Aster (WoFF Pilot 4) was not kept. Open his papers in the Pilot Dossier and save again.'
 buttons()[WRITE].click(); page().biography.setPlainText('Mine'); buttons()['Save'].click(); w.navigate('MIS-01')
 answers[-1].set_result(False); until(lambda: told in said())
 w.navigate('DOS-01'); assert told in said()
@@ -222,6 +223,26 @@ w.career.setCurrentIndex(w.career.findData(OWNER)); w.navigate('DOS-01'); assert
 buttons()[WRITE].click(); shown = said()
 assert page().biography.toPlainText() == 'Mine' and told not in shown and any('not kept' in t for t in shown)
 buttons()['Save'].click(); answers[-1].set_result(True); until(lambda: page() is None); assert told not in said()
+""")
+
+
+def test_the_page_of_another_pilot_tells_what_came_of_the_save(path: Path) -> None:
+    _window(path, r"""
+answers = []
+def later(*words): answers.append(Future()); return answers[-1]
+service.keep_papers = later
+def leave_saving_and_write_about_the_other():
+    w.career.setCurrentIndex(w.career.findData(OWNER)); w.navigate('DOS-01'); buttons()[WRITE].click()
+    page().biography.setPlainText('Mine'); buttons()['Save'].click()
+    w.career.setCurrentIndex(w.career.findData(HOMONYM)); w.navigate('DOS-01'); buttons()[WRITE].click()
+    page().biography.setPlainText('His'); buttons()['Save'].click(); assert busy in said()
+    return page().biography
+busy = 'The papers of another pilot are still being saved. Try again in a moment.'
+told = 'What you wrote about Fictional Aster (WoFF Pilot 4) was not kept. Open his papers in the Pilot Dossier and save again.'
+editor = leave_saving_and_write_about_the_other(); answers[-1].set_result(False); until(lambda: told in said())
+assert page().biography is editor and editor.toPlainText() == 'His' and busy not in said()
+editor = leave_saving_and_write_about_the_other(); answers[-1].set_result(True); until(lambda: busy not in said())
+assert page().biography is editor and told not in said()
 """)
 
 

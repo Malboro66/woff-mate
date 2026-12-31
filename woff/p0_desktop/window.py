@@ -1473,23 +1473,28 @@ class P0Window(QMainWindow):
         if keeping is None or not keeping.result.done():
             return
         self._keeping = None
-        page = self.page.findChild(PapersPage) if keeping.career == self.active_career_id else None
+        page, own = self.page.findChild(PapersPage), keeping.career == self.active_career_id
         if keeping.result.exception() is None and keeping.result.result():
             self._drafts.pop(keeping.career, None)
-            if page is not None:
+            if page is not None and own:
                 self._close_book(WRITE, CHANGE)
+            elif page is not None:
+                # It may still say that this save is in progress.
+                page.say(_NOT_KEPT if self.active_career_id in self._not_kept else "")
             return
         self._not_kept.add(keeping.career)
+        told = _NOT_KEPT if page is not None and own else self._loss_text(keeping.career)
         if page is not None:
-            page.say(_NOT_KEPT)
-            self._announce(_NOT_KEPT, urgent=False)
+            page.say(told)
         else:
             self._redraw(speak=False)
-            self._announce(self._loss_text(keeping.career), urgent=False)
+        self._announce(told, urgent=False)
 
     def _loss_text(self, career: PilotId) -> str:
-        name = next((_field_text(one.display_name) for one in self.fixtures.careers if one.pilot_id == career),
-                    "a pilot")
+        names = {one.pilot_id: _field_text(one.display_name) for one in self.fixtures.careers}
+        alike = sum(name.casefold() == names.get(career, "").casefold() for name in names.values()) > 1
+        name = "".join(part for one in self.fixtures.careers if one.pilot_id == career
+                       for part in _career_parts(one, alike)[::2]) or "a pilot"
         return f"What you wrote about {name} was not kept. Open his papers in the Pilot Dossier and save again."
 
     def _open_aces(self) -> None:

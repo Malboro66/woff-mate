@@ -29,8 +29,10 @@ class Document:
 
     def number_on(self, written: str) -> str:
         """The number that fits a date in the player's words; empty when none is known for it."""
-        month_only = re.fullmatch(r"\s*([^\W\d]+\.?\s+\d{4})\s*", written)
-        day = normalize_date(f"15 {month_only[1]}" if month_only else written)  # The middle of the month.
+        written = re.sub(r"\bSept\b", "Sep", written)
+        month_only = re.fullmatch(r"\s*([^\W\d]+)[.,]?\s+(\d{4})\s*", written)
+        # The middle of the month.
+        day = normalize_date(f"15 {month_only[1]} {month_only[2]}" if month_only else written)
         return _number(self.series, date.fromisoformat(day)) if day else ""
 
 
