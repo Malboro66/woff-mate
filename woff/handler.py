@@ -63,7 +63,6 @@ from .ingestion.scheduler import EventScheduler
 from .ingestion.snapshot import (
     FileGeneration,
     SnapshotFailure,
-    SnapshotFailureKind,
     StableFileSnapshot,
     StableSnapshotReader,
     digest_expected_bytes,
@@ -890,7 +889,7 @@ class FileProcessor:
 
         The first record of PilotSquads keeps the date and time of the enlistment for the
         whole career. The game writes the file before the Dossier, so a new Dossier finds
-        its own. No file, or one cut short, proves nothing; a locked one is tried again.
+        its own. No file, or one that can't be read whole, proves nothing.
         """
         binding = self.db_manager.get_slot_binding(*slot_key)
         stored = self.db_manager.enlistment(binding.pilot_id) if binding is not None else None
@@ -903,14 +902,21 @@ class FileProcessor:
     def _enlistment_on_disk(self, path: str, slot: int) -> tuple[str, str] | None:
         """The enlistment in the PilotSquads beside this file."""
         source = os.path.join(os.path.dirname(path), f"Pilot{slot}Squads.txt")
-        if not os.path.exists(source):
-            return None
-        try:
-            snapshot = self.guard.acquire(source)
-        except SnapshotFailure as failure:
-            if failure.kind is SnapshotFailureKind.OVERSIZED:
+        snapshot = None
+        for remaining in range(_SOURCE_SETTLE_ATTEMPTS - 1, -1, -1):
+            try:
+                if not os.path.getsize(source):
+                    return None
+                snapshot = self.guard.acquire(source)
+                break
+            except FileNotFoundError:
                 return None
-            raise _PilotSourceUnsettled("unreadable-pilot-source", slot) from failure
+            except (OSError, SnapshotFailure):
+                # The game may hold the file for a moment. If it stays so, the import goes on without it.
+                if remaining:
+                    self._retry_sleep(_SOURCE_SETTLE_DELAY_SECONDS)
+        if snapshot is None:
+            return None
         parser = WoFFPilotDataParser()
         if not parser.parse_bytes(snapshot.data, snapshot.name) or not getattr(parser, "is_complete", True):
             return None

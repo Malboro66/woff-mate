@@ -182,3 +182,23 @@ def test_a_missing_squads_file_costs_no_wait(slot: Slot, monkeypatch: pytest.Mon
                         lambda path: (asked.append(str(path)), acquire(path))[1])
     slot.read(slot.log(9))
     assert not [path for path in asked if path.endswith("Squads.txt")]
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_a_squads_file_that_stays_unreadable_stops_no_import(
+        slot: Slot, monkeypatch: pytest.MonkeyPatch, empty: bool) -> None:
+    squads = slot.squads(NEW)
+    guard = slot.handler.processor.guard
+    acquire = guard.acquire
+    if empty:
+        squads.write_bytes(b"")
+
+    def locked(path):
+        if not empty and str(path).endswith("Squads.txt"):
+            raise SnapshotFailure(SnapshotFailureKind.INACCESSIBLE, 1)
+        return acquire(path)
+
+    monkeypatch.setattr(guard, "acquire", locked)
+    assert slot.read(slot.dossier(2), slot.log(9)) == [ProcessingStatus.SUCCESS] * 2
+    assert not slot.handler._startup_inventory_rejected
+    assert len(slot.careers()) == 1
