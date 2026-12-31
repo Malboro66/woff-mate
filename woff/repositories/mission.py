@@ -16,7 +16,6 @@ import re
 import sqlite3
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Any
 
 from ..models import WoFFDecoration, WoFFMission, WoFFVictory
@@ -39,13 +38,13 @@ MissionIdentityKey = tuple[str, str, str, str]
 class MissionMergeCounts:
     """Observable outcomes for every valid incoming mission record."""
 
+    corrected_from: Mapping[str, Mapping[str, Any]]
     inserted: int = 0
     updated: int = 0
     unchanged: int = 0
     updated_mission_ids: frozenset[str] = frozenset()
     inserted_mission_ids: frozenset[str] = frozenset()
     linked_victory_ids: frozenset[str] = frozenset()
-    corrected_from: Mapping[str, Mapping[str, Any]] = MappingProxyType({})
 
 
 @dataclass(frozen=True)
@@ -1274,6 +1273,7 @@ class MissionRepository(BaseRepository):
 
         return (
             MissionMergeCounts(
+                corrected_from,
                 inserted_m,
                 updated_m,
                 unchanged_m,
@@ -1283,7 +1283,6 @@ class MissionRepository(BaseRepository):
                     _victory_mission_links(cursor, pilot_id).keys()
                     - previous_links.keys()
                 ),
-                corrected_from,
             ),
             victory_counts,
             decoration_counts,
