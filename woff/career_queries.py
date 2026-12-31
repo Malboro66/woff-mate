@@ -981,7 +981,10 @@ class CareerQueries:
             if pilot is None:
                 return None
             medals = [str(row["name"]) for row in reader.decorations(owner.value) if row["name"]]
-            medals += [name for member in reader.members(owner.value) for name in _medals(member)]
+            try:
+                medals += [name for member in reader.members(owner.value) for name in _medals(member)]
+            except (sqlite3.Error, ValueError):
+                pass  # An invalid roster does not take away the pilot's own photo and medals.
             return str(pilot["nation"] or ""), str(pilot["photo"] or ""), tuple(dict.fromkeys(medals))
 
         return self._fact(read)

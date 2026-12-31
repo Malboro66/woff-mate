@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from ..career_queries import CareerQueries
 from ..database import DatabaseManager
 from ..parsers.dossier_parser import WoFFDossierParser
+from ..ui_contracts import PilotId
 from ..version import SCHEMA_VERSION
 from .test_dossier_parser import _encode_dossier
 from .test_issue96_observed_partial_roster import _physical_lines
@@ -78,3 +80,17 @@ def test_a_database_of_schema_320_learns_the_medals_from_the_same_dossier(tmp_pa
     assert rows(game.db, "SELECT id, rank, fName, sName, status, missions, role "
                          "FROM squad_members ORDER BY id") == before
     game.db.close()
+
+
+def test_an_invalid_roster_leaves_the_pictures_of_the_pilot(tmp_path: Path) -> None:
+    game = Game(tmp_path)
+    game.read(NAME, _dossier("Fictional Cross"))
+    [(owner,)] = rows(game.db, "SELECT id FROM pilots")
+    game.db.close()
+    queries = CareerQueries(lambda: sqlite3.connect(game.database_path))
+    stated = queries.picture_keys(PilotId(str(owner)))
+    assert stated is not None and "Fictional Cross" in stated[2]
+    with closing(sqlite3.connect(game.database_path)) as connection, connection:
+        connection.execute("UPDATE meta SET value = 'broken' WHERE key LIKE 'dossier_roster:%'")
+    left = queries.picture_keys(PilotId(str(owner)))
+    assert left == (*stated[:2], tuple(name for name in stated[2] if name != "Fictional Cross"))
