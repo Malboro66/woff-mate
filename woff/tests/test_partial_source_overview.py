@@ -57,3 +57,25 @@ def test_an_import_waits_while_another_program_writes(slot: Slot, source: str) -
         release.join()
         other.close()
     assert time.monotonic() - started > 0.5
+
+
+def test_a_promotion_on_the_day_of_the_enlistment_is_written_once(slot: Slot) -> None:
+    squads = slot.squads(OLD, day=8)  # The day that the first Dossier has reached.
+    slot.read(slot.dossier(1, enlisted=8, rank="2nd Lieutenant"), squads)
+    for skill in ("60", "61", "62"):
+        slot.read(slot.dossier(1, enlisted=8, rank="Captain", skill=skill), squads)
+    promoted = slot.rows("SELECT narrative FROM diary_entries WHERE narrative LIKE '%promoted%'")
+    assert (len(promoted), slot.rows("SELECT rank FROM pilots")) == (1, [("Captain",)])
+
+
+def test_a_story_that_fails_loses_no_flight(slot: Slot, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fails(*_: object) -> None:
+        with slot.database.transaction(immediate=True):
+            raise RuntimeError("synthetic")
+
+    engine = slot.handler.processor.campaign_engine
+    monkeypatch.setattr(engine.rpg, "flight_recorded", fails)
+    path = slot.root / "mission.log"
+    path.write_bytes(_file())
+    slot.read(path)
+    assert slot.rows("SELECT COUNT(*) FROM mission_companions") != [(0,)]

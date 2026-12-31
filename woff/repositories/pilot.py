@@ -369,11 +369,11 @@ class PilotRepository(BaseRepository):
         row = self._conn.execute(
             "SELECT last_updated, startDate FROM pilots WHERE id=?", (pilot_id,)
         ).fetchone()
-        # The last record of PilotSquads can be much older than the day that the Dossier has
-        # reached. Then it only fills gaps: read again, it would undo a promotion.
+        # The last record of PilotSquads is seldom newer than the day that the Dossier has
+        # reached. If it isn't, it only fills gaps: read again, it would undo a promotion.
         older = bool(
             identity_kind is not PilotIdentityKind.DOSSIER
-            and row and row[1] and pilot.startDate and pilot.startDate < row[1]
+            and row and row[1] and pilot.startDate and pilot.startDate <= row[1]
         )
         if identity_kind is PilotIdentityKind.DOSSIER:
             dossier_timestamp = self._authoritative_timestamp(

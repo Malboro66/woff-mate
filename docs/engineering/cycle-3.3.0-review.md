@@ -4,23 +4,23 @@
 on integrated `main` at `39e531e6df3ca4a89198d191c9b30a9003a22e85`.
 **Not in scope:** any Product Gate. This is neither the repeated R1 nor a Full Application Review.
 
-The seventeen member issues are closed as completed, their evals are implemented, and
-their dependencies are satisfied. An independent reviewer checked each condition with
+The seventeen member issues are closed as completed on GitHub, their evals are implemented,
+and their dependencies are satisfied. An independent reviewer then checked each condition with
 focused tests, ten deliberate faults that the tests caught, and synthetic scenarios on
 the integrated application.
 
 | Condition | Result | Scenario beyond the existing tests |
 |---|---|---|
-| Atomic writes and rollback | Pass | A failure injected in each written table undid each pilot file, with the story and the service record |
+| Atomic writes and rollback | Pass | A failure injected in each written table undid each pilot file, with the story and the service record. `mission.log` keeps the flight and retries the story by design |
 | Partial sources keep the Dossier's statistics; zero is writable | Pass | All partial files, and a Dossier of zeros |
 | Invalid configuration stops the start | Pass | Five invalid files; no database was created |
 | Bounded admission, retries and pending work | Pass | 24 files with room for 2 |
 | Stable snapshots | Pass | Existing tests only |
-| Dates, order, identity and enrichment of missions | Pass | 120 orders of arrival of five files |
+| Dates, order, identity and enrichment of missions | Pass | 120 orders of arrival of five files. In the 6 of 16 distinct results examined, only a table with an intended random draw differed |
 | Same-name careers selected by stable ID | Pass | Ambiguous name refused, both IDs listed |
 | Independent roots | Pass | Same slot, name and enlistment in two roots |
 | SQLite contention: bounded, exactly once | Pass, finding 2 | Another program writing during a replacement |
-| Dependent files without duplicates or loss | **Failed in a narrow case**, finding 1 | Four starts in a row |
+| Dependent files without duplicates or loss | **Failed in a narrow case**, finding 1 | WoFF Mate opened and closed before each of five flights |
 | Vacancy releases only the exact slot | Pass | Live deletion with the squadron story on |
 | No false vacancy | Pass | Missing root at the start |
 | Start repairs old bindings; reuse makes a new career | Pass | Same name and enlistment after a vacancy |
@@ -28,19 +28,26 @@ the integrated application.
 ## Findings, both corrected with this record
 
 1. **P2.** `PilotSquads` read again returned the pilot to the rank of its last record, and
-   the next Dossier wrote the same promotion again in the diary. A record older than the
-   campaign date of the Dossier now only fills gaps.
+   the next Dossier wrote the same promotion again in the diary. Only a record newer than the
+   campaign date of the Dossier now changes it; any other fills gaps.
 2. **P2.** An import that found another program writing failed at once and gave up after
-   0.7 seconds. It now takes the write lock first and waits for the documented five seconds.
+   0.7 seconds. It now takes the write lock first and waits up to the documented five
+   seconds in each of four tries. A Dossier already applied does not wait.
 
-Both are older than the cycle's last issues. `woff/tests/test_partial_source_overview.py` covers them.
+Both are older than the cycle's last issues. `woff/tests/test_partial_source_overview.py` covers them. The
+same reviewer checked the corrections apart, after the audited revision.
 
 ## Limits kept
 
 - Two pilots with the same name, slot, enlistment date and time stay one career.
-- Careers joined, and diary entries repeated, by earlier versions are not repaired.
+- Careers joined, and diary entries repeated, by earlier versions are not repaired. A career
+  taken back by one can still get one more repeated promotion.
+- With the database held for the whole start, each pilot can take about a minute to give up.
+- The write lock is held while the campaign folder is checked: about four seconds with 6,000 files.
 - A file kept for a retry can enter the next career if the slot changes pilots meanwhile.
 - The scenarios were synthetic and ran on Linux. Windows has the focused checks of the CI.
+- The reviewer did not cover the acceptance criteria of each issue, migrations of old databases, or the
+  full suites. The suites, Pyright and the CI ran apart.
 
 ## Decision
 

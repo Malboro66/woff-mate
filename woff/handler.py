@@ -995,8 +995,9 @@ class FileProcessor:
                     recorded = self.db_manager.record_flight(
                         parser.mission, parser.companions, parser.plan(weather), parser.other_flights
                     )
-                    if recorded:
-                        self.campaign_engine.rpg.flight_recorded(parser.mission.date, parser.mission.time)
+                # Each story has its own transaction, so one that fails keeps the flight and the others.
+                if recorded:
+                    self.campaign_engine.rpg.flight_recorded(parser.mission.date, parser.mission.time)
                 return None if recorded else ProcessingReason.PERSISTENCE_REJECTED
             return ProcessingReason.PARSER_REJECTED
 
