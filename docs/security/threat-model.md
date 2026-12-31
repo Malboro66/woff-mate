@@ -8,22 +8,27 @@ and does not replace the
 
 Owner: the maintainer (`Malboro66` on GitHub). Written on 2026-12-23 against
 `main` at `6a5adef86abfeaaa9ebae9f48ce5e4d3efd60cf3`. Reviewed on 2026-12-31 against `main` at
-`0ca056b5dee3cbff3e78754377a0b41d6f4fca39`, for the [repeated R1](../engineering/r1-integrity-baseline-repeat.md).
+`47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf`, for the [Gate A record](../engineering/product-gate-a-decision.md).
 
 ## What is protected
 
 WoFF Mate is a local Windows program. It reads files that the game writes, stores
-derived data in a local SQLite database, and has no server, account or network
+in a local SQLite database what it derives from them and what the player writes, and has no server, account or network
 client. That leaves four things to protect:
 
 - the original game files, which must never be changed;
-- the campaign database, diaries and their backups;
-- private data: campaign content, local paths, and any WoFF activation credential;
+- the campaign database, diaries and their backups. The diary text, the biography and the papers that the player
+  writes exist nowhere else, so no import can bring them back;
+- private data: campaign content, the player's own texts, local paths, and any WoFF activation credential;
 - the source code, the CI and, once one exists, the distributed program.
 
 Game files include those that the window reads since December 2026: `Logs\OFFLog.txt` and
 `mission.log`, the weather, the newspaper, the lists of aces and squadrons, the maps and the pictures. They are
 read, never written, and a missing or unreadable one only hides its part of the screen.
+
+The player's texts also go into the backups and into the career book that the player saves as a PDF.
+`scripts/demonstrate_recovery.py` puts copies of the database in the user's temporary folder and deletes them at the end;
+on Windows one can stay there if a file is still open.
 
 Data crosses a trust boundary when WoFF Mate reads a game file, `config.json`, an
 edited diary file or the registry; when CI installs a package or runs code from a

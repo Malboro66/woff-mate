@@ -72,6 +72,8 @@ On 2026-12-31 it passed on Linux with copies of the maintainer's files: four pil
 
 ## What Gate A still needs
 
+The [Gate A record](product-gate-a-decision.md) follows these points. At this audit they were:
+
 1. A check of these corrections on integrated `main`.
 2. The demonstration on Windows with the maintainer's own campaign and database.
 3. The `SEC-GATE` record for that same revision.
