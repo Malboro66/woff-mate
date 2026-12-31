@@ -45,7 +45,7 @@ An import was killed at each of its 76 writes. No result was wrong. A program of
 | Where | Revision | Result |
 |---|---|---|
 | Linux, copies of the maintainer's real files and a real 3.18 database | `47f6c9f` | PASS: 4 pilots, 16 flights and 3 claims; 6 of 6 interrupted imports recovered; nothing lost of 237 records |
-| The maintainer's Windows computer, own campaign and database | | **Pending** |
+| The maintainer's Windows computer, own campaign and database, Python 3.10.11, 2026-12-31 | `47f6c9f` | PASS: 3 pilots, 14 flights and 3 claims; 6 of 6 interrupted imports recovered; nothing lost of 2488 records |
 
 ## SEC-GATE
 
