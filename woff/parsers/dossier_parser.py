@@ -43,6 +43,8 @@ _DOSSIER_CURRENT_FIXED_LAST_INDEX = 100
 # universal contract for all WOFF careers or versions.
 _OBSERVED_ROSTER_POSITIONS = frozenset((*range(63, 79), *range(113, 129)))
 _OBSERVED_OBSERVER_POSITIONS = frozenset(range(113, 129))
+# 1 France, 2 Britain, 3 Germany; 0 in a vacant record. Just before the birth date.
+_MEMBER_NATION_FIELD = 15
 # Literal vacant observer record from a real scout-squadron (Jasta 2) capture.
 # Only this exact template means absence: a partially filled record, or the same
 # shape in a pilot slot, stays malformed evidence and rejects the generation.
@@ -95,6 +97,28 @@ _GB_RFC_SQUADRON = frozenset({"16 rfc"})
 _GB_NUMBERED_SOURCE = re.compile(r"(?:rfc|raf)-([1-9][0-9]{0,2})")
 _GB_NUMBERED_DISPLAY = re.compile(r"([1-9][0-9]{0,2}) (rfc|raf)")
 _GB_RNAS_SQUADRON = frozenset({"1 sqn rnas", "hq sqn 1 wing rnas"})
+
+
+def _stated_nation(record: str) -> str | None:
+    """The nation number of a pilot or observer record, or None if it states none."""
+    value = record.split(";")[_MEMBER_NATION_FIELD].strip()
+    return value if re.fullmatch(r"[1-9][0-9]*", value) else None
+
+
+def _pilots_nation(player_data: list[str]) -> str | None:
+    """The nation number that every pilot of the Dossier shares, or None.
+
+    The game may write into a Dossier the observers of another career opened
+    earlier in the same session. Their nation number gives them away. Those of
+    another career of the same nation cannot be recognized.
+    """
+    nations = {
+        _stated_nation(record)
+        for index, record in enumerate(player_data)
+        if index in _OBSERVED_ROSTER_POSITIONS - _OBSERVED_OBSERVER_POSITIONS
+        and record.count(";") == 35
+    }
+    return nations.pop() if len(nations) == 1 else None
 
 
 def _observed_rank_profile(
@@ -654,6 +678,7 @@ class WoFFDossierParser:
                 if observed_layout else (frozenset(), frozenset())
             )
 
+            squadron_nation = _pilots_nation(player_data) if observed_layout else None
             for record_index, s in enumerate(player_data):
                 if observed_layout:
                     if record_index not in _OBSERVED_ROSTER_POSITIONS:
@@ -671,6 +696,13 @@ class WoFFDossierParser:
                         return self._reject(
                             DossierValidationStatus.INVALID_ROSTER, fname, len(player_data)
                         )
+                    if (
+                        record_index in _OBSERVED_OBSERVER_POSITIONS
+                        and squadron_nation is not None
+                        and _stated_nation(s) not in (None, squadron_nation)
+                    ):
+                        # Not a man of this squadron: see _pilots_nation.
+                        continue
                 elif record_index <= _DOSSIER_CURRENT_FIXED_LAST_INDEX or ";" not in s:
                     continue
                 source_parts = s.strip().split(";")
