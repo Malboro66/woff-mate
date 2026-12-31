@@ -433,10 +433,12 @@ def _papers(owner: PilotId, pilot: Row, written: Row | None, ranks: Sequence[Row
         years = today.year - born.value.year - ((today.month, today.day) < (born.value.month, born.value.day))
         age = years if 0 < years < 100 else None
     own = written or {"number": None, "date": None, "biography": ""}
+    # A suggestion fits the date that is shown, so it follows the one that the player wrote.
+    number = paper.number_on(str(own["date"])) if own["date"] else paper.number
     return PilotPapers(
         born, _text(pilot["birthPlace"]).value or "", age, paper.name, paper.word,
-        paper.number if own["number"] is None else str(own["number"]),
-        paper.date if own["date"] is None else str(own["date"]), paper.number, paper.date, str(own["biography"]))
+        number if own["number"] is None else str(own["number"]),
+        paper.date if own["date"] is None else str(own["date"]), number, paper.date, str(own["biography"]))
 
 
 def _service_entries(rows: Sequence[Row]) -> list[ServiceEntry]:

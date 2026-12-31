@@ -26,10 +26,10 @@ _LONGEST = 40  # Characters of a number or a date.
 
 
 class Draft(NamedTuple):
-    """What the player has written and not saved."""
+    """What the player has written and not saved; None is a suggestion that he left as it was."""
 
-    number: str
-    date: str
+    number: str | None
+    date: str | None
     biography: str
 
 
@@ -81,7 +81,9 @@ class PapersPage(QWidget):
                  save: Callable[[Draft], None], close: Callable[[], None]) -> None:
         super().__init__()
         written = draft or Draft(papers.number, papers.date, papers.biography)
-        self.number, self.date = QLineEdit(written.number), QLineEdit(written.date)
+        self._suggested = papers.suggested_number, papers.suggested_date
+        self.number, self.date = (QLineEdit(suggested if own is None else own) for own, suggested in zip(
+            written, self._suggested))
         self.biography = QPlainTextEdit(written.biography)
         self.biography.setMinimumHeight(_EDITOR_HEIGHT)
         self.biography.setTabChangesFocus(True)
@@ -95,7 +97,7 @@ class PapersPage(QWidget):
                                (_labelled("Date", self.date), 1)])
         inside.addWidget(self._boxes)
         inside.addWidget(text(
-            "WoFF Mate suggests a number that fits the date. Clear it to leave it out of the dossier."
+            "WoFF Mate suggests a number that fits the date, also when you change the date. Clear it to leave it out of the dossier."
             if papers.suggested_number else
             "WoFF Mate knows no number for this paper. You can write one, or leave it empty.", "paperMuted"))
         inside.addWidget(_labelled("Biography", self.biography))
@@ -124,10 +126,14 @@ class PapersPage(QWidget):
 
     @property
     def draft(self) -> Draft:
-        return Draft(self.number.text().strip(), self.date.text().strip(), self.biography.toPlainText())
+        number, day = (None if (own := box.text().strip()) == suggested else own
+                       for box, suggested in zip((self.number, self.date), self._suggested))
+        return Draft(number, day, self.biography.toPlainText())
 
     def wait(self) -> None:
         """While the words are being kept."""
+        if self._save.hasFocus() or self._cancel.hasFocus():
+            self.biography.setFocus()  # Or Qt would move the focus out of the page.
         self._show(working=True, note="")
 
     def say(self, note: str) -> None:

@@ -254,8 +254,12 @@ class CareerBookPage(QWidget):
     def place(self) -> BookPlace:
         if not self.choices:
             return self.place_asked._replace(note=self._note.text())
-        return BookPlace(frozenset(chapter for chapter, choice in self.choices.items() if choice.isChecked()),
-                         self._note.text())
+        # A chapter that was not offered may be the next time, and nobody refused it.
+        return BookPlace(self._chosen | (self.place_asked.chapters - self.choices.keys()), self._note.text())
+
+    @property
+    def _chosen(self) -> frozenset[Chapter]:
+        return frozenset(chapter for chapter, choice in self.choices.items() if choice.isChecked())
 
     def say(self, note: str) -> None:
         self._note.setText(note)
@@ -264,7 +268,7 @@ class CareerBookPage(QWidget):
     def _changed(self) -> None:
         # The full reports are part of the missions; the choice is kept while it does not count.
         self.choices[Chapter.REPORTS].setEnabled(self.choices[Chapter.FLIGHTS].isChecked())
-        self.save.setEnabled(bool(self.place.chapters - {Chapter.REPORTS}))
+        self.save.setEnabled(bool(self._chosen - {Chapter.REPORTS}))
 
     def adapt(self, width: int) -> None:
         if self._columns is not None:

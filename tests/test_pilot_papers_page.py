@@ -48,6 +48,28 @@ def test_the_words_of_the_player_take_the_place_of_the_suggestion(path: Path) ->
     assert _papers(path).number == ""
 
 
+@pytest.mark.parametrize(("day", "lowest", "highest"), [
+    ("3 Jan 1915", 453, 700), ("1915-01-03", 453, 700), ("January 1915", 453, 700)])
+def test_the_suggested_number_follows_the_date_of_the_player(
+        path: Path, day: str, lowest: int, highest: int) -> None:
+    change(path, "INSERT INTO pilot_papers VALUES (?, NULL, ?, '')", OWNER, day)
+    papers = _papers(path)
+    assert papers.date == day and papers.number == papers.suggested_number
+    assert lowest < int(papers.number) < highest
+
+
+@pytest.mark.parametrize("day", ["in the spring", "3 Jan 1905", "31 Feb 1916"])
+def test_a_date_without_a_known_number_gets_none(path: Path, day: str) -> None:
+    change(path, "INSERT INTO pilot_papers VALUES (?, NULL, ?, '')", OWNER, day)
+    assert _papers(path).number == ""
+
+
+def test_without_a_date_the_suggested_number_stays(path: Path) -> None:
+    suggested = _papers(path).number
+    change(path, "INSERT INTO pilot_papers VALUES (?, NULL, '', '')", OWNER)
+    assert (_papers(path).number, _papers(path).date) == (suggested, "")
+
+
 def test_a_promotion_does_not_change_the_document(path: Path) -> None:
     change(path, "UPDATE pilots SET nation = 'RFC', rank = 'Sergeant' WHERE id = ?", OWNER)
     record = ("INSERT INTO dossier_records (id, pilotId, campaign_date, content_digest, missions, status, rank) "
@@ -180,6 +202,58 @@ buttons()['Save'].click()
 w.career.setCurrentIndex(w.career.findData(HOMONYM)); w.navigate('DOS-01'); buttons()[WRITE].click()
 buttons()['Cancel'].click(); w.navigate('SQD-01'); answers[-1].set_result(True)
 until(lambda: not w._drafts); assert w.destination == 'SQD-01' and not w._answered.isActive()
+""")
+
+
+def test_a_failure_is_told_wherever_the_player_is(path: Path) -> None:
+    _window(path, r"""
+answers = []
+def later(*words): answers.append(Future()); return answers[-1]
+service.keep_papers = later
+told = 'What you wrote about Fictional Aster was not kept. Open his papers in the Pilot Dossier and save again.'
+buttons()[WRITE].click(); page().biography.setPlainText('Mine'); buttons()['Save'].click(); w.navigate('MIS-01')
+answers[-1].set_result(False); until(lambda: told in said())
+w.navigate('DOS-01'); assert told in said()
+# Another pilot whose papers are kept does not hide it.
+w.career.setCurrentIndex(w.career.findData(HOMONYM)); w.navigate('DOS-01'); assert told in said()
+buttons()[WRITE].click(); page().biography.setPlainText('His'); buttons()['Save'].click()
+answers[-1].set_result(True); until(lambda: page() is None)
+w.career.setCurrentIndex(w.career.findData(OWNER)); w.navigate('DOS-01'); assert told in said()
+buttons()[WRITE].click(); shown = said()
+assert page().biography.toPlainText() == 'Mine' and told not in shown and any('not kept' in t for t in shown)
+buttons()['Save'].click(); answers[-1].set_result(True); until(lambda: page() is None); assert told not in said()
+""")
+
+
+def test_a_save_from_the_keyboard_keeps_the_focus_on_the_page(path: Path) -> None:
+    _window(path, r"""
+answers = []
+def later(*words): answers.append(Future()); return answers[-1]
+service.keep_papers = later
+buttons()[WRITE].click(); save = buttons()['Save']; save.setFocus(); save.click()
+assert page().isAncestorOf(w.focusWidget())
+answers[-1].set_result(False); until(lambda: 'Save' in buttons()); assert page().isAncestorOf(w.focusWidget())
+""")
+
+
+def test_a_draft_does_not_turn_an_old_suggestion_into_the_word_of_the_player(path: Path) -> None:
+    _window(path, r"""
+buttons()[WRITE].click(); page().biography.setPlainText('Mine'); w.navigate('MIS-01')
+db = sqlite3.connect(path); db.execute("UPDATE pilots SET enlisted = '1917-08-20'"); db.commit(); db.close()
+w.navigate('DOS-01'); buttons()[WRITE].click()
+assert page().number.text() == live.papers(PilotId(OWNER)).suggested_number
+buttons()['Save'].click(); until(lambda: page() is None); assert stored() == [(OWNER, None, None, 'Mine')]
+""")
+
+
+def test_a_biography_written_while_the_book_is_open_goes_in_the_book(path: Path) -> None:
+    _window(path, r"""
+w.navigate('RPT-01'); buttons()['Make the career book'].click(); book = lambda: w.page.findChild(CareerBookPage)
+for choice in book().choices.values(): choice.setChecked(False)
+assert not book().save.isEnabled()  # Nothing that is on offer was chosen.
+next(iter(book().choices.values())).setChecked(True)
+db = sqlite3.connect(path); db.execute("INSERT INTO pilot_papers VALUES (?, NULL, NULL, 'New')", (OWNER,)); db.commit(); db.close()
+w.refresh(); app.processEvents(); assert book().choices[Chapter.BIOGRAPHY].isChecked()
 """)
 
 

@@ -20,12 +20,13 @@ Where no number is known, none is invented. The player can write one.
 
 - The game tells only the day on which the pilot joined his squadron. The document is dated 75 to 105 days before it. In five French biographies the interval was 57 to 136 days. For the RFC certificate it is 28 to 42 days: two biographies give 34 days (Birkbeck) and "June to July 1916" (Norton).
 - The number is worked out between the two known documents on either side of that day. With each French brevet hidden in turn, the result missed by 22 numbers in half of the cases; from June 1918 it can miss by more than a thousand. The British series have few points and are less exact.
+- When the player writes another date, the suggested number becomes the one of that date, in the same register, or none when no number is known for it.
 - The days are drawn from the identifier of the career, so a career gets the same paper at every reading. The rank used is the first one recorded, so a promotion does not change it. Changing the tables of `woff/pilot_papers.py` changes the suggestions of the careers whose player wrote no number.
 - The pilot is fictional, so his number may be that of a real one.
 
 ## What is stored
 
-Only what the player writes, in the table `pilot_papers` (schema 3.20). A number or a date that is still the suggestion is stored as absent; one that the player cleared is stored as empty. No import reads or writes the table, and the squadron story never reads it. A text that was not saved is kept while the window is open.
+Only what the player writes, in the table `pilot_papers` (schema 3.20). A number or a date that is still the suggestion is stored as absent; one that the player cleared is stored as empty. No import reads or writes the table, and the squadron story never reads it. A text that was not saved is kept while the window is open, and every page says when a save failed.
 
 ## Documents behind the numbers
 

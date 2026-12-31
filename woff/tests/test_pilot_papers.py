@@ -76,7 +76,7 @@ def test_nothing_is_invented_without_a_known_document(nation: str, joined: date)
 
 def test_without_the_day_he_joined_only_the_name_is_known() -> None:
     assert suggested_document("French", "Caporal", None, "career-1") == Document(
-        "Military pilot's brevet", "Granted", "", "")
+        "Military pilot's brevet", "Granted", "", "", "France")
 
 
 @pytest.fixture

@@ -6,12 +6,14 @@ docs/pilot-papers.md. Where no number is known, none is invented.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from hashlib import sha256
 from itertools import pairwise
 
 from .nation import NationCode, NationService, ServiceCode
+from .normalization import normalize_date
 from .rpg_ranks import RANK_ORDER
 
 
@@ -23,6 +25,13 @@ class Document:
     word: str
     number: str
     date: str  # As it is shown: a day, or only a month where nothing better is known.
+    series: str = ""  # The register that numbered it, if one did.
+
+    def number_on(self, written: str) -> str:
+        """The number that fits a date in the player's words; empty when none is known for it."""
+        month_only = re.fullmatch(r"\s*([^\W\d]+\.?\s+\d{4})\s*", written)
+        day = normalize_date(f"15 {month_only[1]}" if month_only else written)  # The middle of the month.
+        return _number(self.series, date.fromisoformat(day)) if day else ""
 
 
 def _points(*known: tuple[str, int]) -> tuple[tuple[date, int], ...]:
@@ -57,7 +66,7 @@ _GERMAN_NAVY = {rank.casefold() for ranks in RANK_ORDER["German naval"] for rank
 
 
 def _number(series: str, day: date) -> str:
-    for (before, low), (after, high) in pairwise(SERIES[series]):
+    for (before, low), (after, high) in pairwise(SERIES.get(series, ())):
         if before <= day <= after:
             return str(low + round((high - low) * (day - before).days / (after - before).days))
     return ""
@@ -86,7 +95,7 @@ def suggested_document(nation: str, first_rank: str, joined: date | None, career
                         rank == "sergeant", day, joined, drawn[1])
     if service.nation_code is NationCode.FR:
         return Document("Military pilot's brevet", "Granted", _number("France", day) if day else "",
-                        _day(day) if day else "")
+                        _day(day) if day else "", "France")
     month = _month(day) if day else ""
     if service.nation_code is NationCode.DE:
         return Document("Naval pilot's badge" if rank in _GERMAN_NAVY else "Military pilot's badge",
@@ -102,9 +111,10 @@ def _british(naval: bool, sergeant: bool, day: date | None, joined: date | None,
     graduated = joined - timedelta(days=_AFTER_GRADUATION + drawn % _GRADUATION_SPREAD) if joined else None
     if naval or (graduated is not None and graduated < _GRADUATION_BEGAN):
         return Document("Royal Aero Club certificate", "Awarded", _number("Royal Aero Club", day) if day else "",
-                        _day(day) if day else "")
+                        _day(day) if day else "", "Royal Aero Club")
     force = "RAF" if graduated is not None and graduated >= _RAF_BEGAN else "RFC"
     # The sergeants had a series of their own, of which only one number is known.
-    number = _number("Royal Flying Corps", graduated) if graduated and not sergeant else ""
+    series = "" if sergeant else "Royal Flying Corps"
+    number = _number(series, graduated) if graduated else ""
     return Document(f"{force} {'flying' if sergeant else 'graduation'} certificate", "Awarded", number,
-                    _day(graduated) if graduated else "")
+                    _day(graduated) if graduated else "", series)

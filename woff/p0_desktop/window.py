@@ -327,7 +327,6 @@ class _Keeping:
 
     career: PilotId
     result: Future[bool]
-    worked: bool | None = None
 
 
 def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
@@ -427,6 +426,7 @@ class P0Window(QMainWindow):
         self._writing = False
         self._drafts: dict[PilotId, Draft] = {}  # What he wrote and did not save, until the window closes.
         self._keeping: _Keeping | None = None
+        self._not_kept: set[PilotId] = set()  # Whose draft could not be saved, until it is or he gives up.
         self._answered = QTimer(self, interval=100)
         self._answered.timeout.connect(self._read_answers)
         self.fixtures: Presentation = live or fixtures or FixturePresentation()
@@ -1142,6 +1142,9 @@ class P0Window(QMainWindow):
             self._place(NoticeFrame(notice, self._page_image))
         if self._feed in _NOT_READING:
             self._place(text(_NOT_READING[self._feed]))
+        for career in self._not_kept:
+            if not (isinstance(detail, PapersPage) and career == self.active_career_id):
+                self._place(text(self._loss_text(career)))
         if detail is None and self.destination in ("OPR-01", "MIS-01"):
             self._undated_line(envelope)
         if detail is not None:
@@ -1431,12 +1434,11 @@ class P0Window(QMainWindow):
             return None
         draft = self._drafts.get(career)
         page = PapersPage(papers, draft, partial(self._drafts.__setitem__, career),
-                          partial(self._keep_papers, papers), self._drop_draft)
-        if keeping is not None and keeping.career == career and draft is not None:
-            if keeping.worked is None:
-                page.wait()
-            else:
-                page.say(_NOT_KEPT)
+                          self._keep_papers, self._drop_draft)
+        if keeping is not None and keeping.career == career:
+            page.wait()
+        elif career in self._not_kept:
+            page.say(_NOT_KEPT)
         return page
 
     def _open_papers(self) -> None:
@@ -1447,42 +1449,48 @@ class P0Window(QMainWindow):
     def _drop_draft(self) -> None:
         if self.active_career_id is not None:
             self._drafts.pop(self.active_career_id, None)
-        if self._keeping is not None and self._keeping.career == self.active_career_id:
-            self._keeping = None  # A failure, since the page waits for an answer; it was read.
+            self._not_kept.discard(self.active_career_id)
         self._close_book(WRITE, CHANGE)
 
-    def _keep_papers(self, papers: PilotPapers, draft: Draft) -> None:
-        """What is still the suggestion is not stored, so that it goes on following the career."""
-        career, keeping = self.active_career_id, self._keeping
+    def _keep_papers(self, draft: Draft) -> None:
+        career = self.active_career_id
         if career is None or self._actions is None:
             return
         self._drafts[career] = draft
         page = self.page.findChild(PapersPage)
-        if keeping is not None and keeping.worked is None:
+        if self._keeping is not None:
             if page is not None:
                 page.say("The papers of another pilot are still being saved. Try again in a moment.")
             return
-        self._keeping = _Keeping(career, self._actions.keep_papers(
-            career.value, None if draft.number == papers.suggested_number else draft.number,
-            None if draft.date == papers.suggested_date else draft.date, draft.biography))
+        self._not_kept.discard(career)
+        self._keeping = _Keeping(career, self._actions.keep_papers(career.value, *draft))
         if page is not None:
             page.wait()
         self._answered.start()
 
     def _read_keeping(self) -> None:
         keeping = self._keeping
-        if keeping is None or keeping.worked is not None or not keeping.result.done():
+        if keeping is None or not keeping.result.done():
             return
-        keeping.worked = keeping.result.exception() is None and keeping.result.result()
+        self._keeping = None
         page = self.page.findChild(PapersPage) if keeping.career == self.active_career_id else None
-        if keeping.worked:
-            self._keeping = None
+        if keeping.result.exception() is None and keeping.result.result():
             self._drafts.pop(keeping.career, None)
             if page is not None:
                 self._close_book(WRITE, CHANGE)
-        elif page is not None:
+            return
+        self._not_kept.add(keeping.career)
+        if page is not None:
             page.say(_NOT_KEPT)
             self._announce(_NOT_KEPT, urgent=False)
+        else:
+            self._redraw(speak=False)
+            self._announce(self._loss_text(keeping.career), urgent=False)
+
+    def _loss_text(self, career: PilotId) -> str:
+        name = next((_field_text(one.display_name) for one in self.fixtures.careers if one.pilot_id == career),
+                    "a pilot")
+        return f"What you wrote about {name} was not kept. Open his papers in the Pilot Dossier and save again."
 
     def _open_aces(self) -> None:
         self._aces = False
@@ -1788,7 +1796,7 @@ class P0Window(QMainWindow):
                 self._show_answer()
         if (all(work.worked is not None for work in self._work.values())
                 and (self._talk is None or self._talk.worked is not None)
-                and (self._keeping is None or self._keeping.worked is not None)):
+                and self._keeping is None):
             self._answered.stop()
 
     def _show_answer(self) -> None:
