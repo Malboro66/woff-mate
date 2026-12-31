@@ -75,3 +75,11 @@ def test_a_loss_in_the_own_database_is_seen(tmp_path: Path, damage: str) -> None
 def test_files_without_a_dossier_are_not_a_pilot(tmp_path: Path) -> None:
     Slot(tmp_path, None, None).log(8)
     assert _script().stated([str(tmp_path)]) == {}
+
+
+def test_a_demonstration_without_interruptions_is_refused(tmp_path: Path) -> None:
+    config = tmp_path / "config.json"
+    config.write_text("{}", encoding="utf-8")
+    result = subprocess.run([sys.executable, str(SCRIPT), "--config", str(config), "--kills", "0"],
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 2 and "--kills" in result.stderr and "PASS" not in result.stdout

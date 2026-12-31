@@ -274,6 +274,8 @@ def main() -> int:
     options = parser.parse_args()
     if not options.config.is_file():
         parser.error("the configuration file does not exist")
+    if options.kills < 1:
+        parser.error("--kills needs at least 1, or no interrupted import is tested")
     logging.disable(logging.CRITICAL)
     try:
         config = load_config(str(options.config))
