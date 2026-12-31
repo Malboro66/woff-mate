@@ -215,10 +215,10 @@ gives to claims.
 - Evidence, events and projections of one import are saved in one transaction. If one
   fails, none is saved.
 - **A failure of the rules never costs a record of the game.** WoFF writes over its Dossier, so an import
-  refused for the story would lose it. When the rules fail, the story keeps the state that it had and waits, and the import goes on. The next
-  import calculates it again from the evidence, also if its files state nothing new. When the database
+  refused for the story would lose it. When the rules fail, the story keeps the state that it had and waits. The import goes on, and what its file states is
+  kept as evidence. The next import calculates the story again from all of it, also if its files state nothing new. When the database
   itself fails, nothing of the import is saved.
-- Each update has its own `recorded_at`, so two readings can be told apart. The rules compare it, and never
+- Each update has a `recorded_at` after that of the one before, so any two readings can be told apart. The rules compare it, and never
   read it as a time.
 - `event_id` is unique. Adding an existing one is a mistake, not a second consequence.
 - A new `ruleset_version` never rewrites old events. The version in use is recorded, and
@@ -265,6 +265,7 @@ gives to claims.
 | 30 | Activation on day 0, Dossiers of days 5 and 10, two ground crew | `days_together` of 5 and 5 days |
 | 31 | The rules fail while a Dossier is imported | The records of the game are saved, no event or state changes, and the next import brings the story up to date |
 | 32 | The mission that killed the pilot, then a Dossier that states everybody in service | Familiarity with the pilot stays as on the day of his death |
+| 33 | Dossiers state the pilot killed, and later in service | Familiarity stops at the first and goes on from the second |
 
 Some things depend on when a file was read: the first observed date, which reading of
 a changed record is the latest, when a date was considered for an encounter, which offers were open, and

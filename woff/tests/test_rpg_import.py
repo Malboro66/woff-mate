@@ -868,7 +868,7 @@ def test_a_mark_that_a_known_formation_gains_later_withdraws_the_man(game):
 def test_a_career_that_fails_does_not_stop_the_others(game, monkeypatch):
     asked = []
 
-    def update(pilot, read):
+    def update(pilot, read, *, advance):
         asked.append(pilot)
         if pilot == "one":
             raise sqlite3.OperationalError("synthetic")

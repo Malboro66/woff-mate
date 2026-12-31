@@ -15,7 +15,7 @@ each rule. It registers nothing in the project graph: an eval enters
 |---|---:|---|
 | `PSY` | 30 | [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md#evaluation-cases) |
 | `SOC` | 65 | [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md#evaluation-cases) |
-| `EVT` | 32 | [Event Types and Identity Keys](rpg-events.md#evaluation-cases) |
+| `EVT` | 33 | [Event Types and Identity Keys](rpg-events.md#evaluation-cases) |
 | `CON` | 15 | This document |
 | `ENC` | 37 | [Encounters](rpg-encounters.md#evaluation-cases) |
 

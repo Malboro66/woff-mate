@@ -110,12 +110,10 @@ def familiarities(ledger: Iterable[Event], until: str = "") -> dict[tuple[str, s
     days: dict[str, int] = {}
     missions: dict[str, int] = {}
     talks: dict[str, int] = {}
-    # A relationship stops where it was when the pilot died.
-    death = min((
-        event.effective_at for event in events
-        if event.event_type == "mission_flown" and died(event)
-        or event.event_type == "status_changed" and event.aggregate_id == pilot and event.facts["after"] == "killed"
-    ), default="")
+    # A mission that killed the pilot is final. What happens after a death that a Dossier states is
+    # not in the events, unless a later Dossier corrects it.
+    death = min((event.effective_at for event in events if event.event_type == "mission_flown" and died(event)),
+                default="")
     for event in events:
         if death and event.effective_at > death and pilot in event.aggregate_id.split("|"):
             continue

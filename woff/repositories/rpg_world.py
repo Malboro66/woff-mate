@@ -6,6 +6,7 @@ what they calculate, each update in one transaction.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import uuid
 from collections.abc import Callable, Iterable, Sequence
@@ -68,6 +69,12 @@ def _tuples(text: str) -> tuple:
         return tuple(map(convert, value)) if isinstance(value, list) else value
 
     return tuple(map(convert, json.loads(text)))
+
+
+def _unit(squadron: str) -> str:
+    """The same for the names of one British squadron: the RNAS had its numbers raised by 200 in the RAF."""
+    british = re.fullmatch(r"(rfc|raf|rnas)-(\d+)", name := plain_name(squadron))
+    return f"raf-{int(british[2]) + 200 * (british[1] == 'rnas')}" if british else name
 
 
 def _json(value: object) -> str:
@@ -156,6 +163,8 @@ class RpgWorldRepository(BaseRepository):
         draw: Draw,
         recorded_at: str,
         taken_names: tuple[str, ...] = (),
+        *,
+        advance: bool = True,
     ) -> list[Event]:
         """Add what the files state, and bring the events and the states up to date.
 
@@ -164,7 +173,7 @@ class RpgWorldRepository(BaseRepository):
         one there calls this in the same transaction, with ``None`` for ``read``.
 
         A world of another ruleset only keeps the evidence: its story waits until
-        :meth:`adopt_ruleset`.
+        :meth:`adopt_ruleset`. So does any world without ``advance``.
         """
         with self._db.transaction(immediate=True):
             stored = self._required(pilot_id, taken_names)
@@ -177,7 +186,7 @@ class RpgWorldRepository(BaseRepository):
                 if evidence == before and stored.projected_at is not None:
                     return []
                 self._save_evidence(stored.world.world_id, evidence)
-            if stored.ruleset_version != RULESET_VERSION:
+            if stored.ruleset_version != RULESET_VERSION or not advance:
                 return []
             return self._advance(stored.world, evidence, draw, recorded_at)
 
@@ -338,12 +347,15 @@ class RpgWorldRepository(BaseRepository):
         return evidence
 
     def _transfers(self, pilot_id: str) -> tuple[str, ...]:
-        """The dates on which PilotSquads states another squadron than the record before."""
+        """The dates on which PilotSquads states another squadron than the record before.
+
+        A squadron that only changed its name, with the birth of the RAF, is the same.
+        """
         found, before = [], ""
         for day, squadron in self._fetch_all(
             "SELECT date, squadron FROM service_records WHERE pilotId = ? ORDER BY position", (pilot_id,)
         ):
-            name = plain_name(str(squadron or ""))
+            name = _unit(str(squadron or ""))
             if before and name and name != before and day:
                 found.append(str(day))
             before = name or before

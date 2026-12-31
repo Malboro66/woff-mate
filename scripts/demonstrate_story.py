@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import logging
 import random
+import sqlite3
 import sys
 import tempfile
 from collections.abc import Callable
@@ -69,6 +70,16 @@ def table(database: Path, name: str, world: str = "") -> list[tuple[Any, ...]]:
 
 def story_of(database: Path, world: str) -> dict[str, list[tuple[Any, ...]]]:
     return {name: table(database, name, world) for name in _STORY}
+
+
+def forget_last_dossiers(database: Path, active: list[StoredWorld]) -> None:
+    with closing(sqlite3.connect(database)) as connection, connection:
+        for stored in active:
+            for [record] in connection.execute(
+                    "SELECT id FROM dossier_records WHERE pilotId = ? ORDER BY campaign_date DESC, rowid DESC LIMIT 1",
+                    (stored.world.career_id,)).fetchall():
+                connection.execute("DELETE FROM dossier_record_members WHERE recordId = ?", (record,))
+                connection.execute("DELETE FROM dossier_records WHERE id = ?", (record,))
 
 
 def shuffled(evidence: Evidence, seed: int) -> Evidence:
@@ -167,28 +178,29 @@ def demonstrate(config: WatchdogConfig) -> bool:
 
         equal = opened(mine, orders)
         check(equal == _ORDERS * len(active),
-              f"{equal} of {_ORDERS * len(active)} readings of the files in another order give the same events")
+              f"{equal} of {_ORDERS * len(active)} other orders of what the files stated give the same events")
 
+        # Both copies lose the last Dossier of each story, which the import has to bring back.
+        sound, sound_config = on("sound", mine)
         failing, failing_config = on("failing", mine)
-
-        def pause(db: DatabaseManager) -> None:
-            with db.transaction():
-                for stored in active:
-                    db.rpg_worlds.wait(stored.world.career_id)
+        for copy in (sound, failing):
+            forget_last_dossiers(copy, active)
+        left = len(table(sound, "dossier_records"))
+        restored = run_import(sound_config) and len(table(sound, "dossier_records")) - left
+        expected = contents(sound)
 
         def broken(*_arguments: Any) -> Any:
             raise ValueError
 
-        opened(failing, pause)
         with patch("woff.repositories.rpg_world.derive", broken):
             kept = run_import(failing_config)
         kept = kept and {name: found for name, found in contents(failing).items() if name not in _STORY} == {
-            name: found for name, found in whole.items() if name not in _STORY}
+            name: found for name, found in expected.items() if name not in _STORY}
         waited = len(rows(failing, "SELECT 1 FROM rpg_worlds WHERE projectedAt IS NULL"))
         repaired = run_import(failing_config) and all(table(failing, name) == story[name] for name in _STORY)
-        check(kept and waited > 0 and repaired,
-              f"with the rules made to fail in {waited} stories, no record of the game was lost, and the next import "
-              "repaired them")
+        check(kept and 0 < restored == waited and repaired,
+              f"with the rules made to fail in {waited} stories, {restored} missing Dossiers were still imported, no "
+              "record of the game was lost, and the next import repaired the stories")
 
         answering, _ = on("answering", mine)
         answered = alone = refused = 0

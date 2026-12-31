@@ -111,6 +111,17 @@ def test_a_failed_story_changes_nothing_of_itself_and_the_same_file_repairs_it(g
     assert len(contents(game.db)["rpg_events"]) > len(before["rpg_events"])
 
 
+def test_what_a_failed_story_read_is_not_forgotten(game, monkeypatch):
+    with monkeypatch.context() as patch:
+        broken(patch, ValueError("rule"))
+        game.log(flight(1), confirmed(1, 2))
+        game.claims(claimed(1, "Confirmed"))
+    assert not game.current("mission_flown")
+    game.dossier(4, member(A), member(B), missions=1)  # PilotLog and PilotClaims are not read again.
+    assert [event.effective_at for event in game.current("mission_flown")] == [day(1)]
+    assert len(game.current("claim_decided")) == 1
+
+
 def test_a_story_that_waits_still_shows_what_it_knew(game, monkeypatch):
     game.log(flight(1), flight(2, SHOT_DOWN))
     with sqlite3.connect(game.database_path) as connection:
@@ -183,6 +194,22 @@ def test_pilotsquads_states_the_transfer_before_or_after_the_dossier(game, squad
                 and event.aggregate_id == game.person(A)]
     assert stayed.effective_at == day(7)
     assert stayed.source_evidence == (("Dossier", day(7)), ("PilotSquads",))
+
+
+@pytest.mark.parametrize(("before", "after", "stayed"), [
+    ("RFC-56", "RAF-56", False),
+    ("RNAS-10", "RAF-210", False),
+    ("RFC-56", "RAF-60", True),
+    ("Esc 112", "Esc 57", True),
+    ("RNAS-10", "RAF-10", True),
+])
+def test_a_squadron_with_a_new_name_is_no_transfer(game, before, after, stayed):
+    game.log(flight(1))
+    squads(game, (0, before), (5, after))
+    game.dossier(7, member(("Carl", "Cope")), missions=2)
+    told = {event.facts["after"] for event in game.current("status_changed")
+            if event.aggregate_id == game.person(A)}
+    assert ("transferred" in told) is stayed
 
 
 def test_an_offer_of_the_old_squadron_closes():
@@ -282,6 +309,23 @@ def test_a_relationship_stops_at_the_death_of_the_pilot(ending):
     known = familiarity(talks.ledger, PILOT, "A", day(6)), familiarity(talks.ledger, PILOT, MECHANIC, day(6))
     talks.dossiers(dossier(30, companion("A"), missions=12))
     assert (familiarity(talks.ledger, PILOT, "A"), familiarity(talks.ledger, PILOT, MECHANIC)) == known
+
+
+def test_the_relationship_goes_on_when_a_later_dossier_corrects_the_death():
+    talks = with_dossier()
+    known = familiarity(talks.ledger, PILOT, "A")
+    for number, status, grown in ((5, "Killed", 0), (10, "In Service", 0), (30, "In Service", 20)):
+        talks.dossiers(dossier(number, companion("A"), status=status))
+        assert familiarity(talks.ledger, PILOT, "A") == known + grown
+
+
+def test_three_readings_in_one_second_have_three_times(game):
+    game.log(flight(1))
+    game.dossier(2, member(A, "Wounded"), member(B), missions=1)
+    game.dossier(3, member(A), member(B), missions=1)
+    game.log(flight(1), flight(4))
+    times = [event.recorded_at for event in game.ledger]
+    assert times == sorted(times) and len(set(times)) == 5
 
 
 def test_a_dead_pilot_begins_no_story(tmp_path):
