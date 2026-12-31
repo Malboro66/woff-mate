@@ -94,6 +94,25 @@ class Memorial:
 
 
 @dataclass(frozen=True)
+class PilotPapers:
+    """When and where the pilot was born, the document that made him one, and what the player wrote.
+
+    ``number`` and ``date`` are as the dossier shows them: the player's words, or else the suggestion.
+    """
+
+    born: FieldValue[datetime]
+    birth_place: str
+    age: int | None  # On the day of the career; None when it is not known or the pilot died.
+    document: str
+    word: str  # What stands for the number when there is none.
+    number: str
+    date: str
+    suggested_number: str
+    suggested_date: str
+    biography: str
+
+
+@dataclass(frozen=True)
 class MissionClaim:
     enemy: FieldValue[str]
     confirmed: bool | None  # None without a readable decision.

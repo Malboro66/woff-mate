@@ -1,4 +1,4 @@
-"""The actions with which the player changes the squadron story of a career.
+"""The actions with which the player changes the squadron story and the papers of a career.
 
 Each one opens the database for itself, in a thread of its own, so the window never waits and
 the connection that reads stays read-only. ``Not now`` and ``Keep the current rules`` are
@@ -40,7 +40,7 @@ class StoryService:
         """Begin the story of one career. False when it did not begin and nothing changed."""
         names = tuple(squadron_names)
         return self._worker.submit(
-            self._write, "begin", lambda db: self._rpg(db).activate(career, names))
+            self._write, "squadron story, begin", lambda db: self._rpg(db).activate(career, names))
 
     def use_new_rules(self, career: str, squadron_names: Iterable[str] = ()) -> Future[bool]:
         """Move one story to the rules of this application, after a backup of the database."""
@@ -50,12 +50,17 @@ class StoryService:
             db.create_safety_backup()
             self._rpg(db).adopt_ruleset(career, names)
 
-        return self._worker.submit(self._write, "new rules", move)
+        return self._worker.submit(self._write, "squadron story, new rules", move)
 
     def answer(self, career: str, encounter: str, number: int) -> Future[bool]:
         """Keep the final answer to one encounter. False when it was not kept."""
         return self._worker.submit(
-            self._write, "answer", lambda db: self._rpg(db).answer(career, encounter, number))
+            self._write, "squadron story, answer", lambda db: self._rpg(db).answer(career, encounter, number))
+
+    def keep_papers(self, career: str, number: str | None, day: str | None, biography: str) -> Future[bool]:
+        """Keep the player's words about his pilot. False when they were not kept."""
+        return self._worker.submit(
+            self._write, "pilot's papers", lambda db: db.keep_papers(career, number, day, biography))
 
     def _write(self, action: str, change: Callable[[DatabaseManager], object]) -> bool:
         try:
@@ -64,7 +69,7 @@ class StoryService:
             with closing(DatabaseManager(str(self._database))) as db:
                 change(db)
         except Exception as error:  # noqa: BLE001 - thread boundary: the window tells the player
-            log.error("squadron story, %s: nothing was changed: %s", action, type(error).__name__)
+            log.error("%s: nothing was changed: %s", action, type(error).__name__)
             return False
         return True
 

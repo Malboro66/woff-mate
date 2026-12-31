@@ -60,6 +60,7 @@ from .repositories import (
     LeaveRepository,
     MissionCompanionRepository,
     MissionRepository,
+    PilotPapersRepository,
     PilotRepository,
     RpgRepository,
     RpgWorldRepository,
@@ -188,6 +189,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "victories": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionId": "TEXT", "enemyType": "TEXT", "victoryType": "TEXT", "location": "TEXT", "confirmed": "INTEGER", "witnesses": "TEXT", "notes": "TEXT", "sector": "TEXT", "aircraft": "TEXT", "source_file": "TEXT", "account": "TEXT", "enemyUnit": "TEXT", "enemyAirman": "TEXT"},
     "claim_confirmations": {"pilotId": "TEXT", "missionDate": "TEXT", "missionTime": "TEXT", "aircraft": "TEXT", "enemyType": "TEXT", "account": "TEXT", "position": "INTEGER", "date": "TEXT", "time": "TEXT"},
     "leaves": {"pilotId": "TEXT", "firstDay": "TEXT", "back": "TEXT"},
+    "pilot_papers": {"pilotId": "TEXT", "number": "TEXT", "date": "TEXT", "biography": "TEXT"},
     "service_records": {"pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "region": "TEXT", "aerodrome": "TEXT", "squadron": "TEXT", "squadronName": "TEXT", "aircraft": "TEXT", "event": "TEXT", "position": "INTEGER"},
     "victory_source_records": {"pilotId": "TEXT", "source_record_key": "TEXT", "victoryId": "TEXT"},
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
@@ -217,6 +219,7 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "claim_confirmations": ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account",
                             "position", "date", "time"),
     "leaves": ("pilotId", "firstDay"),
+    "pilot_papers": ("pilotId", "biography"),
     "service_records": ("pilotId", "date", "time", "region", "aerodrome", "squadron", "squadronName",
                         "aircraft", "event", "position"),
     "mission_companions": ("date", "time", "aircraft", "squadron", "position"),
@@ -234,6 +237,7 @@ SCHEMA_REQUIRED_NULLABLE: dict[str, tuple[str, ...]] = {
     "dossier_records": ("missions", "status", "rank"),
     "dossier_record_members": ("missions", "status", "rank"),
     "leaves": ("back",),
+    "pilot_papers": ("number", "date"),
     "mission_companions": ("name", "companionAircraft"),
     "mission_other_airmen": ("name", "companionAircraft"),
     "mission_plans": ("orders", "weather"),
@@ -309,6 +313,8 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         if table == "claim_confirmations"
         else ("pilotId", "firstDay")
         if table == "leaves"
+        else ("pilotId",)
+        if table == "pilot_papers"
         else ("pilotId", "position")
         if table == "service_records"
         else ("id",)
@@ -328,6 +334,7 @@ SCHEMA_FOREIGN_KEYS = {
     "victories": {("pilotId", "pilots", "id")},
     "claim_confirmations": {("pilotId", "pilots", "id")},
     "leaves": {("pilotId", "pilots", "id")},
+    "pilot_papers": {("pilotId", "pilots", "id")},
     "service_records": {("pilotId", "pilots", "id")},
     "victory_source_records": {
         ("pilotId", "pilots", "id"),
@@ -416,6 +423,7 @@ class DatabaseManager:
         self._confirmations = ClaimConfirmationRepository(self)
         self._service = ServiceRecordRepository(self)
         self._leaves = LeaveRepository(self)
+        self._papers = PilotPapersRepository(self)
 
     def _read_schema_version(self) -> str | None:
         """Read schema metadata without creating or changing the database."""
@@ -709,6 +717,16 @@ class DatabaseManager:
                     firstDay TEXT NOT NULL,
                     back TEXT,
                     PRIMARY KEY(pilotId, firstDay),
+                    FOREIGN KEY(pilotId) REFERENCES pilots(id)
+                )
+            """)
+            # What the player writes about his pilot; an empty number or date is unlike an absent one.
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS pilot_papers (
+                    pilotId TEXT NOT NULL PRIMARY KEY,
+                    number TEXT,
+                    date TEXT,
+                    biography TEXT NOT NULL,
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
             """)
@@ -3387,6 +3405,10 @@ class DatabaseManager:
         """Keep the last leave that the Dossier states, if there was one, and its end when `day_after` knows it."""
         if pilot.leaveStarted:
             self._leaves.record(pilot_id, pilot.leaveStarted, day_after)
+
+    def keep_papers(self, pilot_id: str, number: str | None, day: str | None, biography: str) -> None:
+        """Keep what the player wrote about his pilot, in place of what he had written."""
+        self._papers.keep(pilot_id, number, day, biography)
 
     def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
         """Keep every squadron, base and aircraft that the game lists for this career."""

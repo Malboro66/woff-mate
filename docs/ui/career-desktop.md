@@ -36,7 +36,7 @@ python woff_desktop.py --config config.json
 - `woff/repositories/career_reader.py` holds the SQL. It only reads.
 - `woff/career_queries.py` turns rows into the snapshots of `woff/ui_contracts.py`. Each request opens the database, reads one consistent generation and closes it.
 - `woff/career_views.py` carries mission reports, decorations and squadron members, which the closed contracts have no field for.
-- `woff/story_queries.py` turns the stored social RPG of a career into the words and causes that the window shows. It writes nothing. `woff/story_service.py` holds the only two actions of the window that write: beginning the story of a career, and moving it to newer rules after a backup. Each one opens the database for itself, in another thread. Only `woff_mate.py` offers them.
+- `woff/story_queries.py` turns the stored social RPG of a career into the words and causes that the window shows. It writes nothing. `woff/story_service.py` holds the actions of the window that write: beginning the story of a career, moving it to newer rules after a backup, answering a companion, and keeping the papers that the player writes about his pilot. Each one opens the database for itself, in another thread. Only `woff_mate.py` offers them.
 - `Not now` and `Keep the current rules` are remembered in `<database>.choices.json`, beside the database. Deleting the file only makes the cards return.
 - `woff/squadron_history.py` reads the simulator's own squadron record when the Squadron view opens: the file of the squadron in `CampaignData\Squadrons`, or others with the same number until one matches, and the `<Nation>Aces.txt` that names its pilots, and their victories, ranks, photos and biographies in `CampaignData\Aces`. It also ranks the career's pilot among the aces when Reports asks for it. It only reads; nothing is stored or copied.
 - `woff/p0_desktop/book_pdf.py` lays out and writes the career book to the file that the player chooses. It is the only file that these views write; the database is only read.
@@ -77,6 +77,8 @@ The maintainer decided on 2026-12-23 that the window shows nothing that does not
 | Weather, beside the date of a mission report | The weather that the game prepared at the airfield where the formation lands, from the file `weather\OFFDynamicMissionWeather.xml` of the installed game. It is missing when that file is newer than `mission.log`, because it then belongs to a later flight. The word comes from the names of the cloud files and of the precipitation, of which one real file was examined; the orders may use other words for the same day. |
 | Decorations | Awards imported from the Dossier, each with the picture `CampaignData\Medals\(<Country>) <Name>.bmp`. Only the exact name in the pilot's own country counts. A medal with a bar or palms (`… with the 1st bar`, `… avec 2 Palmes d'argent`) has no such file in the installation examined, so it shows the picture of the medal itself beside its full name. These names follow the game's own file names; no Dossier with one was examined. Without a match, a neutral outline takes its place. |
 | Medal card | Opens from the medal's caption, which turns bold under the pointer. The picture `CampaignData\Medals\(<Country>) <Name> and Info.jpg` shows the medal, bars and palms included, and the game's text about it. Only the whole name in the pilot's own country counts; without such a file the caption is plain text. The text is part of the picture, so a screen reader hears only the name of the card. |
+| Born, and the pilot's document | In the Pilot Dossier. The birth comes from the Dossier; the age is that of the day of the career and is left out for a pilot who died. The document, its number and its date are suggested by `woff/pilot_papers.py` or written by the player, as [the pilot's papers](../pilot-papers.md) says. Without a known document, a number or a date, the field is left out. |
+| Biography | The player's own words, shown as written, in the Pilot Dossier and in the career book. |
 | Pilot photo | `CampaignData\PilotPhotos\<Country>\Pilot<number>.bmp`, with the number that the Dossier records. The maintainer confirmed on 2026-12-23 that this is the photo shown by the game. Without an exact match the view says "Portrait unavailable". |
 | Squadron members | A wall of portraits: the career's pilot, the pilots that the Dossier details and are not retired, then the simulator's historical pilots of the period, then the observers. The order gives no one a role in the squadron. The Dossier may list only part of the squadron, and the view does not say so. |
 | Companion | Rank, status, missions, birth date and biography from the Dossier. Victories are not available, because that count is not stored, and `squad_members.flminutes` is not shown, because its meaning is not confirmed. |
@@ -96,7 +98,7 @@ The game identifies a squadron by the name of its file (`RFC-11`, `Esc 57`, `94t
 
 ## Not included
 
-Editing and any control of the game are outside this window. The conversations of the social RPG do not exist yet.
+Editing the imported records and any control of the game are outside this window. The conversations of the social RPG do not exist yet.
 
 ## The squadron story
 

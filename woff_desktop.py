@@ -28,6 +28,7 @@ from woff.career_views import (
     DossierPictures,
     Memorial,
     MissionReport,
+    PilotPapers,
     ServiceRecord,
     SquadronGap,
     SquadronPeriod,
@@ -91,7 +92,7 @@ class DatabasePresentation:
             self._queries.squadron, self._queries.diary)]
         return (self.careers, self.notes(career_id), self._queries.picture_keys(career_id),
                 self._queries.squadron_day(career_id), self._queries.days_of_service(career_id), self._queries.leaves(career_id), self.figures(career_id), self.memorial(career_id),
-                self.service_record(career_id),
+                self.service_record(career_id), self.papers(career_id),
                 self._queries.mission_records(career_id), self.story(career_id),
                 [(view.envelope.state, view.envelope.reason, view.envelope.warnings,
                   [getattr(view, field.name) for field in fields(view) if field.name != "envelope"])
@@ -111,6 +112,9 @@ class DatabasePresentation:
 
     def service_record(self, career_id: PilotId) -> ServiceRecord | None:
         return self._queries.service_record(career_id)
+
+    def papers(self, career_id: PilotId) -> PilotPapers | None:
+        return self._queries.papers(career_id)
 
     def campaign_place(self, career_id: PilotId) -> CampaignPlace | None:
         """The day of the career and the last base that the game stated; None without a day."""

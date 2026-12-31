@@ -38,6 +38,7 @@ from .career_views import (
     MissionClaim,
     MissionReport,
     OtherFlight,
+    PilotPapers,
     PlannedPoint,
     ServiceEntry,
     ServiceKind,
@@ -54,6 +55,7 @@ from .normalization import (
     normalize_time,
     status_group,
 )
+from .pilot_papers import Document, suggested_document
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
 from .rpg_ranks import is_promotion
@@ -418,6 +420,26 @@ def _memorial(pilot: Row, missions: Sequence[Row], medals: Sequence[Row]) -> Mem
         (_text(last["aircraft"]).value or "") if last is not None else "",
         _number(pilot["missions"]), _flight_minutes(pilot, missions), _number(pilot["killsCount"]),
         tuple(str(row["name"]) for row in medals if row["name"]))
+
+
+def _papers(owner: PilotId, pilot: Row, written: Row | None, ranks: Sequence[Row],
+            missions: Sequence[Row]) -> PilotPapers:
+    joined, today = _date(pilot["enlisted"]), _day_seen(pilot, missions)[0]
+    first_rank = ranks[0]["rank"] if ranks else pilot["rank"]  # A promotion does not change the document.
+    paper = suggested_document(
+        str(pilot["nation"] or ""), str(first_rank or ""), date.fromisoformat(joined) if joined else None,
+        owner.value) or Document("Pilot's certificate", "Awarded", "", "")
+    born, age = _day(pilot["birthDate"]), None
+    if born.value is not None and today is not None and pilot["status"] not in DEAD:
+        years = today.year - born.value.year - ((today.month, today.day) < (born.value.month, born.value.day))
+        age = years if 0 < years < 100 else None
+    own = written or {"number": None, "date": None, "biography": ""}
+    # A suggestion fits the date that is shown, so it follows the one that the player wrote.
+    number = paper.number_on(str(own["date"])) if own["date"] else paper.number
+    return PilotPapers(
+        born, _text(pilot["birthPlace"]).value or "", age, paper.name, paper.word,
+        number if own["number"] is None else str(own["number"]),
+        paper.date if own["date"] is None else str(own["date"]), number, paper.date, str(own["biography"]))
 
 
 def _service_entries(rows: Sequence[Row]) -> list[ServiceEntry]:
@@ -847,6 +869,15 @@ class CareerQueries:
             pilot = reader.pilot(owner.value)
             return None if pilot is None else _memorial(
                 pilot, reader.missions(owner.value), reader.decorations(owner.value))
+
+        return self._fact(read)
+
+    def papers(self, owner: PilotId) -> PilotPapers | None:
+        """The birth, the document and the biography of this pilot; None when they cannot be read."""
+        def read(reader: CareerReader) -> PilotPapers | None:
+            pilot = reader.pilot(owner.value)
+            return None if pilot is None else _papers(
+                owner, pilot, reader.papers(owner.value), reader.ranks(owner.value), reader.missions(owner.value))
 
         return self._fact(read)
 
