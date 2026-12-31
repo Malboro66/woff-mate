@@ -21,7 +21,7 @@ import shutil
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -57,6 +57,7 @@ from .repositories import (
     ClaimConfirmationRepository,
     DossierRecordRepository,
     FlightPlanRepository,
+    LeaveRepository,
     MissionCompanionRepository,
     MissionRepository,
     PilotRepository,
@@ -184,6 +185,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "missions": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionType": "TEXT", "aircraft": "TEXT", "duration": "TEXT", "altitude": "TEXT", "sector": "TEXT", "squadron": "TEXT", "weather": "TEXT", "enemyContacts": "INTEGER", "claimsCount": "INTEGER", "result": "TEXT", "damageReceived": "INTEGER", "woundsReceived": "INTEGER", "notes": "TEXT", "source_file": "TEXT", "aerodrome": "TEXT", "targetType": "TEXT", "targetName": "TEXT", "targetLatitude": "TEXT", "targetLongitude": "TEXT"},
     "victories": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionId": "TEXT", "enemyType": "TEXT", "victoryType": "TEXT", "location": "TEXT", "confirmed": "INTEGER", "witnesses": "TEXT", "notes": "TEXT", "sector": "TEXT", "aircraft": "TEXT", "source_file": "TEXT", "account": "TEXT", "enemyUnit": "TEXT", "enemyAirman": "TEXT"},
     "claim_confirmations": {"pilotId": "TEXT", "missionDate": "TEXT", "missionTime": "TEXT", "aircraft": "TEXT", "enemyType": "TEXT", "account": "TEXT", "position": "INTEGER", "date": "TEXT", "time": "TEXT"},
+    "leaves": {"pilotId": "TEXT", "firstDay": "TEXT", "squadron": "TEXT", "back": "TEXT"},
     "service_records": {"pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "region": "TEXT", "aerodrome": "TEXT", "squadron": "TEXT", "squadronName": "TEXT", "aircraft": "TEXT", "event": "TEXT", "position": "INTEGER"},
     "victory_source_records": {"pilotId": "TEXT", "source_record_key": "TEXT", "victoryId": "TEXT"},
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
@@ -212,6 +214,7 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
     "dossier_record_members": ("recordId", "wingmanId"),
     "claim_confirmations": ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account",
                             "position", "date", "time"),
+    "leaves": ("pilotId", "firstDay", "squadron"),
     "service_records": ("pilotId", "date", "time", "region", "aerodrome", "squadron", "squadronName",
                         "aircraft", "event", "position"),
     "mission_companions": ("date", "time", "aircraft", "squadron", "position"),
@@ -228,6 +231,7 @@ SCHEMA_REQUIRED_NULLABLE: dict[str, tuple[str, ...]] = {
     "squad_members": ("status",),
     "dossier_records": ("missions", "status", "rank"),
     "dossier_record_members": ("missions", "status", "rank"),
+    "leaves": ("back",),
     "mission_companions": ("name", "companionAircraft"),
     "mission_other_airmen": ("name", "companionAircraft"),
     "mission_plans": ("orders", "weather"),
@@ -301,6 +305,8 @@ SCHEMA_PRIMARY_KEYS: dict[str, tuple[str, ...]] = {
         if table == "mission_plans"
         else ("pilotId", "missionDate", "missionTime", "aircraft", "enemyType", "account", "position")
         if table == "claim_confirmations"
+        else ("pilotId", "firstDay")
+        if table == "leaves"
         else ("pilotId", "position")
         if table == "service_records"
         else ("id",)
@@ -319,6 +325,7 @@ SCHEMA_FOREIGN_KEYS = {
     "missions": {("pilotId", "pilots", "id")},
     "victories": {("pilotId", "pilots", "id")},
     "claim_confirmations": {("pilotId", "pilots", "id")},
+    "leaves": {("pilotId", "pilots", "id")},
     "service_records": {("pilotId", "pilots", "id")},
     "victory_source_records": {
         ("pilotId", "pilots", "id"),
@@ -406,6 +413,7 @@ class DatabaseManager:
         self._plans = FlightPlanRepository(self)
         self._confirmations = ClaimConfirmationRepository(self)
         self._service = ServiceRecordRepository(self)
+        self._leaves = LeaveRepository(self)
 
     def _read_schema_version(self) -> str | None:
         """Read schema metadata without creating or changing the database."""
@@ -687,6 +695,17 @@ class DatabaseManager:
                     event TEXT NOT NULL,
                     position INTEGER NOT NULL,
                     PRIMARY KEY(pilotId, position),
+                    FOREIGN KEY(pilotId) REFERENCES pilots(id)
+                )
+            """)
+            # When the pilot went on leave; `back` is unknown until the simulator's log tells it.
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS leaves (
+                    pilotId TEXT NOT NULL,
+                    firstDay TEXT NOT NULL,
+                    squadron TEXT NOT NULL,
+                    back TEXT,
+                    PRIMARY KEY(pilotId, firstDay),
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
             """)
@@ -3360,6 +3379,15 @@ class DatabaseManager:
     def enlistment_day(self, pilot_id: str) -> str:
         """The day of the enlistment that the last Dossier of a career states."""
         return self._service.enlistment_day(pilot_id)
+
+    def record_leave(self, pilot_id: str, pilot: WoFFPilot) -> None:
+        """Keep the last leave that the Dossier states, if there was one."""
+        if pilot.leaveStarted:
+            self._leaves.record(pilot_id, pilot.leaveStarted, pilot.unit)
+
+    def learn_returns(self, steps: Mapping[tuple[str, str], Collection[str]]) -> None:
+        """Complete the leaves whose end the simulator's log tells."""
+        self._leaves.learn_return(steps)
 
     def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
         """Keep every squadron, base and aircraft that the game lists for this career."""

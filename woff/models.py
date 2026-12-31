@@ -62,6 +62,10 @@ class WoFFPilot:
     # Transient: the words of the Dossier's own status field, also when they
     # are not in the list that ``status`` accepts. Kept only in its history.
     statedStatus: str | None = None
+    # Transient too: the day the last leave began, and the squadron as the
+    # simulator's own log names it.
+    leaveStarted: str = ""
+    unit:         str = ""
     notes:        str = ""
     photo:        str = ""
 
