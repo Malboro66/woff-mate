@@ -57,6 +57,7 @@ class Chapter(Enum):
     """What the reader can leave out: the name and what the chapter holds."""
 
     COVER = "Cover", "Photograph, name, squadron and dates"
+    BIOGRAPHY = "Biography", "What you wrote about the pilot"
     SERVICE = "Service record", "Squadrons, bases, aircraft, promotions and medals"
     FLIGHTS = "Missions and diary", "Each flight in order, with its diary page"
     REPORTS = "Full mission reports", "The complete text of the simulator. Makes a much longer book."
@@ -86,6 +87,7 @@ class CareerRecord:
     figures: CareerFigures
     memorial: Memorial | None
     undated_missions: int
+    biography: str = ""
 
     @property
     def pilot(self) -> str:
@@ -433,11 +435,12 @@ def write_book(path: str, career: CareerRecord, chapters: frozenset[Chapter]) ->
             photo = QImage.fromData(career.photo) if career.photo else QImage()
             press.plate(_cover(career), None if photo.isNull() else photo)
         told: dict[Chapter, Callable[[], list[str]]] = {
+            Chapter.BIOGRAPHY: lambda: [_paragraphs(career.biography)],
             Chapter.SERVICE: lambda: [_service(career)],
             Chapter.FLIGHTS: lambda: _flights(career, Chapter.REPORTS in chapters),
             Chapter.CLAIMS: lambda: [_claims(career.claims)], Chapter.FIGURES: lambda: [_figures(career.figures)]}
         for chapter, tell in told.items():
-            if chapter in chapters:
+            if chapter in chapters and (career.biography or chapter is not Chapter.BIOGRAPHY):
                 parts = [f"<h1>{escape(chapter.title)}</h1>", *tell()]
                 for start in range(0, len(parts), _AT_ONCE):
                     # The figures are short, so they may share the page of the claims.

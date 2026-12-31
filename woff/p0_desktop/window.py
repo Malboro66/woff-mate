@@ -65,6 +65,7 @@ from ..career_views import (
     HistoricalPilot,
     Memorial,
     MissionReport,
+    PilotPapers,
     ServiceRecord,
     SquadronGap,
     SquadronPeriod,
@@ -138,6 +139,7 @@ from .overview import (
     operations_statistics,
 )
 from .painting import ASSETS, heading_families, svg_pixmap
+from .papers import CHANGE, WRITE, BiographyCard, Draft, PapersPage, papers_fields
 from .reports import MemorialCard, UnreadMemorialCard, statistics_report
 from .service_record import ServiceRecordPage
 from .squadron import PilotProfile, SquadronHistory, SquadronRoster
@@ -172,6 +174,7 @@ from .widgets import (
     Page,
     action_row,
     card,
+    link,
     restyle,
     text,
 )
@@ -184,13 +187,14 @@ class _ClaimsPlace(NamedTuple):
     mission: MissionId | None = None
 
 
+_NOT_KEPT = "Your words were not kept. Nothing was changed. Try to save again."
 _OPEN_CLAIMS = "Open the claims book"
 _OPEN_SERVICE = "Open the service record"
 _OPEN_ACES = "See your place among the aces"
 _OPEN_BOOK = "Make the career book"
 _OPEN_WEEK = "Read the news of the week"
 # Pages with their own heading.
-_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage, CampaignMapPage, WarWeekPage)
+_BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage, CampaignMapPage, WarWeekPage, PapersPage)
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
 _PURPOSES = {
     "OPR-01": "Where this career stands.",
@@ -244,6 +248,8 @@ class LivePresentation(Presentation, Protocol):
 
     def service_record(self, career_id: PilotId) -> ServiceRecord | None: ...
 
+    def papers(self, career_id: PilotId) -> PilotPapers | None: ...
+
     def ace_standing(self, career_id: PilotId, all_nations: bool) -> AceStanding | SquadronGap: ...
 
     def war_week(self, career_id: PilotId, starts_on: date | None) -> WarWeek | SquadronGap: ...
@@ -282,6 +288,9 @@ class StoryActions(Protocol):
 
     def answer(self, career: str, encounter: str, number: int) -> Future[bool]: ...
 
+    def keep_papers(self, career: str, number: str | None, day: str | None,
+                    biography: str) -> Future[bool]: ...
+
     def postponed(self, career: str) -> bool: ...
 
     def postpone(self, career: str) -> None: ...
@@ -310,6 +319,15 @@ class _Talk:
     result: Future[bool]
     worked: bool | None = None
     told: bool = False  # Whether his page already showed what came of it.
+
+
+@dataclass
+class _Keeping:
+    """The papers of one career on their way to the database: in progress while there is no answer."""
+
+    career: PilotId
+    result: Future[bool]
+    worked: bool | None = None
 
 
 def _career_parts(option: CareerOption, namesake: bool) -> list[str]:
@@ -405,6 +423,10 @@ class P0Window(QMainWindow):
         # The next page of this destination is this encounter; every later one, the page below.
         self._encounter: tuple[str, str] | None = None
         self._talk: _Talk | None = None
+        # The next page of the dossier is the one where the player writes; every later one, the dossier.
+        self._writing = False
+        self._drafts: dict[PilotId, Draft] = {}  # What he wrote and did not save, until the window closes.
+        self._keeping: _Keeping | None = None
         self._answered = QTimer(self, interval=100)
         self._answered.timeout.connect(self._read_answers)
         self.fixtures: Presentation = live or fixtures or FixturePresentation()
@@ -947,7 +969,7 @@ class P0Window(QMainWindow):
         self._rendered = None
         self._scroll_offsets.clear()
         self._mission_id = self._report_id = self._claims = self._aces = self._book = self._map = self._week = None
-        self._service = False
+        self._service = self._writing = False
         self._diary_page = 0
         self.active_career_id = selected
         self.fixture_state = "ready"
@@ -1042,8 +1064,8 @@ class P0Window(QMainWindow):
 
     def _page_header(self, envelope: SnapshotEnvelope, retained: bool, purpose: str | None = None) -> None:
         """Purpose, and in the synthetic catalog how much was read and when."""
-        purpose = purpose or _PURPOSES.get(self.destination)
-        if purpose is None:
+        purpose = _PURPOSES.get(self.destination) if purpose is None else purpose
+        if not purpose:
             return
         if self._live is not None:
             self._place(HeadingPurpose(self.heading, purpose), gap="border.hairline")
@@ -1307,6 +1329,7 @@ class P0Window(QMainWindow):
         chart, self._map = self._map, None
         week, self._week = self._week, None
         encounter, self._encounter = self._encounter, None
+        writing, self._writing = self._writing, False
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
             if aces is not None:
@@ -1334,6 +1357,11 @@ class P0Window(QMainWindow):
             if service:
                 return ServiceRecordPage(self._live.service_record(self.active_career_id),
                                          lambda: self._close_book(_OPEN_SERVICE))
+        if (writing and isinstance(snapshot, PilotDossierSnapshot)
+                and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY)):
+            page = self._papers_page()
+            if page is not None:
+                return page
         # Kept while the database did not answer, it returns only where it was open.
         if (encounter is not None and encounter[0] == self.destination
                 and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY)):
@@ -1392,6 +1420,69 @@ class P0Window(QMainWindow):
         self._service = True
         self.navigate("DOS-01")
         self._scroll_to_top()
+
+    def _papers(self) -> PilotPapers | None:
+        live, career = self._live, self.active_career_id
+        return live.papers(career) if live is not None and career is not None else None
+
+    def _papers_page(self) -> PapersPage | None:
+        papers, career, keeping = self._papers(), self.active_career_id, self._keeping
+        if papers is None or career is None or self._actions is None:
+            return None
+        draft = self._drafts.get(career)
+        page = PapersPage(papers, draft, partial(self._drafts.__setitem__, career),
+                          partial(self._keep_papers, papers), self._drop_draft)
+        if keeping is not None and keeping.career == career and draft is not None:
+            if keeping.worked is None:
+                page.wait()
+            else:
+                page.say(_NOT_KEPT)
+        return page
+
+    def _open_papers(self) -> None:
+        self._writing = True
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _drop_draft(self) -> None:
+        if self.active_career_id is not None:
+            self._drafts.pop(self.active_career_id, None)
+        if self._keeping is not None and self._keeping.career == self.active_career_id:
+            self._keeping = None  # A failure, since the page waits for an answer; it was read.
+        self._close_book(WRITE, CHANGE)
+
+    def _keep_papers(self, papers: PilotPapers, draft: Draft) -> None:
+        """What is still the suggestion is not stored, so that it goes on following the career."""
+        career, keeping = self.active_career_id, self._keeping
+        if career is None or self._actions is None:
+            return
+        self._drafts[career] = draft
+        page = self.page.findChild(PapersPage)
+        if keeping is not None and keeping.worked is None:
+            if page is not None:
+                page.say("The papers of another pilot are still being saved. Try again in a moment.")
+            return
+        self._keeping = _Keeping(career, self._actions.keep_papers(
+            career.value, None if draft.number == papers.suggested_number else draft.number,
+            None if draft.date == papers.suggested_date else draft.date, draft.biography))
+        if page is not None:
+            page.wait()
+        self._answered.start()
+
+    def _read_keeping(self) -> None:
+        keeping = self._keeping
+        if keeping is None or keeping.worked is not None or not keeping.result.done():
+            return
+        keeping.worked = keeping.result.exception() is None and keeping.result.result()
+        page = self.page.findChild(PapersPage) if keeping.career == self.active_career_id else None
+        if keeping.worked:
+            self._keeping = None
+            self._drafts.pop(keeping.career, None)
+            if page is not None:
+                self._close_book(WRITE, CHANGE)
+        elif page is not None:
+            page.say(_NOT_KEPT)
+            self._announce(_NOT_KEPT, urgent=False)
 
     def _open_aces(self) -> None:
         self._aces = False
@@ -1685,6 +1776,7 @@ class P0Window(QMainWindow):
 
     def _read_answers(self) -> None:
         self._read_talk()
+        self._read_keeping()
         for career, work in self._work.items():
             if work.worked is not None or not work.result.done():
                 continue
@@ -1695,7 +1787,8 @@ class P0Window(QMainWindow):
                 self._render(focus=False)
                 self._show_answer()
         if (all(work.worked is not None for work in self._work.values())
-                and (self._talk is None or self._talk.worked is not None)):
+                and (self._talk is None or self._talk.worked is not None)
+                and (self._keeping is None or self._keeping.worked is not None)):
             self._answered.stop()
 
     def _show_answer(self) -> None:
@@ -1851,9 +1944,18 @@ class P0Window(QMainWindow):
             pictures = (self._live.pictures(self.active_career_id)
                         if self._live is not None and self.active_career_id is not None else DossierPictures(None, {}))
             if snapshot.pilot is not None:
+                papers = self._papers()
+                writable = (papers is not None and self._actions is not None
+                            and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY))
+                biography = papers.biography.strip() if papers is not None else ""
                 self._place(IdentityCard(snapshot, snapshot.pilot,
                                          self.current_case_id == "pilot-ready", self._page_image,
-                                         coverage=self._live is None, photo=pictures.photo))
+                                         coverage=self._live is None, photo=pictures.photo,
+                                         papers=papers_fields(papers) if papers is not None else (),
+                                         change=link(CHANGE if biography else WRITE, self._open_papers)
+                                         if writable else None))
+                if biography:
+                    self._place(BiographyCard(biography))
             memorial = (self._live.memorial(self.active_career_id)
                         if self._live is not None and self.active_career_id is not None else None)
             if memorial is not None:

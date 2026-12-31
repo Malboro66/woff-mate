@@ -17,6 +17,7 @@ from ..career_views import (
     DossierPictures,
     Memorial,
     MissionReport,
+    PilotPapers,
     ServiceRecord,
 )
 from ..ui_contracts import (
@@ -63,6 +64,8 @@ class BookSource(Protocol):
 
     def service_record(self, career_id: PilotId) -> ServiceRecord | None: ...
 
+    def papers(self, career_id: PilotId) -> PilotPapers | None: ...
+
     def pictures(self, career_id: PilotId) -> DossierPictures: ...
 
 
@@ -72,7 +75,8 @@ def read_career(source: BookSource, owner: PilotId, whole: bool) -> CareerRecord
         log, diary = source.snapshot("MIS-01", owner)[1], source.snapshot("JRN-01", owner)[1]
         return (log.missions if isinstance(log, MissionsSnapshot) else None,
                 diary.entries if isinstance(diary, WarDiarySnapshot) else None,
-                source.mission_records(owner), source.service_record(owner), source.claims_book(owner), source.figures(owner), source.notes(owner))
+                source.mission_records(owner), source.service_record(owner), source.claims_book(owner), source.figures(owner), source.notes(owner),
+                source.papers(owner))
 
     before = stored()
     for _ in range(_READINGS):
@@ -92,11 +96,12 @@ def _read_career(source: BookSource, owner: PilotId, whole: bool) -> CareerRecor
     dossier, log, diary = (source.snapshot(screen, owner)[1] for screen in ("DOS-01", "MIS-01", "JRN-01"))
     record, claims = source.service_record(owner), source.claims_book(owner)
     figures, notes = source.figures(owner), source.notes(owner)
-    undated, decorations = notes.undated_missions, notes.decorations
+    undated, decorations, papers = notes.undated_missions, notes.decorations, source.papers(owner)
     if (not isinstance(dossier, PilotDossierSnapshot) or dossier.pilot is None
             or not isinstance(log, MissionsSnapshot) or not isinstance(diary, WarDiarySnapshot)
             or diary.envelope.state not in _READ
-            or record is None or claims is None or figures is None or undated is None or decorations is None):
+            or record is None or claims is None or figures is None or undated is None or decorations is None
+            or papers is None):
         return None
     # A log with nothing but undated missions is not a failure: the book counts them.
     if log.envelope.state not in _READ and not (
@@ -118,7 +123,8 @@ def _read_career(source: BookSource, owner: PilotId, whole: bool) -> CareerRecor
         service_field(pilot.affiliation)[1].partition(" (")[0] if affiliation is not None
         and (affiliation.service_label or affiliation.nation_label) else "",
         pilot.squadron_label.value or "", source.pictures(owner).photo if whole else None, record,
-        decorations, tuple(reversed(log.missions)), reports, diary.entries, claims, figures, memorial, undated)
+        decorations, tuple(reversed(log.missions)), reports, diary.entries, claims, figures, memorial, undated,
+        papers.biography.strip())
 
 
 def _counted(count: int, one: str, many: str) -> str:
@@ -215,6 +221,8 @@ class CareerBookPage(QWidget):
         inside.setSpacing(0)
         inside.addWidget(text("What goes in the book", "paperTitle"))
         for chapter in Chapter:
+            if chapter is Chapter.BIOGRAPHY and not career.biography:
+                continue
             choice = self.choices[chapter] = _Choice(chapter)
             choice.setChecked(chapter in place.chapters)
             choice.toggled.connect(lambda checked: self._changed())

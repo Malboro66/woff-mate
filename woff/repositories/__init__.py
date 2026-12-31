@@ -15,6 +15,7 @@ from .dossier import DossierRecordRepository
 from .flight_plan import FlightPlanRepository
 from .leaves import LeaveRepository
 from .mission import MissionRepository
+from .papers import PilotPapersRepository
 from .pilot import PilotRepository
 from .rpg import RpgRepository
 from .rpg_world import RpgWorldRepository
@@ -26,6 +27,7 @@ __all__ = [
     "DossierRecordRepository",
     "FlightPlanRepository",
     "LeaveRepository",
+    "PilotPapersRepository",
     "PilotRepository",
     "MissionCompanionRepository",
     "MissionRepository",

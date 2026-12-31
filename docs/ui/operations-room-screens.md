@@ -263,6 +263,7 @@ The synthetic catalog keeps the layout above. A stored career shows, in this ord
 - **Latest mission** is not in the Dossier contract. Read the Operations snapshot for the same `pilot_id`, only when both are `ready` and both owners equal the active career. Otherwise omit the block; Operations explains the gap.
 - **Decorations** appears once: `Not available. The current source does not provide this record.` It stays because a player expects medals here, and silence would read as "none". Do not add blocks for rank, aircraft or career events, and never write `None recorded` for any of them. A stored career ([career desktop](career-desktop.md)) lists its imported awards here, or says `No decoration in the imported record.`
 - Decorations and Latest mission appear only in `ready`. If one is omitted, the other takes the full width. `empty` shows only the identity card.
+- **The pilot's papers**, for a stored career: the birth and the document of the pilot stand between Squadron and Status, and the biography is a card of its own under the identity. A link opens the page where the player writes them, in place of the dossier. A window that cannot write has no link. See [the pilot's papers](../pilot-papers.md).
 - Portrait accessible name: `Portrait of {display_name}` or `Portrait unavailable`. The portrait is not a focus stop.
 
 ## 8. Missions (`MIS-01`)

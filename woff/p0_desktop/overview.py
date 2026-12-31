@@ -146,7 +146,8 @@ class IdentityCard(PaperCard):
     """Portrait, name and the identity fields of the dossier."""
 
     def __init__(self, snapshot: PilotDossierSnapshot, pilot: PilotIdentityView, exemplar: bool,
-                 image: ImageHook, coverage: bool, photo: bytes | None = None) -> None:
+                 image: ImageHook, coverage: bool, photo: bytes | None = None,
+                 papers: Sequence[Field] = (), change: QWidget | None = None) -> None:
         super().__init__()
         name = field_text(pilot.display_name)
         chosen = game_picture(photo, Portrait.WIDE, f"Portrait of {name}", image)
@@ -167,6 +168,7 @@ class IdentityCard(PaperCard):
         self._fields = [
             Field(*service_field(pilot.affiliation)),
             Field("Squadron", field_text(pilot.squadron_label)),
+            *papers,
             Field("Status", field_text(pilot.status)),
         ]
         self._grid = QGridLayout()
@@ -184,6 +186,7 @@ class IdentityCard(PaperCard):
         layout.addLayout(frame, 0, 0)
         layout.addLayout(body, 0, 1)
         layout.setColumnStretch(1, 1)
+        self._sheet, self._body, self._change = layout, body, change
         self._columns = 0
         self._arrange(2)
 
@@ -200,6 +203,13 @@ class IdentityCard(PaperCard):
         for index, item in enumerate(self._fields):
             self._grid.removeWidget(item)
             self._grid.addWidget(item, index // columns, index % columns, Qt.AlignmentFlag.AlignTop)
+        if self._change is not None:
+            # Beside a small portrait, the link would be wider than its column.
+            (self._body if columns == 1 else self._sheet).removeWidget(self._change)
+            if columns == 1:
+                self._sheet.addWidget(self._change, 1, 0, 1, 2)
+            else:
+                self._body.addWidget(self._change)
 
 
 def dossier_footer(latest: MissionSummary | None, open_mission: OpenMission,
