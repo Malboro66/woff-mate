@@ -11,7 +11,7 @@ the integrated application.
 
 | Condition | Result | Scenario beyond the existing tests |
 |---|---|---|
-| Atomic writes and rollback | Pass | A failure injected in each written table undid each pilot file, with the story and the service record. `mission.log` keeps the flight and retries the story by design |
+| Atomic writes and rollback | Pass | A failure injected in each written table undid each pilot file, with the story and the service record. `mission.log` keeps the flight when a story fails, and the story completes in a later import |
 | Partial sources keep the Dossier's statistics; zero is writable | Pass | All partial files, and a Dossier of zeros |
 | Invalid configuration stops the start | Pass | Five invalid files; no database was created |
 | Bounded admission, retries and pending work | Pass | 24 files with room for 2 |
@@ -42,6 +42,8 @@ same reviewer checked the corrections apart, after the audited revision.
 - Two pilots with the same name, slot, enlistment date and time stay one career.
 - Careers joined, and diary entries repeated, by earlier versions are not repaired. A career
   taken back by one can still get one more repeated promotion.
+- A transfer dated on the day that the Dossier has reached appears in the pilot's row with the next
+  Dossier. The service record has it at once.
 - With the database held for the whole start, each pilot can take about a minute to give up.
 - The write lock is held while the campaign folder is checked: about four seconds with 6,000 files.
 - A file kept for a retry can enter the next career if the slot changes pilots meanwhile.
