@@ -53,6 +53,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 ### Fixed
 
 - A new pilot with the same name and in the same slot as the last one starts a career of his own, even when you replaced the pilot with WoFF Mate closed. Before, he inherited the missions and the squadron of the old one. The date and time of the enlistment tell them apart, so two pilots enlisted at the same moment of the game still look like one. Careers that an earlier version joined stay joined.
+- A career is read again when the game leaves in its Dossier the observers of another career, of another nation, played in the same session. WoFF Mate refused the whole Dossier, so the squadron, the pilot's rank and state and the campaign date stopped changing. Now only those observers are left out.
 - The report of the mission you have just flown opens by itself also when the database is busy or out of reach at that moment: WoFF Mate tries again. Before, that report could be left unopened.
 - When the memorial of a pilot who died cannot be read, the Pilot Dossier says so and offers "Try again". Before, the memorial was missing without a word.
 - After a transfer, the title of the Squadron view names the squadron of the emblem below it. Before, it could keep the name of the earlier squadron until the Dossier was updated.
