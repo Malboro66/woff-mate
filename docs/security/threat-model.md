@@ -29,7 +29,7 @@ read, never written, and a missing or unreadable one only hides its part of the 
 The player's texts also go into the backups. The diary and the biography go into the career book that the player saves
 as a PDF. `woff_editor.py` puts the diary in a text file in the user's temporary folder, and keeps the file when it could not
 import what the player changed.
-`scripts/demonstrate_recovery.py` puts copies of the database in the user's temporary folder and deletes them at the end;
+`scripts/demonstrate_recovery.py` and `scripts/demonstrate_story.py` put copies of the database in the user's temporary folder and delete them at the end;
 on Windows one can stay there if a file is still open.
 
 Data crosses a trust boundary when WoFF Mate reads a game file, `config.json`, an

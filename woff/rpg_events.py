@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 import unicodedata
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from functools import cached_property
@@ -41,6 +41,7 @@ EVIDENCE_EVENTS = frozenset(EVENT_TYPES) - TRAIT_EVENTS - {
 _UNMAPPED_TASKS = ("Test Flight", "Free Flight")
 
 IN_SERVICE = "in service"
+TRANSFERRED = "transferred"
 UNKNOWN = "unknown"
 
 Part = str | int
@@ -167,6 +168,8 @@ class Evidence:
     confirmations: dict[ClaimGroup, list[ConfirmationRecord]] = field(default_factory=dict)
     dossiers: list[DossierRecord] = field(default_factory=list)
     flights: dict[MissionKey, FlightRecord] = field(default_factory=dict)
+    transfers: tuple[str, ...] = ()
+    """The dates on which PilotSquads states another squadron than before."""
     names: dict[str, str] = field(default_factory=dict)
     """The full name of each companion of the Dossiers."""
     # When a decision was first read, by claim and decision. Never calculated again.
@@ -489,7 +492,8 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
         ))
     for person, stated in (people | observers).items():
         begins = created[person] if person in observers else start
-        drafts += _changes(begins, person, "status_changed", stated.status)
+        left = _left_behind(evidence, seen.get(person, []), stated.status)
+        drafts += _changes(begins, person, "status_changed", stated.status | left, left)
         drafts += _changes(begins, person, "rank_changed", stated.rank)
     drafts += _days_together(start, people, evidence)
     pilot = {world.career_id: people[world.career_id]}
@@ -567,8 +571,32 @@ def _missions_and_claims(
     return drafts
 
 
-def _changes(start: str, person: str, event_type: str, values: dict[str, str]) -> list[Draft]:
-    """The first known value, then each change between two known values."""
+def _left_behind(
+    evidence: Evidence, records: list[tuple[DossierRecord, CompanionRecord]], status: dict[str, str]
+) -> dict[str, str]:
+    """When a companion stayed in the squadron that the pilot left, a probable deduction.
+
+    PilotSquads states the transfer, and a later Dossier details other men and not him. A line
+    that is missing without a transfer says nothing.
+    """
+    if not records or status and status[max(status)] in {"killed", "prisoner", "retired"}:
+        return {}
+    listed = {dossier.date for dossier, _ in records}
+    first, last = min(listed), max(listed)
+    dates = [
+        dossier.date for dossier in evidence.dossiers if dossier.companions and dossier.date > last
+        and any(first < moved and last <= moved <= dossier.date for moved in evidence.transfers)
+    ]
+    return {min(dates): TRANSFERRED} if dates else {}
+
+
+def _changes(
+    start: str, person: str, event_type: str, values: dict[str, str], deduced: Collection[str] = ()
+) -> list[Draft]:
+    """The first known value, then each change between two known values.
+
+    ``deduced`` are the dates whose value no Dossier states by itself.
+    """
     earlier = [day for day in values if day <= start]
     # The date of the event, and that of the Dossier that states the value.
     timeline = [(start, max(earlier))] if earlier else []
@@ -583,8 +611,9 @@ def _changes(start: str, person: str, event_type: str, values: dict[str, str]) -
         if event_type == "rank_changed":
             payload["promotion"] = is_promotion(before, after)
         drafts.append(Draft(
-            event_type, (person, day), day, payload, ("character", person), "WoFF",
-            (("Dossier", stated),),
+            event_type, (person, day), day, payload, ("character", person),
+            "Deduction" if stated in deduced else "WoFF",
+            (("Dossier", stated), *((("PilotSquads",),) if stated in deduced else ())),
         ))
         before = after
     return drafts

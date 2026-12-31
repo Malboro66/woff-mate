@@ -227,10 +227,15 @@ class CareerReader:
         return self._has_table("rpg_worlds")
 
     def story_world(self, pilot_id: str) -> Row | None:
-        """The Campaign World of this career, and how many events it has."""
+        """The Campaign World of this career, and how many events it has.
+
+        A story that waits for its next update is told up to its last event.
+        """
         rows = self._rows(
             """
-            SELECT id, activation, rulesetVersion, projectedAt,
+            SELECT id, activation, rulesetVersion,
+                   COALESCE(projectedAt, (SELECT MAX(effectiveAt) FROM rpg_events WHERE worldId = rpg_worlds.id))
+                       AS projectedAt,
                    (SELECT COUNT(*) FROM rpg_events WHERE worldId = rpg_worlds.id) AS events
             FROM rpg_worlds WHERE pilotId = ?
             """, pilot_id)

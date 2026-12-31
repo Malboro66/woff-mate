@@ -391,7 +391,7 @@ def test_con_07_a_member_without_complete_identity(game):
 
 def test_con_08_another_position_in_the_roster(game):
     game.draw = drawn_by_key
-    game.engine.rpg = RpgImport(game.db, drawn_by_key, lambda: "")
+    game.engine.rpg = RpgImport(game.db, drawn_by_key, lambda: game.clock)
     game.dossier(0, member(A), member(B))
     game.activate()
     game.log(*FLIGHTS)
@@ -871,11 +871,11 @@ def test_a_career_that_fails_does_not_stop_the_others(game, monkeypatch):
     def update(pilot, read):
         asked.append(pilot)
         if pilot == "one":
-            raise ValueError("synthetic")
+            raise sqlite3.OperationalError("synthetic")
 
     monkeypatch.setattr(game.db.rpg_worlds, "careers_flying", lambda day, time: ["one", "two"])
     monkeypatch.setattr(game.engine.rpg, "_update", update)
-    with pytest.raises(ValueError, match="synthetic"):
+    with pytest.raises(sqlite3.OperationalError, match="synthetic"):
         game.engine.rpg.flight_recorded("1916-09-02", "10:00")
     assert asked == ["one", "two"]
 

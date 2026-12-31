@@ -1,6 +1,6 @@
 # Fatigue, Morale, Stress and Recovery
 
-Status: Approved by the maintainer on 2026-12-24. Specification only
+Status: Approved by the maintainer on 2026-12-24. Its rules are on `main`
 
 Owner: maintainer
 

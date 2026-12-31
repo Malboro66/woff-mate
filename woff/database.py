@@ -476,6 +476,30 @@ class DatabaseManager:
         return self._local.conn
 
     @contextmanager
+    def savepoint(self):
+        """Inside a transaction, work that can fail without losing what came before it.
+
+        The error still reaches the caller, who decides whether the transaction goes on. If
+        SQLite itself ended the transaction, nothing of it can be kept, and it stays lost.
+        """
+        with self._lock:
+            conn = self._get_conn()
+            if getattr(self._local, "transaction_depth", 0) == 0:
+                raise RuntimeError("a savepoint needs a transaction")
+            lost_before = self._local.transaction_rollback_only
+            conn.execute("SAVEPOINT part")
+            try:
+                yield conn
+            except BaseException:
+                self._local.transaction_rollback_only = True
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK TO part")
+                    conn.execute("RELEASE part")
+                    self._local.transaction_rollback_only = lost_before
+                raise
+            conn.execute("RELEASE part")
+
+    @contextmanager
     def transaction(
         self,
         *,
@@ -3410,9 +3434,9 @@ class DatabaseManager:
         """Keep what the player wrote about his pilot, in place of what he had written."""
         self._papers.keep(pilot_id, number, day, biography)
 
-    def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
-        """Keep every squadron, base and aircraft that the game lists for this career."""
-        self._service.record(pilot_id, records)
+    def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> bool:
+        """Keep every squadron, base and aircraft that the game lists for this career, and say if they are new."""
+        return self._service.record(pilot_id, records)
 
     def _encode_dossier_roster_members(
         self, pilot_id: str, wingmen: Sequence[DossierWingmanState]

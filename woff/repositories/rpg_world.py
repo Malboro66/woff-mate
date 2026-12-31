@@ -36,6 +36,7 @@ from ..rpg_events import (
     MissionRecord,
     World,
     derive,
+    plain_name,
     reconcile,
 )
 from ..rpg_formation import companions_in_flight, formation_drafts
@@ -218,6 +219,17 @@ class RpgWorldRepository(BaseRepository):
             self._save_projections(world.world_id, [*ledger, *added], stored.projected_at)
             return added
 
+    def wait(self, pilot_id: str) -> None:
+        """Have the next update calculate the story again, also if the files state nothing new."""
+        self._query("UPDATE rpg_worlds SET projectedAt = NULL WHERE pilotId = ?", (pilot_id,))
+
+    def last_recorded(self, pilot_id: str) -> str:
+        """The time that the last event of a career has, or nothing."""
+        row = self._fetch_one(
+            "SELECT recordedAt FROM rpg_events WHERE worldId = (SELECT id FROM rpg_worlds WHERE pilotId = ?) "
+            "ORDER BY rowid DESC LIMIT 1", (pilot_id,))
+        return row[0] if row else ""
+
     def rebuild(self, pilot_id: str) -> None:
         """Calculate the states again from the stored events, adding none."""
         with self._db.transaction(immediate=True):
@@ -315,6 +327,7 @@ class RpgWorldRepository(BaseRepository):
                 ConfirmationRecord(*values)
             )
         evidence.flights = self.flights(world_id)
+        evidence.transfers = self._transfers(world.career_id)
         evidence.names = {
             person: f"{first or ''} {last or ''}" for person, first, last in self._fetch_all(
                 "SELECT id, fName, sName FROM squad_members WHERE pilotId = ?", (world.career_id,)
@@ -323,6 +336,18 @@ class RpgWorldRepository(BaseRepository):
         for dossier in self._dossiers(world.career_id):
             evidence.add_dossier(dossier)
         return evidence
+
+    def _transfers(self, pilot_id: str) -> tuple[str, ...]:
+        """The dates on which PilotSquads states another squadron than the record before."""
+        found, before = [], ""
+        for day, squadron in self._fetch_all(
+            "SELECT date, squadron FROM service_records WHERE pilotId = ? ORDER BY position", (pilot_id,)
+        ):
+            name = plain_name(str(squadron or ""))
+            if before and name and name != before and day:
+                found.append(str(day))
+            before = name or before
+        return tuple(found)
 
     def flights(self, world_id: str) -> dict[MissionKey, FlightRecord]:
         """The formations read so far."""

@@ -9,6 +9,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
+from .rpg_condition import died
 from .rpg_events import GROUND_CREW, Event, career_events
 from .rpg_observers import OBSERVER_COMPANION
 
@@ -109,7 +110,15 @@ def familiarities(ledger: Iterable[Event], until: str = "") -> dict[tuple[str, s
     days: dict[str, int] = {}
     missions: dict[str, int] = {}
     talks: dict[str, int] = {}
+    # A relationship stops where it was when the pilot died.
+    death = min((
+        event.effective_at for event in events
+        if event.event_type == "mission_flown" and died(event)
+        or event.event_type == "status_changed" and event.aggregate_id == pilot and event.facts["after"] == "killed"
+    ), default="")
     for event in events:
+        if death and event.effective_at > death and pilot in event.aggregate_id.split("|"):
+            continue
         for kind, totals, fact in (
             ("days_together", days, "days"), ("shared_missions", missions, "missions"),
             ("flown_together", missions, "missions"), ("encounter_resolved", talks, "familiarity"),

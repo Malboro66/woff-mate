@@ -1,6 +1,6 @@
 # RPG First Version Plan
 
-Status: Draft, awaiting maintainer approval
+Status: Steps 1 to 15 are on `main`, each authorized by the maintainer. Product Gate C is not approved
 
 Owner: maintainer
 

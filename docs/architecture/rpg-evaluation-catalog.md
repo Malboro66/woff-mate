@@ -15,8 +15,9 @@ each rule. It registers nothing in the project graph: an eval enters
 |---|---:|---|
 | `PSY` | 30 | [Fatigue, Morale, Stress and Recovery](rpg-psychological-state.md#evaluation-cases) |
 | `SOC` | 65 | [Personality, Values, Memory, Relationship and Pilot Traits](rpg-character-social-state.md#evaluation-cases) |
-| `EVT` | 30 | [Event Types and Identity Keys](rpg-events.md#evaluation-cases) |
+| `EVT` | 32 | [Event Types and Identity Keys](rpg-events.md#evaluation-cases) |
 | `CON` | 15 | This document |
+| `ENC` | 37 | [Encounters](rpg-encounters.md#evaluation-cases) |
 
 `PSY-7` is case 7 of the first table. A number is never reused: a removed case leaves a gap,
 and a new one goes at the end. The two lists of properties that follow the first two tables
@@ -28,7 +29,7 @@ are also required.
 - Draws are given by the test. No test depends on chance or on the computer's clock.
 - Data is invented. No real campaign, name, path or report enters the repository.
 - Cases that belong to several days run twice: in campaign order, and with the evidence read
-  in the reverse order. Both must end equal, with the two exceptions in
+  in the reverse order. Both must end equal, with the exceptions in
   [Evaluation cases](rpg-events.md#evaluation-cases) of the events.
 - A property is tested with many generated histories and a fixed seed.
 
@@ -84,7 +85,7 @@ On day 10, after the events:
 | Memories of A | Death of B 90, shoot-down of P 53, confirmed claim 28 |
 | Traits of P | None |
 
-The ledger has 23 events: 1 `world_started`, 4 `character_created`, 3 first known statuses,
+Without encounters, the ledger has 23 events: 1 `world_started`, 4 `character_created`, 3 first known statuses,
 3 first known ranks, 2 `mission_flown`, 1 `claim_submitted`, 1 `claim_decided`, 1
 `status_changed` for the death of B, 6 `days_together` and 1 `shared_missions`.
 

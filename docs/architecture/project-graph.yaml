@@ -136,6 +136,7 @@ modules:
     paths:
       - diagnostico.py
       - scripts/demonstrate_recovery.py
+      - scripts/demonstrate_story.py
       - woff_editor.py
       - woff_query.py
       - woff_watchdog_entry.py

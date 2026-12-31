@@ -1,6 +1,6 @@
 # RPG and Social Simulation Domain Contract 2.0
 
-Status: Approved by the maintainer on 2026-12-24. Specification only
+Status: Approved by the maintainer on 2026-12-24. Its rules are on `main`
 
 Owner: maintainer
 
@@ -175,7 +175,8 @@ unknown-data behavior, provenance, explainability, evaluation and version behavi
 
 Squadron morale is defined before the stage that introduces it. These concepts stay
 listed and undefined: grief, confidence, competence, interests, motivations, goals,
-learned behavior, reputation beyond Pilot Traits, social effects, encounters and NPC behavior.
+learned behavior, reputation beyond Pilot Traits, social effects and NPC behavior.
+Encounters were defined later, in [their own document](rpg-encounters.md).
 
 ## Explainability
 

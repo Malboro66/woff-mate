@@ -37,11 +37,11 @@ class ServiceRecordRepository(BaseRepository):
         row = self._fetch_one("SELECT enlisted FROM pilots WHERE id = ?", (pilot_id,))
         return (row[0] or "") if row else ""
 
-    def record(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> None:
+    def record(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> bool:
         rows = [(index, item.date, item.time, item.region, item.aerodrome, item.squadron, item.squadronName,
                  item.aircraft, item.event) for index, item in enumerate(records)]
         if not rows:
-            return
+            return False
         with self._db.transaction():
             first = records[0]
             if first.event.casefold().startswith("enlisted"):
@@ -49,12 +49,13 @@ class ServiceRecordRepository(BaseRepository):
                 career = self._fetch_one("SELECT enlisted FROM pilots WHERE id = ?", (pilot_id,))
                 if career is not None and career[0] and career[0] != first.date:
                     log.warning("[TXT] PilotSquads of another enlistment left out: category=other-pilot")
-                    return
+                    return False
             stored = self._fetch_all(
                 f"SELECT {_COLUMNS} FROM service_records WHERE pilotId = ? ORDER BY position", (pilot_id,))
             if [tuple(row) for row in stored] == rows:
-                return
+                return False
             self._conn.execute("DELETE FROM service_records WHERE pilotId = ?", (pilot_id,))
             self._conn.executemany(
                 f"INSERT INTO service_records (pilotId, {_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [(pilot_id, *row) for row in rows])
+        return True
