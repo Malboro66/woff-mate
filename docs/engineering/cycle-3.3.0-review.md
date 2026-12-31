@@ -53,5 +53,6 @@ same reviewer checked the corrections apart, after the audited revision.
 
 ## Decision
 
-The maintainer's approval of the pull request with this record completes the cycle and
-closes #50. Product Gate A stays unapproved.
+The maintainer approved the completion of the cycle on 2026-12-31, after reading the result
+of this review. That approval covers this pull request and closing #50. Product Gate A stays
+unapproved.
