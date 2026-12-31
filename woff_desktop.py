@@ -89,7 +89,7 @@ class DatabasePresentation:
             self._queries.operations, self._queries.dossier, self._queries.missions,
             self._queries.squadron, self._queries.diary)]
         return (self.careers, self.notes(career_id), self._queries.picture_keys(career_id),
-                self._queries.squadron_day(career_id), self.figures(career_id), self.memorial(career_id),
+                self._queries.squadron_day(career_id), self._queries.days_of_service(career_id), self.figures(career_id), self.memorial(career_id),
                 self.service_record(career_id),
                 self._queries.mission_records(career_id), self.story(career_id),
                 [(view.envelope.state, view.envelope.reason, view.envelope.warnings,
@@ -138,7 +138,8 @@ class DatabasePresentation:
     def days_without_flying(self, career_id: PilotId) -> tuple[DaysWithoutFlying, ...]:
         if self._weather is None:
             return ()
-        return self._weather.without_flying(*self._queries.days_flown(career_id))
+        begins, ends = self._queries.days_of_service(career_id)
+        return self._weather.without_flying(*self._queries.days_flown(career_id), begins=begins, ends=ends)
 
     def story(self, career_id: PilotId) -> CareerStory | None:
         return self._queries.story(career_id)
