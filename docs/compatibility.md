@@ -101,6 +101,12 @@ number; a pair that disagrees rejects. The RAF names come from the game's squadr
 files, not yet from a real Dossier.
 Malformed recognized slots, invalid required status and decoding/identity
 failures reject the generation; they are never silently omitted.
+One kind of record is left out, with a count in the log. The game may write into a
+Dossier the observers of another career opened earlier in the same session. An
+observer slot of the right width whose nation number (field index 15) differs from
+the one that every detailed pilot shares is not a man of that squadron. Without one
+shared number nobody is left out. Leftovers of a career of the same nation cannot
+be recognized.
 
 These detailed records are **partial observations, not a complete active
 squadron census**. Omission cannot prove departure, transfer or death. Partial
