@@ -62,6 +62,33 @@ def test_only_cancelled_days_between_flights_are_told_newest_first(game: Path) -
     assert calendar.without_flying(_april(3)) == calendar.without_flying([]) == ()
 
 
+def test_cancelled_days_before_the_first_and_after_the_last_flight_are_told(game: Path) -> None:
+    calendar = WeatherCalendar(game)
+    assert calendar.without_flying(_april(3), begins=date(1917, 3, 31)) == (
+        _days(2, 2, RAIN), DaysWithoutFlying(date(1917, 3, 31), date(1917, 3, 31), SNOW))
+    assert calendar.without_flying(_april(3), ends=date(1917, 4, 11)) == (_days(10, 11, SNOW),)
+    # Dates that disagree with the flights never hide a day between them.
+    assert calendar.without_flying(_april(1, 3), begins=date(1917, 4, 3), ends=date(1917, 4, 1)) == (
+        _days(2, 2, RAIN),)
+    assert calendar.without_flying([], begins=date(1917, 4, 1), ends=date(1917, 4, 20)) == ()
+
+
+def test_the_service_runs_from_enlistment_to_the_day_before_the_campaign_date(tmp_path: Path) -> None:
+    path = career_database(tmp_path)
+    assert _queries(path).days_of_service(PilotId(OWNER)) == (None, None)
+    change(path, "UPDATE pilots SET enlisted = '1917-03-30', startDate = '1917-04-12' WHERE id = ?", OWNER)
+    assert _queries(path).days_of_service(PilotId(OWNER)) == (date(1917, 3, 30), date(1917, 4, 11))
+    change(path, "UPDATE pilots SET status = 'In Service' WHERE id = ?", OWNER)
+    assert _queries(path).days_of_service(PilotId(OWNER)) == (date(1917, 3, 30), date(1917, 4, 11))
+    # A flight that the log lost may be on any day outside the stored ones.
+    change(path, "UPDATE pilots SET missions = 4 WHERE id = ?", OWNER)
+    assert _queries(path).days_of_service(PilotId(OWNER)) == (None, None)
+    change(path, "UPDATE pilots SET missions = 3 WHERE id = ?", OWNER)
+    for status in ("Deceased", "In Hospital", "Prisoner"):  # He could not have flown.
+        change(path, "UPDATE pilots SET status = ? WHERE id = ?", status, OWNER)
+        assert _queries(path).days_of_service(PilotId(OWNER)) == (date(1917, 3, 30), None)
+
+
 def test_a_day_with_a_flight_is_never_told_and_splits_the_others(game: Path) -> None:
     calendar = WeatherCalendar(game)
     assert calendar.without_flying(_april(1, 2, 11, 20)) == (_days(12, 13, SNOW), _days(10, 10, SNOW))
@@ -168,6 +195,55 @@ def _run(path: Path, game: Path | str, script: str) -> None:
     done = subprocess.run([sys.executable, "-c", _PAGE + script, str(path), str(game)], cwd=ROOT, text=True,
                           capture_output=True, timeout=90, env={"QT_QPA_PLATFORM": "offscreen", **os.environ})
     assert done.returncode == 0, done.stderr
+
+
+def test_the_log_tells_the_first_and_the_last_mission_that_he_did_not_fly(tmp_path: Path, game: Path) -> None:
+    path = career_database(tmp_path)
+    change(path, "UPDATE pilots SET enlisted = '1917-03-31', startDate = '1917-04-11' WHERE id = ?", OWNER)
+    _run(path, game, '''
+days = [row(n)[0] for n in range(table().model().rowCount())]
+assert days[0] == '10 Apr 1917' and days[-1] == '31 Mar 1917', days
+assert picked() == 'm-3' and table().accessibleName() == 'Mission log, 3 missions'
+table().setFocus()
+def press(key): QTest.keyClick(table(), key); return picked()
+keys = Qt.Key
+assert press(keys.Key_Up) == press(keys.Key_Home) == press(keys.Key_PageUp) == 'm-3'
+assert press(keys.Key_End) == press(keys.Key_Down) == press(keys.Key_PageDown) == 'm-1'
+assert press(keys.Key_Home) == 'm-3'
+''')
+
+
+def test_the_keys_show_the_days_outside_the_flights(tmp_path: Path, game: Path) -> None:
+    path = career_database(tmp_path)
+    change(path, "UPDATE pilots SET enlisted = '1917-03-31', startDate = '1917-04-11' WHERE id = ?", OWNER)
+    for day in range(4, 10):
+        change(path, "INSERT INTO missions (id, pilotId, date, time, missionType, aircraft) "
+                     "VALUES (?, ?, ?, '08:00', 'Patrol', 'Fictional Scout')", f"x-{day}", OWNER, f"1917-04-{day:02}")
+    _run(path, game, '''
+w.resize(1440, 600); app.processEvents(); table().setFocus()
+bar = table().verticalScrollBar(); assert bar.maximum() > 0
+QTest.keyClick(table(), Qt.Key.Key_End); assert picked() == 'm-1' and bar.value() == bar.maximum()
+QTest.keyClick(table(), Qt.Key.Key_Home); assert picked() == 'x-9' and bar.value() == 0
+''')
+
+
+def test_the_keys_show_the_days_around_a_single_flight(tmp_path: Path, game: Path) -> None:
+    path = career_database(tmp_path)
+    change(path, "DELETE FROM missions WHERE id <> 'm-1'")
+    change(path, "UPDATE pilots SET enlisted = '1917-03-01', startDate = '1917-05-01', missions = 1 WHERE id = ?", OWNER)
+    _write(game, 1917, _calendar(*(_record(date(1917, month, day), date(1917, month, day), RAIN)
+                                   for month in (3, 4) for day in range(2, 30, 2))))
+    _run(path, game, '''
+w.resize(1440, 600); app.processEvents(); table().setFocus()
+bar = table().verticalScrollBar(); assert bar.maximum() > 0
+def at(key):
+    QTest.keyClick(table(), key); assert picked() == 'm-1'
+    return bar.value()
+keys = Qt.Key
+low, high = at(keys.Key_End), at(keys.Key_Home)
+assert low > high and [at(key) for key in (keys.Key_Down, keys.Key_Up, keys.Key_PageDown, keys.Key_PageUp)] == [
+    low, high, low, high]
+''')
 
 
 def test_a_day_without_flying_is_a_row_that_is_not_a_mission(tmp_path: Path, game: Path) -> None:

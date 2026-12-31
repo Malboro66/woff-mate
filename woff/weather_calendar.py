@@ -63,15 +63,18 @@ class WeatherCalendar:
                 return ()
         return self._years[year]
 
-    def without_flying(self, listed: Collection[date], flown: Collection[date] = ()
-                       ) -> tuple[DaysWithoutFlying, ...]:
+    def without_flying(self, listed: Collection[date], flown: Collection[date] = (),
+                       begins: date | None = None, ends: date | None = None) -> tuple[DaysWithoutFlying, ...]:
         """Cancelled days between the first and the last listed flight, newest first.
 
+        `begins` and `ends`, the days of service, reach before the first flight and after the last one.
         A day with a flight is left out, also with one of `flown`, which the log cannot list.
         """
         if not listed:
             return ()
-        start, end, flown = min(listed), max(listed), {*listed, *flown}
+        start = min([*listed, begins] if begins else listed)
+        end = max([*listed, ends] if ends else listed)
+        flown = {*listed, *flown}
         found: set[DaysWithoutFlying] = set()
         # A period may begin in the file of the year before.
         for year in range(start.year - 1, end.year + 1):
