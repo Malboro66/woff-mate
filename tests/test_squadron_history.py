@@ -375,6 +375,15 @@ def test_the_list_says_who_is_an_observer() -> None:
     assert [row.rank for row in rows] == ["Lieutenant, observer", "Observer"]
 
 
+def test_the_observers_come_after_every_pilot(game: Path) -> None:
+    missing = FieldValue.unavailable(UnavailableReason.NOT_SUPPLIED)
+    members = [CareerMember(name == "Own", f"Fictional {name}", "", "", missing, missing, missing, "", name,
+                            observer=name in ("Ash", "Cedar")) for name in ("Own", "Ash", "Birch", "Cedar", "Elm")]
+    rows, _ = squadron_roster(members, _found(SquadronHistory(game)))
+    assert [row.name for row in rows] == [
+        f"Fictional {name}" for name in ("Own", "Birch", "Elm", "Alder", "Ash", "Cedar")]
+
+
 def test_the_simulator_notes_are_written_out(game: Path) -> None:
     title, lines = squadron_history_card(_found(SquadronHistory(game)))
     assert title == "Squadron history, 1 Apr 1917 to 2 Apr 1917"
