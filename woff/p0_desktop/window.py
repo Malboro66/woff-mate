@@ -1825,6 +1825,8 @@ class P0Window(QMainWindow):
             QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
             self._settle_layout()
             self.scroll_area.verticalScrollBar().setValue(page.y() + top - SIZES["space.4"])
+            self._follow_diary()
+            page.pick(first)
 
     def _note_history(self, shown: bool) -> None:
         self._history_read = self.active_career_id if shown else None

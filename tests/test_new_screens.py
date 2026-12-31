@@ -150,6 +150,16 @@ for value in (0, 1500, 3000, bar.maximum()):
     bar.setValue(value); [here] = [b for b in months() if b.property('here') == 'true']; assert seen(here), value
 last = months()[-1].text(); months()[-1].click(); settle()
 [here] = [b for b in months() if b.property('here') == 'true']; assert here.text() == last and seen(here), (here.text(), last, seen(here), bar.value(), bar.maximum())
+# Every month near the end is marked when it is picked, though the page cannot bring it to the top.
+for back in (2, 3, 4):
+    name = months()[-back].text(); months()[-back].click(); settle()
+    [here] = [b for b in months() if b.property('here') == 'true']; assert here.text() == name and seen(here), name
+# The keyboard enters the list in a month that is in sight, and the page stays where it is.
+for value in (0, bar.maximum()):
+    for month in (0, len(months()) // 2, -1):
+        w.heading.setFocus(); bar.setValue(value); settle(); button = months()[month]
+        button.setFocus(Qt.FocusReason.TabFocusReason); w.scroll_area.ensureWidgetVisible(button, 0, 0); settle()
+        assert seen(button) and bar.value() == value, (value, month, bar.value())
 # A new entry changes how many a month has, not which control has the focus.
 here.setFocus(); kept = w._control(here); here.setAccessibleName('Go to it, 99 entries'); assert w._control(here) == kept
 # The plate is whole or leaves the base out; the career keeps its room, also while the campaign is read.
