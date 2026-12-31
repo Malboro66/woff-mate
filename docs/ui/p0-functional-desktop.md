@@ -158,7 +158,8 @@ PR #178. The [repeated R2](../engineering/r2-ui-architecture-review-repeat.md) a
 `f394ece9d139b9af1a0ae14faea5d7982816a33a` records **GO / Recommend Retain —
 PySide6 + Qt Widgets 6.11.2**. `review-r2` is done and its eval Implemented for the
 technical review. The maintainer accepted the toolkit ADR on 2026-10-05;
-P1 is not authorized and no Product Gate is approved.
+P1 is not authorized. Of the Product Gates, only Gate A is
+[approved](../engineering/product-gate-a-decision.md).
 
 Actual blockers to **P1 — Read-only Vertical Slice**:
 **explicit

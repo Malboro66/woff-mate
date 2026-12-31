@@ -506,7 +506,8 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
     assert "Product Gates B, C and D remain unapproved" in policy
     decision = _text("docs/engineering/product-gate-a-decision.md")
     assert "47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf" in decision
-    assert "Product Gates B, C and D stay unapproved" in decision
+    assert "Product Gates B, C and D stay unapproved, and with Gate B, P1 stays unauthorized" in decision
+    assert "every Product Gate remains" not in quality
     assert "Treat #151's real-root output/input isolation as implemented" in policy
     assert "#152's repository controls are also enforced and recorded" in policy
     assert "#153 supply-chain hardening and #154 permanent security-governance" in policy

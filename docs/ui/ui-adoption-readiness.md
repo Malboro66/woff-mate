@@ -15,7 +15,7 @@ This candidate validated PySide6 + Qt Widgets 6.11.2 with deterministic
 synthetic fixtures. At this #177 checkpoint the ADR was **Proposed**; the
 maintainer subsequently accepted it on 2026-10-05. Historical first R2 remains
 **HOLD / Conditional No-Go for production retention**. P1 is not authorized and
-Product Gates A, B, C and D remain unapproved. #96 and #142 were later
+Product Gates B, C and D remain unapproved; Gate A was approved on 2026-12-31. #96 and #142 were later
 completed through PR #182 and PRs #215 and #223.
 
 ## Evaluation contract
@@ -155,7 +155,7 @@ records GO / Recommend Retain. The governance record was subsequently integrated
 followed by explicit maintainer acceptance of the ADR on 2026-10-05.
 `review-r2` is done and `EVAL-R2-REVIEW-001` is Implemented for the technical review;
 the ADR was subsequently accepted on 2026-10-05, while P1 remains unauthorized
-and Product Gates A–D remain unapproved.
+and Product Gates B–D remain unapproved.
 
 Physical Windows 11, clean-machine/installer/updater/install-update-rollback,
 signing, public provenance/distribution/release SBOM, Narrator/NVDA speech,

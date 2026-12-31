@@ -152,7 +152,7 @@ A long engineering sequence can legitimately have no new user-visible capability
 
 The current priority is to convert the strong foundation into demonstrable product increments without weakening reliability.
 
-1. Check the corrections of the [repeated **R1**](r1-integrity-baseline-repeat.md) on integrated `main`. The blocking findings of the failed first review, #142 to #147, are corrected.
+1. Preserve the approved state of [Gate A](product-gate-a-decision.md): the corrections of the [repeated **R1**](r1-integrity-baseline-repeat.md) passed on integrated `main`. The blocking findings of the failed first review, #142 to #147, are corrected.
 2. Preserve the deterministic native Windows/local validation completed through #145.
 3. Preserve the completed [cycle 3.3.0](cycle-3.3.0-review.md), including the resolution of #87.
 4. Treat #151's real-root output/input isolation as implemented by merge commit `a585525caca2767fa373c2cbf185431c9fcea76c`, already present in the R2-audited `main`; PR #174 reconciled its graph/eval state and GitHub Issue #151 is now closed as Completed. #152's repository controls are also enforced and recorded. The affected R1 scope was repeated and the recovery demonstration produced for the [Gate A decision](product-gate-a-decision.md).
