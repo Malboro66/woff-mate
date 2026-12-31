@@ -431,9 +431,20 @@ class BrassPlate(QWidget):
     def show_place(self, base: str, day: str) -> None:
         self._base.setText(base)
         self._day.setText(day)
-        self._base.setVisible(bool(base))
-        self._line.setVisible(bool(base))
         self.setAccessibleName(f"{base}, {day}" if base else day)
+        self.setToolTip(self.accessibleName())
+        self._show_base(bool(base))
+
+    def fit(self, room: int) -> None:
+        """Leave the base out when the bar has no room for both; the name and the tooltip keep it."""
+        self._show_base(bool(self._base.text()))
+        if self.sizeHint().width() > room:
+            self._show_base(False)
+
+    def _show_base(self, shown: bool) -> None:
+        self._base.setVisible(shown)
+        self._line.setVisible(shown)
+        self.updateGeometry()
 
     def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)

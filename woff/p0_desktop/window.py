@@ -473,6 +473,7 @@ class P0Window(QMainWindow):
         self._map: MapPlaceShown | None = None
         # The map of the game, read once and only when a page shows a flight on it.
         self._picture: MapPicture | None = None
+        self._history_read: PilotId | None = None  # The career whose squadron history is open.
         self._picture_due = QTimer(self, singleShot=True, interval=0)
         self._picture_due.timeout.connect(self._read_map_picture)
         self._asking = False  # While the system asks where to save the book.
@@ -541,7 +542,7 @@ class P0Window(QMainWindow):
         context.setObjectName("context")
         self._context_layout = QHBoxLayout(context)
         self._context_layout.setSpacing(SIZES["space.4"])
-        selector = QWidget()
+        selector = self._selector = QWidget()
         selector.setMaximumWidth(720)
         career_row = QHBoxLayout(selector)
         career_row.setContentsMargins(0, 0, 0, 0)
@@ -671,8 +672,18 @@ class P0Window(QMainWindow):
 
     def _show_context(self) -> None:
         wide = self.width() >= COMPACT
-        self._data_class.setVisible(wide and bool(self._data_class.text()))
-        self.plate.setVisible(wide and self._placed)
+        if not wide or not self._placed:
+            self._data_class.setVisible(wide and bool(self._data_class.text()))
+            self.plate.hide()
+            return
+        margins, gap = self._context_layout.contentsMargins(), self._context_layout.spacing()
+        room = (self.width() - self.rail.width() - margins.left() - margins.right()
+                - self._selector.minimumSizeHint().width() - 2 * gap)
+        self.plate.fit(room)
+        # The note is gone in a moment, so it gives way to the plate.
+        note = self._data_class.sizeHint().width() + gap if self._data_class.text() else 0
+        self._data_class.setVisible(0 < note <= room - self.plate.sizeHint().width())
+        self.plate.show()
 
     def _engrave_plate(self) -> None:
         """The base and the day of the career on screen."""
@@ -869,6 +880,8 @@ class P0Window(QMainWindow):
         def name(one: QWidget) -> str:
             if isinstance(one, MissionTable):
                 return ""  # Its name counts the missions.
+            if isinstance(one, QPushButton) and one.objectName() == "month":
+                return one.text()  # Its name counts the entries.
             return one.accessibleName() or (one.text() if isinstance(one, (QPushButton, QCheckBox)) else "")
 
         alike = [one for one in self.page.findChildren(type(widget)) if name(one) == name(widget)]
@@ -1166,7 +1179,7 @@ class P0Window(QMainWindow):
         elif self.destination == "OPR-01" and envelope.state is ScreenState.READY and not self._told:
             self.page.drawing = COLORS["color.decor.line"]
         self._adapt_page()
-        if self._picture is None and self._live is not None and any(
+        if not self._picture and self._live is not None and any(
                 shown.asks_picture for shown in self.page.findChildren(FlightMap)):
             self._picture_due.start()
         # A detail never leaves its scroll position to the page that it replaces.
@@ -1527,7 +1540,7 @@ class P0Window(QMainWindow):
 
     def _open_map(self) -> None:
         """The map, on the mission selected in the log when it has a place."""
-        self._map = MapPlaceShown(self._mission_id, None, self._picture)
+        self._map = MapPlaceShown(self._mission_id, None, self._picture or None)
         self._render(focus=True)
         self._scroll_to_top()
 
@@ -1913,12 +1926,19 @@ class P0Window(QMainWindow):
         page = self.page.findChild(DiaryPage)
         top = page.month_top(first) if page is not None else None
         if page is not None and top is not None:
+            self._settle_layout()
+            self._follow_diary()  # The list of months may make a short page taller.
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+            self._settle_layout()
             self.scroll_area.verticalScrollBar().setValue(page.y() + top - SIZES["space.4"])
+
+    def _note_history(self, shown: bool) -> None:
+        self._history_read = self.active_career_id if shown else None
 
     def _follow_diary(self) -> None:
         page = self.page.findChild(DiaryPage) if self.destination == "JRN-01" else None
         if page is not None:
-            page.follow(self.scroll_area.verticalScrollBar().value() - page.y(), self.scroll_area.viewport().height())
+            page.follow(self.scroll_area.verticalScrollBar().value() - page.y(), self.scroll_area.viewport().height(), page.y())
 
     def _diary_pager(self, total: int) -> None:
         if total <= DIARY_PAGE:
@@ -2008,7 +2028,9 @@ class P0Window(QMainWindow):
                         self._place(FlightCard(men, self._open_companion))
                 elif story is not None and story.state is StoryState.UNREADABLE:
                     self._place(unreadable_card(self._retry))
-                self._place(SquadronHistory(self._squadron_title(snapshot), period, self._page_image))
+                self._place(SquadronHistory(
+                    self._squadron_title(snapshot), period, self._page_image,
+                    self._history_read == self.active_career_id, self._note_history))
                 return
             if snapshot.squadron:
                 self._card("Squadron", [_field_text(snapshot.squadron.display_name)])

@@ -38,7 +38,7 @@ def test_claims_never_guess_an_answer() -> None:
     assert claim_words(_flight("a", 1), {}) == "None"
     assert claim_words(_flight("a", 1, 2, 0), {}) == "2 claims"  # Nobody knows whether they were answered.
     assert claim_words(_flight("a", 1, 2, 1), {}) == "1 confirmed, 1 claim"
-    assert claim_words(_flight("a", 1, 2, 0), {MissionId("a"): rejected}) == "1 rejected, 1 without an answer"
+    assert claim_words(_flight("a", 1, 2, 0), {MissionId("a"): rejected}) == "1 rejected, 1 waiting"
     assert claim_words(_flight("a", 1, None, None), {}) == "Unknown"
 
 
@@ -110,4 +110,92 @@ w.close()
 '''
     done = subprocess.run([sys.executable, "-c", code, str(path)], cwd=ROOT, capture_output=True, text=True,
                           timeout=90, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+    assert done.returncode == 0, done.stderr
+
+
+def test_what_the_review_of_the_screens_found(tmp_path: Path) -> None:
+    path = career_database(tmp_path)
+    for number in range(52):
+        day = f"{1915 + (number // 2) // 12}-{(number // 2) % 12 + 1:02}-{10 + number % 2}"
+        change(path, "INSERT INTO diary_entries VALUES (?, ?, NULL, ?, 'A quiet day.')",
+               f"q-{number}", OWNER, day)
+    code = '''
+import sys
+from datetime import date
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton
+from woff.career_views import CampaignPlace
+from woff.p0_desktop.campaign_map import MapPicture
+from woff.p0_desktop.diary import DiaryPage
+from woff.p0_desktop.formatting import RosterRow
+from woff.p0_desktop.squadron import ManCard
+from woff.p0_desktop.window import CampaignFeed, P0Window
+from woff_desktop import database_presentation
+app = QApplication([]); live = database_presentation(sys.argv[1], None)
+w = P0Window(live=live); w.resize(1440, 900); w.show()
+w.career.setCurrentIndex([w.career.itemData(i) for i in range(w.career.count())].index('career-aster-1'))
+def settle():
+    for _ in range(6): app.processEvents()
+view, bar = w.scroll_area.viewport(), w.scroll_area.verticalScrollBar()
+def months(): settle(); return [b for b in w.page.findChildren(QPushButton) if b.objectName() == 'month']
+def seen(part):
+    """Inside the window and inside the list that holds it."""
+    listed = w.page.findChild(DiaryPage)._index.viewport()
+    return all(box.rect().contains(part.mapTo(box, QPoint(0, 0))) and
+               box.rect().contains(part.mapTo(box, part.rect().bottomRight())) for box in (listed, view))
+# More months than the window holds: the one being read is always in sight, on every page of the diary.
+w.navigate('JRN-01'); assert len(months()) > 20
+for value in (0, 1500, 3000, bar.maximum()):
+    bar.setValue(value); [here] = [b for b in months() if b.property('here') == 'true']; assert seen(here), value
+last = months()[-1].text(); months()[-1].click(); settle()
+[here] = [b for b in months() if b.property('here') == 'true']; assert here.text() == last and seen(here), (here.text(), last, seen(here), bar.value(), bar.maximum())
+# A new entry changes how many a month has, not which control has the focus.
+here.setFocus(); kept = w._control(here); here.setAccessibleName('Go to it, 99 entries'); assert w._control(here) == kept
+# The plate is whole or leaves the base out; the career keeps its room, also while the campaign is read.
+for feed in (CampaignFeed.READING, CampaignFeed.WATCHING):
+    for base in ('Bailleul', 'Sainte-Marie-Cappel', 'Bertangles North Aerodrome of the Somme'):
+        live.campaign_place = lambda career, base=base: CampaignPlace(base, date(1917, 9, 15))
+        w.show_feed(feed)
+        for width in (1000, 1040, 1100, 1200, 1440):
+            w.resize(width, 900); w.navigate('OPR-01'); settle()
+            assert w.plate.width() >= w.plate.sizeHint().width(), (width, base)
+            assert w.plate.accessibleName() == f'{base}, 15 September 1917'
+            assert w.career.width() >= w.career.minimumWidth() and w.career.geometry().right() < w.career.parent().width()
+# The whole card of a man opens it, his rank included.
+opened = []
+man = ManCard(RosterRow('Fictional Aster', 'Captain', '1', '', 'id', lines=('1 victory',)), lambda: opened.append(1))
+man.fit(180); man.show(); settle()
+for label in man.findChildren(QLabel): QTest.mouseClick(label, Qt.MouseButton.LeftButton)
+assert len(opened) == 3, len(opened)
+# A picture that could not be read once is read again.
+w._picture = MapPicture(b''); w._render = lambda **_: None; w._open_map(); assert w._map.picture is None
+w.close()
+'''
+    done = subprocess.run([sys.executable, "-c", code, str(path)], cwd=ROOT, capture_output=True, text=True,
+                          timeout=90, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+    assert done.returncode == 0, done.stderr
+
+
+def test_an_unknown_count_of_claims_is_no_answer(tmp_path: Path) -> None:
+    code = '''
+from datetime import datetime, timezone
+from PySide6.QtWidgets import QApplication
+from woff.p0_desktop.missions import MissionTable, _RowPainter
+from woff.p0_desktop.operations import Flights
+from woff.ui_contracts import *
+app = QApplication([]); painted = []
+_RowPainter._paint_stamp = lambda self, painter, area, words, answer: painted.append(words) or True
+missing = FieldValue.unavailable(UnavailableReason.UNKNOWN)
+def flight(name, claims):
+    return MissionSummary(MissionId(name), PilotId('p'), FieldValue.known(datetime(1917, 4, 9, 6, tzinfo=timezone.utc)),
+                          FieldValue.known('Patrol'), FieldValue.known('Completed'), claims, missing)
+answer = (('Claim confirmed', 'confirmed'),)
+table = MissionTable((flight('a', missing), flight('b', FieldValue.known(1))), (),
+                     Flights(stamps={MissionId('a'): answer, MissionId('b'): answer}))
+table.resize(900, 400); table.show(); app.processEvents(); table.grab()
+assert set(painted) == {'1 confirmed'}, painted
+'''
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,
+                          timeout=60, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
     assert done.returncode == 0, done.stderr
