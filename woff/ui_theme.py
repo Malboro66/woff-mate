@@ -140,6 +140,13 @@ QLabel[answer="waiting"] {{ color: {muted_ink}; }}
 QFrame#verdict {{ border: {s["border.emphasis"]}px solid {muted_ink}; border-radius: {s["radius.control"]}px; }}
 QFrame#verdict[answer="confirmed"] {{ border-color: {c["color.paper.confirmed"]}; }}
 QFrame#verdict[answer="rejected"] {{ border-color: {c["color.paper.rejected"]}; }}
+QLabel#stamp {{ {serif} {_type("type.small")} font-weight: {TYPE["type.body-strong"].weight};
+  padding: 0 {s["space.2"]}px; border: {s["border.emphasis"]}px solid {muted_ink};
+  border-radius: {s["radius.control"]}px; }}
+QLabel#stamp[answer="confirmed"] {{ border-color: {c["color.paper.confirmed"]}; }}
+QLabel#stamp[answer="rejected"] {{ border-color: {c["color.paper.rejected"]}; }}
+QFrame#entry {{ {unused_ring} }}
+QFrame#entry:focus {{ {paper_ring} }}
 QFrame#field {{ border: 0; border-bottom: {hairline}px solid {c["color.border.paper"]}; }}
 
 QFrame#panel {{ background: {c["color.surface.felt"]};
@@ -183,6 +190,15 @@ QWidget#rail QPushButton#skip {{ min-height: 0; padding: 0 {pad_x}px; border: 0;
   background: transparent; color: transparent; }}
 QWidget#rail QPushButton#skip:focus {{ {ring} padding: 0 {pad_x - focus}px;
   border-radius: {s["radius.control"]}px; background: {c["color.surface.felt"]}; color: {on_dark}; }}
+
+QPushButton#month {{ min-height: {s["size.row"]}px; padding: 0 {pad_x}px; text-align: left;
+  border: 0; border-left: {marker}px solid transparent; border-radius: 0;
+  background: transparent; color: {muted}; {_type("type.small")} }}
+QPushButton#month:hover {{ color: {on_dark}; }}
+QPushButton#month[here="true"] {{ color: {on_dark}; border-left-color: {c["color.accent.brass"]};
+  font-weight: {TYPE["type.body-strong"].weight}; }}
+QPushButton#month:focus {{ min-height: {s["size.row"] - 2 * focus}px; {ring}
+  padding: 0 {pad_x - focus}px 0 {pad_x + marker - focus}px; color: {on_dark}; }}
 
 QPushButton#link {{ min-height: {s["space.8"] - 2 * focus}px; padding: 0 {focus}px {hairline}px 0;
   border: {focus}px solid transparent; border-bottom: {hairline}px solid {muted_ink}; border-radius: 0;

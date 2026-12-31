@@ -94,6 +94,7 @@ from .book_pdf import BookError, write_book
 from .campaign_map import CampaignMapPage, MapPlaceShown
 from .career_book import BookPlace, CareerBookPage, file_name, read_career
 from .claims import ClaimsBookPage
+from .diary import DIARY_PAGE, DiaryPage, stamps_of
 from .fixtures import SCREENS, CareerOption, FixturePresentation, ReportsView, Snapshot
 from .formatting import (
     coverage_text,
@@ -175,6 +176,7 @@ _PURPOSES = {
     "OPR-01": "Where this career stands.",
     "DOS-01": "Who this pilot is and what the record confirms.",
     "MIS-01": "Recorded flights, newest first.",
+    "JRN-01": "Your days, newest first.",
 }
 _ON_DARK, _BRASS = COLORS["color.text.on-dark"], COLORS["color.accent.brass"]
 _CAREER_PARTS = Qt.ItemDataRole.UserRole + 1
@@ -192,7 +194,6 @@ _FEED_STATUS = {
 }
 # The database gave no answer now; any other reason is an answer, which a new reading would repeat.
 _NO_ANSWER = (SnapshotReason.QUERY_FAILED, SnapshotReason.SOURCE_UNAVAILABLE)
-_DIARY_PAGE = 50  # Entries built at once; hundreds of cards take seconds to lay out.
 _SHORT_NAME = 12  # Approximate characters of a name kept before the details shorten.
 
 
@@ -516,6 +517,7 @@ class P0Window(QMainWindow):
         scroll = QScrollArea()
         self.scroll_area = scroll
         scroll.verticalScrollBar().valueChanged.connect(self._note_row)
+        scroll.verticalScrollBar().valueChanged.connect(self._follow_diary)
         scroll.viewport().installEventFilter(_ResizeWatch(self._resized))
         self._return_to_top_on_skip()
         scroll.setWidgetResizable(True)
@@ -978,6 +980,7 @@ class P0Window(QMainWindow):
                 widget.show()
         self._settle_layout()
         self.scroll_area.verticalScrollBar().setValue(self._scroll_offsets.get(rendered, 0))
+        self._follow_diary()
 
     def _settle_layout(self) -> None:
         self.page_layout.activate()
@@ -1663,28 +1666,43 @@ class P0Window(QMainWindow):
             return {}
         return {mission.mission_id: _field_text(mission.title) for mission in log.missions}
 
-    def _diary_line(self, entry: DiaryEntryView, titles: dict[MissionId, str] | None) -> str:
-        if titles is None:
-            return f"{date_text(entry.occurred_at)} · Mission {_field_text(entry.mission_id)}"
-        if entry.mission_id.value is None:
-            return f"{date_text(entry.occurred_at)} · Career event"
-        return f"{date_text(entry.occurred_at)} · {titles.get(entry.mission_id.value, 'Mission not in the log')}"
-
-    def _diary_entries(self, diary: WarDiarySnapshot,
-                       requested: _Record | None) -> tuple[DiaryEntryView, ...]:
-        """One page of the diary: the one with the requested entry, or the one last read."""
-        for index, entry in enumerate(diary.entries):
+    def _find_diary_page(self, entries: tuple[DiaryEntryView, ...], requested: _Record | None) -> None:
+        """Turn to the page of the requested entry, or stay on the one last read."""
+        for index, entry in enumerate(entries):
             if entry.diary_entry_id == requested:
-                self._diary_page = index // _DIARY_PAGE
-        self._diary_page = min(self._diary_page, max(0, len(diary.entries) - 1) // _DIARY_PAGE)
-        first = self._diary_page * _DIARY_PAGE
-        return diary.entries[first:first + _DIARY_PAGE]
+                self._diary_page = index // DIARY_PAGE
+        self._diary_page = min(self._diary_page, max(0, len(entries) - 1) // DIARY_PAGE)
+
+    def _written_diary(self, diary: WarDiarySnapshot, requested: _Record | None) -> None:
+        self._find_diary_page(diary.entries, requested)
+        live, career = self._live, self.active_career_id
+        claims = live.claims_book(career) if live is not None and career is not None else None
+        page = DiaryPage(diary.entries, self._diary_page, self._mission_titles() if live is not None else None,
+                         stamps_of(claims), self._open_mission_report if live is not None else None,
+                         self._open_month)
+        self._place(page)
+        if isinstance(requested, DiaryEntryId):
+            self._arrival = page.entry(requested)
+        self._diary_pager(len(diary.entries))
+
+    def _open_month(self, first: DiaryEntryId) -> None:
+        """Bring the month that begins with this entry to the top of the window."""
+        self._open_diary_entry(first)
+        page = self.page.findChild(DiaryPage)
+        top = page.month_top(first) if page is not None else None
+        if page is not None and top is not None:
+            self.scroll_area.verticalScrollBar().setValue(page.y() + top - SIZES["space.4"])
+
+    def _follow_diary(self) -> None:
+        page = self.page.findChild(DiaryPage) if self.destination == "JRN-01" else None
+        if page is not None:
+            page.follow(self.scroll_area.verticalScrollBar().value() - page.y(), self.scroll_area.viewport().height())
 
     def _diary_pager(self, total: int) -> None:
-        if total <= _DIARY_PAGE:
+        if total <= DIARY_PAGE:
             return
-        first = self._diary_page * _DIARY_PAGE
-        last = min(first + _DIARY_PAGE, total)
+        first = self._diary_page * DIARY_PAGE
+        last = min(first + DIARY_PAGE, total)
         self._place(text(f"Entries {first + 1} to {last} of {total}."))
         for label, step, offered in (("Previous entries", -1, first > 0), ("Next entries", 1, last < total)):
             if offered:
@@ -1766,18 +1784,7 @@ class P0Window(QMainWindow):
                 self._card(_field_text(member.display_name), [
                     f"Role: {_field_text(member.role)} · Transfer status: {_field_text(member.transfer_status)}"])
         elif isinstance(snapshot, WarDiarySnapshot):
-            titles = self._mission_titles() if self._live is not None else None
-            for entry in self._diary_entries(snapshot, requested):
-                sheet = self._card("War Diary entry", [
-                    self._diary_line(entry, titles),
-                    _field_text(entry.narrative),
-                ])
-                if entry.diary_entry_id == requested:
-                    # A one-time target, like the page heading; Tab never stops here.
-                    sheet.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-                    sheet.setAccessibleName(f"War Diary entry, {date_text(entry.occurred_at)}")
-                    self._arrival = sheet
-            self._diary_pager(len(snapshot.entries))
+            self._written_diary(snapshot, requested)
         elif isinstance(snapshot, ReportsView) and self._live is not None:
             figures = self._live.figures(self.active_career_id) if self.active_career_id is not None else None
             if figures is None:

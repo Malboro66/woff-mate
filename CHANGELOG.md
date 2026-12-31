@@ -38,6 +38,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
+- The War Diary, in the experimental window, reads as a diary: one sheet for each month with the day in the margin, a list of the months that leads to each of them, a stamp where a claim was confirmed or rejected, and a link to the mission report. The date is no longer repeated in the text; the stored entries do not change.
 - The database moves to schema 3.18 on first start, after a backup, and older versions of the application no longer open it.
 - Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).

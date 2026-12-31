@@ -45,7 +45,7 @@ python woff_desktop.py --config config.json
 - `woff/weather_calendar.py` reads the simulator's weather calendar in `CampaignData\Weather` when Missions opens. Nothing is copied or written.
 - `woff/pilot_pictures.py` reads the photo and the medal pictures when the Pilot Dossier opens, and the card of a medal when its caption is clicked. It lists the game folders and compares names, so stored text never becomes a path. The career book reads the photo the same way. The other views never read game files.
 
-With `woff_desktop.py`, opening a view again shows what the watchdog imported since, and the list of careers is read once, when the window opens. `woff_mate.py` refreshes both. The War Diary shows 50 entries at a time.
+With `woff_desktop.py`, opening a view again shows what the watchdog imported since, and the list of careers is read once, when the window opens. `woff_mate.py` refreshes both. The War Diary shows 50 entries at a time, on one sheet for each month; the list of months at its side covers the whole diary and turns to the page of the month.
 
 SQLite may create its own `-shm` and `-wal` files beside the database while it is read. The database file is not changed.
 

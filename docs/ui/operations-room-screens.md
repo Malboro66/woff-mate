@@ -171,7 +171,7 @@ If a ready view has several warnings, use the first matching title in the order 
 | DOS-01 | `pilot dossier` | `No pilot dossier entries recorded in this synthetic view.` |
 | MIS-01 | `mission log` | `No missions recorded in this synthetic view.` |
 
-SQD-01, JRN-01, RPT-01 and SYS-01 keep their content and empty texts, and use the same notice with `squadron roster`, `war diary`, `report library`, `data status`.
+SQD-01, RPT-01 and SYS-01 keep their content; JRN-01 follows [War Diary](#war-diary-jrn-01). All four keep their empty texts and use the same notice with `squadron roster`, `war diary`, `report library`, `data status`.
 
 - Actions share one left-aligned row, at natural width. They follow the notice when there is no content and follow the content when a record is retained.
 - Announce title and body once when the state changes, without moving focus.
@@ -274,9 +274,17 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 | No entry for this ID | `No diary entry is linked to this mission.` | No |
 | Diary in another state, or owners differ | `The war diary is not available.` | No |
 
-If several entries match, use the lowest `diary_entry_id`. The link opens JRN-01 with that entry visible and focused. JRN-01 keeps its current layout.
+If several entries match, use the lowest `diary_entry_id`. The link opens JRN-01 with that entry visible and focused.
 
 MIS-02 is outside this specification.
+
+### War Diary (`JRN-01`)
+
+- Purpose line: `Your days, newest first.` Each month has its title and one sheet of plain paper; ruled paper stays for the story that WoFF Mate tells.
+- The margin holds the day and the weekday, once for all entries of a day. The entry has the mission type (`Career event` without a mission), the text and `Open mission report`. An entry without a date says so in the margin, under `Date unknown`.
+- The first line of a stored text is left out only when it is exactly the date in the margin. The stored text never changes.
+- Stamps repeat the claims book: `Claim confirmed`, `Claim rejected`, or `2 claims confirmed`. A claim without an answer has no stamp.
+- With two months or more, a list of all months stands at the left, stays in sight and marks the month being read. A month opens the page where it begins and focuses its first entry. Below 720 px the list is hidden and the pages remain.
 
 ## 9. Acceptance criteria
 

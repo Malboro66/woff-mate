@@ -1608,6 +1608,88 @@ w.close()
 ''')
 
 
+def test_diary_leaves_out_only_the_date_that_its_margin_already_shows() -> None:
+    pytest.importorskip('PySide6.QtWidgets')
+    from datetime import datetime, timezone
+
+    from woff.p0_desktop.diary import months, told
+    from woff.ui_contracts import (
+        DiaryEntryId,
+        DiaryEntryView,
+        FieldValue,
+        MissionId,
+        PilotId,
+        UnavailableReason,
+    )
+
+    def entry(words: str, on: datetime | None = datetime(1917, 4, 17, tzinfo=timezone.utc)) -> DiaryEntryView:
+        when = FieldValue.known(on) if on else FieldValue.unavailable(UnavailableReason.UNKNOWN)
+        return DiaryEntryView(DiaryEntryId('d-1'), PilotId('p-1'), FieldValue.known(MissionId('m-1')), when,
+                              FieldValue.known(words))
+    assert told(entry('1917-04-17\nWe flew.\n\nI landed.')) == 'We flew.\n\nI landed.'
+    for kept in ('1917-04-16\nWe flew.', '1917-04-17', 'On 1917-04-17\nwe flew.', 'We flew.\n1917-04-17'):
+        assert told(entry(kept)) == kept
+    assert told(entry('1917-04-17\nWe flew.', None)) == '1917-04-17\nWe flew.'
+    march = datetime(1917, 3, 2, tzinfo=timezone.utc)
+    groups = months([entry('a'), entry('b'), entry('c', march), entry('d', None)])
+    assert [(m.name, len(m.entries)) for m in groups] == [('April 1917', 2), ('March 1917', 1), ('Date unknown', 1)]
+
+
+def test_diary_stamps_only_what_headquarters_answered() -> None:
+    pytest.importorskip('PySide6.QtWidgets')
+    from types import SimpleNamespace
+    from typing import Any
+
+    from woff.p0_desktop.diary import stamps_of
+    claims = [SimpleNamespace(mission_id=mission, confirmed=answer) for mission, answer in (
+        ('m-1', True), ('m-1', True), ('m-1', False), ('m-2', None), (None, True))]
+    book: Any = SimpleNamespace(claims=claims)
+    assert stamps_of(book) == {
+        'm-1': (('2 claims confirmed', 'confirmed'), ('Claim rejected', 'rejected'))}
+    assert stamps_of(None) == {}
+
+
+@needs_qt
+@pytest.mark.parametrize('scale', ('1', '2'))
+def test_offscreen_diary_is_one_sheet_a_month_and_its_months_lead_there(scale: str) -> None:
+    _run_offscreen(_DIARY + '''
+from datetime import timedelta
+from woff.p0_desktop.diary import DiaryPage
+def day(n):
+    when = datetime(1917, 6, 28, 6, 10, tzinfo=timezone.utc) - timedelta(days=n)
+    return replace(entry(f'd-{n:03}', f'm-{n}', f'{when:%Y-%m-%d}\\nWords of day {n}.'), occurred_at=FieldValue.known(when))
+fixtures = Diary(); fixtures.entries = [day(0), replace(day(0), diary_entry_id=DiaryEntryId('d-same'))] + [day(n) for n in range(1, 80)]
+w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.navigate('JRN-01'); settle()
+def page(): return w.page.findChild(DiaryPage)
+def index(): return [b for b in page().findChildren(QPushButton) if b.objectName() == 'month']
+def here(): return [b.text().split('\\n')[0] for b in index() if b.property('here')]
+shown = labels(w)
+assert 'Your days, newest first.' in shown and shown.count('28') == 2, shown  # Once in June, once in May.
+assert 'Words of day 0.' in shown and not any('1917-06' in line for line in shown)
+assert [b.text() for b in index()] == ['June 1917\\n29 entries', 'May 1917\\n31 entries', 'April 1917\\n21 entries']
+assert here() == ['June 1917']
+index()[2].click(); settle()  # April begins on the second page.
+target = app.focusWidget()
+assert 'Entries 51 to 81 of 81.' in labels(w) and target.accessibleName() == 'War Diary entry, 30 Apr 1917'
+assert here() == ['April 1917'] and on_screen(w, target) and index()[2].isVisible()
+bar = w.scroll_area.verticalScrollBar(); bar.setValue(0); settle(); assert here() == ['May 1917']
+bar.setValue(bar.maximum()); settle(); assert here() == ['April 1917']
+assert index()[0].visibleRegion().boundingRect().height() == index()[0].height()  # The list came along.
+for size in ((1440, 900), (1000, 700), (680, 520)):
+    w.resize(*size); w.navigate('JRN-01'); settle()
+    assert w.scroll_area.horizontalScrollBar().maximum() == 0, size
+    assert page().width() <= w.scroll_area.viewport().width(), size
+    sheet = page()._sheets[0]
+    for label in sheet.findChildren(QLabel):
+        left = label.mapTo(sheet, label.rect().topLeft()).x()
+        assert 0 <= left and left + label.width() <= sheet.width(), (size, label.text())
+        if label.text() in ('28', 'Thursday'): assert left + label.width() <= sheet._margin + 12, (size, label.text())
+        elif label.text().startswith('Words'):
+            assert sheet._margin < left <= sheet._margin + 30 and label.width() > sheet.width() * .5, (size, label.geometry())
+w.close()
+''', scale)
+
+
 @needs_qt
 def test_offscreen_idle_window_does_not_keep_repainting() -> None:
     _run_offscreen('''
@@ -1679,7 +1761,7 @@ wanted = {
                'Companion in your career. In Service. Born 1 Jan 1890.',
                'Squadron history, 1 Apr 1917 to 5 Apr 1917', 'Base: Cedar Field, Test Sector',
                'Historical pilot.', '2', 'Cedar Squadron in full, on 3 Apr 1917.'),
-    'JRN-01': ('3 Apr 1917 · Balloon Busting', '1 Apr 1917 · Career event'),
+    'JRN-01': ('April 1917', '3', 'Tuesday', 'Balloon Busting', 'Claim confirmed', 'Career event'),
     'RPT-01': ('Missions by aircraft', 'Fictional Scout', '1 h 44 min', 'Missions by type', 'Balloon Busting',
                'How the missions ended', 'Completed', 'Claims confirmed', 'Without a decision', '100%'),
     'SYS-01': ('2 careers stored.',),

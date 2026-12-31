@@ -37,6 +37,9 @@ _SHORT = {
 }
 # English on every system; the locale never changes a date.
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_LONG_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+                "October", "November", "December")
+_WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 _SERVICES = {"RFC": "Royal Flying Corps", "RNAS": "Royal Naval Air Service", "RAF": "Royal Air Force"}
 
 
@@ -59,6 +62,16 @@ def short_text(value: FieldValue) -> str:
 
 def day_text(moment: date) -> str:
     return f"{moment.day} {_MONTHS[moment.month - 1]} {moment.year}"
+
+
+def month_text(value: FieldValue[datetime]) -> str:
+    if value.value is None:
+        return "Date unknown"
+    return f"{_LONG_MONTHS[value.value.month - 1]} {value.value.year}"
+
+
+def weekday_text(moment: date) -> str:
+    return _WEEKDAYS[moment.weekday()]
 
 
 def days_text(first: date, last: date) -> str:

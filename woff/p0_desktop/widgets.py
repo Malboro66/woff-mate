@@ -238,6 +238,9 @@ class Columns(QWidget):
         for part, stretch in parts:
             self._box.addWidget(part, stretch)
 
+    def align(self, part: QWidget, alignment: Qt.AlignmentFlag) -> None:
+        self._box.setAlignment(part, alignment)
+
     def adapt(self, width: int) -> None:
         stacked = width < self._below
         self._box.setDirection(QBoxLayout.Direction.TopToBottom if stacked
