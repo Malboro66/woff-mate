@@ -238,7 +238,7 @@ versão exata do WoFF ainda não foi confirmada
 
 | Area | State | Boundary |
 |---|---|---|
-| **Campaign import, database and commands** | Implemented and tested. | **Product Gate A** still needs a decision on #87 (same-name careers), a new review, a recovery demonstration with real data, the security record (`SEC-GATE`) and the maintainer's approval. |
+| **Campaign import, database and commands** | Implemented and tested. | **Product Gate A** still needs a new review, a recovery demonstration with real data, the security record (`SEC-GATE`) and the maintainer's approval. |
 | **Career window** | [Experimental, read-only](docs/ui/career-desktop.md), over the local database. | Approves no Product Gate and does **not** complete P1. |
 | **P0 desktop prototype** | [Synthetic data only](docs/ui/p0-functional-desktop.md), `python -m woff.p0_desktop`. | Demonstration of the interface; reads no campaign. |
 | **Source preview** | [Diagnostic preview](docs/ui/real-source-preview.md) of explicitly selected local copies. | Not connected to the database. |

@@ -433,7 +433,7 @@ class FileProcessor:
         policy = self.vacancy_retry_policy
         for attempt in range(1, policy.max_attempts + 1):
             try:
-                with self.db_manager.transaction():
+                with self.db_manager.transaction(immediate=True):
                     if self.db_manager.get_slot_binding(namespace, slot) != expected:
                         self._confirmed_vacancies.pop((namespace, slot), None)
                         return None if os.path.exists(path) else ProcessingOutcome.reconciled(
@@ -721,6 +721,7 @@ class FileProcessor:
         latest_mission = get_latest_mission(parser)
         try:
             with self.db_manager.transaction(
+                immediate=True,
                 commit_fence=self._transaction_commit_fence(
                     source_snapshot, verify_generation
                 )
@@ -945,6 +946,9 @@ class FileProcessor:
                         and other[0].dossier_digest != identity.dossier_digest):
                     log.info("New career: another enlistment under the same slot=%d", identity.slot or 0)
                     identity = replace(identity, replaced_pilot_id=other[0].pilot_id)
+                # A Dossier already applied seldom writes, so it does not wait for another writer.
+                bound = self.db_manager.get_slot_binding(*identity.binding_key)
+                known = bound is not None and bound.dossier_digest == identity.dossier_digest
                 runs = runs_beside(path) if parser.pilot.leaveStarted else ()
                 guard = self._source_commit_guard
                 # The outer transaction is composable with CampaignEngine's
@@ -952,6 +956,7 @@ class FileProcessor:
                 # the identity, roster and derived diary together.
                 try:
                     with self.db_manager.transaction(
+                        immediate=not known,
                         commit_fence=self._transaction_commit_fence(
                             snapshot, verify_generation
                         )
@@ -990,10 +995,14 @@ class FileProcessor:
                 # The file names no career, so it never creates a pilot or a mission.
                 weather = "" if snapshot is None else weather_of_flight(
                     snapshot.path, snapshot.generation.modified_ns, parser.weather_file, *parser.base())
-                recorded = parser.mission is not None and self.db_manager.record_flight(
-                    parser.mission, parser.companions, parser.plan(weather), parser.other_flights
-                )
-                if recorded and parser.mission is not None:
+                if parser.mission is None:
+                    return ProcessingReason.PERSISTENCE_REJECTED
+                with self.db_manager.transaction(immediate=True):
+                    recorded = self.db_manager.record_flight(
+                        parser.mission, parser.companions, parser.plan(weather), parser.other_flights
+                    )
+                # Each story has its own transaction, so one that fails keeps the flight and the others.
+                if recorded:
                     self.campaign_engine.rpg.flight_recorded(parser.mission.date, parser.mission.time)
                 return None if recorded else ProcessingReason.PERSISTENCE_REJECTED
             return ProcessingReason.PARSER_REJECTED

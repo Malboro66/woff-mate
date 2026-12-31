@@ -219,8 +219,9 @@ A committed vacancy releases only the exact namespace/slot binding. It never
 deletes historical careers, missions, victories, diary, RPG, or squadron data.
 A later Dossier creates a new career ID, including same-name reuse, without
 inheriting the old career's history. Retained pre-vacancy source snapshots are
-rejected at the persisted lifecycle boundary. An observed boundary does not
-resolve #87's same-name replacement without observed vacancy.
+rejected at the persisted lifecycle boundary. A same-name
+replacement without an observed vacancy is told apart by the enlistment date and time
+in `PilotSquads` (#87).
 
 Deleting Log, Claims, or Squads files does not change occupancy. A complete Log
 or Claims file declaring zero entries is accepted as valid empty input, distinct
