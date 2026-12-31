@@ -358,6 +358,14 @@ class CampaignMap:
     missions: int  # Every recorded one with a date.
 
 
+@dataclass(frozen=True)
+class CampaignPlace:
+    """Where and when the career stands."""
+
+    base: str  # Empty when the game did not state it.
+    on: date
+
+
 class CampaignFeed(Enum):
     """Where the careers on screen come from while the window is open."""
 

@@ -315,7 +315,8 @@ sheet = table().parentWidget(); image = sheet.grab().toImage(); ratio = image.de
 def paper(y):
     at = table().viewport().mapTo(sheet, QPoint(table().viewport().width() - 4, y))
     return image.pixelColor(int(at.x() * ratio), int(at.y() * ratio)).lightness()
-assert paper(place.center().y()) < paper(table().visualRect(table().model().index(3, 0)).center().y())
+row = table().visualRect(table().model().index(0, 0))
+assert row.height() == 48 + 44 and paper(row.top() + 8) < paper(place.top() + 8)  # The band of the month.
 for width in (680, 1000, 1440):
     w.resize(width, 700); app.processEvents(); app.processEvents()
     assert w.scroll_area.horizontalScrollBar().maximum() == 0, width

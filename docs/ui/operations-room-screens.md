@@ -41,16 +41,29 @@ Put every token in **`woff/ui_theme.py`**, module `presentation` in `docs/archit
 | `color.border.control` | `#7E8C84` | Buttons and selectors on felt or shell. |
 | `color.selection.paper` | `#7D5A18` | Selected-row marker; same value as `color.focus.inner`. |
 | `color.decor.line` | `#5E6E65` | Biplane on Operations. In `error` use `color.border.dark`. |
-| `color.surface.paper-dim` | `#DCCBA6` | Rows of the mission log for days without flying |
+| `color.surface.paper-dim` | `#DCCBA6` | The band of a month in the mission log and in the War Diary. |
 | `color.paper.confirmed` | `#24502F` | The answer "Confirmed" on paper. |
 | `color.paper.rejected` | `#8A2B1D` | The answer "Rejected" on paper. |
 | `color.map.airfield` | `#2F5B7C` | The star of the airfield on the Campaign Map. |
+| `color.wood.dark` | `#271911` | Grain of the wooden rail, with the next two. |
+| `color.wood.mid` | `#2A1B13` | |
+| `color.wood.light` | `#301F16` | |
+| `color.wood.text` | `#D8CBB4` | Destinations on the wood that are not open. |
+| `color.brass.rim` | `#8B7341` | Edge of the brass plate. |
+| `color.brass.shadow` | `#6B5733` | Rivets and divider of the plate, rim of the pins, edge of the rail. |
 | `color.decor.rule` | `#DED3BA` | Lines of the ruled paper, in the [squadron story](rpg-story-screens.md) only. |
 | `size.rule` | 28 | Distance between those lines. |
 | `border.marker` | 3 | Left edge of navigation, notices and the selected row. |
 | `size.control`, `size.nav`, `size.row` | 40, 44, 48 | Minimum heights. |
 
-Text on screen must reach its token size: body text is 16 logical pixels, not the 12 produced today when the shell font size does not reach child labels. Headings use Source Serif 4 SemiBold, then Georgia, then the system serif. Other text uses Segoe UI, then the system sans-serif. A missing font never stops startup.
+| Type | Size / line height | Weight | Intended use |
+|---|---:|---:|---|
+| `type.day` | 44 / 48 | 600 | The day in the margin of the War Diary. |
+| `type.entry` | 22 / 30 | 600 | Title of a diary entry; name on the pilot card. |
+| `type.plate` | 15 / 20 | 700 | The brass plate. |
+| `type.stamp` | 13 / 20 | 700 | Stamps. |
+
+Text on screen must reach its token size: body text is 16 logical pixels, not the 12 produced today when the shell font size does not reach child labels. Headings use Source Serif 4 SemiBold, then Georgia, then the system serif. The plate and the stamps use Roboto Slab Bold, then Rockwell, Georgia and the system serif; `woff/assets/fonts/` holds both files with their licenses. Other text uses Segoe UI, then the system sans-serif. A missing font never stops startup.
 
 ### Materials (one decision each, following #131)
 
@@ -85,8 +98,10 @@ Front view, line only, drawn by the toolkit; no caption, marking, nationality or
 +--------------------------------------------------------------+
 ```
 
-- **Rail:** 256 wide, graphite, items `size.nav` high with 20-pixel icon and text. The current item has a brass marker, felt fill, filled icon and weight 600.
+- **Rail:** 256 wide, dark wood drawn with a gradient and a brass edge, items `size.nav` high with 20-pixel icon and text. The current item has a brass marker, the color of the page behind it, filled icon and weight 600.
 - **Context bar:** felt, padding `space.3` by `space.8`. The selector shows `{display_name}, {service}, {squadron} (WoFF Pilot {source_slot})` from `CareerOption`; its value is `pilot_id`. The part in parentheses appears only when another career has the same name; if the slot is then unavailable, end with `(career {pilot_id})` so that namesakes stay distinct. Omit an unavailable service or squadron here; the Dossier explains it.
+- **Brass plate**, for a stored career: at the right of the context bar, the last base that the game stated and the day of the career, `Bailleul | 15 August 1917`. Only the day without a base, nothing without a day. The region is left to the service record. The compact bar leaves the plate out. While the campaign is being read, `Reading your campaign…` stands beside it. A bar without room for all of it drops that note first, then the base, which stays in the tooltip.
+- **Purpose of a stored career:** on the line of the title where it fits, otherwise below it.
 - **Page header:** `type.display` title, then `type.small` purpose. On Operations and Missions the coverage line sits at the right of the purpose.
 - **Demonstration strip:** full width under rail and content, graphite, `type.small`, 32-pixel selector. Text: `{screen ID} · Synthetic · {case ID} · {state} · {freshness}`. It keeps the selector labelled `P0 FIXTURE STATE` and replaces the line under the title and the second row of the context bar. It is visible in every state.
 - **Page spacing:** margins `space.8`, gaps `space.6`, card padding `space.6`, radius `radius.card`. Opening size 1440 x 900, limited to the available screen.
@@ -113,7 +128,8 @@ Widths are logical. "Content" is the window minus rail and margins.
 |---|---|
 | Window under 1000 | Rail 184 or the brand width if larger; margins `space.6`; the system item wraps to two lines; the closed selector shows only `{display_name}`, with `(WoFF Pilot {slot})` for namesakes, its list shows everything; the bar drops `Synthetic data, read-only`, which the strip still states; the strip may take two rows. |
 | Content under 1056 | Dossier statistics in 3 columns; mission panel below the table. |
-| Content under 720 | One column; statistics in 2 columns; portrait 104 x 130; `Claims` and `Confirmed` columns hidden. |
+| Content under 944 | Operations of a stored career in one column. |
+| Content under 720 | One column; statistics in 2 columns; portrait 104 x 130; `In the air` and `Claims` columns hidden; the months of the War Diary hidden; each of the last flights on three lines. |
 
 At 680 x 520 the page scrolls vertically, never horizontally. A word wider than its column breaks inside the word. Nothing is inserted into the text, so reading, selecting and copying stay exact. At 200%, a 1920 x 1080 display gives 960 x 540, so the narrow layout applies.
 
@@ -171,7 +187,7 @@ If a ready view has several warnings, use the first matching title in the order 
 | DOS-01 | `pilot dossier` | `No pilot dossier entries recorded in this synthetic view.` |
 | MIS-01 | `mission log` | `No missions recorded in this synthetic view.` |
 
-SQD-01, JRN-01, RPT-01 and SYS-01 keep their content and empty texts, and use the same notice with `squadron roster`, `war diary`, `report library`, `data status`.
+SQD-01, RPT-01 and SYS-01 keep their content; JRN-01 follows [War Diary](#war-diary-jrn-01). All four keep their empty texts and use the same notice with `squadron roster`, `war diary`, `report library`, `data status`.
 
 - Actions share one left-aligned row, at natural width. They follow the notice when there is no content and follow the content when a record is retained.
 - Announce title and body once when the state changes, without moving focus.
@@ -205,6 +221,23 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 
 **Showing the filled case:** the catalog and `fixtures.py` stay unchanged. Tests pass `P0Window(fixtures=...)` an object with the same `careers` and `snapshot(screen, career_id, state)` interface that returns in-memory contracts with synthetic missions. Captures use the same object with case ID `in-memory-demo`, still labelled Synthetic. The normal application does not.
 
+### Operations of a stored career
+
+The synthetic catalog keeps the layout above. A stored career shows, in this order:
+
+```text
+[ Latest mission, its facts | map of the flight ] [ photo, name, rank ]
+[ Open mission report       |                   ] [ four statistics   ]
+[ o Last flights                              o ] [ How you are       ]
+[ 15 Aug 05:30 Line Patrol  Completed 1 h 12 min] [ bearing up        ]
+[ Open the mission log                          ] [ Who wants a word  ]
+```
+
+- **Latest mission:** title, day and time, result, then aircraft, time in the air, airmen who flew with the pilot and claims. The airmen are left out when no file named them: that is not a count of zero. The map is the one of the Campaign Map, still, with the airfield, the planned route, the target and the front line. The simulator's picture is read after the page is on screen. A flight without a place shows the biplane drawing.
+- **Pilot:** the photo chosen in the game or the neutral tile, name, rank, squadron and status. A dead or retired pilot keeps the same card.
+- **Last flights:** the five newest on a pinned board. The name opens the report. A result that tells a loss is colored; the words already say it. A stamp repeats the answer of headquarters.
+- **How you are bearing up:** only with the squadron story, on its ruled paper, with whoever wants a word below. Without it the board takes the whole width. The offers of the story and what changed since the last flight stay below.
+
 ## 7. Pilot Dossier (`DOS-01`)
 
 **Question:** who is this pilot, and what does the record confirm? **Next:** open the latest mission. **Purpose text:** `Who this pilot is and what the record confirms.`
@@ -237,29 +270,34 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 **Question:** what happened on each flight? **Next:** pick a flight and read its details or diary entry. **Purpose text:** `Recorded flights, newest first.`
 
 ```text
-[ Date | Time | Mission | Result | Claims | Confirmed ] [ Dawn patrol      ]
-[ 17 Apr 1917  06:10  Dawn patrol  Returned   1    0  ] [ Result ...       ]
-[ 16 Apr 1917  15:40  Line patrol  Returned   0    0  ] [ From the war ... ]
+[ Date | Time | Mission | Result | In the air | Claims ] [ map of the flight ]
+[ April 1917                      2 flights, 2 h 5 min ] [ Dawn patrol       ]
+[ 17 Apr  06:10  Dawn patrol  Returned  58 min  None   ] [ Result ...        ]
+[ 16 Apr  15:40  Line patrol  Returned  1 h 7 min  None] [ From the war ...  ]
 ```
 
 | Column | Width | `MissionSummary` field |
 |---|---:|---|
-| Date | 126 | `occurred_at` |
-| Time | 84 | `occurred_at` |
+| Date, without the year | 84 | `occurred_at` |
+| Time | 60 | `occurred_at` |
 | Mission, `type.heading-2` | Rest, at least 200 | `title` |
-| Result | 132, so that the recorded `Completed` fits | `result` |
-| Claims, right-aligned | 88 | `claims` |
-| Confirmed, right-aligned | 112 | `confirmed_victories` |
+| Result | 122, so that the recorded `Completed` fits | `result` |
+| In the air, for a stored career | 96 | The recorded duration of the flight |
+| Claims | 126 | `claims`, `confirmed_victories` and the claims book |
 
-**Table.** One native table view over a read-only model that holds `MissionsSnapshot.missions`. No widget per row or cell, fixed row height `size.row`, fixed column widths, nothing measured from all rows. Cells use `type.body`; unavailable counts and results, and every cell under 720 except the title, use `type.small` so that no word is cut. Keep the contract order; headers do not sort. The selected row has raised paper, a marker and weight 600. Cell padding is `space.4`. Under 720, Date, Time and Result become 104, 60 and 88 with `space.2`, the Mission minimum no longer applies, and a line below the table says `Claims and confirmed victories are shown below for the selected mission.` A title stays on one line, supplied line breaks included; a long one ends in an ellipsis and appears in full in the panel. A selected row that is on screen stays on screen when the window is resized.
+**Table.** One native table view over a read-only model that holds `MissionsSnapshot.missions`. No widget per row or cell, fixed row height `size.row`, fixed column widths, nothing measured from all rows. Cells use `type.body`; unavailable counts and results, and every cell under 720 except the title, use `type.small` so that no word is cut. Keep the contract order; headers do not sort. The selected row has raised paper, a marker and weight 600. Cell padding is `space.2`, and `space.4` before the date. Under 720, Date, Time and Result become 72, 56 and 96, the Mission minimum no longer applies, and a line below the table says `Claims are shown below for the selected mission.` A title stays on one line, supplied line breaks included; a long one ends in an ellipsis and appears in full in the panel. A selected row that is on screen stays on screen when the window is resized.
 
-**Days without flying.** Between two missions, before the first one or after the last one, one row over all columns for each period on which the simulator cancels operations and no flight is recorded: `color.surface.paper-dim`, `type.small` italic in the muted ink, the days, then `No flight.` and the simulator's own words. It is not a mission: the keys pass over it, a click does nothing, and the table name does not count it. A leave has the same row, with `On leave for 48 hours. Back on 24 Jul 1916.`, or `Went on leave.` when its end is not known.
+**Months.** The first row of each month is taller by `size.nav` and draws the band of the month above itself: `August 1917` and `9 flights, 10 h 15 min`. The time is left out unless every flight of the month states its own. The band is no row: neither the keys nor the counts know it.
+
+**Claims.** `None`, a stamp such as `1 confirmed` or `1 rejected`, or `1 waiting`. While no answer of the career is known, only `1 claim`. A flight with two different answers has them in words, whole in the tooltip and in the panel. A result that tells a loss uses `color.paper.rejected`.
+
+**Days without flying.** Between two missions, before the first one or after the last one, one row over all columns for each period on which the simulator cancels operations and no flight is recorded: `type.small` italic in the muted ink, the days, then `No flight.` and the simulator's own words. It is not a mission: the keys pass over it, a click does nothing, and the table name does not count it. A leave has the same row, with `On leave for 48 hours. Back on 24 Jul 1916.`, or `Went on leave.` when its end is not known.
 
 **Selection.** The first row starts selected, without taking focus. Selection is a `MissionId` held by the view, not a row number: two missions may share date, time and title. Leave the contract's `selected_mission_id` empty, because it means a detail view. A new snapshot of the same career keeps the ID if present, otherwise the first row. Changing career clears it.
 
 **Keyboard.** Tab enters the table once and leaves it once. Up, Down, Page Up, Page Down, Home and End move the row and update the panel at once. Enter does nothing in this phase. Table name: `Mission log, {n} missions`. Each cell is read with its column header.
 
-**Panel.** Paper card, 312 wide beside the table, or full width below it with a table of up to six rows. Accessible name `Selected mission: {title}, {date} at {time}`. It shows the title (`type.heading-1`), date and time, `Result`, `Claims` and `Confirmed victories`. With nothing selected: `Select a mission to see its details.` It updates without an announcement, since the row is already read.
+**Panel.** Paper card, 350 wide beside the table, or full width below it with a table of up to six rows. Accessible name `Selected mission: {title}, {date} at {time}`. It shows the map of the flight when it has a place, the title (`type.heading-1`), date and time, `Aircraft`, `Result` and `Flew with you`; under 720 also `In the air` and `Claims`. Its last link is `See it on the campaign map`, or `Open the campaign map` for a flight without a place. With nothing selected: `Select a mission to see its details.` It updates without an announcement, since the row is already read.
 
 **War diary excerpt: included.** `DiaryEntryView` already carries `mission_id` and `pilot_id`, and `WarDiarySnapshot` rejects entries from another owner, so no new contract is needed. Rules:
 
@@ -269,14 +307,30 @@ The paper card splits 3 to 2. `Latest mission` and `Career identity` are small l
 
 | Case | Text under `From the war diary` | `Open diary entry` |
 |---|---|---|
-| Entry with narrative | First 280 characters after any leading blanks, cut at a word with `…` | Yes |
+| Entry with narrative | First 280 characters after any leading blanks and the date that the first line repeats, cut at a word with `…` | Yes |
 | Entry, narrative unavailable | The section 4 text | Yes |
 | No entry for this ID | `No diary entry is linked to this mission.` | No |
 | Diary in another state, or owners differ | `The war diary is not available.` | No |
 
-If several entries match, use the lowest `diary_entry_id`. The link opens JRN-01 with that entry visible and focused. JRN-01 keeps its current layout.
+If several entries match, use the lowest `diary_entry_id`. The link opens JRN-01 with that entry visible and focused.
 
 MIS-02 is outside this specification.
+
+### War Diary (`JRN-01`)
+
+- Purpose line: `Your days, newest first.` All entries of a page stand on one sheet of plain paper, with a band where another month begins; ruled paper stays for the story that WoFF Mate tells.
+- The margin holds the day and the weekday, once for all entries of a day. The entry has the mission type (`Career event` without a mission), the text and `Open mission report`. An entry without a date says so in the margin, under `Date unknown`.
+- The first line of a stored text is left out only when it is exactly the date in the margin. The stored text never changes.
+- Stamps repeat the claims book: `Claim confirmed`, `Claim rejected`, or `2 claims confirmed`. A claim without an answer has no stamp.
+- A list of all months, each with its number of entries, stands at the left, stays in sight and marks the month being read. A list taller than the window scrolls on its own and follows that month. A month opens the page where it begins and focuses its first entry. Below 720 px the list is hidden, the first month has its band too, and the pages remain.
+
+### Squadron (`SQD-01`) of a stored career
+
+- Purpose line: `The men of {squadron} in {Month Year}.`
+- A pinned board holds one card for each man, two to five in a row: portrait, name, rank and what the record counts. The groups are `In your career`, with the career's own pilot first in a brass frame, `Historical pilots of the squadron` and `Observers`.
+- A companion's status appears only when he is not in ordinary service. The rest of his record, such as the day he was born, is in the tooltip and in the accessible description.
+- A man without a photo has the neutral tile. The whole card opens his page or profile, and his name is its one keyboard stop.
+- `Squadron history`, below, has the emblem, the base and the aircraft; `Read the squadron history` shows the rest in place.
 
 ## 9. Acceptance criteria
 
@@ -316,7 +370,7 @@ MIS-02 is outside this specification.
 ## 10. Implementation constraints
 
 1. **Archived adoption evidence covers only the tested window.** `tests/test_ui_adoption.py` checks `woff/p0_desktop/` and `scripts/ui_adoption_probe.py` against the revision that integrated the #177 archive (`f394ece`), and every other input against the working tree. The archive does not describe the current window. Do not edit or regenerate it. `woff/ui_theme.py` is not yet a recorded input of the adoption bundle; add it before the next physical Windows check.
-2. **The font needs the maintainer's approval.** It adds `woff/assets/ui/fonts/` with the SemiBold file, the OFL text, exact upstream version, manifest and checksums. New files there fail the archive check, and `p0_desktop.spec` is frozen by hash and does not bundle fonts. Until both are released, use Georgia.
+2. **Fonts.** The maintainer asked for the proposed screens, lettering included, on 2026-12-31. The files are in `woff/assets/fonts/`, apart from `woff/assets/ui/`, where new files fail the archive check. `p0_desktop.spec` and `pyproject.toml` are frozen and do not bundle them, so a packaged build still falls back to Georgia; the application run from its folder has them.
 3. **Expected test edits:** `Retry fixture view` becomes `Retry view` in `tests/test_p0_desktop.py` and `scripts/ui_adoption_probe.py`; the label `CAREER` becomes `Career`, still named `muted`. Everything else asserted there stays, including `Latest mission`, `Career identity`, the empty texts and the 256 and 184 rail widths.
 4. `p0-functional-desktop.md` says scenario IDs sit under the heading. Update that sentence with the code. Keep new captures out of existing evidence folders.
 

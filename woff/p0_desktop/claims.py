@@ -1,7 +1,7 @@
 """The claims book: every victory that the pilot claimed and the answer of headquarters."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen
@@ -9,13 +9,14 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QLabel,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 from ..career_views import ClaimRecord, ClaimsBook
-from ..ui_contracts import FieldValue, MissionId
+from ..ui_contracts import FieldValue, MissionId, MissionSummary
 from ..ui_theme import COLORS, SIZES
 from .formatting import date_text, field_text, moment_text
 from .painting import PaperCard
@@ -38,6 +39,52 @@ _ANSWERS = {
     False: ("Rejected", "rejected", COLORS["color.paper.rejected"]),
     None: ("No answer yet", "waiting", COLORS["color.text.muted-ink"]),
 }
+
+
+# The answers to the claims of each mission: the words of the stamp and its tone.
+Stamps = Mapping[MissionId, tuple[tuple[str, str], ...]]
+
+
+def stamps_of(book: ClaimsBook | None) -> Stamps:
+    """What headquarters answered to the claims of each mission; a claim still waiting has no stamp."""
+    counted: dict[MissionId, dict[str, int]] = {}
+    for claim in book.claims if book is not None else ():
+        if claim.mission_id is not None and claim.confirmed is not None:
+            answers = counted.setdefault(claim.mission_id, {"confirmed": 0, "rejected": 0})
+            answers["confirmed" if claim.confirmed else "rejected"] += 1
+    return {mission: tuple((f"Claim {answer}" if count == 1 else f"{count} claims {answer}", answer)
+                           for answer, count in answers.items() if count)
+            for mission, answers in counted.items()}
+
+
+def stamp(words: str, answer: str) -> QLabel:
+    label = text(words, "stamp")
+    label.setWordWrap(False)
+    label.setProperty("answer", answer)
+    return label
+
+
+def claim_words(mission: MissionSummary, stamps: Stamps) -> str:
+    """The claims of a flight in words: `None`, `1 confirmed`, `2 confirmed, 1 waiting`."""
+    claims, confirmed = mission.claims, mission.confirmed_victories
+    if claims.value is None:
+        return field_text(claims)
+    if not claims.value and not confirmed.value:
+        return "None"
+    answers = {tone: count_of(words) for words, tone in stamps.get(mission.mission_id, ())}
+    if confirmed.value and "confirmed" not in answers:
+        answers = {"confirmed": confirmed.value, **answers}
+    said = [f"{count} {tone}" for tone, count in answers.items()]
+    left = claims.value - sum(answers.values())
+    if left > 0:
+        said.append(f"{left} waiting" if stamps  # Otherwise the answers may be unread.
+                    else f"{left} {'claim' if left == 1 else 'claims'}")
+    return ", ".join(said) or field_text(claims)
+
+
+def count_of(words: str) -> int:
+    """How many claims a stamp stands for: `Claim confirmed` or `2 claims confirmed`."""
+    return int(words.split()[0]) if words[:1].isdigit() else 1
 
 
 def _recorded(value: FieldValue[str]) -> str:

@@ -83,7 +83,7 @@ again = P0Window(live=source, story_actions=Service(path)); again.show(); app.pr
 assert not again.page.findChildren(RuledCard); again.close()
 # A failure keeps the card, with the focus on what happened.
 whole = RpgImport.activate
-def fails(self, *_): raise sqlite3.OperationalError('injected')
+def fails(self, *_): time.sleep(.3); raise sqlite3.OperationalError('injected')  # The wait can be seen.
 RpgImport.activate = fails
 press('Begin the story'); assert 'Beginning\\u2026' in buttons()
 assert not any(b.isEnabled() for c in cards(ChoiceCard) for b in c.findChildren(QPushButton))
@@ -100,7 +100,7 @@ until(lambda: done in said()); assert focused() == done and worlds() == 1
 assert not cards(ChoiceCard)
 w.navigate('OPR-01'); w.navigate('DOS-01'); assert done not in said()
 [card] = cards(DossierStoryCard); assert said(card).count(FOOTNOTE) == 1
-w.navigate('OPR-01'); assert not cards()  # Nothing was flown yet.
+w.navigate('OPR-01'); [card] = cards(); assert card.accessibleName() == 'How you are bearing up'  # Nothing was flown yet.
 ''')
 
 
@@ -143,7 +143,7 @@ assert 'Nerves: Uneasy. Second of four, from Calm to Overwrought.' in scales and
 assert 'You were shot down on 4 Sep 1916.' in said(card) and 'What you are known for' not in said(card)
 # The squadron: what each one thinks, and pages that open and close on the same name.
 w.navigate('SQD-01'); text = said()
-assert TOWARD_NOTE in text and 'Toward you' in text
+assert TOWARD_NOTE in text and any(line.startswith('Toward you: ') for line in text)
 roster, = w.page.findChildren(SquadronRoster); crew, = cards(GroundCrewCard)
 assert len(roster.companions) == 2 and len(crew.names) == 2
 origins = [t for t in said(crew) if 'created by WoFF Mate' in t]
@@ -217,7 +217,7 @@ assert text[text.index('Why he is cold') + 1] == 'Your past reputation still wei
 assert not any('invented' in t for t in text)
 w.navigate('SQD-01'); roster, = w.page.findChildren(SquadronRoster)
 words = [l.text() for l in roster.findChildren(QLabel) if l.accessibleName().startswith('Toward you: ')]
-assert words == ['Friendly', 'Cold']
+assert words == ['Toward you: Friendly', 'Toward you: Cold']
 # After the end of the career the reputation stays.
 tell(0, condition=None, state=StoryState.ENDED); w.navigate('DOS-01')
 text = said(cards(DossierStoryCard)[0]); assert text[0] == 'What you were known for' and 'Ace' in text
@@ -263,7 +263,7 @@ def test_a_story_that_cannot_be_read_leaves_the_records(tmp_path: Path) -> None:
 good = source.story
 source.story = lambda career: CareerStory(career, StoryState.UNREADABLE)
 line = 'The squadron story could not be read. Your records were not changed.'
-for name, record in (('OPR-01', 'Career identity'), ('DOS-01', 'Career identity'), ('SQD-01', 'Squadron members')):
+for name, record in (('OPR-01', 'Latest mission'), ('DOS-01', 'Career identity'), ('SQD-01', 'In your career')):
     w.navigate(name); text = said(); assert text.count(line) == 1 and record in text and 'Try again' in buttons()
 source.story = good; w.navigate('OPR-01'); source.story = lambda career: CareerStory(career, StoryState.UNREADABLE)
 w.navigate('OPR-01'); source.story = good; press('Try again'); assert cards(SinceCard) and line not in said()
@@ -294,7 +294,7 @@ def test_an_encounter_from_the_card_to_the_reply(tmp_path: Path) -> None:
     _window(tmp_path, ONLY_DRAWS + '''
 actions.begin(career.value).result(20); game.log(*FLIGHTS); refresh()
 [card] = cards(WaitingCard); encounter, = source.story(career).encounters
-assert card.accessibleName() == f'{encounter.name} wants a word' and said(card).count(FOOTNOTE) == 1
+assert card.accessibleName() == f'How you are bearing up. {encounter.name} wants a word' and said(card).count(FOOTNOTE) == 1
 assert 'Your mechanic, created by WoFF Mate' in said(card)
 press('Hear him'); page, = w.page.findChildren(EncounterPage); assert w.focusWidget() is page
 text = said(page); assert text.count(FOOTNOTE) == 1 and 'Your mechanic, created by WoFF Mate' in text
@@ -315,13 +315,13 @@ RpgImport.answer = whole; page, = w.page.findChildren(EncounterPage); page.answe
 until(lambda: any('let you down' in t for t in said())); assert 'let you down' in focused()
 assert failure not in said() and '\\u201cI trust your work.\\u201d' in said()
 press('Go on'); assert not w.page.findChildren(EncounterPage)
-w.navigate('OPR-01'); assert not cards(WaitingCard)
+w.navigate('OPR-01'); assert not any(card.buttons for card in cards(WaitingCard))
 # His origin goes with his name in the causes too.
 from woff.p0_desktop.story_text import condition_sentence
 assert condition_sentence(StoryCause('encounter', True, date(1916, 9, 2), 'Tom Birch', role='mechanic')) == (
     'You talked with Tom Birch (your mechanic, created by WoFF Mate) on 2 Sep 1916.')
 # A window that only reads offers no conversation.
-plain = P0Window(live=source); plain.show(); app.processEvents(); assert not plain.page.findChildren(WaitingCard)
+plain = P0Window(live=source); plain.show(); app.processEvents(); assert not any(card.buttons for card in plain.page.findChildren(WaitingCard))
 ''')
 
 

@@ -598,3 +598,50 @@ def _front_text(front: FrontLine) -> str:
 _MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
            "October", "November", "December")
 _UNBOUNDED = 16777215  # QWIDGETSIZE_MAX, which PySide does not export.
+
+
+class FlightMap(MapCanvas):
+    """One flight, to look at: the page of the map is the place to move it."""
+
+    _WAY_POINT = 5
+
+    def __init__(self) -> None:
+        super().__init__([], None, None, lambda index: None)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setMinimumSize(SIZES["space.12"] * 5, SIZES["space.12"] * 5)
+
+    def show_flight(self, flight: MapFlight | None, picture: MapPicture | None) -> None:
+        self._flights = [flight] if flight is not None else []
+        self._marks = [position(one.place) for one in self._flights]
+        self._picture, self._view = picture, None
+        self.setAccessibleName(f"Map of the flight, with its target at {field_text(flight.target)}"
+                               if flight is not None else "")
+        self.setVisible(flight is not None)
+        self.update()
+
+    @property
+    def asks_picture(self) -> bool:
+        return self._picture is None
+
+    def show_picture(self, picture: MapPicture | None) -> None:
+        self._picture = picture
+        self.update()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        self._view = None
+        super().resizeEvent(event)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        if self._flights:
+            super().paintEvent(event)
+
+    def _mark(self, painter: QPainter, index: int, radius: int, fill: str, ring: str) -> None:
+        """The points of the route, then the target; there is no other flight to tell apart by a number."""
+        painter.setPen(QPen(QColor(COLORS["color.text.ink"]), SIZES["border.emphasis"]))
+        painter.setBrush(QColor(COLORS["color.surface.paper"]))
+        for place in self._flights[index].route[1:-1]:
+            painter.drawEllipse(self.on_screen(position(place)), self._WAY_POINT, self._WAY_POINT)
+        at = self.on_screen(self._marks[index])
+        painter.setBrush(QColor(COLORS[fill]))
+        painter.drawEllipse(at, SIZES["space.2"], SIZES["space.2"])

@@ -54,6 +54,7 @@ from ..career_views import (
     AceStanding,
     CampaignFeed,
     CampaignMap,
+    CampaignPlace,
     CareerFigures,
     CareerNotes,
     CareerStory,
@@ -74,6 +75,7 @@ from ..career_views import (
 from ..ui_contracts import (
     DiaryEntryId,
     DiaryEntryView,
+    FieldValue,
     MissionId,
     MissionsSnapshot,
     MissionSummary,
@@ -91,23 +93,40 @@ from ..ui_contracts import (
 from ..ui_theme import COLORS, SIZES, stylesheet
 from .aces import AcesPage
 from .book_pdf import BookError, write_book
-from .campaign_map import CampaignMapPage, MapPlaceShown
+from .campaign_map import CampaignMapPage, FlightMap, MapPicture, MapPlaceShown
 from .career_book import BookPlace, CareerBookPage, file_name, read_career
-from .claims import ClaimsBookPage
+from .claims import ClaimsBookPage, stamps_of
+from .diary import DIARY_PAGE, DiaryPage
 from .fixtures import SCREENS, CareerOption, FixturePresentation, ReportsView, Snapshot
 from .formatting import (
     coverage_text,
     date_text,
     day_text,
+    long_day_text,
+    month_name,
     observed_text,
     slot_text,
-    squadron_history_card,
     squadron_roster,
 )
 from .formatting import field_text as _field_text
 from .mission_report import MissionReportPage
-from .missions import Diary, MissionLog, MissionTable, index_diary
+from .missions import (
+    OPEN_MAP,
+    Diary,
+    MissionLog,
+    MissionPanel,
+    MissionTable,
+    index_diary,
+)
 from .notices import Action, mission_not_found, notice_for
+from .operations import (
+    Flights,
+    LastFlights,
+    LatestFlight,
+    NoFlight,
+    OperationsPage,
+    PilotCard,
+)
 from .overview import (
     IdentityCard,
     MedalCard,
@@ -121,8 +140,9 @@ from .overview import (
 from .painting import ASSETS, heading_families, svg_pixmap
 from .reports import MemorialCard, UnreadMemorialCard, statistics_report
 from .service_record import ServiceRecordPage
-from .squadron import PilotProfile, SquadronBanner, SquadronRoster
+from .squadron import PilotProfile, SquadronHistory, SquadronRoster
 from .story import (
+    BearingCard,
     ChoiceCard,
     CompanionPage,
     DossierStoryCard,
@@ -143,8 +163,10 @@ from .story_text import TOWARD_NOTE
 from .war_week import WarWeekPage, WeekPlace
 from .widgets import (
     Adaptive,
+    BrassPlate,
     Columns,
     FocusReveal,
+    HeadingPurpose,
     NameButton,
     NoticeFrame,
     Page,
@@ -167,7 +189,6 @@ _OPEN_SERVICE = "Open the service record"
 _OPEN_ACES = "See your place among the aces"
 _OPEN_BOOK = "Make the career book"
 _OPEN_WEEK = "Read the news of the week"
-_OPEN_MAP = "See your flights on the map"
 # Pages with their own heading.
 _BOOKS = (ClaimsBookPage, ServiceRecordPage, AcesPage, CareerBookPage, CampaignMapPage, WarWeekPage)
 COMPACT = 1000  # Window width, in logical pixels, below which the shell compacts.
@@ -175,6 +196,7 @@ _PURPOSES = {
     "OPR-01": "Where this career stands.",
     "DOS-01": "Who this pilot is and what the record confirms.",
     "MIS-01": "Recorded flights, newest first.",
+    "JRN-01": "Your days, newest first.",
 }
 _ON_DARK, _BRASS = COLORS["color.text.on-dark"], COLORS["color.accent.brass"]
 _CAREER_PARTS = Qt.ItemDataRole.UserRole + 1
@@ -192,7 +214,6 @@ _FEED_STATUS = {
 }
 # The database gave no answer now; any other reason is an answer, which a new reading would repeat.
 _NO_ANSWER = (SnapshotReason.QUERY_FAILED, SnapshotReason.SOURCE_UNAVAILABLE)
-_DIARY_PAGE = 50  # Entries built at once; hundreds of cards take seconds to lay out.
 _SHORT_NAME = 12  # Approximate characters of a name kept before the details shorten.
 
 
@@ -230,6 +251,10 @@ class LivePresentation(Presentation, Protocol):
     def campaign_map(self, career_id: PilotId) -> CampaignMap | None: ...
 
     def map_picture(self) -> bytes | None: ...
+
+    def campaign_place(self, career_id: PilotId) -> CampaignPlace | None: ...
+
+    def flight_minutes(self, career_id: PilotId) -> Mapping[MissionId, FieldValue[int]]: ...
 
     def days_without_flying(self, career_id: PilotId) -> tuple[DaysWithoutFlying, ...]: ...
 
@@ -424,6 +449,11 @@ class P0Window(QMainWindow):
         self._week: WeekPlace | None = None
         # Or, over the mission log, the map.
         self._map: MapPlaceShown | None = None
+        # The map of the game, read once and only when a page shows a flight on it.
+        self._picture: MapPicture | None = None
+        self._history_read: PilotId | None = None  # The career whose squadron history is open.
+        self._picture_due = QTimer(self, singleShot=True, interval=0)
+        self._picture_due.timeout.connect(self._read_map_picture)
         self._asking = False  # While the system asks where to save the book.
         self._period: SquadronPeriod | SquadronGap = SquadronGap.NO_GAME_FOLDER
         # A link asks for one record; the next page takes the request and the focus.
@@ -490,7 +520,7 @@ class P0Window(QMainWindow):
         context.setObjectName("context")
         self._context_layout = QHBoxLayout(context)
         self._context_layout.setSpacing(SIZES["space.4"])
-        selector = QWidget()
+        selector = self._selector = QWidget()
         selector.setMaximumWidth(720)
         career_row = QHBoxLayout(selector)
         career_row.setContentsMargins(0, 0, 0, 0)
@@ -508,14 +538,18 @@ class P0Window(QMainWindow):
         self._describe_careers()
         self._context_layout.addWidget(selector, 1)
         self._context_layout.addStretch()
-        self._data_class = text("Synthetic data, read-only" if live is None else
-                                "Your campaign data, read-only")
+        self._data_class = text("Synthetic data, read-only" if live is None else "")
         self._data_class.setWordWrap(False)
         self._context_layout.addWidget(self._data_class)
+        self.plate = BrassPlate()
+        self._placed = False  # Whether the career on screen has a day to engrave.
+        self._context_layout.addWidget(self.plate)
+        self.plate.hide()
         right_layout.addWidget(context)
         scroll = QScrollArea()
         self.scroll_area = scroll
         scroll.verticalScrollBar().valueChanged.connect(self._note_row)
+        scroll.verticalScrollBar().valueChanged.connect(self._follow_diary)
         scroll.viewport().installEventFilter(_ResizeWatch(self._resized))
         self._return_to_top_on_skip()
         scroll.setWidgetResizable(True)
@@ -606,13 +640,37 @@ class P0Window(QMainWindow):
         side, edge = SIZES["space.6" if compact else "space.8"], SIZES["space.3"]
         self._context_layout.setContentsMargins(side, edge, side, edge)
         # The strip names the data class too; a compact bar keeps the room for the career.
-        self._data_class.setVisible(not compact)
+        self._show_context()
         self._strip_layout.setDirection(QBoxLayout.Direction.TopToBottom if compact
                                         else QBoxLayout.Direction.LeftToRight)
         self._draw_brand(self.devicePixelRatioF())
         self._adapt_page()
         super().resizeEvent(event)
         self._keep_row_on_screen()
+
+    def _show_context(self) -> None:
+        wide = self.width() >= COMPACT
+        if not wide or not self._placed:
+            self._data_class.setVisible(wide and bool(self._data_class.text()))
+            self.plate.hide()
+            return
+        margins, gap = self._context_layout.contentsMargins(), self._context_layout.spacing()
+        room = (self.width() - self.rail.width() - margins.left() - margins.right()
+                - self._selector.minimumSizeHint().width() - 2 * gap)
+        self.plate.fit(room)
+        # The note is gone in a moment, so it gives way to the plate.
+        note = self._data_class.sizeHint().width() + gap if self._data_class.text() else 0
+        self._data_class.setVisible(0 < note <= room - self.plate.sizeHint().width())
+        self.plate.show()
+
+    def _engrave_plate(self) -> None:
+        """The base and the day of the career on screen."""
+        place = (self._live.campaign_place(self.active_career_id)
+                 if self._live is not None and self.active_career_id is not None else None)
+        self._placed = place is not None
+        if place is not None:
+            self.plate.show_place(place.base, long_day_text(place.on))
+        self._show_context()
 
     def _mission_table(self) -> MissionTable | None:
         return self.page.findChild(MissionTable)
@@ -689,8 +747,8 @@ class P0Window(QMainWindow):
         told, self._feed = self._feed, feed
         if feed is CampaignFeed.WATCHING and self._flights is None and self._live is not None:
             self._flights = self._live.flights()
-        self._data_class.setText("Reading your campaign…" if feed is CampaignFeed.READING
-                                 else "Your campaign data, read-only")
+        self._data_class.setText("Reading your campaign…" if feed is CampaignFeed.READING else "")
+        self._show_context()
         if feed in _NOT_READING or told in _NOT_READING or self.destination == "SYS-01":
             self._redraw(speak=False)
         if feed in _NOT_READING:
@@ -800,6 +858,8 @@ class P0Window(QMainWindow):
         def name(one: QWidget) -> str:
             if isinstance(one, MissionTable):
                 return ""  # Its name counts the missions.
+            if isinstance(one, QPushButton) and one.objectName() == "month":
+                return one.text()  # Its name counts the entries.
             return one.accessibleName() or (one.text() if isinstance(one, (QPushButton, QCheckBox)) else "")
 
         alike = [one for one in self.page.findChildren(type(widget)) if name(one) == name(widget)]
@@ -978,6 +1038,7 @@ class P0Window(QMainWindow):
                 widget.show()
         self._settle_layout()
         self.scroll_area.verticalScrollBar().setValue(self._scroll_offsets.get(rendered, 0))
+        self._follow_diary()
 
     def _settle_layout(self) -> None:
         self.page_layout.activate()
@@ -997,13 +1058,31 @@ class P0Window(QMainWindow):
         purpose = purpose or _PURPOSES.get(self.destination)
         if purpose is None:
             return
+        if self._live is not None:
+            self._place(HeadingPurpose(self.heading, purpose), gap="border.hairline")
+            return
         parts: list[tuple[QWidget, int]] = [(text(purpose), 1)]
         # Without a record, "complete" would describe nothing.
-        if self._live is None and self.destination != "DOS-01" and (retained or envelope.state is ScreenState.EMPTY):
+        if self.destination != "DOS-01" and (retained or envelope.state is ScreenState.EMPTY):
             coverage = text(coverage_text(envelope))
             coverage.setWordWrap(False)  # One short line at every supported width.
             parts.append((coverage, 0))
         self._place(Columns(parts, gap="space.1"), gap="space.1")
+
+    def _squadron_title(self, snapshot: SquadronSnapshot) -> str:
+        """After a transfer the Dossier may still name the earlier squadron."""
+        name = _field_text(snapshot.squadron.display_name) if snapshot.squadron else ""
+        return self._period.title(name) if isinstance(self._period, SquadronPeriod) else name
+
+    def _men_of(self, snapshot: Snapshot) -> str | None:
+        """The purpose of the Squadron view, with the squadron and the month on the wall."""
+        if self._live is None or not isinstance(snapshot, SquadronSnapshot):
+            return None
+        name, period = self._squadron_title(snapshot), self._period
+        if not name:
+            return None
+        return (f"The men of {name} in {month_name(period.seen_on)}." if isinstance(period, SquadronPeriod)
+                else f"The men of {name}.")
 
     def _run_action(self, action: Action) -> None:
         if action is Action.RETRY:
@@ -1038,7 +1117,9 @@ class P0Window(QMainWindow):
             button.setChecked(screen == self.destination)
         self._draw_navigation(self.devicePixelRatioF())
         self._tell_who_waits()
-        self._page_header(envelope, retained, detail.purpose if isinstance(detail, _BOOKS) else None)
+        self._engrave_plate()
+        self._page_header(envelope, retained, detail.purpose if isinstance(detail, _BOOKS) else
+                          self._men_of(snapshot) if detail is None else None)
         requested, self._requested = self._requested, None
         notice = notice_for(self.destination, envelope, retained, synthetic=self._live is None)
         # Any log with records, a retained one included, may lack the requested ID.
@@ -1073,6 +1154,9 @@ class P0Window(QMainWindow):
         elif self.destination == "OPR-01" and envelope.state is ScreenState.READY and not self._told:
             self.page.drawing = COLORS["color.decor.line"]
         self._adapt_page()
+        if not self._picture and self._live is not None and any(
+                shown.asks_picture for shown in self.page.findChildren(FlightMap)):
+            self._picture_due.start()
         # A detail never leaves its scroll position to the page that it replaces.
         self._restore_scroll((self.destination if detail is None else "detail", envelope.state))
         self.scroll_area.setAccessibleName(f"{screen_title} content")
@@ -1091,6 +1175,55 @@ class P0Window(QMainWindow):
         if speak and notice is not None and (lost or envelope.state is not ScreenState.READY):
             # After any focus change, which would otherwise interrupt the speech.
             self._announce(notice.spoken, urgent=envelope.state is ScreenState.ERROR)
+
+    def _read_map_picture(self) -> None:
+        """After the page is on screen, since the picture takes a moment to open."""
+        data = self._live.map_picture() if self._live is not None else None
+        self._picture = MapPicture(data or b"")
+        for panel in self.page.findChildren(MissionPanel):
+            panel.picture = self._picture or None
+        for shown in self.page.findChildren(FlightMap):
+            shown.show_picture(self._picture or None)
+
+    def _known_flights(self) -> Flights:
+        """What the records add to the lines of the mission log of this career."""
+        live, career = self._live, self.active_career_id
+        if live is None or career is None:
+            return Flights()
+        chart = live.campaign_map(career)
+        return Flights(live.flight_minutes(career), stamps_of(live.claims_book(career)),
+                       {flight.mission_id: flight for flight in chart.flights} if chart is not None else {})
+
+    def _report_of(self, mission_id: MissionId) -> MissionReport | None:
+        live, career = self._live, self.active_career_id
+        return live.mission_report(career, mission_id) if live is not None and career is not None else None
+
+    def _overview(self, snapshot: OperationsSnapshot) -> None:
+        """Operations of a stored career."""
+        ready, empty = (snapshot.envelope.state is state for state in (ScreenState.READY, ScreenState.EMPTY))
+        flights, recent = self._known_flights(), snapshot.recent_missions
+        latest: QWidget | None = NoFlight(lambda: self.navigate("MIS-01")) if ready else None
+        if recent:
+            latest = LatestFlight(recent[0], self._report_of(recent[0].mission_id), flights,
+                                  self._picture or None, self._open_mission_report)
+        pilot = None
+        if snapshot.pilot is not None and self._live is not None and self.active_career_id is not None:
+            notes = self._notes()
+            own = next((man for man in (notes.members if notes is not None else None) or () if man.is_own_pilot), None)
+            pilot = PilotCard(snapshot.pilot, own.rank_and_role if own is not None else "",
+                              snapshot.statistics if not empty else None,
+                              self._live.pictures(self.active_career_id).photo, self._page_image)
+        board = (LastFlights(recent, flights, self._open_mission_report, lambda: self.navigate("MIS-01"))
+                 if recent else None)
+        story = self._story() if ready else None
+        told = story if story is not None and story.state is not StoryState.UNREADABLE else None
+        waiting = self._waiting(told)
+        bearing: QWidget | None = None
+        if told is not None and told.condition is not None:
+            bearing = BearingCard(told.condition, waiting, self._open_encounter)
+        elif waiting:
+            bearing = WaitingCard(waiting, self._open_encounter)
+        self._place(OperationsPage(latest, pilot, board, bearing), gap="space.4")
 
     def _open_mission(self, mission_id: MissionId) -> None:
         self._requested = mission_id
@@ -1134,12 +1267,13 @@ class P0Window(QMainWindow):
         days = (self._live.days_without_flying(self.active_career_id)
                 if ready and self._live is not None and self.active_career_id is not None else ())
         log = MissionLog(snapshot.missions, self._diary(snapshot), self._select_mission,
-                         self._open_diary_entry, self._open_report if self._live is not None else None, days)
+                         self._open_diary_entry, self._open_report if self._live is not None else None, days,
+                         self._known_flights(), self._report_of if ready else None,
+                         self._open_map if ready else None)
+        log.panel.picture = self._picture or None
         if not lost and not log.table.select(self._mission_id):
             log.table.select(snapshot.missions[0].mission_id)
-        if ready:
-            self._place(self._openers((_OPEN_MAP, self._open_map)), gap="space.4")
-        self._place(log, stretch=1)
+        self._place(log, gap="space.4", stretch=1)
         log.table.verticalScrollBar().valueChanged.connect(self._note_row)
         if requested and not lost:
             self._arrival = log.table
@@ -1203,7 +1337,7 @@ class P0Window(QMainWindow):
                 and isinstance(snapshot, MissionsSnapshot) and snapshot.envelope.state is ScreenState.READY):
             return CampaignMapPage(
                 self._live.campaign_map(self.active_career_id), snapshot.missions, chart, self._live.map_picture,
-                self._select_mission, self._open_report, lambda: self._close_book(_OPEN_MAP))
+                self._select_mission, self._open_report, lambda: self._close_book(*OPEN_MAP))
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, PilotDossierSnapshot) and snapshot.envelope.state is ScreenState.READY):
             if claims is not None:
@@ -1302,7 +1436,7 @@ class P0Window(QMainWindow):
 
     def _open_map(self) -> None:
         """The map, on the mission selected in the log when it has a place."""
-        self._map = MapPlaceShown(self._mission_id)
+        self._map = MapPlaceShown(self._mission_id, None, self._picture or None)
         self._render(focus=True)
         self._scroll_to_top()
 
@@ -1356,11 +1490,11 @@ class P0Window(QMainWindow):
             self._book = self._book._replace(note=note)  # The page returns when the database answers.
         self._announce(note, urgent=False)
 
-    def _close_book(self, opened_by: str) -> None:
+    def _close_book(self, *opened_by: str) -> None:
         """Back to the page below, on the button that opened the book."""
         self._render(focus=True)
         for button in self.page.findChildren(QPushButton):
-            if button.text() == opened_by:
+            if button.text() in opened_by and button.isVisibleTo(self):
                 self._arrive(button)
 
     def _squadron_profile(self, snapshot: Snapshot) -> HistoricalPilot | None:
@@ -1612,8 +1746,6 @@ class P0Window(QMainWindow):
             cards.append(no_date_card())
         if dossier and (story.condition is not None or story.traits):
             cards.append(DossierStoryCard(story.condition, story.traits))
-        if not dossier and (waiting := self._waiting(story)):
-            cards.append(WaitingCard(waiting, self._open_encounter))
         if not dossier and story.changes:
             cards.append(SinceCard(story, lambda: self.navigate("DOS-01"), self._open_companion))
         shown = [made for made in cards if made is not None]
@@ -1663,28 +1795,52 @@ class P0Window(QMainWindow):
             return {}
         return {mission.mission_id: _field_text(mission.title) for mission in log.missions}
 
-    def _diary_line(self, entry: DiaryEntryView, titles: dict[MissionId, str] | None) -> str:
-        if titles is None:
-            return f"{date_text(entry.occurred_at)} · Mission {_field_text(entry.mission_id)}"
-        if entry.mission_id.value is None:
-            return f"{date_text(entry.occurred_at)} · Career event"
-        return f"{date_text(entry.occurred_at)} · {titles.get(entry.mission_id.value, 'Mission not in the log')}"
-
-    def _diary_entries(self, diary: WarDiarySnapshot,
-                       requested: _Record | None) -> tuple[DiaryEntryView, ...]:
-        """One page of the diary: the one with the requested entry, or the one last read."""
-        for index, entry in enumerate(diary.entries):
+    def _find_diary_page(self, entries: tuple[DiaryEntryView, ...], requested: _Record | None) -> None:
+        """Turn to the page of the requested entry, or stay on the one last read."""
+        for index, entry in enumerate(entries):
             if entry.diary_entry_id == requested:
-                self._diary_page = index // _DIARY_PAGE
-        self._diary_page = min(self._diary_page, max(0, len(diary.entries) - 1) // _DIARY_PAGE)
-        first = self._diary_page * _DIARY_PAGE
-        return diary.entries[first:first + _DIARY_PAGE]
+                self._diary_page = index // DIARY_PAGE
+        self._diary_page = min(self._diary_page, max(0, len(entries) - 1) // DIARY_PAGE)
+
+    def _written_diary(self, diary: WarDiarySnapshot, requested: _Record | None) -> None:
+        self._find_diary_page(diary.entries, requested)
+        live, career = self._live, self.active_career_id
+        claims = live.claims_book(career) if live is not None and career is not None else None
+        page = DiaryPage(diary.entries, self._diary_page, self._mission_titles() if live is not None else None,
+                         stamps_of(claims), self._open_mission_report if live is not None else None,
+                         self._open_month)
+        self._place(page)
+        if isinstance(requested, DiaryEntryId):
+            self._arrival = page.entry(requested)
+        self._diary_pager(len(diary.entries))
+
+    def _open_month(self, first: DiaryEntryId) -> None:
+        """Bring the month that begins with this entry to the top of the window."""
+        self._open_diary_entry(first)
+        page = self.page.findChild(DiaryPage)
+        top = page.month_top(first) if page is not None else None
+        if page is not None and top is not None:
+            self._settle_layout()
+            self._follow_diary()  # The list of months may make a short page taller.
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+            self._settle_layout()
+            self.scroll_area.verticalScrollBar().setValue(page.y() + top - SIZES["space.4"])
+            self._follow_diary()
+            page.pick(first)
+
+    def _note_history(self, shown: bool) -> None:
+        self._history_read = self.active_career_id if shown else None
+
+    def _follow_diary(self) -> None:
+        page = self.page.findChild(DiaryPage) if self.destination == "JRN-01" else None
+        if page is not None:
+            page.follow(self.scroll_area.verticalScrollBar().value() - page.y(), self.scroll_area.viewport().height(), page.y())
 
     def _diary_pager(self, total: int) -> None:
-        if total <= _DIARY_PAGE:
+        if total <= DIARY_PAGE:
             return
-        first = self._diary_page * _DIARY_PAGE
-        last = min(first + _DIARY_PAGE, total)
+        first = self._diary_page * DIARY_PAGE
+        last = min(first + DIARY_PAGE, total)
         self._place(text(f"Entries {first + 1} to {last} of {total}."))
         for label, step, offered in (("Previous entries", -1, first > 0), ("Next entries", 1, last < total)):
             if offered:
@@ -1703,12 +1859,16 @@ class P0Window(QMainWindow):
         # An empty view shows only the supplied identity, whatever else the contract holds.
         empty = snapshot.envelope.state is ScreenState.EMPTY
         if isinstance(snapshot, OperationsSnapshot):
-            if (snapshot.pilot is not None or snapshot.recent_missions
-                    or snapshot.envelope.state is ScreenState.READY):
+            shown = (snapshot.pilot is not None or snapshot.recent_missions
+                     or snapshot.envelope.state is ScreenState.READY)
+            if shown and self._live is not None:
+                self._overview(snapshot)
+            elif shown:
                 self._place(OperationsCard(snapshot, self._open_mission, lambda: self.navigate("MIS-01")))
-            if snapshot.statistics is not None and not empty:
+            if snapshot.statistics is not None and not empty and self._live is None:
                 self._place(operations_statistics(snapshot.statistics))
-            self._told = snapshot.envelope.state is ScreenState.READY and self._place_story(dossier=False)
+            if snapshot.envelope.state is ScreenState.READY:
+                self._told = self._place_story(dossier=False) or self._live is not None
         elif isinstance(snapshot, PilotDossierSnapshot):
             pictures = (self._live.pictures(self.active_career_id)
                         if self._live is not None and self.active_career_id is not None else DossierPictures(None, {}))
@@ -1738,19 +1898,16 @@ class P0Window(QMainWindow):
         elif isinstance(snapshot, SquadronSnapshot):
             if self._live is not None:
                 notes, period = self._notes(), self._period
-                if snapshot.squadron:
-                    name = _field_text(snapshot.squadron.display_name)
-                    found = period if isinstance(period, SquadronPeriod) else None
-                    # After a transfer the Dossier may still name the earlier squadron.
-                    self._place(SquadronBanner(name if found is None else found.title(name), found,
-                                               self._page_image))
                 story = self._story()
                 told = story if story is not None and story.is_told else None
                 rows, remarks = squadron_roster(notes.members if notes else None, period, told)
                 if told is not None:
                     remarks.append(TOWARD_NOTE)
-                self._place(SquadronRoster(rows, remarks, self._open_profile,
-                                           self._open_companion if told is not None else None))
+                photo = (self._live.pictures(self.active_career_id).photo
+                         if self.active_career_id is not None else None)
+                self._place(SquadronRoster([row._replace(photo=photo) if row.own else row for row in rows], remarks,
+                                           self._open_profile, self._open_companion if told is not None else None,
+                                           self._page_image), gap="space.4")
                 if told is not None:
                     self._place(GroundCrewCard([one for one in told.companions if one.fictional],
                                                self._open_companion))
@@ -1758,7 +1915,9 @@ class P0Window(QMainWindow):
                         self._place(FlightCard(men, self._open_companion))
                 elif story is not None and story.state is StoryState.UNREADABLE:
                     self._place(unreadable_card(self._retry))
-                self._card(*squadron_history_card(period))
+                self._place(SquadronHistory(
+                    self._squadron_title(snapshot), period, self._page_image,
+                    self._history_read == self.active_career_id, self._note_history))
                 return
             if snapshot.squadron:
                 self._card("Squadron", [_field_text(snapshot.squadron.display_name)])
@@ -1766,18 +1925,7 @@ class P0Window(QMainWindow):
                 self._card(_field_text(member.display_name), [
                     f"Role: {_field_text(member.role)} · Transfer status: {_field_text(member.transfer_status)}"])
         elif isinstance(snapshot, WarDiarySnapshot):
-            titles = self._mission_titles() if self._live is not None else None
-            for entry in self._diary_entries(snapshot, requested):
-                sheet = self._card("War Diary entry", [
-                    self._diary_line(entry, titles),
-                    _field_text(entry.narrative),
-                ])
-                if entry.diary_entry_id == requested:
-                    # A one-time target, like the page heading; Tab never stops here.
-                    sheet.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-                    sheet.setAccessibleName(f"War Diary entry, {date_text(entry.occurred_at)}")
-                    self._arrival = sheet
-            self._diary_pager(len(snapshot.entries))
+            self._written_diary(snapshot, requested)
         elif isinstance(snapshot, ReportsView) and self._live is not None:
             figures = self._live.figures(self.active_career_id) if self.active_career_id is not None else None
             if figures is None:

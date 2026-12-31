@@ -357,15 +357,39 @@ class WaitingCard(RuledCard):
         self.buttons: dict[str, QPushButton] = {}
         parts = []
         for title, encounter in zip(titles, waiting, strict=True):
-            key = encounter.key
-            button = QPushButton("Hear him")
-            button.setAccessibleName(f"Hear {encounter.name}")
-            button.clicked.connect(lambda checked=False, key=key: hear(key))
-            self.buttons[key] = button
+            button = self._hear(encounter, hear)
             role = ruled(role_text(encounter), "paperMuted") if encounter.role else None
             parts.append((_stack(ruled(title, "paperTitle"), role, _in_row(button)), 1))
         self.add(RuledColumns(parts, MEDIUM, SHOWN_CHANGES))
         self.blank()
+        self.footnote()
+
+    def _hear(self, encounter: StoryEncounter, hear: Callable[[str], None]) -> QPushButton:
+        button = QPushButton("Hear him")
+        button.setAccessibleName(f"Hear {encounter.name}")
+        button.clicked.connect(lambda: hear(encounter.key))
+        self.buttons[encounter.key] = button
+        return button
+
+
+class BearingCard(WaitingCard):
+    """The condition of the pilot in a narrow column, and below it who wants a word."""
+
+    def __init__(self, condition: PilotCondition, waiting: Sequence[StoryEncounter],
+                 hear: Callable[[str], None]) -> None:
+        RuledCard.__init__(self, "How you are bearing up")
+        self.setAccessibleName(". ".join(["How you are bearing up", *(f"{one.name} wants a word" for one in waiting)]))
+        self.buttons = {}
+        for state in condition_states(condition):
+            self.add(state)
+        self._sheet.addStretch(1)
+        for encounter in waiting:
+            self.blank()
+            title = f"{encounter.name} wants a word"
+            role = ruled(role_text(encounter), "paperMuted") if encounter.role else None
+            row = Columns([(_stack(ruled(title, "paperStrong"), role), 1), (self._hear(encounter, hear), 0)],
+                          gap="space.3", below=0)
+            self.add(row)
         self.footnote()
 
 
@@ -498,6 +522,15 @@ class SinceCard(RuledCard):
 # ── Pilot Dossier ──
 
 
+def condition_states(condition: PilotCondition) -> list[QWidget]:
+    """Body, spirits and nerves, each on its scale with the causes below."""
+    states = (("Body", "fatigue", condition.fatigue), ("Spirits", "morale", condition.morale),
+              ("Nerves", "stress", condition.stress))
+    return [_stack(ruled(caption, "paperMuted"), Scale(caption, SCALES[state], shown.band),
+                   *_sentences([condition_sentence(cause) for cause in shown.causes]))
+            for caption, state, shown in states]
+
+
 class DossierStoryCard(RuledCard):
     """The condition of the pilot, while there is one to follow, and what he is known for."""
 
@@ -505,9 +538,7 @@ class DossierStoryCard(RuledCard):
         known = "What you are known for" if condition is not None else "What you were known for"
         super().__init__("How you are bearing up" if condition is not None else known)
         if condition is not None:
-            states = (("Body", "fatigue", condition.fatigue), ("Spirits", "morale", condition.morale),
-                      ("Nerves", "stress", condition.stress))
-            self.add(RuledColumns([(self._state(*state), 1) for state in states], below=MEDIUM))
+            self.add(RuledColumns([(state, 1) for state in condition_states(condition)], below=MEDIUM))
             if traits:
                 self.blank()
                 self.add(ruled(known, "paperTitle"))
@@ -519,11 +550,6 @@ class DossierStoryCard(RuledCard):
             self.add(RuledColumns(pair, MEDIUM, 2))
         self.blank()
         self.footnote()
-
-    @staticmethod
-    def _state(caption: str, state: str, shown: StoryBand) -> QWidget:
-        return _stack(ruled(caption, "paperMuted"), Scale(caption, SCALES[state], shown.band),
-                      *_sentences([condition_sentence(cause) for cause in shown.causes]))
 
 
 # ── Squadron ──

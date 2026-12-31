@@ -5,13 +5,14 @@ from collections.abc import Callable, Sequence
 from textwrap import fill
 from typing import Protocol, runtime_checkable
 
-from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QFontMetrics,
     QIcon,
     QPainter,
     QPaintEvent,
+    QPen,
     QPixmap,
     QTextDocument,
     QTextOption,
@@ -224,6 +225,29 @@ class Field(QFrame):
         self.value.setAccessibleName(f"{self.caption}: {value}")
 
 
+class Fact(QFrame):
+    """A caption and its value on one line, over a hairline."""
+
+    def __init__(self, caption: str, value: str) -> None:
+        super().__init__()
+        self.setObjectName("field")
+        self.caption = caption
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, SIZES["space.1"], 0, SIZES["space.1"])
+        layout.setSpacing(SIZES["space.3"])
+        name = text(caption, "paperMuted")
+        name.setWordWrap(False)
+        layout.addWidget(name)
+        self.value = text(value, "paperStrong")
+        self.value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(self.value, 1)
+        self.show_value(value)
+
+    def show_value(self, value: str) -> None:
+        self.value.setText(value)
+        self.value.setAccessibleName(f"{self.caption}: {value}")
+
+
 class Columns(QWidget):
     """Parts side by side, or stacked in the same reading order when space is short."""
 
@@ -237,6 +261,9 @@ class Columns(QWidget):
         self._box.setSpacing(SIZES[gap])
         for part, stretch in parts:
             self._box.addWidget(part, stretch)
+
+    def align(self, part: QWidget, alignment: Qt.AlignmentFlag) -> None:
+        self._box.setAlignment(part, alignment)
 
     def adapt(self, width: int) -> None:
         stacked = width < self._below
@@ -354,6 +381,86 @@ def card(title: str, lines: Sequence[str]) -> PaperCard:
     for line in lines:
         layout.addWidget(text(line, "paper"))
     return sheet
+
+
+class HeadingPurpose(QWidget):
+    """What the page is for: on the line of its heading where that has room, otherwise below it."""
+
+    def __init__(self, heading: QLabel, words: str) -> None:
+        super().__init__()
+        self._heading = heading
+        self._beside = text(words)
+        self._beside.setParent(heading)
+        self._beside.setWordWrap(False)
+        self._below = text(words)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._below)
+
+    def adapt(self, width: int) -> None:
+        heading, beside = self._heading, self._beside
+        heading.ensurePolished()
+        beside.ensurePolished()
+        title, small = heading.fontMetrics(), beside.fontMetrics()
+        left = title.horizontalAdvance(heading.text()) + SIZES["space.6"]
+        fits = left + beside.sizeHint().width() + SIZES["space.6"] <= width  # The scroll bar takes a little of it.
+        # Both lines of text stand on the same base.
+        top = (heading.sizeHint().height() + title.ascent() - title.descent()) // 2 - small.ascent()
+        beside.setGeometry(left, top, beside.sizeHint().width(), small.height())
+        beside.setVisible(fits)
+        self._below.setVisible(not fits)
+
+
+class BrassPlate(QWidget):
+    """Where and when the career stands, engraved on a plate with two rivets."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._base, self._day = text("", "plate"), text("", "plate")
+        self._line = QFrame()
+        self._line.setFixedWidth(SIZES["border.hairline"])
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(SIZES["space.8"], SIZES["space.2"], SIZES["space.8"], SIZES["space.2"])
+        layout.setSpacing(SIZES["space.3"])
+        for part in (self._base, self._line, self._day):
+            layout.addWidget(part)
+        for label in (self._base, self._day):
+            label.setWordWrap(False)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum)
+
+    def show_place(self, base: str, day: str) -> None:
+        self._base.setText(base)
+        self._day.setText(day)
+        self.setAccessibleName(f"{base}, {day}" if base else day)
+        self.setToolTip(self.accessibleName())
+        self._show_base(bool(base))
+
+    def fit(self, room: int) -> None:
+        """Leave the base out when the bar has no room for both; the name and the tooltip keep it."""
+        self._show_base(bool(self._base.text()))
+        if self.sizeHint().width() > room:
+            self._show_base(False)
+
+    def _show_base(self, shown: bool) -> None:
+        self._base.setVisible(shown)
+        self._line.setVisible(shown)
+        self.updateGeometry()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        line, radius = SIZES["border.hairline"], SIZES["radius.control"]
+        painter.setPen(QPen(QColor(COLORS["color.brass.rim"]), line))
+        painter.setBrush(QColor(COLORS["color.accent.brass"]))
+        area = QRectF(self.rect()).adjusted(line / 2, line / 2, -line / 2, -line / 2)
+        painter.drawRoundedRect(area, radius, radius)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(COLORS["color.brass.shadow"]))
+        for x in (SIZES["space.4"], self.width() - SIZES["space.4"]):
+            painter.drawEllipse(QPointF(x, self.height() / 2), SIZES["space.1"], SIZES["space.1"])
+        if self._line.isVisibleTo(self):
+            painter.fillRect(self._line.geometry(), QColor(COLORS["color.brass.shadow"]))
+        painter.end()
 
 
 class Page(QWidget):

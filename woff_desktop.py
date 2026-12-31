@@ -19,6 +19,7 @@ from woff.career_queries import CONTRACT, CareerQueries
 from woff.career_views import (
     AceStanding,
     CampaignMap,
+    CampaignPlace,
     CareerFigures,
     CareerNotes,
     CareerStory,
@@ -110,6 +111,19 @@ class DatabasePresentation:
 
     def service_record(self, career_id: PilotId) -> ServiceRecord | None:
         return self._queries.service_record(career_id)
+
+    def campaign_place(self, career_id: PilotId) -> CampaignPlace | None:
+        """The day of the career and the last base that the game stated; None without a day."""
+        seen = self._queries.squadron_day(career_id)
+        if seen is None:
+            return None
+        record = self._queries.service_record(career_id)
+        base = record.postings[0].base.value if record is not None and record.postings else None
+        # The region that follows the aerodrome stays in the service record.
+        return CampaignPlace((base or "").partition(", ")[0], seen[1])
+
+    def flight_minutes(self, career_id: PilotId) -> Mapping[MissionId, FieldValue[int]]:
+        return self._queries.flight_minutes(career_id)
 
     def ace_standing(self, career_id: PilotId, all_nations: bool) -> AceStanding | SquadronGap:
         if self._history is None:
