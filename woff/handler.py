@@ -17,7 +17,7 @@ import stat
 import threading
 import time
 import weakref
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import replace
 from functools import partial
@@ -747,11 +747,13 @@ class FileProcessor:
                     updated_mission_ids = merge_result.updated_mission_ids
                     inserted_mission_ids = merge_result.inserted_mission_ids
                     linked_victory_ids = merge_result.linked_victory_ids
+                    corrected_from = merge_result.corrected_from
                 else:
                     pilot_id = merge_result
                     updated_mission_ids = frozenset()
                     inserted_mission_ids = frozenset()
                     linked_victory_ids = frozenset()
+                    corrected_from = {}
 
                 if latest_mission is not None:
                     mission_id = self.db_manager.get_mission_id_by_natural_key(
@@ -764,6 +766,8 @@ class FileProcessor:
                         mission_id,
                         inserted_mission_ids,
                         refreshed=mission_id in updated_mission_ids,
+                        before=corrected_from.get(mission_id),
+                        linked_victory_ids=linked_victory_ids,
                     )
                 if linked_victory_ids:
                     self.campaign_engine.refresh_claim_diaries(
@@ -793,6 +797,8 @@ class FileProcessor:
         inserted_mission_ids: frozenset[str],
         *,
         refreshed: bool,
+        before: Mapping[str, Any] | None = None,
+        linked_victory_ids: frozenset[str] = frozenset(),
     ) -> None:
         """Derive diary and RPG state inside the caller's mission transaction."""
         earlier = inserted_mission_ids - {latest_mission_id}
@@ -802,7 +808,8 @@ class FileProcessor:
             raise _MissionDerivedWriteRejected
         if refreshed:
             derived_result = self.campaign_engine.process_mission_end(
-                pilot_id, latest_mission_id, replace_existing_diary=True
+                pilot_id, latest_mission_id, replace_existing_diary=True,
+                before=before, linked_victory_ids=linked_victory_ids,
             )
         elif self.db_manager.mission_has_diary(pilot_id, latest_mission_id):
             # An unchanged replay is already complete, not a rejected write.

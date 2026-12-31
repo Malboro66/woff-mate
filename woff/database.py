@@ -21,12 +21,12 @@ import shutil
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, NoReturn, overload
+from typing import Any, Literal, NoReturn, overload
 
 from .campaign_namespace import (
     LEGACY_CAMPAIGN_NAMESPACE,
@@ -143,6 +143,8 @@ class MergeWriteOutcome:
     updated_mission_ids: frozenset[str]
     inserted_mission_ids: frozenset[str] = frozenset()
     linked_victory_ids: frozenset[str] = frozenset()
+    # What each corrected mission said before.
+    corrected_from: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 def _version_tuple(version: str) -> tuple[int, ...]:
@@ -3627,6 +3629,7 @@ class DatabaseManager:
                         mission_counts.updated_mission_ids,
                         mission_counts.inserted_mission_ids,
                         mission_counts.linked_victory_ids,
+                        mission_counts.corrected_from,
                     )
                 return pilot_id
         except sqlite3.IntegrityError as e:

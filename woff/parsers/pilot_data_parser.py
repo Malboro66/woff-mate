@@ -30,13 +30,17 @@ log = logging.getLogger("WoFFWatch")
 
 STATUS_LENGTH = 500  # Characters of a mission report that may state how the flight ended.
 
-_LANDED_HOME = "final status: you landed at your home field"
+# The second one is that of a two-seater.
+_LANDED_HOME = (
+    "final status: you landed at your home field",
+    "final status: your observer is relieved - you landed back at your home field",
+)
 _NEVER_GOING = (
     "final status: you landed on the ground - but you never really got going",
     "final status: still at home field - you never really got going",
 )
 _OBSERVED_OUTCOMES = (
-    _LANDED_HOME, *_NEVER_GOING,
+    *_LANDED_HOME, *_NEVER_GOING,
     "final status: you were shot down", "final status: you were forced to land",
 )
 
@@ -113,7 +117,7 @@ class WoFFPilotDataParser:
             return "Completed"
         # The commander's report may describe another airman's crash.
         crashed = "crash" in re.split(
-            r"kommandant report|c\.o\. report", opening, maxsplit=1
+            r"[kc]ommandant report|c\.o\. report", opening, maxsplit=1
         )[0]
         if opening.startswith(_NEVER_GOING):
             return "Crash Landing — Survived" if crashed else "Never Got Going"
@@ -121,7 +125,7 @@ class WoFFPilotDataParser:
             re.split(r"[.!]", opening, maxsplit=1)[0]
             if opening.startswith("final status:") else opening
         )
-        if "killed" in own_fate:
+        if "killed" in own_fate and not own_fate.startswith("final status: your observer"):
             return "Shot Down — KIA"
         if own_fate.startswith("final status: you were forced to land"):
             if crashed:
@@ -129,9 +133,10 @@ class WoFFPilotDataParser:
             if "within friendly lines" in own_fate:
                 return "Force-Landed (Friendly Lines)"
             return "Force-Landed"
-        if "crash" in opening:
+        if crashed:
             return "Crash Landing — Survived"
-        return "Completed"
+        # A fate that the simulator states in unknown words is not a safe landing.
+        return "" if opening.startswith("final status:") else "Completed"
 
     @staticmethod
     def _read_outcome(mission: WoFFMission, marker: str, notes: str) -> None:
@@ -145,7 +150,7 @@ class WoFFPilotDataParser:
     def _reports_damage(notes: str) -> bool:
         """Accept damage only right after the simulator's own status sentence."""
         return re.match(
-            r"final status: you [^.!]*[.!]\s+aircraft (?!not\b)(?:\w+ )?damaged\b",
+            r"final status: (?:you|your observer is relieved - you) [^.!]*[.!]\s+aircraft (?!not\b)(?:\w+ )?damaged\b",
             notes.lstrip(),
             re.I,
         ) is not None

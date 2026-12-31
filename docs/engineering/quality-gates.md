@@ -241,9 +241,9 @@ native Windows CI step verify the output/input-isolation contract. PR #174
 reconciled the versioned governance state, and GitHub Issue #151 is closed as
 Completed. It is not a current implementation or Gate A blocker. The R1 findings
 #142 to #147 are also corrected and closed. Cycle 3.3.0, with #87, is
-[complete](cycle-3.3.0-review.md). Gate A remains unapproved: the required affected-scope R1 repeat, the
-reliable-companion/recovery demonstration and explicit maintainer approval remain
-outstanding. Issue #96 was completed through PR #182 and is no longer an open
+[complete](cycle-3.3.0-review.md). Gate A remains unapproved: the [repeated R1](r1-integrity-baseline-repeat.md) failed at `0ca056b`, and its corrections must
+be checked on integrated `main`. The reliable-companion/recovery demonstration on the maintainer's computer and
+explicit maintainer approval remain outstanding. Issue #96 was completed through PR #182 and is no longer an open
 blocker. The #152
 repository-protection guardrail is complete: active GitHub ruleset `24065034` and its
 [revision-bound evidence](main-protection-2026-09-27.md) enforce and record the
