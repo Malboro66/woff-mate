@@ -303,9 +303,15 @@ def _graph() -> dict[str, object]:
     return deepcopy(load_graph(GRAPH_PATH))
 
 
+def _reopen_cycle_330(graph: dict[str, object]) -> None:
+    """Cycle 3.3.0 is complete; an unfinished member is valid only in an active cycle."""
+    graph["cycles"]["cycle-3.3.0"]["state"] = "active"  # type: ignore[index]
+
+
 def _set_issue_34_incomplete_state(
     graph: dict[str, object], state: str
 ) -> None:
+    _reopen_cycle_330(graph)
     work_items = graph["work_items"]
     assert isinstance(work_items, dict)
     issue_34 = work_items["issue-34"]
@@ -676,6 +682,7 @@ def test_satisfied_dependency_requires_a_completed_work_item() -> None:
 
 def test_unsatisfied_dependency_rejects_a_completed_work_item() -> None:
     graph = _graph()
+    _reopen_cycle_330(graph)
     work_items = graph["work_items"]
     assert isinstance(work_items, dict)
     issue_34 = work_items["issue-34"]
@@ -1262,6 +1269,7 @@ def test_completed_cycle_rejects_incomplete_tracker() -> None:
     cycle = cycles["cycle-3.3.0"]
     assert isinstance(cycle, dict)
     cycle["state"] = "completed"
+    graph["work_items"]["issue-50"]["state"] = "tracking"  # type: ignore[index]
 
     with pytest.raises(
         GraphValidationError,

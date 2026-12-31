@@ -480,7 +480,9 @@ class DatabaseManager:
 
         ``immediate`` takes the SQLite write lock before the first read, so
         another connection cannot commit between a caller's reads and writes.
-        A nested call joins the outer transaction and cannot upgrade it.
+        A nested call joins the outer transaction and cannot upgrade it. An import needs it
+        for another reason too: a transaction that reads first fails at once when another
+        connection is writing, and never uses the busy timeout.
         """
         with self._lock:
             conn = self._get_conn()
