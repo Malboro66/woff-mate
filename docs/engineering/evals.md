@@ -17,7 +17,7 @@ distinguishes implemented evals from pending aggregate product decisions.
 This catalog's recorded `implemented` status proves only the linked scoped
 evidence, **not** that R1/Gate A, another aggregate cycle, a Draft PR, or a real
 WOFF data capture has passed. In particular, completed #96/#142/#146/#184/#193/#195
-do not waive open #87 work or the Gate A review and demonstration.
+and the completed cycle 3.3.0 do not waive the Gate A review and demonstration.
 Do not change executable eval statuses to satisfy this checkpoint; modify the
 graph only when supported implementation/review evidence justifies it.
 
@@ -49,7 +49,7 @@ Closing an issue requires its applicable evals to be implemented and passing.
 Cycle 3.2.1 records completed corrective scope. The graph does not claim a
 public 3.2.1 release unless release evidence is recorded separately.
 
-## Active cycle 3.3.0
+## Completed cycle 3.3.0
 
 Issue #50 is the official tracker. The seventeen work items remain separate
 issues and pull requests.
@@ -94,8 +94,8 @@ Dossier deletion or move-away. For #87, three copies of a real pilot slot
 (2026-12-30: first flight, second flight, replacement) showed that the enlistment
 date and time in `PilotSquads` stay the same for a career and change with a new
 pilot; `woff/tests/test_same_name_career.py` checks the rule with synthetic files.
-The aggregate gate remains pending until #87 is closed and the maintainer approves
-the complete cycle. Implementing #122 does not complete the aggregate gate.
+The [cycle review](cycle-3.3.0-review.md) checks the aggregate gate condition by
+condition. Implementing #122 does not complete the aggregate gate.
 
 ### Implemented pilot-slot vacancy evals (#122)
 

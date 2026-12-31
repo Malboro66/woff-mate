@@ -322,10 +322,11 @@ def test_first_r1_record_and_gate_a_disposition_are_revision_bound() -> None:
     assert items["issue-122"]["state"] == "done"
     assert all(evals[eval_id]["status"] == "implemented"
                for eval_id in items["issue-122"]["evals"])
-    assert items["issue-87"]["state"] == "in_progress"
+    assert items["issue-87"]["state"] == "done"
     assert evals["EVAL-CAREER-REUSE-EVIDENCE-001"]["status"] == "implemented"
-    assert graph["cycles"]["cycle-3.3.0"]["state"] == "active"
-    assert evals["EVAL-CYCLE-330-001"]["status"] == "planned"
+    assert graph["cycles"]["cycle-3.3.0"]["state"] == "completed"
+    assert items["issue-50"]["state"] == "done"
+    assert evals["EVAL-CYCLE-330-001"]["status"] == "implemented"
     assert items["issue-136"]["state"] == "done"
     assert {"id": "issue-136", "status": "satisfied"} in items["issue-81"]["depends_on"]
 
@@ -497,7 +498,7 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
     assert "#151 must be resolved" not in quality
     assert "#151 is now implemented" in quality
     assert "#142 remains an unresolved" not in quality
-    assert "Gate A remains unapproved: #87, the required affected-scope R1 repeat" in quality
+    assert "Gate A remains unapproved: the required affected-scope R1 repeat" in quality
     assert "The #152 repository-protection guardrail is complete" in quality
     assert "#153 and #154 are implemented" in quality
     assert "#155 is pre-release work" in quality
