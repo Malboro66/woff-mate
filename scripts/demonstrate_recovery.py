@@ -211,8 +211,7 @@ def demonstrate(config_path: Path, config: WatchdogConfig, kills: int) -> bool:
         check(bool(listed) and len(same) == len(listed),
               f"{len(same)} of {len(listed)} pilots have exactly the {flights} flights and {claims} claims of the files")
         reference = contents(whole)
-        run_import(whole_config)
-        check(contents(whole) == reference, "a second import changes nothing")
+        check(run_import(whole_config) and contents(whole) == reference, "a second import changes nothing")
 
         counted, _ = on("counted")
         output = child(counted, 0).stdout.split()
@@ -243,10 +242,14 @@ def demonstrate(config_path: Path, config: WatchdogConfig, kills: int) -> bool:
             had = records(mine)
             done = run_import(mine_config)
             gone = lost_records(had, mine)
+            diary = records(mine).get("diary_entries", {})
+            rewritten = sum(key in diary and diary[key]["narrative"] != old["narrative"]
+                            for key, old in had.get("diary_entries", {}).items())
             check(done and healthy(mine) and not gone,
                   f"a copy of your database lost nothing of its {sum(map(len, had.values()))} records: "
                   + ", ".join(f"{len(had.get(table, {}))} {name}" for table, name in _NAMES.items())
                   + "".join(f"; {count} lost in {table}" for table, count in gone.items()))
+            print(f"[----] {rewritten} diary entries have another text after a correction of the import")
             kept = stored(mine)
             whole_slots = [slot for slot in listed
                            if all(kept.get(slot, {}).get(kind, -1) >= n for kind, n in listed[slot].items())
@@ -254,8 +257,7 @@ def demonstrate(config_path: Path, config: WatchdogConfig, kills: int) -> bool:
             check(len(whole_slots) == len(listed),
                   f"in that copy, {len(whole_slots)} of {len(listed)} pilots have all the flights and claims of the files")
             after = contents(mine)
-            run_import(mine_config)
-            check(contents(mine) == after, "importing again into that copy changes nothing")
+            check(run_import(mine_config) and contents(mine) == after, "importing again into that copy changes nothing")
         else:
             print("[----] no database at the configured place, so none was copied")
     check(fingerprint(config.watch_paths) == before, "the game's files are the same as before")
@@ -273,7 +275,10 @@ def main() -> int:
     if not options.config.is_file():
         parser.error("the configuration file does not exist")
     logging.disable(logging.CRITICAL)
-    config = load_config(str(options.config))
+    try:
+        config = load_config(str(options.config))
+    except Exception as error:  # noqa: BLE001 - its text may have a path
+        parser.error(f"the configuration file cannot be read ({type(error).__name__})")
     if len({Path(name).parent for name in fingerprint(config.watch_paths) if "dossier" in Path(name).name.casefold()}) != 1:
         parser.error("this needs exactly one folder with the files of the pilots")
     if options.die is not None:

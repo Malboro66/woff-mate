@@ -106,7 +106,8 @@ Result classification is case-insensitive and applies the first matching rule:
    `Never Got Going`, or rule 7 if the notes contain `crash` before the
    commander's report.
 5. The notes contain `killed`: the existing `Shot Down — KIA` label. When the
-   notes start with `Final Status:`, only that first sentence is examined.
+   notes start with `Final Status:`, only that first sentence is examined, and one that
+   opens with `Your Observer` is not about the pilot.
 6. The notes start with `Final Status: You were forced to land`:
    `Force-Landed (Friendly Lines)` when that sentence says `within friendly lines`,
    otherwise `Force-Landed`. If the notes contain `crash` before the

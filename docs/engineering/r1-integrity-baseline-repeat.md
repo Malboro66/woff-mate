@@ -65,7 +65,7 @@ works only on copies. It checks a complete import against the number of flights 
 game's files, a repeated import, imports killed while writing, a damaged database, the return of a backup, and
 that no campaign file changed. In a copy of the player's own database it checks that the careers in the game have all
 the flights and claims of the files, and that no record disappeared or lost a value. It does not judge
-whether a changed value is right. The report has counts and no name.
+whether a changed value is right, and it counts the diary entries whose text changed. The report has counts and no name.
 
 On 2026-12-31 it passed on Linux with copies of the maintainer's files: four pilots, 16 flights and
 3 claims. The run on the maintainer's Windows computer, on integrated `main`, is still needed.
