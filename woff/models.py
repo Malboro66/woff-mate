@@ -277,4 +277,5 @@ class WoFFWingman:
     # Parsed Dossier records carry an explicit set so absent fields can preserve
     # richer stored values while explicit zero/empty values remain writable.
     role:        str = ""  # ``OBSERVER`` or empty.
+    medals:      str = ""  # The game's names, one on each line; it states no dates.
     present_fields: frozenset[str] | None = None

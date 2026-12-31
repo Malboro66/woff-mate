@@ -1724,6 +1724,7 @@ def test_window_shows_a_stored_career_without_any_synthetic_wording(tmp_path: Pa
            OWNER)
     picture_file(tmp_path, 'PilotPhotos/Britain/Pilot3.bmp', 247, 303)
     picture_file(tmp_path, 'Medals/(Britain) Fictional Cross.bmp', 82, 137)
+    change(path, "UPDATE squad_members SET medals = 'Fictional Garter' || char(10) || 'Fictional Cross' WHERE id = 'w-1'")
     picture_file(tmp_path, 'line.bmp', 2000, 1)
     picture_file(tmp_path, 'strip.bmp', 2000, 15)
     ace_file(tmp_path)
@@ -1755,6 +1756,7 @@ def said():
     app.processEvents()
     return [l.text() for l in w.findChildren(QLabel) if l.isVisibleTo(w)]
 from woff.p0_desktop.squadron import ManCard
+from woff.p0_desktop.widgets import GamePicture
 assert 'ynthetic' not in w.windowTitle() + w.career.accessibleName() and not w.state_picker.isVisible()
 wanted = {
     'OPR-01': ('Balloon Busting', '1 h 44 min'),
@@ -1796,13 +1798,18 @@ for career in range(2):
                 w.resize(width, 900); said()
                 men = {man.accessibleName(): man for man in w.page.findChildren(ManCard)}
                 own, birch, alder = (men[f'Fictional {name}'] for name in ('Aster', 'Birch', 'Alder'))
-                assert birch.accessibleDescription() == 'Companion in your career. In Service. Born 1 Jan 1890.'
+                assert birch.accessibleDescription() == (
+                    'Companion in your career. In Service. Born 1 Jan 1890. Medals: Fictional Garter, Fictional Cross.')
+                pinned = lambda man: [p.toolTip() for p in man.findChildren(GamePicture)]
+                assert [pinned(man) for man in (own, birch, alder)] == [['Fictional Cross'], ['Fictional Cross'], []]
+                assert 'Fictional Garter' in said()  # The game has no picture of it.
                 assert own.property('own') == 'true' and own.x() < birch.x() and own.y() == birch.y() < alder.y()
                 assert all(0 <= man.x() and man.geometry().right() < man.parent().width() for man in men.values())
                 assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
             w.resize(size); said()
 from woff.p0_desktop.squadron import SquadronHistory, SquadronRoster
 from woff.p0_desktop.widgets import GamePicture
+def medals_apart(): return [name for name in pictures() if name != 'Fictional Cross']
 def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture)
                         if not p.pixmap().isNull() and p.isVisibleTo(w)]
 # The dossier shows the photo chosen in the game and the medals it has a picture for.
@@ -1865,7 +1872,7 @@ for name in ('line.bmp', 'strip.bmp'):  # Too thin to be seen, the second only i
     assert game_picture(line, QSize(200, 250), 'Line', lambda draw: None) is None, name
 # A historical pilot opens in place of the list, and closing returns to the same name.
 w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
-assert pictures() == ['Emblem of Cedar Squadron']
+assert sorted(pictures()) == ['Emblem of Cedar Squadron', 'Fictional Cross', 'Fictional Cross']
 [name] = w.page.findChild(SquadronRoster).names.values()
 name.click(); shown = said()
 assert app.focusWidget().accessibleName() == 'Profile of Fictional Alder' and pictures() == ['Photo of Fictional Alder']
@@ -1887,13 +1894,13 @@ def write(sql):
 def titles(): return [l.text() for l in w.page.findChildren(QLabel) if l.text() and l.text() == w.page.findChild(SquadronHistory).name]
 write("UPDATE missions SET squadron = 'Cedar Squadron'"); assert titles() == ['Cedar Squadron']
 write("UPDATE missions SET squadron = 'Birch-7'")
-assert titles() == ['7 Birch in full'] and pictures() == ['Emblem of 7 Birch in full'], (titles(), pictures())
+assert titles() == ['7 Birch in full'] and medals_apart() == ['Emblem of 7 Birch in full'], (titles(), pictures())
 # The name of any day and the name of the file are all the same squadron, also after it was renamed.
 for same in ('7  BIRCH', 'Birch-7', '7 Birch in full', '7 Alder', '7 Alder in full'):
     write(f"UPDATE pilots SET squadron = '{same}' WHERE id = 'career-aster-1'"); assert titles() == [same]
 write("UPDATE pilots SET squadron = 'Cedar Squadron' WHERE id = 'career-aster-1'")
 write("UPDATE missions SET squadron = 'Elm-3'")  # Without a file of the game there is no other name to show.
-assert titles() == ['Cedar Squadron'] and pictures() == []
+assert titles() == ['Cedar Squadron'] and medals_apart() == []
 write("UPDATE missions SET squadron = NULL"); assert titles() == ['Cedar Squadron']
 w._open_profile('TestAce1'); w.career.setCurrentIndex(1); assert 'In your career' in said()
 from woff.p0_desktop.formatting import RosterRow

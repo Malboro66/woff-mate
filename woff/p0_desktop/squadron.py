@@ -1,7 +1,7 @@
 """The Squadron view: the wall of portraits, its history, and the profile of a historical pilot."""
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 
 from PySide6.QtCore import QSize, Qt
@@ -35,6 +35,7 @@ from .widgets import (
 
 _MOST, _FEWEST = 5, 2  # Cards in a row.
 _CARD = 180  # The least width that a card needs, before a row takes one more.
+_MEDAL, _MEDALS = QSize(28, 44), 5  # As many in a row as the narrowest card holds.
 _PHOTO_SHAPE = 200 / 173
 _UNKNOWN_MAN = ASSETS / "portraits/ui_portrait_unavailable.svg"
 
@@ -171,7 +172,8 @@ class _Photo(QLabel):
 class ManCard(QFrame):
     """One man of the squadron: his portrait, his name and what the record counts."""
 
-    def __init__(self, row: RosterRow, opens: Callable[[], None] | None) -> None:
+    def __init__(self, row: RosterRow, opens: Callable[[], None] | None,
+                 medals: Mapping[str, bytes] | None = None, image: ImageHook | None = None) -> None:
         super().__init__()
         self.setObjectName("man")
         self.setProperty("own", "true" if row.own else "false")
@@ -198,7 +200,28 @@ class ManCard(QFrame):
             if opens is not None:  # Text that can be selected would keep the click from the card.
                 label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
             layout.addWidget(label)
+        self._pin(row.medals, medals or {}, image or (lambda draw: None), layout)
         layout.addStretch(1)
+
+    def _pin(self, names: Sequence[str], pictures: Mapping[str, bytes], image: ImageHook,
+             layout: QVBoxLayout) -> None:
+        """The medals in short rows; one without a picture in the game is named instead."""
+        grid = QGridLayout()
+        grid.setSpacing(SIZES["space.1"])
+        for name in names:
+            picture = game_picture(pictures.get(name), _MEDAL, name, image)
+            if picture is None:
+                label = text(name, "paperMuted")
+                if self._opens is not None:
+                    label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+                layout.addWidget(label)
+            else:
+                picture.setToolTip(name)
+                grid.addWidget(picture, *divmod(grid.count(), _MEDALS), Qt.AlignmentFlag.AlignTop)
+        if grid.count():
+            grid.setColumnStretch(_MEDALS, 1)
+            layout.addSpacing(SIZES["space.2"])
+            layout.addLayout(grid)
 
     def fit(self, width: int) -> None:
         self.setFixedWidth(width)
@@ -223,8 +246,9 @@ class SquadronRoster(PinnedBoard):
     def __init__(self, rows: Sequence[RosterRow], notes: Sequence[str],
                  open_profile: Callable[[str], None],
                  open_companion: Callable[[str], None] | None = None,
-                 image: ImageHook | None = None) -> None:
+                 image: ImageHook | None = None, medals: Mapping[str, bytes] | None = None) -> None:
         super().__init__()
+        self._medals = medals
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SIZES["space.8"], SIZES["space.6"], SIZES["space.8"], SIZES["space.6"])
         layout.setSpacing(SIZES["space.3"])
@@ -251,7 +275,7 @@ class SquadronRoster(PinnedBoard):
             opens = partial(open_profile, row.pilot_id)
         elif row.companion_id is not None and open_companion is not None:
             opens = partial(open_companion, row.companion_id)
-        man = ManCard(row, opens)
+        man = ManCard(row, opens, self._medals, image)
         if isinstance(man.name, QPushButton):
             if row.pilot_id is not None:
                 self.names[row.pilot_id] = man.name
