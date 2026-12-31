@@ -41,12 +41,17 @@ def _parse(data: bytes) -> WoFFDossierParser:
     return parser
 
 
-def test_observers_of_another_nation_are_left_out_and_the_rest_is_read() -> None:
-    parser = _parse(_dossier([STRANGER, FRENCHMAN]))
+def test_observers_of_another_nation_are_left_out_and_the_rest_is_read(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level("INFO"):
+        parser = _parse(_dossier([STRANGER, FRENCHMAN]))
 
     assert parser.validation_status is DossierValidationStatus.SUPPORTED_FULL
     assert [man.fName for man in parser.wingmen] == ["Alain", "Benoit", "Claude"]
     assert parser.roster_complete is False
+    assert "observers of another nation left out: source=Pilot1Dossier.txt count=1" in caplog.text
+    assert "Clark" not in caplog.text
 
 
 def test_a_stranger_is_left_out_also_when_his_rank_exists_in_the_squadron() -> None:

@@ -679,6 +679,7 @@ class WoFFDossierParser:
             )
 
             squadron_nation = _pilots_nation(player_data) if observed_layout else None
+            strangers = 0
             for record_index, s in enumerate(player_data):
                 if observed_layout:
                     if record_index not in _OBSERVED_ROSTER_POSITIONS:
@@ -702,6 +703,7 @@ class WoFFDossierParser:
                         and _stated_nation(s) not in (None, squadron_nation)
                     ):
                         # Not a man of this squadron: see _pilots_nation.
+                        strangers += 1
                         continue
                 elif record_index <= _DOSSIER_CURRENT_FIXED_LAST_INDEX or ";" not in s:
                     continue
@@ -848,6 +850,9 @@ class WoFFDossierParser:
                             fname,
                             len(player_data),
                         )
+
+            if strangers:
+                log.info("[BIN] observers of another nation left out: source=%s count=%d", fname, strangers)
 
             # 4. Extrair Medalhas Recebidas (Índices 19 a 26)
             self.decorations = []
