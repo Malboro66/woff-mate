@@ -358,7 +358,7 @@ def test_the_list_puts_the_career_first_and_never_guesses(game: Path) -> None:
                      "Select the name of a historical pilot to read the profile."]
     assert [tuple(row)[:5] for row in rows] == [
         ("Fictional Aster", "Sergeant", "0", "Your pilot. Active. 1 mission.", None),
-        ("Fictional Birch", "Not available", "Not available",
+        ("Fictional Birch", "Rank not available", "Not available",
          "Companion in your career. Status not available. Calm flyer.", None),
         ("Fictional Alder", "Lieutenant", "2", "Historical pilot.", "TestAce1")]
     (game / "Aces" / "AlderKill.txt").unlink()

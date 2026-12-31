@@ -211,7 +211,7 @@ def test_the_page_opens_from_the_log_and_returns(tmp_path: Path, game: Path) -> 
     _targets(path)
     _run(path, game, '''
 assert w._mission_id.value == 'm-3'
-press('See your flights on the map')
+press('Open the campaign map')
 assert w.heading.text() == 'Campaign Map' and page().list.count() == 2
 assert page().list.currentRow() == 1 and w._mission_id.value == 'm-3'  # Not on the map: nothing is selected for it.
 shown = said()
@@ -240,10 +240,10 @@ assert view.x - page().canvas.width() / view.scale / 2 >= -0.01  # Never beyond 
 press('Show all'); assert page().canvas.view != view
 press('Open mission report')
 assert w.page.findChild(MissionReportPage).mission_id.value == 'm-1'
-w.navigate('MIS-01'); press('See your flights on the map')
+w.navigate('MIS-01'); press('See it on the campaign map')
 assert page().list.currentRow() == 0
 press('Back to missions')
-assert page() is None and w.focusWidget().text() == 'See your flights on the map'
+assert page() is None and w.focusWidget().text() == 'See it on the campaign map'
 for width in (680, 1000):
     w.resize(width, 700); w._open_map(); app.processEvents()
     assert w.page.minimumSizeHint().width() <= w.scroll_area.viewport().width(), width
@@ -259,7 +259,7 @@ def test_a_refresh_moves_neither_the_map_nor_the_list(tmp_path: Path, game: Path
                      "targetLongitude) SELECT ?, pilotId, date, ?, missionType, aircraft, targetLatitude, "
                      "targetLongitude FROM missions WHERE id = 'm-1'", f"more-{number}", f"08:{number:02}")
     _run(path, game, '''
-press('See your flights on the map'); page().choose(0); app.processEvents()
+press('Open the campaign map'); page().choose(0); app.processEvents()
 def again():
     view, row = page().canvas.view, page().list.verticalScrollBar().value()
     w._redraw(speak=False); app.processEvents()
@@ -277,14 +277,14 @@ def test_the_map_works_without_the_game_and_without_targets(tmp_path: Path) -> N
     pytest.importorskip("PySide6")
     path = career_database(tmp_path)
     _run(path, "", '''
-press('See your flights on the map')
+press('Open the campaign map')
 assert page().canvas is None and any('has a recorded target position yet' in line for line in said()), said()
 w._redraw(speak=False); assert page() is not None
 press('Back to missions'); assert page() is None
 ''')
     _targets(path)
     _run(path, "", '''
-press('See your flights on the map')
+press('Open the campaign map')
 assert page().canvas is not None and any('shown without it' in line for line in said()), said()
 assert not {'Your airfield', 'Front line'} & set(said())
 ''')

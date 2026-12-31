@@ -28,12 +28,13 @@ from ..ui_theme import (
     HEADING_FAMILY,
     PAPER_VARIATION,
     SIZES,
+    STAMP_FAMILIES,
     TEXT_FAMILIES,
     TYPE,
 )
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets/ui"
-FONTS = ASSETS / "fonts"
+FONTS = ASSETS.parent / "fonts"  # Apart from the assets with a manifest, which stay as approved.
 TILE = 256
 DRAWING_MINIMUM = QSize(360, 220)
 _loaded: dict[Path, tuple[str, ...]] = {}
@@ -49,9 +50,9 @@ def _load_fonts(folder: Path) -> tuple[str, ...]:
     return _loaded[folder]
 
 
-def heading_families(folder: Path = FONTS) -> list[str]:
+def heading_families(folder: Path | None = None) -> list[str]:
     """Headings in Source Serif 4 when bundled or installed, otherwise Georgia."""
-    bundled = [name for name in _load_fonts(folder) if name.startswith(HEADING_FAMILY)]
+    bundled = [name for name in _load_fonts(folder or FONTS) if name.startswith(HEADING_FAMILY)]
     # Fontconfig replaces an absent first family with a sans-serif face, so
     # headings would lose their serif before Georgia or serif is considered.
     if QFontDatabase.hasFamily(HEADING_FAMILY):
@@ -59,9 +60,9 @@ def heading_families(folder: Path = FONTS) -> list[str]:
     return [*dict.fromkeys(bundled), *HEADING_FALLBACKS]
 
 
-def theme_font(token: str, *, heading: bool = False, strong: bool = False) -> QFont:
+def theme_font(token: str, *, heading: bool = False, strong: bool = False, stamp: bool = False) -> QFont:
     style = TYPE[token]
-    font = QFont(heading_families() if heading else list(TEXT_FAMILIES))
+    font = QFont(heading_families() if heading else list(STAMP_FAMILIES if stamp else TEXT_FAMILIES))
     font.setPixelSize(style.size)
     font.setWeight(QFont.Weight(TYPE["type.body-strong"].weight if strong else style.weight))
     return font
@@ -128,6 +129,39 @@ def paper_image() -> QImage:
 @lru_cache(maxsize=1)
 def _paper_tile() -> QPixmap:
     return QPixmap.fromImage(paper_image())
+
+
+def draw_pins(painter: QPainter, area: QRectF, inset: float, color: str = "color.accent.brass") -> None:
+    """Two round brass heads, level with each other."""
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    radius = SIZES["space.1"]
+    painter.setPen(QPen(QColor(COLORS["color.brass.shadow"]), SIZES["border.hairline"]))
+    painter.setBrush(QColor(COLORS[color]))
+    for x in (area.left() + inset, area.right() - inset):
+        painter.drawEllipse(QPointF(x, area.top() + inset), radius, radius)
+
+
+class PinnedBoard(QFrame):
+    """The dark board of the squadron office; the pins carry no meaning."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("panel")
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        painter = QPainter(self)
+        draw_pins(painter, QRectF(self.rect()), SIZES["space.4"])
+        painter.end()
+
+
+class BiplanePanel(QWidget):
+    """The generic drawing on paper, where there is no map to show."""
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        draw_biplane(painter, QRectF(self.rect()), COLORS["color.border.paper"], COLORS["color.surface.paper"])
+        painter.end()
 
 
 class PaperCard(QFrame):

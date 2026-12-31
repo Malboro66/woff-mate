@@ -1,4 +1,4 @@
-"""War Diary: sheets of dated entries, one for each month, beside the list of the months."""
+"""War Diary: one sheet of dated entries, beside the list of the months."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -17,20 +17,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..career_views import ClaimsBook
 from ..ui_contracts import DiaryEntryId, DiaryEntryView, MissionId
 from ..ui_theme import COLORS, SIZES
+from .claims import Stamps, stamp
 from .formatting import date_text, field_text, month_text, weekday_text
 from .painting import PaperCard
 from .widgets import NARROW, Columns, link, restyle, text
 
 # Entries built at once; hundreds of them take seconds to lay out.
 DIARY_PAGE = 50
-_MARGIN = 112  # The margin of the sheet, where the day stands.
-_NARROW_MARGIN = 88
-_INDEX = 176
+_MARGIN = 130  # The margin of the sheet, where the day stands.
+_NARROW_MARGIN = 96
+_INDEX = 200
 
-Stamps = Mapping[MissionId, tuple[tuple[str, str], ...]]
 
 
 class Month(NamedTuple):
@@ -51,25 +50,6 @@ def told(entry: DiaryEntryView) -> str:
     return rest.lstrip("\n") if on is not None and rest.strip() and first.strip() == f"{on:%Y-%m-%d}" else words
 
 
-def stamps_of(book: ClaimsBook | None) -> Stamps:
-    """What headquarters answered to the claims of each mission; a claim still waiting has no stamp."""
-    counted: dict[MissionId, dict[str, int]] = {}
-    for claim in book.claims if book is not None else ():
-        if claim.mission_id is not None and claim.confirmed is not None:
-            answers = counted.setdefault(claim.mission_id, {"confirmed": 0, "rejected": 0})
-            answers["confirmed" if claim.confirmed else "rejected"] += 1
-    return {mission: tuple((f"Claim {answer}" if count == 1 else f"{count} claims {answer}", answer)
-                           for answer, count in answers.items() if count)
-            for mission, answers in counted.items()}
-
-
-def _stamp(words: str, answer: str) -> QLabel:
-    label = text(words, "stamp")
-    label.setWordWrap(False)
-    label.setProperty("answer", answer)
-    return label
-
-
 class _Entry(QFrame):
     """The day in the margin, and what happened on it."""
 
@@ -80,7 +60,7 @@ class _Entry(QFrame):
         self.setObjectName("entry")
         self.setAccessibleName(f"War Diary entry, {date_text(entry.occurred_at)}")
         grid = QGridLayout(self)
-        grid.setContentsMargins(0, SIZES["space.4"], SIZES["space.6"], SIZES["space.4"])
+        grid.setContentsMargins(0, SIZES["space.4"], SIZES["space.8"], SIZES["space.4"])
         grid.setHorizontalSpacing(SIZES["space.6"])
         grid.setColumnStretch(1, 1)
         self._margin = QWidget()
@@ -89,7 +69,7 @@ class _Entry(QFrame):
         day.setSpacing(0)
         if new_day:
             on = entry.occurred_at.value
-            shown = [text(str(on.day), "paperDisplay"), text(weekday_text(on), "paperMuted")] if on is not None else [
+            shown = [text(str(on.day), "paperDay"), text(weekday_text(on), "paperMuted")] if on is not None else [
                 text(field_text(entry.occurred_at), "paperMuted")]
             shown[0].setAccessibleName(date_text(entry.occurred_at))
             for label in shown:
@@ -98,13 +78,14 @@ class _Entry(QFrame):
         day.addStretch(1)
         grid.addWidget(self._margin, 0, 0)
         body = QVBoxLayout()
-        body.setSpacing(SIZES["space.2"])
-        stamped = [_stamp(*stamp) for stamp in stamps]
-        self._head = Columns([(text(title, "paperTitle"), 1), *((stamp, 0) for stamp in stamped)], gap="space.2")
-        for stamp in stamped:
-            self._head.align(stamp, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        body.setSpacing(SIZES["space.1"])
+        stamped = [stamp(*one) for one in stamps]
+        self._head = Columns([(text(title, "paperEntry"), 1), *((one, 0) for one in stamped)], gap="space.2")
+        for one in stamped:
+            self._head.align(one, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         body.addWidget(self._head)
-        body.addWidget(text(told(entry), "paper"))
+        for paragraph in told(entry).split("\n\n"):
+            body.addWidget(text(paragraph.strip("\n"), "paper"))
         if open_report is not None:
             opener = link("Open mission report", open_report)
             opener.setAccessibleName(f"Open mission report, {title}, {date_text(entry.occurred_at)}")
@@ -117,33 +98,54 @@ class _Entry(QFrame):
         self._margin.setFixedWidth(_NARROW_MARGIN if width < NARROW else _MARGIN)
 
 
-class _Sheet(PaperCard):
-    """The entries of a month on one sheet, with a ruled margin."""
+class _MonthBand(QFrame):
+    """The name of a month over its entries, across the whole sheet."""
 
-    def __init__(self, entries: Sequence[_Entry]) -> None:
+    def __init__(self, name: str) -> None:
         super().__init__()
-        self._entries = entries
+        self.name = name
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(SIZES["space.6"], SIZES["space.2"], SIZES["space.6"], SIZES["space.2"])
+        layout.addWidget(text(name, "paperTitle"))
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(COLORS["color.surface.paper-dim"]))
+        painter.end()
+
+
+class _Sheet(PaperCard):
+    """All the entries of the page on one sheet, with a ruled margin."""
+
+    def __init__(self, parts: Sequence[QWidget]) -> None:
+        super().__init__()
+        self._parts = parts
         self._margin = _MARGIN
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        edge = SIZES["border.hairline"]
+        layout.setContentsMargins(edge, SIZES["space.1"], edge, SIZES["space.1"])
         layout.setSpacing(0)
-        for entry in entries:
-            layout.addWidget(entry)
+        for part in parts:
+            layout.addWidget(part)
 
     def adapt(self, width: int) -> None:
         self._margin = _NARROW_MARGIN if width < NARROW else _MARGIN
-        for entry in self._entries:
-            entry.adapt(width)
+        for part in self._parts:
+            if isinstance(part, _Entry):
+                part.adapt(width)
         self.update()
 
     def paintEvent(self, event: QPaintEvent) -> None:
         super().paintEvent(event)
         painter = QPainter(self)
         line, color = SIZES["border.hairline"], QColor(COLORS["color.border.paper"])
-        painter.fillRect(QRect(self._margin + SIZES["space.3"], line, line, self.height() - 2 * line), color)
-        left = self._margin + SIZES["space.6"]
-        for entry in self._entries[1:]:
-            painter.fillRect(QRect(left, entry.y(), self.width() - left - SIZES["space.6"], line), color)
+        painter.fillRect(QRect(self._margin + SIZES["space.1"], line, line, self.height() - 2 * line), color)
+        left = self._margin + SIZES["space.6"] + SIZES["border.marker"]
+        before: QWidget | None = None
+        for part in self._parts:
+            if isinstance(part, _Entry) and isinstance(before, _Entry):
+                painter.fillRect(QRect(left, part.y(), self.width() - left - SIZES["space.8"], line), color)
+            before = part
         painter.end()
 
 
@@ -153,23 +155,27 @@ class _Index(QWidget):
     def __init__(self, known: Sequence[Month], pick: Callable[[DiaryEntryId], None]) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(SIZES["space.2"])
-        self._buttons: list[tuple[str, QPushButton]] = []
+        layout.setContentsMargins(0, SIZES["space.2"], 0, 0)
+        layout.setSpacing(0)
+        self._months: list[tuple[str, QPushButton, QLabel]] = []
         for month in known:
             count = len(month.entries)
             words = f"{count} {'entry' if count == 1 else 'entries'}"
-            button = QPushButton(f"{month.name}\n{words}")
+            button = QPushButton(month.name)
             button.setObjectName("month")
             button.setAccessibleName(f"Go to {month.name}, {words}")
             first = month.entries[0].diary_entry_id
             button.clicked.connect(lambda checked=False, first=first: pick(first))
+            counted = text(words, "monthCount")
             layout.addWidget(button)
-            self._buttons.append((month.name, button))
+            layout.addWidget(counted)
+            layout.addSpacing(SIZES["space.4"])
+            self._months.append((month.name, button, counted))
 
     def mark(self, name: str) -> None:
-        for month, button in self._buttons:
-            restyle(button, "here", month == name)
+        for month, *parts in self._months:
+            for part in parts:
+                restyle(part, "here", "true" if month == name else "false")
 
 
 class DiaryPage(QWidget):
@@ -182,33 +188,24 @@ class DiaryPage(QWidget):
         self._titles, self._stamps, self._open_report = titles, stamps, open_report
         self._place = (0, 0)
         self._entries: list[_Entry] = []
-        self._sheets: list[_Sheet] = []
-        self._months: list[tuple[str, QLabel]] = []
+        parts: list[QWidget] = []
+        self._months: list[tuple[str, _MonthBand]] = []
+        for month in months(entries[page * DIARY_PAGE:(page + 1) * DIARY_PAGE]):
+            band = _MonthBand(month.name)
+            self._months.append((month.name, band))
+            parts += [band, *self._written(month.entries)]
+        self.sheet = _Sheet(parts)
         grid = QGridLayout(self)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(SIZES["space.6"])
         grid.setColumnStretch(1, 1)
-        written = QVBoxLayout()
-        written.setSpacing(SIZES["space.3"])
-        for month in months(entries[page * DIARY_PAGE:(page + 1) * DIARY_PAGE]):
-            if self._months:
-                written.addSpacing(SIZES["space.3"])
-            title = text(month.name, "feltTitle")
-            written.addWidget(title)
-            self._months.append((month.name, title))
-            sheet = _Sheet(self._written(month.entries))
-            self._sheets.append(sheet)
-            written.addWidget(sheet)
-        grid.addLayout(written, 0, 1)
-        known = months(entries)
-        self._index: _Index | None = None
-        if len(known) > 1:
-            self._beside = QWidget()
-            self._beside.setFixedWidth(_INDEX)
-            self._index = _Index(known, pick)
-            self._index.setParent(self._beside)
-            self._index.setFixedWidth(_INDEX)
-            grid.addWidget(self._beside, 0, 0)
+        grid.addWidget(self.sheet, 0, 1)
+        self._beside = QWidget()
+        self._beside.setFixedWidth(_INDEX)
+        self._index = _Index(months(entries), pick)
+        self._index.setParent(self._beside)
+        self._index.setFixedWidth(_INDEX)
+        grid.addWidget(self._beside, 0, 0)
 
     def _written(self, entries: Sequence[DiaryEntryView]) -> list[_Entry]:
         sheet: list[_Entry] = []
@@ -243,31 +240,27 @@ class DiaryPage(QWidget):
     def month_top(self, wanted: DiaryEntryId) -> int | None:
         """Where the month of this entry begins, or None when the entry is on another page."""
         entry = self.entry(wanted)
-        if entry is not None:
-            for (_, title), sheet in zip(self._months, self._sheets, strict=True):
-                if sheet.isAncestorOf(entry):
-                    return title.y()
-        return None
+        if entry is None:
+            return None
+        return max((band.y() for _, band in self._months if band.y() <= entry.y()), default=0)
 
     def adapt(self, width: int) -> None:
-        shown = self._index is not None and width >= NARROW
-        if self._index is not None:
-            self._beside.setVisible(shown)
-        for sheet in self._sheets:
-            sheet.adapt(width - (_INDEX if shown else 0))
+        shown = width >= NARROW
+        self._beside.setVisible(shown)
+        # The list beside the sheet already names the first month.
+        self._months[0][1].setVisible(not shown)
+        self.sheet.adapt(width - (_INDEX if shown else 0))
 
     def follow(self, top: int, height: int) -> None:
         """Keep the months in sight while the page moves; `top` is the first visible line of this widget."""
         self._place = top, height
-        if self._index is None:
-            return
         self._index.adjustSize()
         room = self.height() - self._index.height()
         fits = top > 0 and self._index.height() <= height
         self._index.move(0, max(0, min(top + SIZES["space.4"], room)) if fits else 0)
         here = self._months[0][0]
-        for name, title in self._months:
-            if title.y() <= top + SIZES["space.12"]:
+        for name, band in self._months[1:]:
+            if band.y() <= top + SIZES["space.12"]:
                 here = name
         self._index.mark(here)
 

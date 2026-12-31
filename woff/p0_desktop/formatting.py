@@ -64,10 +64,27 @@ def day_text(moment: date) -> str:
     return f"{moment.day} {_MONTHS[moment.month - 1]} {moment.year}"
 
 
+def long_day_text(moment: date) -> str:
+    return f"{moment.day} {_LONG_MONTHS[moment.month - 1]} {moment.year}"
+
+
+def short_day_text(moment: date) -> str:
+    """Without the year, where a heading already states it."""
+    return f"{moment.day} {_MONTHS[moment.month - 1]}"
+
+
+def ended_badly(result: FieldValue[str]) -> bool:
+    """Whether the words of the result tell a loss; the color only repeats them."""
+    said = (result.value or "").casefold()
+    return any(word in said for word in ("crash", "force", "shot", "wounded", "captur", "killed", "died", "missing"))
+
+
+def month_name(moment: date) -> str:
+    return f"{_LONG_MONTHS[moment.month - 1]} {moment.year}"
+
+
 def month_text(value: FieldValue[datetime]) -> str:
-    if value.value is None:
-        return "Date unknown"
-    return f"{_LONG_MONTHS[value.value.month - 1]} {value.value.year}"
+    return month_name(value.value) if value.value is not None else "Date unknown"
 
 
 def weekday_text(moment: date) -> str:
@@ -96,6 +113,10 @@ def moment_text(value: FieldValue[datetime]) -> str:
     if value.value is None:
         return field_text(value)
     return f"{date_text(value)} at {time_text(value)}"
+
+
+def minutes_text(minutes: int) -> str:
+    return duration_text(FieldValue.known(minutes))
 
 
 def duration_text(minutes: FieldValue[int]) -> str:
@@ -206,6 +227,18 @@ class RosterRow(NamedTuple):
     pilot_id: str | None = None  # Only a historical pilot has a profile to open.
     companion_id: str | None = None  # Only a companion of the squadron story has a page.
     toward: str = ""  # What he thinks of the pilot, in the squadron story.
+    group: str = "In your career"
+    lines: tuple[str, ...] = ()  # What his card says below the rank.
+    own: bool = False
+    photo: bytes | None = None
+
+
+_SERVING = {"active", "in service"}  # What a card leaves out, since it is the rule.
+
+
+def _count_text(count: int | None, one: str, many: str) -> str:
+    """`No victories`, `1 victory`, `2 victories`; empty without a number."""
+    return "" if count is None else f"{count or 'No'} {one if count == 1 else many}"
 
 
 def _career_row(member: CareerMember, story: CareerStory | None) -> RosterRow:
@@ -221,9 +254,23 @@ def _career_row(member: CareerMember, story: CareerStory | None) -> RosterRow:
     told = next((companion for companion in story.companions if companion.person == member.member_id),
                 None) if story is not None and member.member_id else None
     toward = told.regard.band if told is not None and told.regard is not None and not told.dead else ""
-    return RosterRow(member.name or "Name not available", member.rank_and_role or "Not available",
+    lines = []
+    if member.is_own_pilot:
+        lines.append(_count_text(member.confirmed_victories.value, "victory", "victories")
+                     or f"Victories: {field_text(member.confirmed_victories)}")
+    else:
+        lines.append(_count_text(missions, "mission", "missions"))
+        if member.confirmed_victories.value:
+            lines.append(_count_text(member.confirmed_victories.value, "victory", "victories"))
+    if (member.status or "").casefold() not in _SERVING:
+        lines.append(member.status)
+    if toward:
+        lines.append(f"Toward you: {toward}")
+    return RosterRow(member.name or "Name not available", member.rank_and_role or "Rank not available",
                      field_text(member.confirmed_victories), ". ".join(about) + ".",
-                     companion_id=told.person if told is not None else None, toward=toward)
+                     companion_id=told.person if told is not None else None, toward=toward,
+                     group="Observers" if member.observer else "In your career",
+                     lines=tuple(line for line in lines if line), own=member.is_own_pilot)
 
 
 def victories_text(pilot: HistoricalPilot) -> str:
@@ -231,8 +278,10 @@ def victories_text(pilot: HistoricalPilot) -> str:
 
 
 def _historical_row(pilot: HistoricalPilot) -> RosterRow:
-    return RosterRow(pilot.name, pilot.rank or "Not available", victories_text(pilot),
-                     "Historical pilot.", pilot.identifier)
+    return RosterRow(pilot.name, pilot.rank or "Rank not available", victories_text(pilot),
+                     "Historical pilot.", pilot.identifier, group="Historical pilots of the squadron",
+                     lines=(_count_text(pilot.victories, "victory", "victories")
+                            or "Victories: Not available",), photo=pilot.photo)
 
 
 def squadron_roster(members: Sequence[CareerMember] | None, period: SquadronPeriod | SquadronGap,

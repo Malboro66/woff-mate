@@ -314,9 +314,8 @@ def size(widget): return QFontInfo(widget.font()).pixelSize()
 for control in (w.skip, w.career, w.state_picker, *w.nav_buttons.values()):
     assert size(control) == 16, (control.objectName(), size(control))
     assert control.font().families()[:2] == ['Segoe UI', 'Inter']
-from PySide6.QtGui import QFontDatabase
-serif = ['Source Serif 4', 'Georgia', 'serif']
-assert w.heading.font().families() == serif[0 if QFontDatabase.hasFamily(serif[0]) else 1:]
+serif = w.heading.font().families()
+assert serif[0] == 'Source Serif 4' and serif[-2:] == ['Georgia', 'serif'], serif
 for screen in w.nav_buttons:
     for state in ('ready', 'loading', 'empty', 'missing', 'stale/unavailable', 'error'):
         w.navigate(screen); w.set_fixture_state(state); settle()
@@ -761,7 +760,7 @@ def test_theme_holds_every_documented_token_without_loading_a_toolkit() -> None:
     documented = (ROOT / 'docs/ui/ui-v2-visual-system.md').read_text(encoding='utf-8')
     added = (ROOT / 'docs/ui/operations-room-screens.md').read_text(encoding='utf-8')
     colors = dict(re.findall(r'^\| `(color\.[a-z.-]+)` \| `(#[0-9A-F]{6})`', documented + added, re.M))
-    assert len(colors) == 26 and dict(ui_theme.COLORS) == colors
+    assert len(colors) == 32 and dict(ui_theme.COLORS) == colors
     sizes = {name: int(value) for name, value in
              re.findall(r'`((?:space|radius|border|elevation)\.[a-z0-9.]+)=(\d+)`', documented)}
     assert len(sizes) == 16
@@ -769,8 +768,8 @@ def test_theme_holds_every_documented_token_without_loading_a_toolkit() -> None:
     assert {'size.control': 40, 'size.nav': 44, 'size.row': 48, 'size.rule': 28,
             'border.marker': 3}.items() <= ui_theme.SIZES.items()
     kinds = {name: tuple(map(int, rest)) for name, *rest in
-             re.findall(r'^\| `(type\.[a-z0-9-]+)` \| (\d+) / (\d+) \| (\d+)', documented, re.M)}
-    assert len(kinds) == 8
+             re.findall(r'^\| `(type\.[a-z0-9-]+)` \| (\d+) / (\d+) \| (\d+)', documented + added, re.M)}
+    assert len(kinds) == 12
     assert {name: (style.size, style.line_height, style.weight)
             for name, style in ui_theme.TYPE.items()} == kinds
     code = "import sys, woff.ui_theme; assert not [n for n in sys.modules if n.startswith('PySide')]"
@@ -1217,7 +1216,7 @@ for screen in ('OPR-01', 'DOS-01'):
     button(w, 'Open mission').click(); settle()
     assert w.destination == 'MIS-01' and picked(w) == 'm-30' and table(w).hasFocus()
     assert w.heading not in seen and row_on_screen(w), (screen, seen)
-    assert 'Dawn patrol' in panel(w) and '30' in panel(w)
+    assert 'Dawn patrol' in panel(w) and table(w).model().index(table(w).selected_row(), 5).data() == '30 claims'
 w.close()
 ''')
 
@@ -1282,19 +1281,21 @@ w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.navigate('MIS-01'); set
 view = table(w); model = view.model()
 def cells(row, role=Qt.ItemDataRole.DisplayRole): return [model.index(row, c).data(role) for c in range(6)]
 assert [model.headerData(c, Qt.Orientation.Horizontal) for c in range(6)] == [
-    'Date', 'Time', 'Mission', 'Result', 'Claims', 'Confirmed']
+    'Date', 'Time', 'Mission', 'Result', 'In the air', 'Claims']
 assert [view.mission(row).mission_id.value for row in range(5)] == ['m-5', 'm-4', 'm-1', 'm-2', 'm-3']
-assert cells(0) == ['2 May 1917', '00:00', 'Dawn patrol', 'Returned', 'N/A', 'N/A']
-assert cells(1)[4:] == ['Unknown', 'Hidden'] and cells(2)[:2] == ['1 Apr 1917', '06:30']
-assert cells(1, Qt.ItemDataRole.ToolTipRole)[2:] == [long, 'Unknown', 'Unknown — source conflict', 'Hidden']
-assert cells(1, Qt.ItemDataRole.AccessibleTextRole)[4] == 'Claims: Unknown — source conflict'
-assert cells(0, Qt.ItemDataRole.AccessibleTextRole)[5] == 'Confirmed: Not available — incomplete'
+assert cells(0) == ['2 May 1917', '00:00', 'Dawn patrol', 'Returned', 'Not available', 'N/A']
+assert cells(1)[3:] == ['Unknown', 'Not available', 'Unknown'], cells(1)
+assert cells(2)[:2] == ['1 Apr 1917', '06:30']
+assert cells(1, Qt.ItemDataRole.ToolTipRole)[2:] == [
+    long, 'Unknown', 'Not available', 'Unknown — source conflict'], cells(1, Qt.ItemDataRole.ToolTipRole)
+assert cells(1, Qt.ItemDataRole.AccessibleTextRole)[5] == 'Claims: Unknown — source conflict'
+assert cells(0, Qt.ItemDataRole.AccessibleTextRole)[5] == 'Claims: Not available'
 widths = [view.columnWidth(c) for c in range(6)]
-assert [widths[c] for c in (0, 1, 3, 4, 5)] == [126, 84, 132, 88, 112] and widths[2] >= 200
+assert [widths[c] for c in (0, 1, 3, 4, 5)] == [84, 60, 122, 0, 126] and widths[2] >= 200
 assert picked(w) == 'm-5' and w.heading.hasFocus()  # Selected without taking the focus.
-view.selectRow(3); assert picked(w) == 'm-2' and '1' in panel(w)
-view.selectRow(4); assert picked(w) == 'm-3' and '7' in panel(w)
-view.selectRow(1); assert long in panel(w) and 'Unknown — source conflict' in panel(w)
+view.selectRow(3); assert picked(w) == 'm-2' and cells(3)[5] == '1 claim'
+view.selectRow(4); assert picked(w) == 'm-3' and cells(4)[5] == '7 claims'
+view.selectRow(1); assert long in panel(w) and 'Unknown' in panel(w)
 assert w.page.findChild(MissionLog).panel.accessibleName() == f'Selected mission: {long}, 9 Apr 1917 at 09:05'
 # The same career keeps the ID across pages; another career forgets it.
 view.selectRow(3); w.navigate('DOS-01'); w.navigate('MIS-01'); settle(); assert picked(w) == 'm-2'
@@ -1385,18 +1386,18 @@ w.close()
 def test_offscreen_narrow_mission_log_moves_the_counts_to_the_panel() -> None:
     _run_offscreen(_MISSION_LOG + '''
 fixtures = Demo(); fixtures.log = [flight(owner, f'm-{n:02}', 28, (6, 0)) for n in range(9)]
-hint = 'Claims and confirmed victories are shown below for the selected mission.'
+hint = 'Claims are shown below for the selected mission.'
 w = P0Window(fixtures); w.show(); w.navigate('MIS-01')
 for width, hidden, beside in ((1440, False, True), (1200, False, False), (680, True, False)):
     w.resize(width, 700); settle(); view = table(w); log = w.page.findChild(MissionLog)
-    assert [view.isColumnHidden(c) for c in range(6)] == [False] * 4 + [hidden] * 2
+    assert [view.isColumnHidden(c) for c in range(6)] == [False] * 4 + [True, hidden]  # No durations here.
     assert next(l for l in w.page.findChildren(QLabel) if l.text() == hint).isVisible() is hidden
     left = view.mapTo(log, QPoint(0, 0)); right = log.panel.pos()
     assert (right.x() > left.x() + view.width() if beside else right.y() > left.y() + view.height())
-    if beside: assert log.panel.width() == 312
-    else: assert view.viewport().height() == 6 * 48
+    if beside: assert log.panel.width() == 350
+    else: assert view.viewport().height() == 6 * 48 + 44  # With the band of the month.
     assert view.horizontalScrollBar().maximum() == 0 and picked(w) == 'm-00'
-assert [view.columnWidth(c) for c in (0, 1, 3)] == [104, 60, 88]
+assert [view.columnWidth(c) for c in (0, 1, 3)] == [72, 56, 96]
 w.close()
 ''')
 
@@ -1640,7 +1641,7 @@ def test_diary_stamps_only_what_headquarters_answered() -> None:
     from types import SimpleNamespace
     from typing import Any
 
-    from woff.p0_desktop.diary import stamps_of
+    from woff.p0_desktop.claims import stamps_of
     claims = [SimpleNamespace(mission_id=mission, confirmed=answer) for mission, answer in (
         ('m-1', True), ('m-1', True), ('m-1', False), ('m-2', None), (None, True))]
     book: Any = SimpleNamespace(claims=claims)
@@ -1651,7 +1652,7 @@ def test_diary_stamps_only_what_headquarters_answered() -> None:
 
 @needs_qt
 @pytest.mark.parametrize('scale', ('1', '2'))
-def test_offscreen_diary_is_one_sheet_a_month_and_its_months_lead_there(scale: str) -> None:
+def test_offscreen_diary_is_one_sheet_and_its_months_lead_there(scale: str) -> None:
     _run_offscreen(_DIARY + '''
 from datetime import timedelta
 from woff.p0_desktop.diary import DiaryPage
@@ -1662,11 +1663,12 @@ fixtures = Diary(); fixtures.entries = [day(0), replace(day(0), diary_entry_id=D
 w = P0Window(fixtures); w.show(); w.resize(1440, 900); w.navigate('JRN-01'); settle()
 def page(): return w.page.findChild(DiaryPage)
 def index(): return [b for b in page().findChildren(QPushButton) if b.objectName() == 'month']
-def here(): return [b.text().split('\\n')[0] for b in index() if b.property('here')]
+def here(): return [b.text() for b in index() if b.property('here') == 'true']
 shown = labels(w)
 assert 'Your days, newest first.' in shown and shown.count('28') == 2, shown  # Once in June, once in May.
 assert 'Words of day 0.' in shown and not any('1917-06' in line for line in shown)
-assert [b.text() for b in index()] == ['June 1917\\n29 entries', 'May 1917\\n31 entries', 'April 1917\\n21 entries']
+assert [b.text() for b in index()] == ['June 1917', 'May 1917', 'April 1917']
+assert [line for line in shown if line.endswith(' entries')] == ['29 entries', '31 entries', '21 entries']
 assert here() == ['June 1917']
 index()[2].click(); settle()  # April begins on the second page.
 target = app.focusWidget()
@@ -1679,7 +1681,7 @@ for size in ((1440, 900), (1000, 700), (680, 520)):
     w.resize(*size); w.navigate('JRN-01'); settle()
     assert w.scroll_area.horizontalScrollBar().maximum() == 0, size
     assert page().width() <= w.scroll_area.viewport().width(), size
-    sheet = page()._sheets[0]
+    sheet = page().sheet
     for label in sheet.findChildren(QLabel):
         left = label.mapTo(sheet, label.rect().topLeft()).x()
         assert 0 <= left and left + label.width() <= sheet.width(), (size, label.text())
@@ -1752,16 +1754,16 @@ w.show(); app.processEvents()
 def said():
     app.processEvents()
     return [l.text() for l in w.findChildren(QLabel) if l.isVisibleTo(w)]
+from woff.p0_desktop.squadron import ManCard
 assert 'ynthetic' not in w.windowTitle() + w.career.accessibleName() and not w.state_picker.isVisible()
 wanted = {
     'OPR-01': ('Balloon Busting', '1 h 44 min'),
     'DOS-01': ('Fictional Aster', 'Fictional Cross, 2 Apr 1917', 'Fictional Star, 3 Apr 1917'),
     'MIS-01': ('The balloon came down.',),
-    'SQD-01': ('Squadron members', 'Your pilot. Active. 3 missions.', 'Fictional Birch', 'Captain',
-               'Companion in your career. In Service. Born 1 Jan 1890.',
-               'Squadron history, 1 Apr 1917 to 5 Apr 1917', 'Base: Cedar Field, Test Sector',
-               'Historical pilot.', '2', 'Cedar Squadron in full, on 3 Apr 1917.'),
-    'JRN-01': ('April 1917', '3', 'Tuesday', 'Balloon Busting', 'Claim confirmed', 'Career event'),
+    'SQD-01': ('In your career', 'Historical pilots of the squadron', 'Fictional Birch', 'Captain',
+               'Squadron history', 'Base: Cedar Field, Test Sector. Aircraft: Scout A, Scout B.',
+               '1 victory', '2 victories', 'The men of Cedar Squadron in April 1917.', '3 April 1917'),
+    'JRN-01': ('3 entries', '3', 'Tuesday', 'Balloon Busting', 'Claim confirmed', 'Career event'),
     'RPT-01': ('Missions by aircraft', 'Fictional Scout', '1 h 44 min', 'Missions by type', 'Balloon Busting',
                'How the missions ended', 'Completed', 'Claims confirmed', 'Without a decision', '100%'),
     'SYS-01': ('2 careers stored.',),
@@ -1784,21 +1786,22 @@ for career in range(2):
         elif screen == 'DOS-01':
             assert {'In memoriam', 'Gone west.', '0 missions, 0 min of flight, 0 confirmed victories.'} <= set(shown), shown
         elif screen not in ('RPT-01', 'SYS-01', 'DOS-01'):
-            # Both careers have a squadron list; only its title is the same.
-            assert not any(phrase in shown for phrase in phrases if phrase != 'Squadron members'), (screen, shown)
+            # Both careers have a squadron list; only its titles are the same.
+            assert not any(phrase in shown for phrase in phrases if phrase not in ('In your career', 'Squadron history')), (screen, shown)
         if (career, screen) == (1, 'SQD-01'):
-            assert shown.index('Name') < shown.index('Your pilot. Deceased. 0 missions.')
-            assert 'No companions recorded.' in shown and 'Your pilot. Deceased. 0 missions.' in shown
+            assert 'No companions recorded.' in shown and 'Deceased' in shown
         elif screen == 'SQD-01':
             size = w.size()
             for width in (640, 1400):  # The parts of a person stay together and inside the page.
                 w.resize(width, 900); said()
-                cells = {l.text(): l for l in w.findChildren(QLabel) if l.isVisibleTo(w)}
-                name, about = cells['Fictional Birch'], cells['Companion in your career. In Service. Born 1 Jan 1890.']
-                assert about.x() > name.x() and (about.y() >= name.geometry().bottom()) == (width == 640)
+                men = {man.accessibleName(): man for man in w.page.findChildren(ManCard)}
+                own, birch, alder = (men[f'Fictional {name}'] for name in ('Aster', 'Birch', 'Alder'))
+                assert birch.accessibleDescription() == 'Companion in your career. In Service. Born 1 Jan 1890.'
+                assert own.property('own') == 'true' and own.x() < birch.x() and own.y() == birch.y() < alder.y()
+                assert all(0 <= man.x() and man.geometry().right() < man.parent().width() for man in men.values())
                 assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
             w.resize(size); said()
-from woff.p0_desktop.squadron import SquadronRoster
+from woff.p0_desktop.squadron import SquadronHistory, SquadronRoster
 from woff.p0_desktop.widgets import GamePicture
 def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture)
                         if not p.pixmap().isNull() and p.isVisibleTo(w)]
@@ -1867,12 +1870,12 @@ assert pictures() == ['Emblem of Cedar Squadron']
 name.click(); shown = said()
 assert app.focusWidget().accessibleName() == 'Profile of Fictional Alder' and pictures() == ['Photo of Fictional Alder']
 assert {'Fictional Alder', 'Victories up to 3 Apr 1917', '2', 'A quiet life.'} <= set(shown)
-assert 'Squadron members' not in shown and 'Partial record' not in shown
+assert 'In your career' not in shown and 'Partial record' not in shown
 assert 'Rank' in shown
 from PySide6.QtWidgets import QPushButton
 [back] = [b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the squadron']
-back.click(); assert 'Squadron members' in said() and app.focusWidget().text() == 'Fictional Alder'
-app.focusWidget().click(); w.navigate('SQD-01'); assert 'Squadron members' in said()
+back.click(); assert 'In your career' in said() and app.focusWidget().text() == 'Fictional Alder'
+app.focusWidget().click(); w.navigate('SQD-01'); assert 'In your career' in said()
 size = w.size(); w.resize(800, 420); w.navigate('SQD-01'); said()
 w._open_profile('TestAce1'); said(); bar = w.scroll_area.verticalScrollBar(); bar.setValue(bar.maximum()); assert bar.value()
 w.navigate('SQD-01'); said(); assert w.scroll_area.verticalScrollBar().value() == 0 and w.heading.hasFocus()
@@ -1881,7 +1884,7 @@ w.resize(size); said()
 import sqlite3
 def write(sql):
     db = sqlite3.connect(sys.argv[1]); db.execute(sql); db.commit(); db.close(); w.navigate('SQD-01')
-def titles(): return [l.text() for l in w.page.findChildren(QLabel) if l.objectName() == 'paperDisplay']
+def titles(): return [l.text() for l in w.page.findChildren(QLabel) if l.text() and l.text() == w.page.findChild(SquadronHistory).name]
 write("UPDATE missions SET squadron = 'Cedar Squadron'"); assert titles() == ['Cedar Squadron']
 write("UPDATE missions SET squadron = 'Birch-7'")
 assert titles() == ['7 Birch in full'] and pictures() == ['Emblem of 7 Birch in full'], (titles(), pictures())
@@ -1892,11 +1895,12 @@ write("UPDATE pilots SET squadron = 'Cedar Squadron' WHERE id = 'career-aster-1'
 write("UPDATE missions SET squadron = 'Elm-3'")  # Without a file of the game there is no other name to show.
 assert titles() == ['Cedar Squadron'] and pictures() == []
 write("UPDATE missions SET squadron = NULL"); assert titles() == ['Cedar Squadron']
-w._open_profile('TestAce1'); w.career.setCurrentIndex(1); assert 'Squadron members' in said()
+w._open_profile('TestAce1'); w.career.setCurrentIndex(1); assert 'In your career' in said()
 from woff.p0_desktop.formatting import RosterRow
 long_name = 'Fictional Bartholomew Freiherr von Aldersleben'
 roster = SquadronRoster([RosterRow(long_name, 'Captain', '1', 'Historical pilot.', 'id')], [], print)
-assert roster.names['id'].text().split('\\n') == ['Fictional Bartholomew Freiherr', 'von Aldersleben']
+wrapped = roster.names['id']; assert '\\n' in wrapped.text() and wrapped.text().split() == long_name.split()
+assert wrapped.sizeHint().width() <= roster.findChild(ManCard).photo.width()
 assert long_name in roster.names['id'].accessibleName()
 # The name looks like plain text until the pointer is on it, then turns bold in the same place.
 from PySide6.QtCore import QPoint, QRect, Qt
@@ -1913,14 +1917,14 @@ QTest.mouseMove(w.heading, QPoint(1, 1)); said()
 (rest, line), place = ink(name), name.geometry()
 assert line < 0.8, 'the name is underlined'
 QTest.mouseMove(name, name.rect().center()); said()
-assert name.underMouse() and ink(name)[0] > rest * 1.15 and name.geometry() == place
+assert name.underMouse() and ink(name)[0] > rest * 1.15 and name.geometry() == place, (name.underMouse(), ink(name)[0], rest, name.geometry(), place, name.font().toString())
 bold = name.font(); bold.setBold(True)
 from PySide6.QtGui import QFontMetrics
 assert name.width() >= QFontMetrics(bold).horizontalAdvance(name.text()) + 6  # Not cut by its own ring.
 assert name.cursor().shape() == Qt.CursorShape.PointingHandCursor
 QTest.mouseMove(w.heading, QPoint(1, 1)); said(); assert ink(name)[0] == rest
 w.career.setCurrentIndex(1)
-w._open_profile('Unknown'); assert 'Squadron members' in said()
+w._open_profile('Unknown'); assert 'In your career' in said()
 w.navigate('DOS-01'); assert 'No decorations.' in said()
 w.navigate('MIS-01'); assert 'No missions recorded.' in said()
 w.career.setCurrentIndex(0); w.navigate('OPR-01')

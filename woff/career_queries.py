@@ -722,6 +722,11 @@ class CareerQueries:
 
         return self._fact(read)
 
+    def flight_minutes(self, owner: PilotId) -> dict[MissionId, FieldValue[int]]:
+        """The duration of each recorded flight; empty when they cannot be read."""
+        return self._fact(lambda reader: {
+            MissionId(str(row["id"])): _minutes([row]) for row in reader.missions(owner.value)}) or {}
+
     def days_flown(self, owner: PilotId) -> tuple[set[date], set[date]]:
         """The days of the flights that the log lists, then every day with a flight; empty when not all are known."""
         def read(reader: CareerReader) -> tuple[set[date], set[date]]:
