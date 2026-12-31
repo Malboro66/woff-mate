@@ -397,6 +397,8 @@ class CampaignEngine:
                     identity.campaign_namespace,
                     identity.slot,
                 )
+                if stored is not None and stored.pilot_id == identity.replaced_pilot_id:
+                    stored = None  # Same name, another pilot: nothing of that career is theirs.
                 same_digest = bool(
                     stored is not None
                     and stored.dossier_digest == identity.dossier_digest

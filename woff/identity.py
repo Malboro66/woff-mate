@@ -30,8 +30,12 @@ class PilotIdentityEvidence:
     dossier_digest: str | None = None
     campaign_namespace: str | None = None
     vacancy_epoch: int | None = None
+    # The career that this slot held, once PilotSquads proves that another pilot took its place.
+    replaced_pilot_id: str | None = None
 
     def __post_init__(self) -> None:
+        if self.replaced_pilot_id is not None and self.kind is not PilotIdentityKind.DOSSIER:
+            raise ValueError("only a Dossier can replace the career of a slot")
         if self.kind is PilotIdentityKind.UNRESOLVED:
             if (
                 self.slot is not None

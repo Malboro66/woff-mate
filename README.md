@@ -204,8 +204,9 @@ historical careers remain queryable, and surviving slots are never renumbered.
 Reuse after confirmed vacancy creates a separate career ID even for the same
 display name. A different name also starts a new career in an occupied slot.
 Temporary replacement and unavailable or incompletely scanned roots do not
-prove vacancy. Same-name replacement without an observed vacancy remains the
-separate evidence gap tracked by #87. See
+prove vacancy. Same-name replacement without an observed vacancy starts a new career when the
+enlistment date and time in `PilotSquads` differ (#87); two pilots enlisted at the
+same game date and time stay one career. See
 [vacancy reconciliation](docs/troubleshooting.md#pilot-slot-vacancy) for recovery
 and source-presence semantics.
 

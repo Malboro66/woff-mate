@@ -322,8 +322,8 @@ def test_first_r1_record_and_gate_a_disposition_are_revision_bound() -> None:
     assert items["issue-122"]["state"] == "done"
     assert all(evals[eval_id]["status"] == "implemented"
                for eval_id in items["issue-122"]["evals"])
-    assert items["issue-87"]["state"] == "blocked"
-    assert evals["EVAL-CAREER-REUSE-EVIDENCE-001"]["status"] == "planned"
+    assert items["issue-87"]["state"] == "in_progress"
+    assert evals["EVAL-CAREER-REUSE-EVIDENCE-001"]["status"] == "implemented"
     assert graph["cycles"]["cycle-3.3.0"]["state"] == "active"
     assert evals["EVAL-CYCLE-330-001"]["status"] == "planned"
     assert items["issue-136"]["state"] == "done"

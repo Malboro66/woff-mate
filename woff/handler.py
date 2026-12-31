@@ -19,6 +19,7 @@ import time
 import weakref
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
+from dataclasses import replace
 from typing import Any
 
 from watchdog.events import FileSystemEventHandler
@@ -77,6 +78,7 @@ from .parsers.mission_log_parser import WoFFMissionLogParser
 from .parsers.mission_weather import weather_of_flight
 from .parsers.pilot_data_parser import WoFFPilotDataParser
 from .parsers.xml_parser import WoFFXMLParser
+from .repositories.service_records import enlistment_of
 
 log = logging.getLogger("WoFFWatch")
 
@@ -880,6 +882,46 @@ class FileProcessor:
             )
         return ProcessingReason.PARSER_REJECTED
 
+    def _other_enlistment(
+        self, path: str, slot_key: tuple[str, int], parser: WoFFPilotDataParser | None = None
+    ) -> tuple[PilotSlotBinding, str, str] | None:
+        """The career of the slot, its enlistment day and the one in PilotSquads, when these differ.
+
+        The first record of PilotSquads keeps the date and time of the enlistment for the
+        whole career. The game writes the file before the Dossier, so a new Dossier finds
+        its own. No file, or one that can't be read whole, proves nothing.
+        """
+        binding = self.db_manager.get_slot_binding(*slot_key)
+        stored = self.db_manager.enlistment(binding.pilot_id) if binding is not None else None
+        if binding is None or stored is None:
+            return None
+        found = (self._enlistment_on_disk(path, slot_key[1]) if parser is None
+                 else enlistment_of(parser.service_records))
+        return (binding, stored[0], found[0]) if found is not None and found != stored else None
+
+    def _enlistment_on_disk(self, path: str, slot: int) -> tuple[str, str] | None:
+        """The enlistment in the PilotSquads beside this file."""
+        source = os.path.join(os.path.dirname(path), f"Pilot{slot}Squads.txt")
+        snapshot = None
+        for remaining in range(_SOURCE_SETTLE_ATTEMPTS - 1, -1, -1):
+            try:
+                if not os.path.getsize(source):
+                    return None
+                snapshot = self.guard.acquire(source)
+                break
+            except FileNotFoundError:
+                return None
+            except (OSError, SnapshotFailure):
+                # The game may hold the file for a moment. If it stays so, the import goes on without it.
+                if remaining:
+                    self._retry_sleep(_SOURCE_SETTLE_DELAY_SECONDS)
+        if snapshot is None:
+            return None
+        parser = WoFFPilotDataParser()
+        if not parser.parse_bytes(snapshot.data, snapshot.name) or not getattr(parser, "is_complete", True):
+            return None
+        return enlistment_of(getattr(parser, "service_records", ()))
+
     def _process_text(
         self,
         path: str,
@@ -895,6 +937,12 @@ class FileProcessor:
             parser = WoFFDossierParser()
             if parser.parse_bytes(data, name, require_verified_layout=True) and parser.pilot:
                 identity = self._dossier_identity(snapshot, slot_epoch)
+                other = self._other_enlistment(path, identity.binding_key)
+                # The Dossier states only the day. Of another day, the file is not of this pilot.
+                if (other is not None and other[2] == parser.pilot.enlisted
+                        and other[0].dossier_digest != identity.dossier_digest):
+                    log.info("New career: another enlistment under the same slot=%d", identity.slot or 0)
+                    identity = replace(identity, replaced_pilot_id=other[0].pilot_id)
                 guard = self._source_commit_guard
                 # The outer transaction is composable with CampaignEngine's
                 # own Dossier transaction, so postflight failure rolls back
@@ -967,6 +1015,19 @@ class FileProcessor:
             # its bytes without inferring occupancy or clearing prior history.
             return None
         if parsed and parser.pilot:
+            slot_key = self._dependent_binding_key(path, name)
+            own = parser if getattr(parser, "service_records", None) else None
+            if (own is not None and not verify_generation
+                    and self._enlistment_on_disk(path, slot_key[1]) not in (None, enlistment_of(own.service_records))):
+                # While this PilotSquads waited, the slot passed to yet another pilot, whose file has its own event.
+                raise PilotIdentityRejected("superseded-enlistment", slot_key[1])
+            other = self._other_enlistment(path, slot_key, own)
+            if other is not None and (
+                    other[1] == other[2]
+                    or self.db_manager.enlistment_day(other[0].pilot_id) not in ("", other[2])):
+                # The file is of the next pilot, whose Dossier is still to come. Only a career that
+                # an earlier version joined has the day of this file and another one stored.
+                raise PilotIdentityUnavailable("another-enlistment", slot_key[1])
             persisted_pilot_id = self._merge_and_process_latest_mission(
                 parser,
                 (

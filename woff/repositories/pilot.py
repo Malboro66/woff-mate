@@ -105,7 +105,8 @@ class PilotRepository(BaseRepository):
             """,
             (campaign_namespace, slot),
         ).fetchone()
-        if bound is not None and str(bound[1]) == pilot.name:
+        if (bound is not None and str(bound[1]) == pilot.name
+                and str(bound[0]) != identity.replaced_pilot_id):
             pilot_id = str(bound[0])
             self._update_pilot(
                 pilot_id, pilot, identity.kind, preserve_name=False

@@ -90,11 +90,11 @@ Green CI alone does not pass this aggregate eval.
 
 Issue #27 and its two deferred-ingestion evals reached `main` through PR #115.
 Issue #122 implements the six confirmed pilot-slot vacancy evals below for
-Dossier deletion or move-away. Issue #87 remains independently
-blocked on privacy-safe longitudinal evidence; its gap does not weaken or reopen
-the guarantees already verified by #70. The aggregate gate remains pending
-until #87 records either sufficient longitudinal evidence or the structural
-limitation defined by its acceptance criteria, and the maintainer approves
+Dossier deletion or move-away. For #87, three copies of a real pilot slot
+(2026-12-30: first flight, second flight, replacement) showed that the enlistment
+date and time in `PilotSquads` stay the same for a career and change with a new
+pilot; `woff/tests/test_same_name_career.py` checks the rule with synthetic files.
+The aggregate gate remains pending until #87 is closed and the maintainer approves
 the complete cycle. Implementing #122 does not complete the aggregate gate.
 
 ### Implemented pilot-slot vacancy evals (#122)
@@ -132,7 +132,7 @@ pyright
 
 | Eval | Work item | Required evidence |
 |---|---|---|
-| `EVAL-CAREER-REUSE-EVIDENCE-001` | #87 | Sanitized longitudinal fixtures distinguish replay from a same-slot, same-name replacement career, or prove that available Dossier structure cannot support the distinction safely |
+| `EVAL-CAREER-REUSE-EVIDENCE-001` | #87 | `PilotSquads` keeps the enlistment date and time of a career, so a same-slot, same-name replacement is another career and a replay is not. Two pilots enlisted at the same date and time stay one career (`woff/tests/test_same_name_career.py`) |
 | `EVAL-PILOT-VACANCY-001` | #122 | Confirmed Dossier absence vacates only the exact namespaced slot; dependent sources cannot keep it occupied and historical data is preserved |
 | `EVAL-PILOT-SPARSE-001` | #122 | Surviving sparse slots retain their original Pilot numbers and career bindings |
 | `EVAL-PILOT-VACANCY-STABILITY-001` | #122 | Transient replacement, sharing failures, unavailable roots, and incomplete scans do not create false vacancy |

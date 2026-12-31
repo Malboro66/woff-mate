@@ -525,8 +525,10 @@ evals:
       - woff/tests/test_privacy_contracts.py
   EVAL-CAREER-REUSE-EVIDENCE-001:
     work_items: [issue-87]
-    status: planned
-    evidence: Sanitized longitudinal Dossier fixtures distinguish a replay from a same-name replacement career in the same pilot slot, or record that the available structure cannot do so safely.
+    status: implemented
+    evidence: The enlistment date and time in PilotSquads distinguish a replay from a same-name replacement career in the same pilot slot; without that proof the current career goes on.
+    enforced_by:
+      - woff/tests/test_same_name_career.py
   EVAL-PILOT-VACANCY-001:
     work_items: [issue-122]
     status: implemented
@@ -1429,7 +1431,7 @@ work_items:
   issue-87:
     title: Validate same-name career reuse in the same pilot slot
     module: persistence
-    state: blocked
+    state: in_progress
     evals: [EVAL-CAREER-REUSE-EVIDENCE-001]
     gates: [Q0, Q1, Q3, Q6-CYCLE-3.3.0]
     depends_on: []
