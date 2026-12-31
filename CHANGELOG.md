@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- Missions, in the experimental window, has a quiet row for each leave of the pilot, with its length and the day he was back. When the game's files tell only the day he left, the row says just that. It does not count as a mission. The Dossier keeps only the last leave, so earlier ones do not appear. The database moves to schema 3.19.
 - When two flights of your squadron take part in the same mission, the mission report of the experimental window says which flight was yours and lists the airmen of the other one. The game keeps these names only until the next flight, so they appear from now on, starting with the last flight.
 - Missions, in the experimental window, has a quiet row for the days between two flights on which the game's weather calendar cancels operations and you did not fly, with the game's own words. It does not count as a mission.
 - Reports, in the experimental window, opens "Among the Aces": your place by confirmed victories among the historical aces of your nation or of all nations, on the day of your campaign, and who is next ahead of you. Only aces whose victories the game dates are counted.
@@ -38,7 +39,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Changed
 
-- The database moves to schema 3.18 on first start, after a backup, and older versions of the application no longer open it.
+- The database moves to schema 3.19 on first start, after a backup, and older versions of the application no longer open it.
 - Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).

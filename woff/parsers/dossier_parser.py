@@ -17,10 +17,16 @@ import logging
 import ntpath
 import re
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from enum import Enum
 
-from ..models import OBSERVER, WoFFDecoration, WoFFPilot, WoFFWingman
+from ..models import (
+    DAYS_BETWEEN_LEAVES,
+    OBSERVER,
+    WoFFDecoration,
+    WoFFPilot,
+    WoFFWingman,
+)
 from ..nation import NationCode, ServiceCode, normalize_nation_evidence
 
 # FIX: Importa as funções de normalização para aplicar aos dados do Dossier.
@@ -43,6 +49,9 @@ _DOSSIER_CURRENT_FIXED_LAST_INDEX = 100
 # universal contract for all WOFF careers or versions.
 _OBSERVED_ROSTER_POSITIONS = frozenset((*range(63, 79), *range(113, 129)))
 _OBSERVED_OBSERVER_POSITIONS = frozenset(range(113, 129))
+# Days since the enlistment or the last leave. Four careers count from the enlistment, and one
+# from the day of a leave that its player took.
+_DAYS_SINCE_LEAVE = 153
 # 1 France, 2 Britain, 3 Germany; 0 in a vacant record. Just before the birth date.
 _MEMBER_NATION_FIELD = 15
 # Literal vacant observer record from a real scout-squadron (Jasta 2) capture.
@@ -97,6 +106,19 @@ _GB_RFC_SQUADRON = frozenset({"16 rfc"})
 _GB_NUMBERED_SOURCE = re.compile(r"(?:rfc|raf)-([1-9][0-9]{0,2})")
 _GB_NUMBERED_DISPLAY = re.compile(r"([1-9][0-9]{0,2}) (rfc|raf)")
 _GB_RNAS_SQUADRON = frozenset({"1 sqn rnas", "hq sqn 1 wing rnas"})
+
+
+def _last_leave(pilot: WoFFPilot, counted: str) -> str:
+    """The day the last leave began, or nothing when the pilot has had none.
+
+    The simulator counts the days since the enlistment, and starts again at a leave.
+    """
+    if not re.fullmatch(r"[0-9]{1,4}", counted) or not pilot.startDate or not pilot.enlisted:
+        return ""
+    began = date.fromisoformat(pilot.startDate) - timedelta(days=int(counted))
+    served = (began - date.fromisoformat(pilot.enlisted)).days
+    # On the day itself he has not come back yet.
+    return began.isoformat() if int(counted) and served >= DAYS_BETWEEN_LEAVES else ""
 
 
 def _stated_nation(record: str) -> str | None:
@@ -614,6 +636,10 @@ class WoFFDossierParser:
             d, m, y = safe_get(12), safe_get(13), safe_get(14)
             if d and m and y:
                 self.pilot.enlisted = normalize_date(f"{d}/{m}/{y}")
+
+            if observed_layout:
+                self.pilot.unit = safe_get(2)
+                self.pilot.leaveStarted = _last_leave(self.pilot, safe_get(_DAYS_SINCE_LEAVE))
 
             # 2. Heurísticas Dinâmicas com 'break' (para não capturar valores errados)
             for s in player_data:

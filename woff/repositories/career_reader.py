@@ -149,6 +149,11 @@ class CareerReader:
             return []
         return self._rows("SELECT * FROM service_records WHERE pilotId = ? ORDER BY date, time, position", pilot_id)
 
+    def leaves(self, pilot_id: str) -> list[Row]:
+        if not self._has_table("leaves"):
+            return []
+        return self._rows("SELECT firstDay, back FROM leaves WHERE pilotId = ? ORDER BY firstDay", pilot_id)
+
     def ranks(self, pilot_id: str) -> list[Row]:
         """The rank that each dated Dossier states, oldest first."""
         if not self._has_table("dossier_records"):

@@ -43,6 +43,7 @@ from ..ui_contracts import (
 from ..ui_theme import COLORS, SIZES
 from .formatting import (
     date_text,
+    day_text,
     days_text,
     excerpt,
     field_text,
@@ -100,10 +101,18 @@ def _full_text(mission: MissionSummary, column: int) -> str:
                        mission.confirmed_victories)[column - TITLE])
 
 
+def _leave_text(days: DaysWithoutFlying) -> str:
+    if days.back is None:
+        return "Went on leave."
+    count = (days.back - days.first).days
+    length = f"{24 * count} hours" if count <= 3 else f"{count} days"
+    return f"On leave for {length}. Back on {day_text(days.back)}."
+
+
 def _said_of(days: DaysWithoutFlying, column: int, role: Qt.ItemDataRole) -> str | None:
     """The dates, then one sentence over the other columns."""
     when = days_text(days.first, days.last)
-    why = " ".join(f"No flight. {days.weather}".split())
+    why = _leave_text(days) if days.on_leave else " ".join(f"No flight. {days.weather}".split())
     if role == Qt.ItemDataRole.DisplayRole:
         return {DATE: when, TIME: why}.get(column, "")
     if role in (Qt.ItemDataRole.ToolTipRole, Qt.ItemDataRole.AccessibleTextRole):
@@ -123,7 +132,9 @@ def _in_order(missions: tuple[MissionSummary, ...], days: tuple[DaysWithoutFlyin
     left = list(days)
     for mission in missions:
         flown = mission.occurred_at.value
-        while left and flown is not None and left[0].first > flown.date():
+        # A leave that begins on the day of a flight comes after it.
+        while left and flown is not None and (
+                left[0].first > flown.date() or left[0].on_leave and left[0].first == flown.date()):
             rows.append(left.pop(0))
         rows.append(mission)
     return (*rows, *left)
