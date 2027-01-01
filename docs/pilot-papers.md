@@ -43,6 +43,10 @@ The Pilot Dossier shows the badge of the pilot and his paper, filled in with his
 | RNAS | Eagle | Letter of the Royal Aero Club |
 | RAF: an RFC pilot trained from April 1918, or an RNAS pilot who joined his squadron from then on | Badge of the RAF, a cap badge, as the maintainer chose | That of his service: none, or for the RNAS the letter |
 
+A companion who is a pilot has the same two on his page in Squadron, with his name, birth date and birthplace. The game does not say when he came or what his certificate was: he gets what a pilot who joined on the day of the career's own pilot would have, and the date and the number stay blank. An observer has none, nor a man whose seat is not known yet, and neither has a historical pilot, about whom nothing is invented.
+
+The flights of the RNAS that defended Britain, such as Yarmouth, hold army ranks in the game, so the name of the unit tells their service.
+
 The badge follows the service in which the pilot began: neither a transfer nor a promotion changes it. The game does not tell Bavarians from Prussians, and men of one kingdom also served in units of the other, so the page that changes the papers lets the player choose. The photo is the one chosen in the game and is read from its folder.
 
 ## Documents behind the numbers

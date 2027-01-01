@@ -49,6 +49,22 @@ def test_what_each_pilot_begins_with(found: StartingItems, badge: str, paper: st
         assert len(list(ITEMS.glob(f"{name}.*"))) == 1
 
 
+def test_an_rnas_flight_with_army_ranks_has_the_eagle(tmp_path: Path) -> None:
+    path = career_database(tmp_path)
+    change(path, "UPDATE pilots SET nation = 'Britain', rank = 'Lieutenant', enlisted = '1915-04-01', "
+                 "squadron = 'Defence Flight Example' WHERE id = ?", OWNER)
+    def items() -> StartingItems:
+        papers = CareerQueries(lambda: sqlite3.connect(path)).papers(PilotId(OWNER))
+        assert papers is not None
+        return papers.items
+    assert (items().badge, items().paper) == ("badge-rnas", "paper-royal-aero-club")
+    change(path, "UPDATE pilots SET squadron = 'Example Flight' WHERE id = ?", OWNER)
+    assert items().badge == "badge-rfc"
+    change(path, "INSERT INTO service_records VALUES (?, '1915-04-01', '08:00', '', '', 'Example Flight', "
+                 "'RNAS Example', '', '', 0)", OWNER)
+    assert items().badge == "badge-rnas"
+
+
 def test_a_transfer_does_not_change_the_badge(tmp_path: Path) -> None:
     path = career_database(tmp_path)
     change(path, "UPDATE pilots SET nation = 'German', rank = 'Leutnant', enlisted = '1917-03-01', squadron = 'Jasta 2' "

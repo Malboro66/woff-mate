@@ -41,10 +41,10 @@ def suggested_kingdom(nation: str, first_rank: str, first_squadron: str) -> str:
 
 
 def starting_items(nation: str, first_rank: str, document: str, joined: date | None, today: date | None,
-                   kingdom: str) -> StartingItems:
+                   kingdom: str, first_unit: str = "") -> StartingItems:
     """What the pilot has on ``today``; ``document`` is the name of the one that made him a pilot, and
     ``kingdom`` the one of a pilot of the German army."""
-    code, naval = NationService(nation).nation_code, flew_for_the_navy(nation, first_rank)
+    code, naval = NationService(nation).nation_code, flew_for_the_navy(nation, first_rank, first_unit)
     day = today or joined
     if code is NationCode.FR:
         worn = day is not None and day >= _FRENCH_BADGE_BEGAN

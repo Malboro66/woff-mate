@@ -18,6 +18,10 @@ RANK_ORDER: dict[str, tuple[tuple[str, ...], ...]] = {
         ("Caporal",), ("Sergent",), ("Adjutant",), ("Sous Lieutenant",), ("Lieutenant",),
         ("Capitaine",),
     ),
+    "Belgian": (
+        ("Caporal",), ("Sergent",), ("Adjudant",), ("Sous Lieutenant",), ("1.eme Lieutenant",),
+        ("Capitaine",),
+    ),
     "German": (
         ("Gefreiter",), ("Unteroffizier",), ("Vizefeldwebel",), ("Feldwebel",),
         ("Leutnant",), ("Oberleutnant",), ("Hauptmann", "Rittmeister"),

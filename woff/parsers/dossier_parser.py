@@ -52,11 +52,13 @@ _OBSERVED_OBSERVER_POSITIONS = frozenset(range(113, 129))
 # Days since the enlistment or the last leave. Four careers count from the enlistment, and one
 # from the day of a leave that its player took.
 _DAYS_SINCE_LEAVE = 153
-# 1 France, 2 Britain, 3 Germany; 0 in a vacant record. Just before the birth date.
+# The same number in every record of a squadron; 0 in a vacant one. Just before the birth date.
+# Seen: 1 France and USA, 2 Britain and the German Navy, 3 Germany and Belgium.
 _MEMBER_NATION_FIELD = 15
 # Six slots with the names of the medals, seen filled in the record of a real pilot. An observer's
 # shorter record ends after the fourth, where only blank slots were seen.
 _MEMBER_MEDAL_FIELDS = slice(28, 34)
+_BIRTHPLACE, _MEMBER_BIRTHPLACE_FIELD = 92, 25
 # Literal vacant observer record from a real scout-squadron (Jasta 2) capture.
 # Only this exact template means absence: a partially filled record, or the same
 # shape in a pilot slot, stays malformed evidence and rejects the generation.
@@ -91,6 +93,14 @@ _DE_NAVAL_PILOT_RANKS = frozenset({
     "Flugmaat", "Oberflugmaat", "Vizeflugmeister", "Flugmeister",
     "Oberflugmeister", "Leutnant zur See", "Oberleutnant zur See",
 })
+# "1.eme Lieutenant" and the two spellings of adjudant are the game's own.
+_BE_PILOT_RANKS = frozenset({
+    "Caporal", "Sergent", "Adjudant", "Sous Lieutenant", "1.eme Lieutenant", "Capitaine",
+})
+_BE_OBSERVER_RANKS = _FR_OBSERVER_RANKS
+# Index 2 keeps the name of the squadron's file, while index 83 follows the name of the day.
+_DE_NAVAL_SOURCE = re.compile(r"mfj i{1,3}")
+_DE_MFJ_I_BEFORE_1917 = frozenset({"iii mlfa", "marine kek"})
 _US_PILOT_RANKS = frozenset({
     "2nd Lieutenant", "1st Lieutenant", "Captain", "Major", "Lt Colonel",
 })
@@ -108,6 +118,10 @@ _GB_RFC_SQUADRON = frozenset({"16 rfc"})
 # number; either of them alone never selects the ranks.
 _GB_NUMBERED_SOURCE = re.compile(r"(?:rfc|raf)-([1-9][0-9]{0,2})")
 _GB_NUMBERED_DISPLAY = re.compile(r"([1-9][0-9]{0,2}) (rfc|raf)")
+# A home flight of the RNAS may hold the ranks of the army: RNAS Yarmouth states them. So do the home
+# defence squadrons and the Australian ones, for which the game has no other British list.
+_GB_HOME_FLIGHT = re.compile(r"(?:defence|war) flight +[a-z]+")
+_GB_ARMY_RANKS_SOURCE = re.compile(r"[1-9][0-9]{0,2} sqn|afc-[1-9]")
 _GB_RNAS_SQUADRON = frozenset({"1 sqn rnas", "hq sqn 1 wing rnas"})
 
 
@@ -129,6 +143,28 @@ def _medals(fields: list[str]) -> str:
     return "\n".join(name for name in fields[_MEMBER_MEDAL_FIELDS]
                      if name.casefold() not in _DOSSIER_MISSING_TOKENS | {"n/a", "spare"}
                      and any(char.isalpha() for char in name))
+
+
+def _drawn_day(value: str) -> str:
+    """A day of a member. The game draws some that never existed, such as 29 February 1890.
+
+    They are kept as written, because the day is part of what tells one man from another; no
+    screen can show them as a date.
+    """
+    real = normalize_date(value)
+    drawn = re.fullmatch(r"([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})", value.strip())
+    if real or drawn is None:
+        return real
+    day, month, year = map(int, drawn.groups())
+    return f"{year:04}-{month:02}-{day:02}" if 1 <= day <= 31 and 1 <= month <= 12 else ""
+
+
+def _mended(name: str) -> str:
+    """A name from the Belgian lists of the game, whose accents are UTF-8 read as single letters."""
+    try:
+        return name.encode("cp1252").decode("utf-8")
+    except UnicodeError:
+        return name
 
 
 def _stated_nation(record: str) -> str | None:
@@ -173,7 +209,10 @@ def _observed_rank_profile(
         display = _GB_NUMBERED_DISPLAY.fullmatch(unit)
         # "RAF" beside another source stays with the rules below: a former
         # RNAS squadron may carry it.
-        if source_number or (display and display[2] == "rfc" and unit not in _GB_RFC_SQUADRON):
+        australian = context_unit.startswith("afc-")  # Known as 68 to 71 RFC until 1918.
+        if source_number or (
+            display and display[2] == "rfc" and unit not in _GB_RFC_SQUADRON and not australian
+        ):
             if not (source_number and display and source_number[1] == display[1]):
                 return frozenset(), frozenset()
             named = ServiceCode.RFC if display[2] == "rfc" else ServiceCode.RAF
@@ -194,7 +233,11 @@ def _observed_rank_profile(
                 # the shared British general catalogue.
                 return frozenset(), frozenset()
             return _GB_GENERAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
-        if unit in _GB_RFC_SQUADRON or unit == "raf":
+        if _GB_HOME_FLIGHT.fullmatch(context_unit):
+            return _GB_GENERAL_PILOT_RANKS | _GB_NAVAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
+        if unit in _GB_RFC_SQUADRON or unit == "raf" or (
+            _GB_ARMY_RANKS_SOURCE.fullmatch(context_unit) and "rnas" not in unit
+        ):
             return _GB_GENERAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
         if unit in _GB_RNAS_SQUADRON:
             return _GB_NAVAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
@@ -202,19 +245,25 @@ def _observed_rank_profile(
     if nation is NationCode.FR:
         return _FR_PILOT_RANKS, _FR_OBSERVER_RANKS
     if nation is NationCode.DE:
-        if unit == "iii mlfa" and context_unit == "mfj i":
+        if _DE_NAVAL_SOURCE.fullmatch(context_unit) and (
+            unit == context_unit or unit.startswith(f"{context_unit} ")
+            or (context_unit == "mfj i" and unit in _DE_MFJ_I_BEFORE_1917)
+        ):
             # Real v1.38 naval roster: pilot ranks are naval, but detailed
             # observers use the German observer catalogue. Never interpret
             # the pilot's own rank as an authority for choosing a profile.
+            # The other names of the unit are those of its file in the game.
             return _DE_NAVAL_PILOT_RANKS, _DE_OBSERVER_RANKS
         if (
             unit.endswith(" mlfa") or unit.startswith("marine")
             or context_unit.startswith("mfj ")
         ):
             # Known naval-shaped but unverified/conflicting context.
-            # No broad pattern inference from a single naval sample.
+            # No broad pattern inference beyond the units above.
             return frozenset(), frozenset()
         return _DE_PILOT_RANKS, _DE_OBSERVER_RANKS
+    if nation is NationCode.BE:
+        return _BE_PILOT_RANKS, _BE_OBSERVER_RANKS
     if nation is NationCode.US:
         return _US_PILOT_RANKS, _US_PILOT_RANKS
     if nation is None:
@@ -369,44 +418,32 @@ class WoFFDossierParser:
         if not any(value.strip() for value in player_data):
             return False
 
-        # Real v1.38 evidence: one embedded TAB occurs in the textual
-        # evidence-location field [25] of an otherwise complete 36/32-field
-        # detailed member. Every other control remains a decode failure.
+        # The game copies a birthplace from its own lists, some of whose lines hold a TAB
+        # ("Austin,\tTX, USA\t"). It reaches index 92 for the pilot and field 25 of a member.
+        # Every other control remains a decode failure.
         observed_layout = len(player_data) == 161 and player_data[0] == "160"
-        seen_location_tab = False
         for record_index, value in enumerate(player_data):
             if "\ufffd" in value:
                 return False
             if all(character.isprintable() for character in value):
                 continue
-            if not observed_layout or record_index not in _OBSERVED_ROSTER_POSITIONS:
+            if not observed_layout:
                 return False
-
-            fields = value.split(";")
-            expected = 36 if record_index < 79 else 32
-            if len(fields) != expected:
+            if record_index == _BIRTHPLACE:
+                fields, place = [value], 0
+            elif record_index in _OBSERVED_ROSTER_POSITIONS:
+                fields, place = value.split(";"), _MEMBER_BIRTHPLACE_FIELD
+                if len(fields) != (36 if record_index < 79 else 32):
+                    return False
+            else:
                 return False
-            location = fields[25]
-            # Compare against the same surrounding-whitespace normalization
-            # used when extracting the member's evidenceLocation below.
-            trimmed_location = location.strip()
-            if (
-                seen_location_tab
-                or location.count("\t") != 1
-                or trimmed_location.count("\t") != 1
-                or not trimmed_location
-                or trimmed_location.startswith("\t")
-                or trimmed_location.endswith("\t")
-            ):
-                return False
-            if any(
+            if not fields[place].strip() or any(
                 not character.isprintable()
-                and not (field_index == 25 and character == "\t")
+                and not (field_index == place and character == "\t")
                 for field_index, field in enumerate(fields)
                 for character in field
             ):
                 return False
-            seen_location_tab = True
         return True
 
     @staticmethod
@@ -630,7 +667,7 @@ class WoFFDossierParser:
             self.pilot.reputation = parse_pilot_integer(
                 52, "reputation", _DOSSIER_SIGNED_INTEGER
             )
-            self.pilot.birthPlace = safe_get(92)
+            self.pilot.birthPlace = " ".join(safe_get(_BIRTHPLACE).split())
 
             # Extração do ID da Foto centralizada (Índice 100)
             photo_id = safe_get(100)
@@ -745,6 +782,7 @@ class WoFFDossierParser:
                     continue
                 source_parts = s.strip().split(";")
                 parts = [p.strip() for p in source_parts]
+                parts[1:3] = map(_mended, parts[1:3])
                 known_rank = (
                     parts[0] in (
                         observed_pilot_ranks
@@ -847,7 +885,7 @@ class WoFFDossierParser:
                                 and value.casefold() not in _DOSSIER_MISSING_TOKENS
                                 for value in birth_parts
                             ):
-                                w.birthDate = normalize_date(
+                                w.birthDate = _drawn_day(
                                     f"{birth_parts[0]}/{birth_parts[1]}/{birth_parts[2]}"
                                 )
                         if (
@@ -855,7 +893,7 @@ class WoFFDossierParser:
                             and parts[24]
                             and parts[24].casefold() not in _DOSSIER_MISSING_TOKENS
                         ):
-                            w.evidenceDate = normalize_date(parts[24])
+                            w.evidenceDate = _drawn_day(parts[24])
                         if (
                             len(parts) > 25
                             and parts[25]

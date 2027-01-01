@@ -584,8 +584,10 @@ class CampaignEngine:
                             raise _DossierWriteRejected("diary-write")
                 # Also for a generation already applied: a career stored before
                 # this history existed gets the record of its current Dossier.
-                if real_pilot_id is not None and self.db_manager.record_dossier(
-                    real_pilot_id, pilot, wingmen
+                # And a story that waits is tried again, or one without flights would wait for a change.
+                if real_pilot_id is not None and (
+                    self.db_manager.record_dossier(real_pilot_id, pilot, wingmen)
+                    or self.db_manager.rpg_worlds.waits(real_pilot_id)
                 ):
                     self.rpg.dossier_added(real_pilot_id)
         except _DossierWriteRejected as error:
