@@ -71,8 +71,8 @@ def test_a_database_of_schema_320_learns_the_medals_from_the_same_dossier(tmp_pa
     for _ in range(2):  # Migrated, then opened again.
         DatabaseManager(game.database_path).close()
     game.open()
-    assert SCHEMA_VERSION == "3.21"
-    assert rows(game.db, "SELECT value FROM meta WHERE key = 'schema_version'") == [("3.21",)]
+    assert SCHEMA_VERSION == "3.22"
+    assert rows(game.db, "SELECT value FROM meta WHERE key = 'schema_version'") == [("3.22",)]
     assert rows(game.db, "PRAGMA integrity_check") == [("ok",)] and rows(game.db, "PRAGMA foreign_key_check") == []
     assert rows(game.db, MEDALS) == [("Alex", None), ("Blair", None), ("Casey", None)]
     game.read(NAME)

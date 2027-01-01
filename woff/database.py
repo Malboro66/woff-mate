@@ -174,6 +174,7 @@ ALLOWED_MIGRATIONS: dict[str, dict[str, str]] = {
         "evidenceDate": "TEXT", "evidenceLocation": "TEXT", "role": "TEXT",
         "medals": "TEXT"
     },
+    "pilot_papers": {"kingdom": "TEXT"},
     "victories": {
         "sector": "TEXT", "aircraft": "TEXT", "account": "TEXT",
         "enemyUnit": "TEXT", "enemyAirman": "TEXT"
@@ -190,7 +191,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "victories": {"id": "TEXT", "pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "missionId": "TEXT", "enemyType": "TEXT", "victoryType": "TEXT", "location": "TEXT", "confirmed": "INTEGER", "witnesses": "TEXT", "notes": "TEXT", "sector": "TEXT", "aircraft": "TEXT", "source_file": "TEXT", "account": "TEXT", "enemyUnit": "TEXT", "enemyAirman": "TEXT"},
     "claim_confirmations": {"pilotId": "TEXT", "missionDate": "TEXT", "missionTime": "TEXT", "aircraft": "TEXT", "enemyType": "TEXT", "account": "TEXT", "position": "INTEGER", "date": "TEXT", "time": "TEXT"},
     "leaves": {"pilotId": "TEXT", "firstDay": "TEXT", "back": "TEXT"},
-    "pilot_papers": {"pilotId": "TEXT", "number": "TEXT", "date": "TEXT", "biography": "TEXT"},
+    "pilot_papers": {"pilotId": "TEXT", "number": "TEXT", "date": "TEXT", "biography": "TEXT", "kingdom": "TEXT"},
     "service_records": {"pilotId": "TEXT", "date": "TEXT", "time": "TEXT", "region": "TEXT", "aerodrome": "TEXT", "squadron": "TEXT", "squadronName": "TEXT", "aircraft": "TEXT", "event": "TEXT", "position": "INTEGER"},
     "victory_source_records": {"pilotId": "TEXT", "source_record_key": "TEXT", "victoryId": "TEXT"},
     "decorations": {"id": "TEXT", "pilotId": "TEXT", "name": "TEXT", "date": "TEXT", "citation": "TEXT", "source_file": "TEXT"},
@@ -238,7 +239,7 @@ SCHEMA_REQUIRED_NULLABLE: dict[str, tuple[str, ...]] = {
     "dossier_records": ("missions", "status", "rank"),
     "dossier_record_members": ("missions", "status", "rank"),
     "leaves": ("back",),
-    "pilot_papers": ("number", "date"),
+    "pilot_papers": ("number", "date", "kingdom"),
     "mission_companions": ("name", "companionAircraft"),
     "mission_other_airmen": ("name", "companionAircraft"),
     "mission_plans": ("orders", "weather"),
@@ -752,6 +753,7 @@ class DatabaseManager:
                     number TEXT,
                     date TEXT,
                     biography TEXT NOT NULL,
+                    kingdom TEXT,
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
             """)
@@ -3432,9 +3434,10 @@ class DatabaseManager:
         if pilot.leaveStarted:
             self._leaves.record(pilot_id, pilot.leaveStarted, day_after)
 
-    def keep_papers(self, pilot_id: str, number: str | None, day: str | None, biography: str) -> None:
+    def keep_papers(self, pilot_id: str, number: str | None, day: str | None, biography: str,
+                    kingdom: str | None = None) -> None:
         """Keep what the player wrote about his pilot, in place of what he had written."""
-        self._papers.keep(pilot_id, number, day, biography)
+        self._papers.keep(pilot_id, number, day, biography, kingdom)
 
     def record_service(self, pilot_id: str, records: Sequence[WoFFServiceRecord]) -> bool:
         """Keep every squadron, base and aircraft that the game lists for this career, and say if they are new."""

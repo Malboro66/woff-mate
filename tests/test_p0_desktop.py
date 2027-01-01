@@ -1814,7 +1814,8 @@ def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePict
                         if not p.pixmap().isNull() and p.isVisibleTo(w)]
 # The dossier shows the photo chosen in the game and the medals it has a picture for.
 w.career.setCurrentIndex(0); w.navigate('DOS-01')
-assert 'Portrait unavailable' not in said() and pictures() == ['Portrait of Fictional Aster', 'Fictional Cross']
+assert 'Portrait unavailable' not in said() and pictures() == [
+    'Portrait of Fictional Aster', 'Royal Flying Corps wings', 'Fictional Cross']
 photo = w.page.findChildren(GamePicture)[0]
 size = w.size()
 for width in (640, 1400):
@@ -1837,6 +1838,7 @@ from PySide6.QtCore import QPoint
 from PySide6.QtTest import QTest
 def light(): image = star.grab().toImage(); return sum(
     image.pixelColor(x, y).lightness() > 150 for x in range(image.width()) for y in range(image.height()))
+w.scroll_area.ensureWidgetVisible(star); said()
 QTest.mouseMove(w.heading, QPoint(1, 1)); said(); rest, place = light(), star.geometry()
 QTest.mouseMove(star, star.rect().center()); said()
 assert star.underMouse() and light() > rest * 1.15 and star.geometry() == place  # Bold, in the same place.
@@ -1864,7 +1866,8 @@ sys.argv[1] = stored; w.navigate('DOS-01'); star = medals()['Fictional Star, 3 A
 (folder / '(Britain) Fictional Star and Info.jpg').unlink()
 star.click(); assert 'No information card available.' in said() and pictures() == []
 back().click(); assert 'Decorations' in said() and medals() == {} and w.heading.hasFocus()
-w.career.setCurrentIndex(1); assert 'Portrait unavailable' in said() and pictures() == []
+w.career.setCurrentIndex(1); assert 'Portrait unavailable' in said() and pictures() == [
+    "Prussian pilot's badge", "Military pilot's certificate"]
 from PySide6.QtCore import QSize
 from woff.p0_desktop.widgets import game_picture
 for name in ('line.bmp', 'strip.bmp'):  # Too thin to be seen, the second only in the small box.

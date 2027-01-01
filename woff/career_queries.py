@@ -59,6 +59,7 @@ from .pilot_papers import Document, suggested_document
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
 from .rpg_ranks import is_promotion
+from .starting_items import BAVARIAN, PRUSSIAN, starting_items, suggested_kingdom
 from .story_queries import story, story_key
 from .ui_contracts import (
     Completeness,
@@ -428,23 +429,29 @@ def _memorial(pilot: Row, missions: Sequence[Row], medals: Sequence[Row]) -> Mem
 
 
 def _papers(owner: PilotId, pilot: Row, written: Row | None, ranks: Sequence[Row],
-            missions: Sequence[Row]) -> PilotPapers:
+            missions: Sequence[Row], records: Sequence[Row]) -> PilotPapers:
     joined, today = _date(pilot["enlisted"]), _day_seen(pilot, missions)[0]
-    first_rank = ranks[0]["rank"] if ranks else pilot["rank"]  # A promotion does not change the document.
-    paper = suggested_document(
-        str(pilot["nation"] or ""), str(first_rank or ""), date.fromisoformat(joined) if joined else None,
-        owner.value) or Document("Pilot's certificate", "Awarded", "", "")
+    nation, enlisted = str(pilot["nation"] or ""), date.fromisoformat(joined) if joined else None
+    # Neither a promotion nor a transfer changes what he came with.
+    first_rank = str((ranks[0]["rank"] if ranks else pilot["rank"]) or "")
+    first_squadron = str((records[0]["squadron"] if records else pilot["squadron"]) or "")
+    paper = suggested_document(nation, first_rank, enlisted, owner.value) or Document("Pilot's certificate", "Awarded", "", "")
     born, age = _day(pilot["birthDate"]), None
     if born.value is not None and today is not None and pilot["status"] not in DEAD:
         years = today.year - born.value.year - ((today.month, today.day) < (born.value.month, born.value.day))
         age = years if 0 < years < 100 else None
     own = written or {"number": None, "date": None, "biography": ""}
+    suggested = suggested_kingdom(nation, first_rank, first_squadron)
+    chosen = str(own.get("kingdom") or "")  # A database that was not migrated yet has no such column.
+    kingdom = chosen if suggested and chosen in (PRUSSIAN, BAVARIAN) else suggested
     # A suggestion fits the date that is shown, so it follows the one that the player wrote.
     number = paper.number_on(str(own["date"])) if own["date"] else paper.number
     return PilotPapers(
         born, _text(pilot["birthPlace"]).value or "", age, paper.name, paper.word,
         number if own["number"] is None else str(own["number"]),
-        paper.date if own["date"] is None else str(own["date"]), number, paper.date, str(own["biography"]))
+        paper.date if own["date"] is None else str(own["date"]), number, paper.date, str(own["biography"]),
+        _text(pilot["name"]).value or "",
+        starting_items(nation, first_rank, paper.name, enlisted, today, kingdom), kingdom, suggested)
 
 
 def _service_entries(rows: Sequence[Row]) -> list[ServiceEntry]:
@@ -882,7 +889,8 @@ class CareerQueries:
         def read(reader: CareerReader) -> PilotPapers | None:
             pilot = reader.pilot(owner.value)
             return None if pilot is None else _papers(
-                owner, pilot, reader.papers(owner.value), reader.ranks(owner.value), reader.missions(owner.value))
+                owner, pilot, reader.papers(owner.value), reader.ranks(owner.value), reader.missions(owner.value),
+                reader.service_records(owner.value))
 
         return self._fact(read)
 

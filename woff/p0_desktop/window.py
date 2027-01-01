@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QPushButton,
+    QRadioButton,
     QScrollArea,
     QStyle,
     QStyleOptionComboBox,
@@ -110,6 +111,7 @@ from .formatting import (
     squadron_roster,
 )
 from .formatting import field_text as _field_text
+from .items import PaperSheet, items_card, paper_link
 from .mission_report import MissionReportPage
 from .missions import (
     OPEN_MAP,
@@ -289,7 +291,7 @@ class StoryActions(Protocol):
     def answer(self, career: str, encounter: str, number: int) -> Future[bool]: ...
 
     def keep_papers(self, career: str, number: str | None, day: str | None,
-                    biography: str) -> Future[bool]: ...
+                    biography: str, kingdom: str | None = None) -> Future[bool]: ...
 
     def postponed(self, career: str) -> bool: ...
 
@@ -424,6 +426,7 @@ class P0Window(QMainWindow):
         self._talk: _Talk | None = None
         # The next page of the dossier is the one where the player writes; every later one, the dossier.
         self._writing = False
+        self._paper_open = False
         self._drafts: dict[PilotId, Draft] = {}  # What he wrote and did not save, until the window closes.
         self._keeping: _Keeping | None = None
         self._not_kept: set[PilotId] = set()  # Whose draft could not be saved, until it is or he gives up.
@@ -847,7 +850,7 @@ class P0Window(QMainWindow):
             elif (chart := self.page.findChild(CampaignMapPage)) is not None:
                 self._map = chart.place
             else:
-                return  # A medal or a historical pilot; the way back reads the page again.
+                return  # A medal, a paper or a historical pilot; the way back reads the page again.
         focused = self.focusWidget() if self._page_has_focus() else None
         control = self._control(focused) if focused is not None else None
         if focused is not None:
@@ -882,7 +885,7 @@ class P0Window(QMainWindow):
                 return ""  # Its name counts the missions.
             if isinstance(one, QPushButton) and one.objectName() == "month":
                 return one.text()  # Its name counts the entries.
-            return one.accessibleName() or (one.text() if isinstance(one, (QPushButton, QCheckBox)) else "")
+            return one.accessibleName() or (one.text() if isinstance(one, (QPushButton, QCheckBox, QRadioButton)) else "")
 
         alike = [one for one in self.page.findChildren(type(widget)) if name(one) == name(widget)]
         return type(widget), name(widget), alike.index(widget) if widget in alike else -1
@@ -1346,6 +1349,7 @@ class P0Window(QMainWindow):
         week, self._week = self._week, None
         encounter, self._encounter = self._encounter, None
         writing, self._writing = self._writing, False
+        paper_open, self._paper_open = self._paper_open, False
         if (self._live is not None and self.active_career_id is not None
                 and isinstance(snapshot, ReportsView) and snapshot.envelope.state is ScreenState.READY):
             if aces is not None:
@@ -1378,6 +1382,13 @@ class P0Window(QMainWindow):
             page = self._papers_page()
             if page is not None:
                 return page
+        if (paper_open and self._live is not None and self.active_career_id is not None
+                and isinstance(snapshot, PilotDossierSnapshot)
+                and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY)):
+            papers = self._papers()
+            if papers is not None and papers.items.paper:
+                return PaperSheet(papers, self._live.pictures(self.active_career_id).photo, self._page_image,
+                                  lambda: self._close_paper(papers))
         # Kept while the database did not answer, it returns only where it was open.
         if (encounter is not None and encounter[0] == self.destination
                 and snapshot.envelope.state in (ScreenState.READY, ScreenState.EMPTY)):
@@ -1458,6 +1469,18 @@ class P0Window(QMainWindow):
         self._writing = True
         self._render(focus=True)
         self._scroll_to_top()
+
+    def _open_paper(self) -> None:
+        self._paper_open = True
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _close_paper(self, papers: PilotPapers) -> None:
+        """Back to the dossier, on the paper that was open."""
+        self._render(focus=True)
+        for name in self.page.findChildren(NameButton):
+            if name.accessibleName() == paper_link(papers):
+                self._arrive(name)
 
     def _drop_draft(self) -> None:
         if self.active_career_id is not None:
@@ -1989,6 +2012,10 @@ class P0Window(QMainWindow):
                                          papers=papers_fields(papers) if papers is not None else (),
                                          change=link(CHANGE if biography else WRITE, self._open_papers)
                                          if writable else None))
+                kit = (items_card(papers, pictures.photo, self._page_image, self._open_paper)
+                       if papers is not None else None)
+                if kit is not None:
+                    self._place(kit)
                 if biography:
                     self._place(BiographyCard(biography))
             memorial = (self._live.memorial(self.active_career_id)

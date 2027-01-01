@@ -41,7 +41,7 @@ def test_the_papers_tell_the_birth_the_age_and_the_suggested_document(path: Path
 
 
 def test_the_words_of_the_player_take_the_place_of_the_suggestion(path: Path) -> None:
-    change(path, "INSERT INTO pilot_papers VALUES (?, '7000', NULL, 'Son of a watchmaker.')", OWNER)
+    change(path, "INSERT INTO pilot_papers (pilotId, number, date, biography) VALUES (?, '7000', NULL, 'Son of a watchmaker.')", OWNER)
     papers = _papers(path)
     assert (papers.number, papers.date, papers.biography) == ("7000", papers.suggested_date, "Son of a watchmaker.")
     change(path, "UPDATE pilot_papers SET number = ''")
@@ -53,7 +53,7 @@ def test_the_words_of_the_player_take_the_place_of_the_suggestion(path: Path) ->
     ("Sept. 1916", 4500, 4700), ("Sept, 1916", 4500, 4700), ("15 Sept 1916", 4500, 4700)])
 def test_the_suggested_number_follows_the_date_of_the_player(
         path: Path, day: str, lowest: int, highest: int) -> None:
-    change(path, "INSERT INTO pilot_papers VALUES (?, NULL, ?, '')", OWNER, day)
+    change(path, "INSERT INTO pilot_papers (pilotId, number, date, biography) VALUES (?, NULL, ?, '')", OWNER, day)
     papers = _papers(path)
     assert papers.date == day and papers.number == papers.suggested_number
     assert lowest < int(papers.number) < highest
@@ -61,13 +61,13 @@ def test_the_suggested_number_follows_the_date_of_the_player(
 
 @pytest.mark.parametrize("day", ["in the spring", "3 Jan 1905", "31 Feb 1916"])
 def test_a_date_without_a_known_number_gets_none(path: Path, day: str) -> None:
-    change(path, "INSERT INTO pilot_papers VALUES (?, NULL, ?, '')", OWNER, day)
+    change(path, "INSERT INTO pilot_papers (pilotId, number, date, biography) VALUES (?, NULL, ?, '')", OWNER, day)
     assert _papers(path).number == ""
 
 
 def test_without_a_date_the_suggested_number_stays(path: Path) -> None:
     suggested = _papers(path).number
-    change(path, "INSERT INTO pilot_papers VALUES (?, NULL, '', '')", OWNER)
+    change(path, "INSERT INTO pilot_papers (pilotId, number, date, biography) VALUES (?, NULL, '', '')", OWNER)
     assert (_papers(path).number, _papers(path).date) == (suggested, "")
 
 
@@ -124,7 +124,7 @@ def until(done):
     end = time.monotonic() + 20
     while not done(): app.processEvents(); time.sleep(.005); assert time.monotonic() < end
 def stored():
-    db = sqlite3.connect(path); found = db.execute('SELECT * FROM pilot_papers').fetchall(); db.close(); return found
+    db = sqlite3.connect(path); found = db.execute('SELECT pilotId, number, date, biography FROM pilot_papers').fetchall(); db.close(); return found
 w.navigate('DOS-01')
 """
 
@@ -273,13 +273,13 @@ w.navigate('RPT-01'); buttons()['Make the career book'].click(); book = lambda: 
 for choice in book().choices.values(): choice.setChecked(False)
 assert not book().save.isEnabled()  # Nothing that is on offer was chosen.
 next(iter(book().choices.values())).setChecked(True)
-db = sqlite3.connect(path); db.execute("INSERT INTO pilot_papers VALUES (?, NULL, NULL, 'New')", (OWNER,)); db.commit(); db.close()
+db = sqlite3.connect(path); db.execute("INSERT INTO pilot_papers (pilotId, number, date, biography) VALUES (?, NULL, NULL, 'New')", (OWNER,)); db.commit(); db.close()
 w.refresh(); app.processEvents(); assert book().choices[Chapter.BIOGRAPHY].isChecked()
 """)
 
 
 def test_a_window_that_cannot_write_shows_the_papers_and_offers_no_change(path: Path) -> None:
-    change(path, "INSERT INTO pilot_papers VALUES (?, '7000', 'May 1917', 'Son of a watchmaker.')", OWNER)
+    change(path, "INSERT INTO pilot_papers (pilotId, number, date, biography) VALUES (?, '7000', 'May 1917', 'Son of a watchmaker.')", OWNER)
     _window(path, r"""
 w.close(); w = P0Window(live=live); w.show(); w.navigate('DOS-01')
 assert {'No. 7000', 'May 1917', 'Son of a watchmaker.'} <= set(said())
@@ -298,7 +298,7 @@ until(lambda: page() is None); assert 'New here.' in said()
 
 
 def test_the_career_book_holds_the_biography(path: Path) -> None:
-    change(path, "INSERT INTO pilot_papers VALUES (?, NULL, NULL, 'Son of a <b>watchmaker</b>.')", OWNER)
+    change(path, "INSERT INTO pilot_papers (pilotId, number, date, biography) VALUES (?, NULL, NULL, 'Son of a <b>watchmaker</b>.')", OWNER)
     _window(path, r"""
 def book(name, chapters):
     assert write_book(str(folder / name), read_career(live, PilotId(OWNER), whole=True), chapters)

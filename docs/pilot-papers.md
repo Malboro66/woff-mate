@@ -26,7 +26,24 @@ Where no number is known, none is invented. The player can write one.
 
 ## What is stored
 
-Only what the player writes, in the table `pilot_papers` (schema 3.20). A number or a date that is still the suggestion is stored as absent; one that the player cleared is stored as empty. No import reads or writes the table, and the squadron story never reads it. A text that was not saved is kept while the window is open, and every page says when a save failed.
+Only what the player writes, in the table `pilot_papers` (schema 3.20). A number or a date that is still the suggestion is stored as absent; one that the player cleared is stored as empty. The kingdom of a German pilot (schema 3.22) is stored only when it is not the suggested one. No import reads or writes the table, and the squadron story never reads it. A text that was not saved is kept while the window is open, and every page says when a save failed.
+
+## Badge and papers
+
+The Pilot Dossier shows the badge of the pilot and his paper, filled in with his name, his birth, the date and the number. WoFF Mate gives them; the simulator has none. What is not known stays blank, and a date that cannot be read as one is not written. The maintainer supplied the pictures and approved their use on 2026-12-31.
+
+| Pilot | Badge | Paper |
+|---|---|---|
+| France | Metal badge, on a career that has reached September 1916 ([source](http://insignaero.waibe.fr/article-51--pilotes-d-aeronefs-ou-de-dirigeables.html)) | Military brevet |
+| Belgium | Wings. No proof was found that they existed during the war. | Booklet of the aero club, with the pilot's photo |
+| United States | Wings, on a career that has reached August 1917 ([source](https://www.airandspaceforces.com/article/0191wings/)) | Booklet of the Aero Club of America, with the pilot's photo. The date is that of his military rating. |
+| Germany, army | Prussian, or Bavarian when his first squadron is Bavarian: a small b after its number, or Jasta 16, 23, 32, 34, 35 and 76 to 80. The player can choose the other one. | The Prussian certificate for both. The maintainer found no source for a Bavarian one. |
+| Germany, navy | Naval badge | None: the certificate is the army's |
+| RFC | Wings | Letter of the Royal Aero Club, for those with its certificate. There is no picture of the graduation certificate. |
+| RNAS | Eagle | Letter of the Royal Aero Club |
+| RAF: trained from April 1918 | Badge of the RAF, a cap badge, as the maintainer chose | None |
+
+The badge follows the service in which the pilot began: neither a transfer nor a promotion changes it. The game does not tell Bavarians from Prussians, and men of one kingdom also served in units of the other, so the page that changes the papers lets the player choose. The photo is the one chosen in the game and is read from its folder.
 
 ## Documents behind the numbers
 
