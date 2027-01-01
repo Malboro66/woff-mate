@@ -231,6 +231,7 @@ class RosterRow(NamedTuple):
     lines: tuple[str, ...] = ()  # What his card says below the rank.
     own: bool = False
     photo: bytes | None = None
+    medals: tuple[str, ...] = ()
 
 
 _SERVING = {"active", "in service"}  # What a card leaves out, since it is the rule.
@@ -249,6 +250,8 @@ def _career_row(member: CareerMember, story: CareerStory | None) -> RosterRow:
         about.append(f"{missions} {'mission' if missions == 1 else 'missions'}")
     if member.born_on.value is not None:
         about.append(f"Born {date_text(member.born_on)}")
+    if member.medals:
+        about.append(f"{'Medal' if len(member.medals) == 1 else 'Medals'}: {', '.join(member.medals)}")
     if member.biography:
         about.append(member.biography.rstrip("."))
     told = next((companion for companion in story.companions if companion.person == member.member_id),
@@ -270,7 +273,8 @@ def _career_row(member: CareerMember, story: CareerStory | None) -> RosterRow:
                      field_text(member.confirmed_victories), ". ".join(about) + ".",
                      companion_id=told.person if told is not None else None, toward=toward,
                      group="Observers" if member.observer else "In your career",
-                     lines=tuple(line for line in lines if line), own=member.is_own_pilot)
+                     lines=tuple(line for line in lines if line), own=member.is_own_pilot,
+                     medals=member.medals)
 
 
 def victories_text(pilot: HistoricalPilot) -> str:

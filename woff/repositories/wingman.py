@@ -37,6 +37,7 @@ _MUTABLE_FIELDS = (
     "flminutes",
     "bio",
     "role",
+    "medals",
 )
 
 
@@ -130,6 +131,7 @@ class WingmanRepository(BaseRepository):
             evidenceDate=str(row[12] or ""),
             evidenceLocation=str(row[13] or ""),
             role=str(row[14] or ""),
+            medals=str(row[15] or ""),
         )
 
     def _stored_wingmen(self, pilot_id: str) -> list[WoFFWingman]:
@@ -137,7 +139,7 @@ class WingmanRepository(BaseRepository):
             """
             SELECT id, pilotId, rank, fName, sName, skill, morale,
                    status, missions, flminutes, bio,
-                   birthDate, evidenceDate, evidenceLocation, role
+                   birthDate, evidenceDate, evidenceLocation, role, medals
             FROM squad_members
             WHERE pilotId = ?
             ORDER BY id
@@ -184,8 +186,8 @@ class WingmanRepository(BaseRepository):
             INSERT INTO squad_members (
                 id, pilotId, rank, fName, sName, skill, morale,
                 status, missions, flminutes, bio,
-                birthDate, evidenceDate, evidenceLocation, role
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                birthDate, evidenceDate, evidenceLocation, role, medals
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 wingman.id,
@@ -203,6 +205,7 @@ class WingmanRepository(BaseRepository):
                 wingman.evidenceDate or None,
                 wingman.evidenceLocation or None,
                 value("role"),
+                value("medals"),
             ),
         )
         return cursor.rowcount
@@ -283,6 +286,21 @@ class WingmanRepository(BaseRepository):
                     "UPDATE squad_members SET role = ? WHERE id = ?", (wingman.role, found.wingman_id))
                 learned = learned or wingman.role == OBSERVER
         return learned
+
+    def learn_medals(self, pilot_id: str, wingmen: Sequence[WoFFWingman]) -> None:
+        """Give the medals to the members stored before medals were, from a Dossier already applied."""
+        unknown = {str(row[0]) for row in self._conn.execute(
+            "SELECT id FROM squad_members WHERE pilotId = ? AND medals IS NULL", (pilot_id,))}
+        if not unknown:
+            return
+        active = self.active_wingmen(pilot_id)
+        for wingman in wingmen:
+            if "medals" not in (wingman.present_fields or ()):
+                continue
+            found = resolve_wingman_identity(wingman, active)
+            if found.kind is WingmanIdentityResolutionKind.MATCHED and found.wingman_id in unknown:
+                self._conn.execute(
+                    "UPDATE squad_members SET medals = ? WHERE id = ?", (wingman.medals, found.wingman_id))
 
     def upsert_wingmen_batch(
         self,
