@@ -8,8 +8,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from .rpg_condition import CAREER_ENDED, died
 from .rpg_events import UNKNOWN, Event, normalize_service_status
+from .rpg_outcomes import CAREER_ENDED, died
 from .rpg_social import INFLUENCE
 
 FLIGHTS = "flights"

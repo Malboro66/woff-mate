@@ -10,7 +10,6 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from itertools import groupby
 
-from .rpg_condition import DANGEROUS_TASKS, fatal_missions, landing_of
 from .rpg_events import (
     TRAIT_EVENTS,
     UNKNOWN,
@@ -20,6 +19,7 @@ from .rpg_events import (
     career_events,
     reconcile,
 )
+from .rpg_outcomes import DANGEROUS_TASKS, fatal_missions, landing_of
 
 VETERAN = "Veteran"
 ACE = "Ace"

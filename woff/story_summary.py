@@ -6,8 +6,9 @@ import sqlite3
 
 from .repositories.career_reader import CareerReader
 from .rpg_companions import companions
-from .rpg_condition import CAREER_ENDED, band
+from .rpg_condition import band
 from .rpg_events import career_events
+from .rpg_outcomes import CAREER_ENDED
 from .rpg_social import regard_band
 from .rpg_story import Standing, standings
 from .rpg_traits import held_traits

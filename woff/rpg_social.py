@@ -8,14 +8,14 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from itertools import groupby
 
 from .rpg_companions import KNOW_ONLY_PILOT, Companion, companions, level
-from .rpg_condition import CAREER_ENDED, died, fatal_missions, landing_of
 from .rpg_events import IN_SERVICE, RULESET_VERSION, UNKNOWN, Event, career_events
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
 from .rpg_observers import OBSERVER_COMPANION, is_two_seater
+from .rpg_outcomes import CAREER_ENDED, died, fatal_missions, landing_of
 from .rpg_traits import ACE, ALOOF, BRAGGART, GOOD_COMRADE, HARDENED, SURVIVOR, VETERAN
 
 RESTING_REGARD = {"low": 45, "middle": 50, "high": 55}
@@ -181,6 +181,10 @@ class SocialState:
         """Date, time and aircraft of the last mission of the pilot."""
         self._traits: dict[str, Event] = {}
         """The latest change of each Trait that the pilot has or had."""
+        self.lost: dict[str, int] = {}
+        """What each man felt for the pilot before the date of a change of his status, by event."""
+        self.learned: dict[str, list[str]] = {}
+        """The companions who learned of each death, by event."""
         self._heard: dict[str, dict[str, Event]] = {}
         """The Traits that each companion knows, with the event that gave each."""
 
@@ -217,6 +221,10 @@ class SocialState:
     # ── Projection ──
 
     def _advance(self, day: str, events: list[Event], people: dict[str, Companion]) -> None:
+        yesterday = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        for event in events:
+            if event.event_type == "status_changed" and self.knows(event.aggregate_id, self.pilot):
+                self.lost[event.event_key] = self._regards[event.aggregate_id, self.pilot].on(yesterday)
         self.date = day
         created = {e.aggregate_id for e in events if e.event_type == "character_created"}
         for person in sorted(created):
@@ -434,7 +442,8 @@ class SocialState:
             self._remember(effects, event, "own wound", person, person)
 
     def _about_death(self, effects: _Effects, event: Event, person: str) -> None:
-        for owner in self._informed(person):
+        self.learned[event.event_key] = self._informed(person)
+        for owner in self.learned[event.event_key]:
             for other in [self.pilot, *self.companions]:
                 if other not in {owner, person} and self.knows(owner, other):
                     self._regard(effects, event, "companion killed", owner, other, 4)

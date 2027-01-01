@@ -23,19 +23,20 @@ from .rpg_observers import OBSERVER_COMPANION, first_two_seater
 from .rpg_ranks import is_promotion
 
 EVENT_SCHEMA_VERSION = 1
-RULESET_VERSION = 2
+RULESET_VERSION = 3
 
 # The order of the types within one date and time.
 EVENT_TYPES = (
     "world_started", "character_created", "mission_flown", "claim_submitted",
     "claim_decided", "encounter_resolved", "days_together", "shared_missions",
-    "flown_together", "rank_changed", "status_changed", "trait_changed", "encounter_considered",
+    "flown_together", "rank_changed", "status_changed", "trait_changed", "rules_changed",
+    "encounter_considered",
 )
 # Traits come from the other events. Encounters are offered once and lived by the player,
 # so nothing withdraws them.
 TRAIT_EVENTS = frozenset({"trait_changed"})
 EVIDENCE_EVENTS = frozenset(EVENT_TYPES) - TRAIT_EVENTS - {
-    "encounter_considered", "encounter_resolved",
+    "rules_changed", "encounter_considered", "encounter_resolved",
 }
 # Task names that the game writes and that need no entry in MISSION_TYPE_MAP.
 _UNMAPPED_TASKS = ("Test Flight", "Free Flight")
@@ -351,7 +352,7 @@ class Event:
     @property
     def order(self) -> tuple:
         """Position in the campaign, taken only from the evidence."""
-        place = {"character_created": 0, "trait_changed": 2, "encounter_considered": 3}
+        place = {"character_created": 0, "trait_changed": 2, "rules_changed": 3, "encounter_considered": 4}
         return (
             self.event_type != "world_started",
             self.effective_at,
@@ -374,6 +375,8 @@ def normalize_service_status(raw: str) -> str:
     words = set(value.replace("-", " ").split())
     if "leave" in words:
         return "leave"
+    if value in {"missing in action", "mia"}:
+        return "missing"
     if words & {"pow", "prisoner", "captured"}:
         return "prisoner"
     if words & {"retired", "invalided", "discharged", "survived"} or "end of war" in value:
@@ -818,3 +821,16 @@ def reconcile(
             ruleset_version=RULESET_VERSION,
         ))
     return sorted(added, key=lambda event: event.order)
+
+
+def move_rules(
+    world: World, ledger: Iterable[Event], ruleset: int, day: str, recorded_at: str
+) -> list[Event]:
+    """The event of a story that moves to newer rules on the latest known campaign date."""
+    draft = Draft("rules_changed", (ruleset,), day, {"ruleset": ruleset}, ("career", world.career_id), "Rule")
+    return reconcile(world, ledger, [draft], no_draw, recorded_at, frozenset())
+
+
+def no_draw(key: str, count: int, highest: int) -> Sequence[int]:
+    """For an event that needs no numbers, or brings its own."""
+    raise ValueError("this event needs no draws")

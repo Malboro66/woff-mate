@@ -9,9 +9,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
-from .rpg_condition import died
 from .rpg_events import GROUND_CREW, Event, career_events
 from .rpg_observers import OBSERVER_COMPANION
+from .rpg_outcomes import died
 
 # The descriptors of each dimension when it is low and when it is high.
 DESCRIPTORS = {

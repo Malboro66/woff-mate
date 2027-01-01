@@ -9,7 +9,7 @@ Scope: specification only. It defines four of the eight first-version states of 
 authorizes no production code, schema migration or change to current formulas.
 All numbers are proposed game balance, not medical or historical claims.
 
-The rules are in `woff/rpg_condition.py`, in memory only. They apply only to a career with
+The rules are in `woff/rpg_condition.py`, and those of grief in `woff/rpg_grief.py`, in memory only. They apply only to a career with
 the social RPG, which the player begins in the career window, and the current formulas did not change.
 
 ## Current behavior
@@ -98,6 +98,7 @@ the current formulas are not converted, because they have no recorded cause.
 | Claim rejected | The record is explicitly unconfirmed or rejected | 0 | -5 | 0 |
 | Encounter | The [answer of the player](rpg-encounters.md#the-twenty-encounters) | -10 to +10 | -10 to +10 | -10 to +10 |
 | Companion killed | The Dossier states the death of an identified companion | 0 | -8 | +10 |
+| Missing man alive | The Dossier states that a [missing companion](rpg-grief.md#what-the-game-states-about-a-companion) who was close to the pilot is alive | 0 | +5 | 0 |
 | Pilot wounded | The Dossier status changes to wounded | 0 | -20 | +20 |
 
 Effects of the result, damage and claims are added to those of the mission.
@@ -177,7 +178,8 @@ For one day, with every fraction rounded up:
 
 - Fatigue falls by 30% of its value.
 - Stress falls by 20% of its value.
-- Morale moves toward 75 by 10% of the distance, from above or below.
+- Morale moves toward 75 by 10% of the distance, from above or below. During a
+  [grief](rpg-grief.md#what-it-changes-in-the-pilot) it moves toward 75 less what remains of the largest one.
 
 | Pilot status | Effect on recovery |
 |---|---|

@@ -18,8 +18,10 @@ from ..parsers.pilot_data_parser import WoFFPilotDataParser
 from ..repositories import rpg_world as rpg_world_module
 from ..repositories.rpg_tables import RPG_TABLES
 from ..rpg_companions import companions
+from ..rpg_condition import project_condition
 from ..rpg_encounters import OPEN, offers
-from ..rpg_events import current_events
+from ..rpg_events import RULESET_VERSION, current_events
+from ..rpg_grief import losses
 from ..rpg_ground_crew import GROUND_CREW, MECHANIC, crew_list
 from ..rpg_import import RpgImport, mission_record
 from .rpg_career import day, drawn_by_key
@@ -923,6 +925,29 @@ def test_a_career_that_receives_the_encounters_later(game):
     assert offers(game.ledger, day(12)) == []
     game.log(*FLIGHTS, confirmed(1, 4), flight(12), flight(14, SHOT))
     assert [offer.encounter for offer, _ in offers(game.ledger, day(14))] == [4]
+    game.db.close()
+
+
+@pytest.mark.usefixtures("only_draws")
+def test_a_career_that_receives_the_grief_later(game):
+    """A world of the second ruleset: what happened before the move weighs as it did."""
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.dossier(2, member(A, "Killed"), member(B), missions=2)
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE rpg_worlds SET rulesetVersion = 2")
+        connection.execute("UPDATE rpg_events SET rulesetVersion = 2")
+    before = game.ledger
+    old = project_condition(before, day(8)).condition
+    game.engine.rpg.adopt_ruleset(game.pilot)
+    [mark] = game.current("rules_changed")
+    assert (mark.effective_at, mark.facts) == (day(2), {"ruleset": RULESET_VERSION})
+    assert game.ledger[:len(before)] == before and project_condition(game.ledger, day(8)).condition == old
+    game.dossier(9, member(A, "Killed"), member(B, "Killed"), missions=3)
+    assert [death.effective_at for death in losses(game.ledger).deaths] == [day(9)]
+    stored = rows(game.db, "SELECT * FROM rpg_states ORDER BY 1, 2, 3, 4")
+    game.db.rpg_worlds.rebuild(game.pilot)
+    assert rows(game.db, "SELECT * FROM rpg_states ORDER BY 1, 2, 3, 4") == stored
     game.db.close()
 
 

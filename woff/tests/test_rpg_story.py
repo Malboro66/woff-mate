@@ -27,7 +27,7 @@ from ..career_views import (
 from ..database import DatabaseManager
 from ..repositories import rpg_world as rpg_world_module
 from ..rpg_condition import AFTERMATH, EFFECTS
-from ..rpg_encounters import ENCOUNTERS, MARKS
+from ..rpg_encounters import ENCOUNTERS, MARKS, WAITING_FOR_LINES
 from ..rpg_events import RULESET_VERSION
 from ..rpg_import import RpgImport
 from ..rpg_story import AT_REST, TracedChange, band_causes, moving_cause
@@ -457,7 +457,7 @@ def test_the_lines_of_the_encounters_are_those_of_the_definition():
     first = definition[definition.index("## The twenty encounters"):definition.index("### Rules for the lines")]
     parts = re.split(r"^\*\*(\d+)\. ", first, flags=re.MULTILINE)
     rows = {int(row.split("|")[1]): row for row in definition.splitlines() if re.match(r'\| \d+ \| "', row)}
-    assert set(LINES) == set(ENCOUNTERS) == {int(number) for number in parts[1::2]} == set(rows)
+    assert set(LINES) == set(ENCOUNTERS) - WAITING_FOR_LINES == {int(number) for number in parts[1::2]} == set(rows)
     for number, text in zip(map(int, parts[1::2]), parts[2::2], strict=True):
         lines = LINES[number]
         assert re.findall(r'^\| "(.*?)" \|', text, flags=re.MULTILINE) == list(lines.answers), number
