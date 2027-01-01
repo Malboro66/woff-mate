@@ -235,6 +235,10 @@ class RpgWorldRepository(BaseRepository):
         """Have the next update calculate the story again, also if the files state nothing new."""
         self._query("UPDATE rpg_worlds SET projectedAt = NULL WHERE pilotId = ?", (pilot_id,))
 
+    def waits(self, pilot_id: str) -> bool:
+        return bool(self._fetch_one(
+            "SELECT 1 FROM rpg_worlds WHERE pilotId = ? AND projectedAt IS NULL", (pilot_id,)))
+
     def last_recorded(self, pilot_id: str) -> str:
         """The time that the last event of a career has, or nothing."""
         row = self._fetch_one(
