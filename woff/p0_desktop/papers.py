@@ -9,12 +9,14 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QRadioButton,
     QVBoxLayout,
     QWidget,
 )
 
 from ..career_views import PilotPapers
-from ..ui_theme import SIZES
+from ..starting_items import BAVARIAN, PRUSSIAN
+from ..ui_theme import COLORS, SIZES
 from .formatting import date_text
 from .painting import PaperCard
 from .widgets import Columns, Field, pad, text
@@ -31,6 +33,7 @@ class Draft(NamedTuple):
     number: str | None
     date: str | None
     biography: str
+    kingdom: str | None = None
 
 
 def papers_fields(papers: PilotPapers) -> list[Field]:
@@ -80,10 +83,10 @@ class PapersPage(QWidget):
     def __init__(self, papers: PilotPapers, draft: Draft | None, keep_draft: Callable[[Draft], None],
                  save: Callable[[Draft], None], close: Callable[[], None]) -> None:
         super().__init__()
-        written = draft or Draft(papers.number, papers.date, papers.biography)
+        written = draft or Draft(papers.number, papers.date, papers.biography, papers.kingdom)
         self._suggested = papers.suggested_number, papers.suggested_date
         self.number, self.date = (QLineEdit(suggested if own is None else own) for own, suggested in zip(
-            written, self._suggested))
+            written[:2], self._suggested))
         self.biography = QPlainTextEdit(written.biography)
         self.biography.setMinimumHeight(_EDITOR_HEIGHT)
         self.biography.setTabChangesFocus(True)
@@ -100,6 +103,23 @@ class PapersPage(QWidget):
             "WoFF Mate suggests a number that fits the date, also when you change the date. Clear it to leave it out of the dossier."
             if papers.suggested_number else
             "WoFF Mate knows no number for this paper. You can write one, or leave it empty.", "paperMuted"))
+        self._suggested_kingdom = papers.suggested_kingdom
+        self.kingdoms = {name: QRadioButton(name) for name in (PRUSSIAN, BAVARIAN)} if papers.suggested_kingdom else {}
+        if self.kingdoms:
+            choice = QWidget()
+            side = QHBoxLayout(choice)
+            side.setContentsMargins(0, 0, 0, 0)
+            side.setSpacing(SIZES["space.6"])
+            for name, button in self.kingdoms.items():
+                button.setChecked(name == (written.kingdom or papers.suggested_kingdom))
+                # The theme of the system may write in white, which the paper would hide.
+                button.setStyleSheet(f"color: {COLORS['color.text.ink']};")
+                button.toggled.connect(lambda: keep_draft(self.draft))
+                side.addWidget(button)
+            side.addStretch(1)
+            inside.addWidget(_labelled("Prussian or Bavarian badge", choice))
+            inside.addWidget(text("WoFF Mate chooses it from his first squadron. A transfer does not change it.",
+                                  "paperMuted"))
         inside.addWidget(_labelled("Biography", self.biography))
         inside.addWidget(text("Your own words. They also go in the career book, and nothing in the story "
                               "changes with them.", "paperMuted"))
@@ -128,7 +148,8 @@ class PapersPage(QWidget):
     def draft(self) -> Draft:
         number, day = (None if (own := box.text().strip()) == suggested else own
                        for box, suggested in zip((self.number, self.date), self._suggested))
-        return Draft(number, day, self.biography.toPlainText())
+        kingdom = next((name for name, button in self.kingdoms.items() if button.isChecked()), None)
+        return Draft(number, day, self.biography.toPlainText(), None if kingdom == self._suggested_kingdom else kingdom)
 
     def wait(self) -> None:
         """While the words are being kept."""
@@ -142,6 +163,8 @@ class PapersPage(QWidget):
     def _show(self, working: bool, note: str) -> None:
         for box in (self.number, self.date, self.biography):
             box.setReadOnly(working)
+        for button in self.kingdoms.values():
+            button.setEnabled(not working)
         self._save.setText("Saving\u2026" if working else "Save")
         self._save.setEnabled(not working)
         self._cancel.setEnabled(not working)

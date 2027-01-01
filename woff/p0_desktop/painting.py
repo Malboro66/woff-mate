@@ -40,7 +40,7 @@ DRAWING_MINIMUM = QSize(360, 220)
 _loaded: dict[Path, tuple[str, ...]] = {}
 
 
-def _load_fonts(folder: Path) -> tuple[str, ...]:
+def load_fonts(folder: Path) -> tuple[str, ...]:
     """Register the bundled fonts once; an absent or damaged file never stops startup."""
     if folder not in _loaded:
         families: list[str] = []
@@ -52,7 +52,7 @@ def _load_fonts(folder: Path) -> tuple[str, ...]:
 
 def heading_families(folder: Path | None = None) -> list[str]:
     """Headings in Source Serif 4 when bundled or installed, otherwise Georgia."""
-    bundled = [name for name in _load_fonts(folder or FONTS) if name.startswith(HEADING_FAMILY)]
+    bundled = [name for name in load_fonts(folder or FONTS) if name.startswith(HEADING_FAMILY)]
     # Fontconfig replaces an absent first family with a sans-serif face, so
     # headings would lose their serif before Georgia or serif is considered.
     if QFontDatabase.hasFamily(HEADING_FAMILY):

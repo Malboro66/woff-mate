@@ -158,7 +158,7 @@ class CareerReader:
         """What the player wrote about his pilot, if he did."""
         if not self._has_table("pilot_papers"):
             return None
-        rows = self._rows("SELECT number, date, biography FROM pilot_papers WHERE pilotId = ?", pilot_id)
+        rows = self._rows("SELECT * FROM pilot_papers WHERE pilotId = ?", pilot_id)
         return rows[0] if rows else None
 
     def ranks(self, pilot_id: str) -> list[Row]:

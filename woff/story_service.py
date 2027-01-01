@@ -57,10 +57,11 @@ class StoryService:
         return self._worker.submit(
             self._write, "squadron story, answer", lambda db: self._rpg(db).answer(career, encounter, number))
 
-    def keep_papers(self, career: str, number: str | None, day: str | None, biography: str) -> Future[bool]:
+    def keep_papers(self, career: str, number: str | None, day: str | None, biography: str,
+                    kingdom: str | None = None) -> Future[bool]:
         """Keep the player's words about his pilot. False when they were not kept."""
         return self._worker.submit(
-            self._write, "pilot's papers", lambda db: db.keep_papers(career, number, day, biography))
+            self._write, "pilot's papers", lambda db: db.keep_papers(career, number, day, biography, kingdom))
 
     def _write(self, action: str, change: Callable[[DatabaseManager], object]) -> bool:
         try:

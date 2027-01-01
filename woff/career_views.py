@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
 
+from .starting_items import StartingItems
 from .ui_contracts import FieldValue, MissionId, PilotId
 
 DEAD = frozenset({"Deceased", "Dead", "KIA"})  # The statuses of a pilot who died.
@@ -111,6 +112,10 @@ class PilotPapers:
     suggested_number: str
     suggested_date: str
     biography: str
+    holder: str = ""
+    items: StartingItems = StartingItems()
+    kingdom: str = ""  # Prussian or Bavarian, for a pilot of the German army.
+    suggested_kingdom: str = ""
 
 
 @dataclass(frozen=True)

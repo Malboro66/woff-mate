@@ -29,11 +29,16 @@ class Document:
 
     def number_on(self, written: str) -> str:
         """The number that fits a date in the player's words; empty when none is known for it."""
-        written = re.sub(r"\bSept\b", "Sep", written)
-        month_only = re.fullmatch(r"\s*([^\W\d]+)[.,]?\s+(\d{4})\s*", written)
-        # The middle of the month.
-        day = normalize_date(f"15 {month_only[1]} {month_only[2]}" if month_only else written)
-        return _number(self.series, date.fromisoformat(day)) if day else ""
+        read = read_day(written)
+        return _number(self.series, read[0]) if read is not None else ""
+
+
+def read_day(written: str) -> tuple[date, bool] | None:
+    """A date in the player's words, and whether it names the day; a month alone stands for its middle."""
+    written = re.sub(r"\bSept\b", "Sep", written)
+    month_only = re.fullmatch(r"\s*([^\W\d]+)[.,]?\s+(\d{4})\s*", written)
+    day = normalize_date(f"15 {month_only[1]} {month_only[2]}" if month_only else written)
+    return (date.fromisoformat(day), month_only is None) if day else None
 
 
 def _points(*known: tuple[str, int]) -> tuple[tuple[date, int], ...]:
@@ -61,10 +66,11 @@ SERIES: dict[str, tuple[tuple[date, int], ...]] = {
 _AFTER, _SPREAD = 75, 31
 _AFTER_GRADUATION, _GRADUATION_SPREAD = 28, 15
 _GRADUATION_BEGAN = SERIES["Royal Flying Corps"][0][0]
-_RAF_BEGAN = date(1918, 4, 1)
+RAF_BEGAN = date(1918, 4, 1)
 _AVIATOR_RATING_BEGAN = date(1917, 6, 3)
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-_GERMAN_NAVY = {rank.casefold() for ranks in RANK_ORDER["German naval"] for rank in ranks}
+_BRITISH_NAVY, _GERMAN_NAVY = ({rank.casefold() for ranks in RANK_ORDER[navy] for rank in ranks}
+                               for navy in ("British RNAS", "German naval"))
 
 
 def _number(series: str, day: date) -> str:
@@ -82,6 +88,13 @@ def _day(day: date) -> str:
     return f"{day.day} {_month(day)}"
 
 
+def flew_for_the_navy(nation: str, first_rank: str) -> bool:
+    service, rank = NationService(nation), first_rank.strip().casefold()
+    if service.nation_code is NationCode.GB:
+        return service.service_code is ServiceCode.RNAS or rank.startswith("flight ") or rank in _BRITISH_NAVY
+    return service.nation_code is NationCode.DE and rank in _GERMAN_NAVY
+
+
 def suggested_document(nation: str, first_rank: str, joined: date | None, career: str) -> Document | None:
     """The document of a pilot who joined his squadron on that day, the same at every reading.
 
@@ -93,14 +106,13 @@ def suggested_document(nation: str, first_rank: str, joined: date | None, career
     day = joined - timedelta(days=_AFTER + drawn[0] % _SPREAD) if joined is not None else None
     rank = first_rank.strip().casefold()
     if service.nation_code is NationCode.GB:
-        return _british(service.service_code is ServiceCode.RNAS or rank.startswith("flight "),
-                        rank == "sergeant", day, joined, drawn[1])
+        return _british(flew_for_the_navy(nation, first_rank), rank == "sergeant", day, joined, drawn[1])
     if service.nation_code is NationCode.FR:
         return Document("Military pilot's brevet", "Granted", _number("France", day) if day else "",
                         _day(day) if day else "", "France")
     month = _month(day) if day else ""
     if service.nation_code is NationCode.DE:
-        return Document("Naval pilot's badge" if rank in _GERMAN_NAVY else "Military pilot's badge",
+        return Document("Naval pilot's badge" if flew_for_the_navy(nation, first_rank) else "Military pilot's badge",
                         "Awarded", "", month)
     if service.nation_code is NationCode.BE:
         return Document("Military pilot's brevet", "Granted", "", month)
@@ -114,7 +126,7 @@ def _british(naval: bool, sergeant: bool, day: date | None, joined: date | None,
     if naval or (graduated is not None and graduated < _GRADUATION_BEGAN):
         return Document("Royal Aero Club certificate", "Awarded", _number("Royal Aero Club", day) if day else "",
                         _day(day) if day else "", "Royal Aero Club")
-    force = "RAF" if graduated is not None and graduated >= _RAF_BEGAN else "RFC"
+    force = "RAF" if graduated is not None and graduated >= RAF_BEGAN else "RFC"
     # The sergeants had a series of their own, of which only one number is known.
     series = "" if sergeant else "Royal Flying Corps"
     number = _number(series, graduated) if graduated else ""
