@@ -118,9 +118,10 @@ _GB_RFC_SQUADRON = frozenset({"16 rfc"})
 # number; either of them alone never selects the ranks.
 _GB_NUMBERED_SOURCE = re.compile(r"(?:rfc|raf)-([1-9][0-9]{0,2})")
 _GB_NUMBERED_DISPLAY = re.compile(r"([1-9][0-9]{0,2}) (rfc|raf)")
-# The home flights of the RNAS, the home defence squadrons and the Australian ones hold the ranks of
-# the army: RNAS Yarmouth states them, and the game has no other British list for the rest.
-_GB_ARMY_RANKS_SOURCE = re.compile(r"(?:defence|war) flight +[a-z]+|[1-9][0-9]{0,2} sqn|afc-[1-9]")
+# A home flight of the RNAS may hold the ranks of the army: RNAS Yarmouth states them. So do the home
+# defence squadrons and the Australian ones, for which the game has no other British list.
+_GB_HOME_FLIGHT = re.compile(r"(?:defence|war) flight +[a-z]+")
+_GB_ARMY_RANKS_SOURCE = re.compile(r"[1-9][0-9]{0,2} sqn|afc-[1-9]")
 _GB_RNAS_SQUADRON = frozenset({"1 sqn rnas", "hq sqn 1 wing rnas"})
 
 
@@ -161,7 +162,7 @@ def _drawn_day(value: str) -> str:
 def _mended(name: str) -> str:
     """A name from the Belgian lists of the game, whose accents are UTF-8 read as single letters."""
     try:
-        return name.encode("latin-1").decode("utf-8")
+        return name.encode("cp1252").decode("utf-8")
     except UnicodeError:
         return name
 
@@ -232,7 +233,11 @@ def _observed_rank_profile(
                 # the shared British general catalogue.
                 return frozenset(), frozenset()
             return _GB_GENERAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
-        if unit in _GB_RFC_SQUADRON or unit == "raf" or _GB_ARMY_RANKS_SOURCE.fullmatch(context_unit):
+        if _GB_HOME_FLIGHT.fullmatch(context_unit):
+            return _GB_GENERAL_PILOT_RANKS | _GB_NAVAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
+        if unit in _GB_RFC_SQUADRON or unit == "raf" or (
+            _GB_ARMY_RANKS_SOURCE.fullmatch(context_unit) and "rnas" not in unit
+        ):
             return _GB_GENERAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
         if unit in _GB_RNAS_SQUADRON:
             return _GB_NAVAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS

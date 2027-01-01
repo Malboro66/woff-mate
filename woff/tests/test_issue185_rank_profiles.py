@@ -376,6 +376,10 @@ def test_nonconflicting_rfc_and_raf_still_admitted(
         ("Britain", "RNAS Yarmouth", "Defence Flight Yarmouth", "Lieutenant", "Captain"),
         ("Britain", "RNAS Example", "War Flight Example", "Sergeant", "N/A"),
         ("Britain", "Home Defence", "39 Sqn", "2nd Lieutenant", "N/A"),
+        ("Britain", "RNAS Dover", "Defence Flight Dover", "Flight Lieutenant", "N/A"),
+        ("Britain", "RNAS Dover", "War Flight Dover", "Flight Commander", "N/A"),
+        ("Britain", "1 Sqn RNAS", "1 Sqn", "Flight Lieutenant", "N/A"),
+        ("Britain", "3 Sqn RNAS", "3 Sqn", "Flight Lieutenant", "N/A"),
         ("Britain", "68 RFC", "AFC-2", "Captain", "N/A"),
         ("Britain", "2 AFC", "AFC-2", "Captain", "N/A"),
         ("Belgium", "Escadrille I", "Esc I", "Adjudant", "Adjutant"),
@@ -418,11 +422,12 @@ def test_the_new_units_still_refuse_a_rank_of_another_list(
     assert parser.validation_status is DossierValidationStatus.INVALID_ROSTER
 
 
-def test_a_belgian_name_with_broken_accents_is_mended() -> None:
-    broken = _member("Sergent", "Ren\u00c3\u00a9", "Example")
+@pytest.mark.parametrize("name", ["Ren\u00e9", "\u00c9mile", "Micha\u00ebl"])
+def test_a_belgian_name_with_broken_accents_is_mended(name: str) -> None:
+    broken = _member("Sergent", name.encode("utf-8").decode("cp1252"), "Example")
     parser = WoFFDossierParser()
     assert parser.parse_bytes(
         _case("Belgium", "Escadrille I", "Sergent", source_unit="Esc I", change_index=63, change_to=broken),
         "Pilot1Dossier.txt",
     )
-    assert parser.wingmen[0].fName == "Ren\u00e9"
+    assert parser.wingmen[0].fName == name

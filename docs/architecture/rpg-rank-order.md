@@ -17,12 +17,14 @@ From the lowest to the highest:
 | British RFC and RAF | Sergeant, 2nd Lieutenant, Lieutenant, Captain, Major | High |
 | British RNAS | Flight Sub-Lieutenant, Flight Lieutenant, Flight Commander, Squadron Commander | High |
 | French | Caporal, Sergent, Adjutant, Sous Lieutenant, Lieutenant, Capitaine | High |
+| Belgian | Caporal, Sergent, Adjudant, Sous Lieutenant, 1.eme Lieutenant, Capitaine | High; added on 2027-01-01, not checked by the maintainer |
 | German | Gefreiter, Unteroffizier, Vizefeldwebel, Feldwebel, Leutnant, Oberleutnant, Hauptmann = Rittmeister | High |
 | German naval | Flugmaat, Oberflugmaat, Vizeflugmeister, Flugmeister, Oberflugmeister, Leutnant zur See, Oberleutnant zur See | Probable |
 | American | 2nd Lieutenant, 1st Lieutenant, Captain, Major, Lt Colonel | High |
 
 - **Rittmeister** is the cavalry name for a captain, so a change between it and Hauptmann
   is not a promotion.
+- **Belgian:** the order of the French army, whose ranks these are. The spelling is the game's.
 - **German naval:** no source that states the order of the five `Flug-` ranks was found.
   The list follows the general pattern of the navy, in which Maat, Obermaat,
   Vizefeldwebel, Feldwebel and the Deckoffizier ranks rise in this order.

@@ -463,15 +463,18 @@ def _papers(owner: PilotId, pilot: Row, written: Row | None, ranks: Sequence[Row
         starting_items(nation, first_rank, paper.name, enlisted, today, kingdom, unit), kingdom, suggested)
 
 
-def _companion_papers(pilot: Row, member: Row, today: date | None) -> PilotPapers:
+def _companion_papers(pilot: Row, member: Row, records: Sequence[Row], today: date | None) -> PilotPapers:
     """The badge and the paper of a companion. The game dates neither, so the date and the number stay blank."""
     joined, nation = _date(pilot["enlisted"]), str(pilot["nation"] or "")
     # Nobody knows when he came: he has what a pilot who came with the career's one would have.
     came = date.fromisoformat(joined) if joined else today
-    rank, unit = str(member["rank"] or ""), str(pilot["squadron"] or "")
+    rank, squadron = str(member["rank"] or ""), str(pilot["squadron"] or "")
+    # Each name that the squadron of today has had: one that is of the RAF now may come from the RNAS.
+    file = next((str(row["squadron"]) for row in reversed(records) if row["squadron"]), "")
+    unit = " ".join([file, squadron, *(str(row["squadronName"]) for row in records if row["squadron"] == file and file)])
     paper = suggested_document(nation, rank, came, str(member["id"]), unit)
     items = starting_items(nation, rank, paper.name if paper else "", came, today,
-                           suggested_kingdom(nation, rank, unit), unit)
+                           suggested_kingdom(nation, rank, squadron), unit)
     return PilotPapers(
         _day(member["birthDate"]), _birth_place(member), None, items.paper_name,
         "", "", "", "", "", "", f"{member['fName'] or ''} {member['sName'] or ''}".strip(), items)
@@ -720,11 +723,12 @@ class CareerQueries:
             pilot = reader.pilot(owner.value)
             if pilot is None:
                 return ()
-            today = _day_seen(pilot, reader.missions(owner.value))[0]
+            today, records = _day_seen(pilot, reader.missions(owner.value))[0], reader.service_records(owner.value)
             return (_member(pilot, pilot["name"], pilot["killsCount"], own=True), *(
                 # The Dossier's victory count of a companion is not stored.
                 _member(row, f"{row['fName'] or ''} {row['sName'] or ''}", None,
-                        papers=None if row.get("role") == OBSERVER else _companion_papers(pilot, row, today))
+                        # Without a role, nobody knows yet in which seat he flies.
+                        papers=_companion_papers(pilot, row, records, today) if row.get("role") == "" else None)
                 for row in reader.members(owner.value)))
 
         def undated(reader: CareerReader) -> int:

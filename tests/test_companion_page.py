@@ -76,3 +76,28 @@ def test_what_the_game_does_not_say_of_a_companion_stays_blank(path: Path) -> No
     assert (one.items.badge, one.items.paper) == ("badge-france", "paper-france")
     change(path, "UPDATE pilots SET enlisted = NULL")
     assert papers() is not None
+
+
+def _companion(path: Path) -> PilotPapers | None:
+    notes = CareerQueries(lambda: sqlite3.connect(path)).notes(PilotId(OWNER))
+    assert notes.members is not None
+    return notes.members[1].papers
+
+
+def test_a_companion_whose_seat_is_unknown_has_no_papers(path: Path) -> None:
+    change(path, "UPDATE squad_members SET role = NULL")  # Stored before the seat was read.
+    assert _companion(path) is None
+
+
+def test_the_royal_air_force_does_not_take_the_eagle_from_the_naval_companions(path: Path) -> None:
+    change(path, "UPDATE pilots SET nation = 'Britain', enlisted = '1917-08-20', squadron = 'RAF Example' WHERE id = ?", OWNER)
+    change(path, "UPDATE squad_members SET rank = 'Captain'")
+    for position, (name, day) in enumerate((("RNAS Example", "1917-08-20"), ("RAF Example", "1918-04-01"))):
+        change(path, "INSERT INTO service_records VALUES (?, ?, '08:00', '', '', 'Defence Flight Example', ?, '', '', ?)",
+               OWNER, day, name, position)
+    found = _companion(path)
+    assert found is not None and (found.items.badge, found.items.paper) == ("badge-rnas", "paper-royal-aero-club")
+    # After a transfer, the squadron of today tells their service.
+    change(path, "INSERT INTO service_records VALUES (?, '1918-05-01', '08:00', '', '', 'RFC-11', '11 RAF', '', '', 2)", OWNER)
+    found = _companion(path)
+    assert found is not None and found.items.badge == "badge-rfc"
