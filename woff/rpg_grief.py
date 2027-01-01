@@ -52,7 +52,7 @@ class Grief:
 class Losses:
     griefs: tuple[Grief, ...] = ()
     deaths: tuple[Event, ...] = ()
-    """The deaths that follow these rules, in campaign order, also those that nobody mourns."""
+    """The deaths of which the pilot was told, in campaign order, also those that nobody mourns."""
     news: frozenset[str] = frozenset()
     """The changes of status that bring the pilot good news of a missing man."""
 
@@ -66,14 +66,14 @@ class Losses:
 
 def _applies(ledger: Iterable[Event], events: Iterable[Event]) -> str | None:
     """The last date of the older rules, empty without one, or nothing if the story still has them."""
+    begun = [event.ruleset_version for event in ledger if event.event_type == "world_started"]
+    if begun and min(begun) >= GRIEF_SINCE:
+        return ""
     moves = [
         event.effective_at for event in events
         if event.event_type == "rules_changed" and event.facts["ruleset"] >= GRIEF_SINCE
     ]
-    if moves:
-        return min(moves)
-    begun = [event.ruleset_version for event in ledger if event.event_type == "world_started"]
-    return "" if begun and min(begun) >= GRIEF_SINCE else None
+    return min(moves, default=None)
 
 
 def losses(ledger: Iterable[Event], until: str = "") -> Losses:
@@ -126,7 +126,7 @@ def losses(ledger: Iterable[Event], until: str = "") -> Losses:
                 sizes[person] = COMPANION_DAYS[level(social.companions[person].personality.warmth)]
         griefs += [_grief(event, mourner, size, events, pilot) for mourner, size in sizes.items() if size]
     return Losses(
-        tuple(griefs), tuple(event for event, _ in deaths),
+        tuple(griefs), tuple(event for event, hears in deaths if hears),
         frozenset(event.event_key for event in found if closeness(event)),
     )
 

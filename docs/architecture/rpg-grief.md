@@ -139,7 +139,7 @@ before they enter the application. The [rules for the lines](rpg-encounters.md#r
 particular, no line mentions a grave, a coffin, a body or the place where the man fell.
 
 **21. A few words.** A Dossier companion is known to have been killed in the last 14 campaign days. With: a flier, or the
-adjutant if there is none. It does not need anybody in mourning. If there are several dead, it is about the latest.
+adjutant if there is none. It does not need anybody in mourning. A death of which the pilot was told nothing does not count. If there are several dead, it is about the latest.
 "We are saying a few words for {name} tonight. Will you speak?"
 
 | Answer | Class | Regard | Pilot | Marks |

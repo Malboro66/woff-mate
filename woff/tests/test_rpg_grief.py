@@ -8,8 +8,8 @@ from dataclasses import replace
 import pytest
 
 from woff import rpg_encounters
-from woff.rpg_companions import familiarity
-from woff.rpg_condition import project_condition
+from woff.rpg_companions import companions, familiarity
+from woff.rpg_condition import Condition, project_condition
 from woff.rpg_encounters import (
     CLOSED,
     FEW_WORDS,
@@ -31,6 +31,7 @@ from .rpg_career import (
     day,
     dossier,
     killed_on,
+    mission,
     random_career,
 )
 from .test_rpg_encounters import Talks
@@ -158,6 +159,29 @@ def test_a_grief_from_before_his_capture_goes_on():
     assert remains(career, 5) == 15 and morale(career, 5) == morale(career, 3)
 
 
+def test_a_pilot_who_died_in_a_mission_mourns_nobody():
+    career = squadron(a=FRIEND)
+    career.log(mission(1, result="Crashed - Died"))
+    killed_on(career, DEATH, "A")
+    assert remains(career, 0) == 0
+
+
+def test_how_well_they_knew_each_other_is_read_before_the_date():
+    career = squadron(a={"familiarity": 39})
+    talk(career, DEATH, "A", PILOT, familiarity=5)
+    killed_on(career, DEATH, "A")
+    assert familiarity(career.ledger, "A", PILOT, day(DEATH)) >= 60 and remains(career, 0) == 0
+
+
+def test_the_largest_grief_counts_before_the_latest():
+    career = squadron(a=FRIEND)
+    talk(career, 1, "B", PILOT, familiarity=40)
+    killed_on(career, DEATH, "A")
+    killed_on(career, DEATH + 2, "B")
+    lost = losses(career.ledger)
+    assert [grief.person for grief in lost.mourned(PILOT, day(DEATH + 3))] == ["A", "B"]
+
+
 # ── The companions ──
 
 
@@ -186,7 +210,9 @@ def test_case_14_nobody_else_mourns_a_man_he_does_not_know():
     career.dossiers(dossier(0, companion("A"), companion("O", observer=True)))
     for number in (1, 2, 3):
         career.fly(number, "Cy Cole")
-    killed_on(career, 4, "A")
+    career.fly(4, aircraft="Sopwith Strutter")
+    killed_on(career, 5, "A")
+    assert {"flight companion", "observer"} <= {person.kind for person in companions(career.ledger).values()}
     assert losses(career.ledger).griefs == ()
 
 
@@ -304,6 +330,14 @@ def test_the_move_has_a_place_of_its_own_on_its_date():
     kinds = [event.event_type for event in sorted(career.ledger, key=lambda event: event.order)
              if event.effective_at == day(1)]
     assert kinds.index("mission_flown") < kinds.index("rules_changed") < kinds.index("encounter_considered")
+    [mark], flown = career.current("rules_changed"), career.current("mission_flown")[0]
+    assert replace(flown, event_type="trait_changed", effective_time="").order < mark.order
+
+
+def test_later_rules_take_no_grief_from_a_story_that_began_with_these():
+    career = friend_killed()
+    career.ledger += move_rules(career.world, career.ledger, 4, day(DEATH + 5), "move")
+    assert remains(career, 5) == 15
 
 
 def hard_day() -> Talks:
@@ -490,6 +524,53 @@ def test_case_32_the_offer_closes_when_he_is_alive(status):
     # What closed it may be corrected, and the offer stays closed.
     talks.dossiers(dossier(12, companion("A", "Killed"), missions=1))
     assert talks.last(12)[1] == CLOSED
+
+
+@pytest.mark.usefixtures("with_lines")
+def test_it_stays_closed_when_one_import_brought_the_offer_and_the_news():
+    talks = bed_told(killed_on(talking(FRIEND), DEATH, "A"))
+    for number in range(5, 10):
+        talks.fly(number)
+    talks.evidence.add_dossier(dossier(12, companion("A")))
+    talks.fly(10)
+    assert talks.last(12)[0].encounter == HIS_THINGS and talks.last(12)[1] == CLOSED
+    talks.dossiers(dossier(12, companion("A", "Killed"), missions=1))
+    assert talks.last(12)[1] == CLOSED
+
+
+def test_case_16_the_offer_of_a_missing_man_closes():
+    talks = killed_on(talking(), DEATH, "B")
+    talks.fly(3)
+    assert talks.last(3)[0].speaker == "A" and talks.last(3)[1] == OPEN
+    talks.dossiers(dossier(4, companion("A", "Missing")))
+    assert talks.last(4)[1] == CLOSED
+
+
+@pytest.mark.usefixtures("with_lines")
+def test_a_death_during_captivity_brings_no_farewell():
+    talks = talking(FRIEND)
+    talks.dossiers(dossier(2, companion("A"), status="Prisoner of War"),
+                   dossier(3, companion("A", "Killed"), status="Prisoner of War"),
+                   dossier(5, companion("A", "Killed")))
+    for number in range(6, 12):
+        talks.fly(number)
+    assert FEW_WORDS not in [encounter for _, encounter in talks.offered()]
+
+
+@pytest.mark.usefixtures("with_lines")
+def test_his_name_waits_five_days_and_encounter_1_may_still_come():
+    talks = talking(None, {"B": {"warmth": 90}})
+    talk(talks, 1, "B", "A", familiarity=40)
+    killed_on(talks, DEATH, "A")
+    campaign = rpg_encounters._Campaign(talks.ledger)
+
+    def able(encounter: int, number: int) -> bool:
+        return bool(campaign.triggers(encounter, day(number), day(0), Condition(), {}))
+
+    assert [able(HIS_NAME, number) for number in (6, 7)] == [False, True]
+    [death] = losses(talks.ledger).deaths
+    campaign.offers.append(rpg_encounters.Offer("x", day(3), FEW_WORDS, "B", "A", death.event_key))
+    assert able(rpg_encounters.EMPTY_BED, 4)
 
 
 @pytest.mark.usefixtures("with_lines")
