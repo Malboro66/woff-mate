@@ -4,7 +4,7 @@ Specification: docs/ui/rpg-story-screens.md. Everything here is already decided 
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..career_views import (
+    CareerMember,
     CareerStory,
     CompanionStory,
     HeldTrait,
@@ -38,7 +39,8 @@ from ..career_views import (
 )
 from ..ui_theme import COLORS, SIZES
 from .encounter_lines import CLOSED, lines_of
-from .formatting import day_text
+from .formatting import date_text, day_text
+from .items import ItemsCard
 from .painting import PaperCard, theme_font
 from .story_text import (
     ABSENT,
@@ -57,7 +59,21 @@ from .story_text import (
     scale_name,
     trait_sentence,
 )
-from .widgets import MEDIUM, Columns, Field, NameButton, Prose, link, pad, text
+from .widgets import (
+    MEDIUM,
+    Columns,
+    Field,
+    ImageHook,
+    NameButton,
+    Prose,
+    game_picture,
+    link,
+    pad,
+    text,
+)
+
+_MEDAL = QSize(56, 88)
+_NAMELESS = "Name not available"
 
 RULE = SIZES["size.rule"]
 SHOWN_CHANGES = 3
@@ -596,37 +612,74 @@ class FlightCard(PeopleCard):
                          FROM_FLIGHTS)
 
 
-class CompanionPage(QWidget):
-    """Who one companion is to the pilot. Name and rank of a real one stay on plain paper."""
+def _record(name: str, member: CareerMember | None, back: QWidget, image: ImageHook,
+            medals: Mapping[str, bytes]) -> PaperCard:
+    """What the game keeps of a companion; a medal without a picture in the game is only named."""
+    record = PaperCard()
+    inside = QVBoxLayout(record)
+    pad(inside)
+    inside.setSpacing(SIZES["space.2"])
+    inside.addWidget(back)
+    inside.addWidget(text(name, "paperDisplay"))
+    inside.addWidget(Field("Rank", member.rank_and_role if member is not None and member.rank_and_role
+                           else "Not available"))
+    if member is None:
+        return record
+    inside.addWidget(Field("Status", member.status or "Not available"))
+    if member.missions.value is not None:
+        inside.addWidget(Field("Missions", str(member.missions.value)))
+    born = ", ".join(part for part in (date_text(member.born_on) if member.born_on.value is not None else "",
+                                       member.birth_place) if part)
+    if born:
+        inside.addWidget(Field("Born", born))
+    if member.medals:
+        inside.addWidget(text("Medals", "paperTitle"))
+        for medal in member.medals:
+            row = QWidget()
+            line = QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            line.setSpacing(SIZES["space.3"])
+            picture = game_picture(medals.get(medal), _MEDAL, medal, image)
+            if picture is not None:
+                line.addWidget(picture)
+            line.addWidget(text(medal, "paper"), 1)
+            inside.addWidget(row)
+    if member.biography:
+        inside.addWidget(text("Biography", "paperTitle"))
+        inside.addWidget(text(member.biography, "paper"))
+    return record
 
-    def __init__(self, companion: CompanionStory, rank: str, close: Callable[[], None],
+
+class CompanionPage(QWidget):
+    """Who one companion is: what the game records of him and, in a story, who he is to the pilot.
+
+    The record of a real one stays on plain paper.
+    """
+
+    def __init__(self, companion: CompanionStory | None, member: CareerMember | None, close: Callable[[], None],
+                 image: ImageHook, medals: Mapping[str, bytes], items: ItemsCard | None = None,
                  hear: Callable[[], None] | None = None) -> None:
         super().__init__()
-        self.setAccessibleName(f"Page of {companion.name}")
+        name = companion.name if companion is not None else member.name if member is not None else ""
+        self.setAccessibleName(f"Page of {name or _NAMELESS}")
         # A one-time target when the page opens; Tab goes on to the link below.
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SIZES["space.6"])
-        sheet = RuledCard(f"{companion.name} and you", heading=False)
-        back = link("Back to the squadron", close)
-        if companion.fictional or companion.from_flights:
+        self._items, self._sheet = items, RuledCard(f"{name} and you", heading=False)
+        sheet, back = self._sheet, link("Back to the squadron", close)
+        if companion is not None and (companion.fictional or companion.from_flights):
             sheet.add(_on_line(back))
-            sheet.add(ruled(companion.name, "paperHeading"))
+            sheet.add(ruled(name, "paperHeading"))
             sheet.add(ruled(role_text(companion) if companion.fictional else FROM_FLIGHTS, "paperMuted"))
             if companion.absent:
                 sheet.add(ruled(ABSENT, "paperMuted"))
         else:
-            record = PaperCard()
-            inside = QVBoxLayout(record)
-            pad(inside)
-            inside.setSpacing(SIZES["space.2"])
-            inside.addWidget(back)
-            inside.addWidget(text(companion.name, "paperDisplay"))
-            inside.addWidget(Field("Rank", rank or "Not available"))
-            layout.addWidget(record)
-        self._sheet = sheet
-        if companion.regard is None:
+            layout.addWidget(_record(name or _NAMELESS, member, back, image, medals))
+            if items is not None:
+                layout.addWidget(items)
+        if companion is None or companion.regard is None:
             sheet.hide()
             sheet.setParent(self)
             return
@@ -641,6 +694,8 @@ class CompanionPage(QWidget):
 
     def adapt(self, width: int) -> None:
         self._sheet.adapt(width)
+        if self._items is not None:
+            self._items.adapt(width)
 
     @staticmethod
     def _tell(sheet: RuledCard, companion: CompanionStory, regard: StoryBand) -> None:

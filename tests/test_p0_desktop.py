@@ -1762,7 +1762,7 @@ wanted = {
     'OPR-01': ('Balloon Busting', '1 h 44 min'),
     'DOS-01': ('Fictional Aster', 'Fictional Cross, 2 Apr 1917', 'Fictional Star, 3 Apr 1917'),
     'MIS-01': ('The balloon came down.',),
-    'SQD-01': ('In your career', 'Historical pilots of the squadron', 'Fictional Birch', 'Captain',
+    'SQD-01': ('In your career', 'Historical pilots of the squadron', 'Captain',
                'Squadron history', 'Base: Cedar Field, Test Sector. Aircraft: Scout A, Scout B.',
                '1 victory', '2 victories', 'The men of Cedar Squadron in April 1917.', '3 April 1917'),
     'JRN-01': ('3 entries', '3', 'Tuesday', 'Balloon Busting', 'Claim confirmed', 'Career event'),
@@ -1783,6 +1783,7 @@ for career in range(2):
         if career == 0:
             assert all(phrase in shown for phrase in phrases), (screen, shown)
             assert 'In memoriam' not in shown
+            assert screen != 'SQD-01' or 'Page of Fictional Birch' in [b.accessibleName() for b in w.page.findChildren(QPushButton)]
         elif screen == 'RPT-01':
             assert 'No reports yet.' in shown and 'Missions by aircraft' not in shown
         elif screen == 'DOS-01':

@@ -94,8 +94,8 @@ def test_tab_in_other_roster_fields_fails_closed(
 
 @pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])
 @pytest.mark.parametrize("slot", [63, 113], ids=["pilot", "observer"])
-@pytest.mark.parametrize("value", ["\tCity", "City\t", "\t", "City\x00town", "City\ufffdname", "City\nName"])
-def test_boundary_or_other_nonprintable_location_rejected(
+@pytest.mark.parametrize("value", ["\t", "City\x00town", "City\ufffdname", "City\nName"])
+def test_blank_or_other_nonprintable_location_rejected(
     verified: bool, slot: int, value: str,
 ) -> None:
     parser = WoFFDossierParser()
@@ -153,10 +153,10 @@ def test_other_envelope_cannot_admit_control_character(verified: bool) -> None:
     [(63, 113), (63, 64), (113, 114)],
     ids=["pilot-and-observer", "two-pilots", "two-observers"],
 )
-def test_two_distinct_member_location_tabs_reject_entire_dossier(
+def test_two_member_location_tabs_are_admitted(
     verified: bool, first_slot: int, second_slot: int,
 ) -> None:
-    # Each location individually looks valid, but the source has two TABs.
+    # The game's own birthplace lists hold TABs, so a squadron may have several such men.
     lines = _candidate_lines()
     if second_slot == 64:
         lines[64] = _member("Flight Commander", "Bert")
@@ -168,14 +168,12 @@ def test_two_distinct_member_location_tabs_reject_entire_dossier(
         fields[25] = "Fictional town\tnear station"
         lines[slot] = ";".join(fields)
     parser = WoFFDossierParser()
-    assert not parser.parse_bytes(
+    assert parser.parse_bytes(
         _encode_dossier(lines, _SOURCE),
         _SOURCE, require_verified_layout=verified,
     )
-    assert parser.validation_status is DossierValidationStatus.DECRYPTION_FAILED
-    assert parser.raw_strings == []
-    assert parser.wingmen == []
-    assert parser.pilot is None
+    assert parser.validation_status is DossierValidationStatus.SUPPORTED_FULL
+    assert sum(w.evidenceLocation == "Fictional town\tnear station" for w in parser.wingmen) == 2
 
 
 @pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])
@@ -183,9 +181,10 @@ def test_two_distinct_member_location_tabs_reject_entire_dossier(
 @pytest.mark.parametrize(
     "location",
     [
+        "\tCity",
+        "City\t",
         " \tCity",
         "City\t ",
-        " \t ",
         "  \t City  ",
         "City \t  ",
         " \tCity ",
@@ -193,24 +192,43 @@ def test_two_distinct_member_location_tabs_reject_entire_dossier(
         "   \t City",
     ],
     ids=[
+        "leading-tab", "trailing-tab",
         "leading-space-then-tab", "trailing-tab-then-space",
-        "only-surrounding-whitespace", "padded-leading-tab",
+        "padded-leading-tab",
         "padded-trailing-tab", "leading-tab-with-trailing-space",
         "left-space-and-boundary-tab", "wide-leading-padding",
     ],
 )
-def test_padded_boundary_tab_fails_closed(
+def test_boundary_tab_of_a_birthplace_is_admitted(
     verified: bool, slot: int, location: str,
 ) -> None:
+    # As in the lists of the game: "Lubbock, TX, USA" ends with a TAB there.
     parser = WoFFDossierParser()
-    assert not parser.parse_bytes(
+    assert parser.parse_bytes(
         _case(slot, 25, location),
         _SOURCE, require_verified_layout=verified,
     )
+    assert parser.validation_status is DossierValidationStatus.SUPPORTED_FULL
+    assert any(w.evidenceLocation == "City" for w in parser.wingmen)
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])
+@pytest.mark.parametrize("slot", [63, 113], ids=["pilot", "observer"])
+def test_location_of_only_whitespace_and_tab_rejected(verified: bool, slot: int) -> None:
+    parser = WoFFDossierParser()
+    assert not parser.parse_bytes(
+        _case(slot, 25, " \t "), _SOURCE, require_verified_layout=verified,
+    )
     assert parser.validation_status is DossierValidationStatus.DECRYPTION_FAILED
-    assert parser.raw_strings == []
-    assert parser.wingmen == []
-    assert parser.pilot is None
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])
+def test_the_birthplace_of_the_pilot_is_admitted_and_cleaned(verified: bool) -> None:
+    parser = WoFFDossierParser()
+    assert parser.parse_bytes(
+        _case(92, None, "Example,\tTX, USA\t"), _SOURCE, require_verified_layout=verified,
+    )
+    assert parser.pilot is not None and parser.pilot.birthPlace == "Example, TX, USA"
 
 
 @pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])

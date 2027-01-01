@@ -243,7 +243,7 @@ after it began. Below the list, one line says
 | Companion with complete identity | The regard band |
 | Career pilot, historical pilot | Empty, and nothing is read |
 | Member without complete identity | Empty. He has no page. No text explains it. |
-| Dead companion | Empty in the list. His page says `Toward you, until {date}` above the last band, with the date when his death became known. If his first known status was already dead, his page shows only name and rank. |
+| Dead companion | Empty in the list. His page says `Toward you, until {date}` above the last band, with the date when his death became known. If his first known status was already dead, his page shows only the game records. |
 
 **Ground crew** has its own card, on ruled paper, below the members. Each row has the name, then
 `Your mechanic, created by WoFF Mate` or `Squadron adjutant, created by WoFF Mate`. They never enter the members list or a count.
@@ -251,7 +251,8 @@ after it began. Below the list, one line says
 **Page of a companion.** It opens from the name, as the profile of a historical pilot does today,
 and has the same link `Back to the squadron`. In order:
 
-1. On plain paper, the name and rank from the Dossier, or `Not available` without a rank. For ground
+1. On plain paper, the name and rank from the Dossier, or `Not available` without a rank, and the rest
+   of his record there, with his badge and paper below. Without a story the page ends here. For ground
    crew this part is on ruled paper, with the role and origin of the list. What follows is on ruled
    paper for everyone, and starts with the descriptors: `Reserved and methodical.` With one,
    `Reserved.` With none, nothing. While he mourns somebody, `He is mourning {name}.` comes below them.

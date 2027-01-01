@@ -1,4 +1,7 @@
 # Legacy synthetic decoding here is nonauthoritative; runtime admission is tested separately.
+import pytest
+
+from ..identity import wingman_identity_key
 from ..parsers.dossier_parser import WoFFDossierParser
 
 _FILENAME = "Pilot1Dossier.txt"
@@ -123,3 +126,20 @@ def test_observed_french_rank_spellings_remain_parseable() -> None:
     for rank in ("Adjutant", "Sous Lieutenant"):
         wingman = _parse_single_wingman(_roster_record(rank=rank))
         assert wingman.rank == rank
+
+
+def test_a_day_that_never_existed_still_tells_one_man_from_another() -> None:
+    # The game draws days by chance: 29 February of 1890 was seen in a real career, and it
+    # refused the whole Dossier.
+    born = _parse_single_wingman(_roster_record().replace(";8;8;1896;", ";29;2;1890;"))
+    joined = _parse_single_wingman(_roster_record().replace("19/7/1913", "31/4/1914"))
+
+    assert born.birthDate == "1890-02-29" and wingman_identity_key(born) is not None
+    assert joined.evidenceDate == "1914-04-31" and wingman_identity_key(joined) is not None
+
+
+@pytest.mark.parametrize("birth", ["0;2;1890", "29;13;1890", "32;1;1890", "x;2;1890", "1;2;90"])
+def test_what_is_no_day_at_all_is_still_left_out(birth: str) -> None:
+    wingman = _parse_single_wingman(_roster_record().replace(";8;8;1896;", f";{birth};"))
+
+    assert wingman.birthDate == ""
