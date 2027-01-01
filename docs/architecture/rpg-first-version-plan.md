@@ -1,12 +1,12 @@
 # RPG First Version Plan
 
-Status: Steps 1 to 15 are on `main`, each authorized by the maintainer. Product Gate C is not approved; its [record](../engineering/product-gate-c-decision.md) waits for the maintainer's decision
+Status: Steps 1 to 15 are on `main`, each authorized by the maintainer. Product Gate C was [approved on 2027-01-01](../engineering/product-gate-c-decision.md)
 
 Owner: maintainer
 
 Scope: the order of work for the first version of the
 [RPG domain contract](rpg-domain-contract.md). This plan by itself authorizes no code,
-schema migration or issue, and it does not approve Product Gate C. Each step below needs the
+schema migration or issue, and it did not approve Product Gate C. Each step below needs the
 maintainer's authorization before it starts. The ones already given are listed in
 [Decisions for the maintainer](#decisions-for-the-maintainer).
 
@@ -159,8 +159,8 @@ the cases for encounters, including gaining and losing Good Comrade and Aloof.
 3. **Building before Gate C: authorized on 2026-12-24.** The
    [governance checkpoint](../engineering/governance-checkpoint-2026-12-23.md) says that
    implementing the social RPG needs Gate C, and Gate C needs a finished version to
-   demonstrate. The maintainer authorized building it first. Gate C stays unapproved and then
-   judges whether the social core is coherent and testable. Public release stays with Gate D.
+   demonstrate. The maintainer authorized building it first. Gate C, approved on 2027-01-01, then
+   judged whether the social core is coherent and testable. Public release stays with Gate D.
    Steps 11 and 15 write real data from the window, which needs Gates A and B or an explicit
    exception. On 2026-12-24 the maintainer gave the exception for step 11 only. On
    2026-12-25 he gave it for the answers of the encounters, in step 15. It approves neither gate.

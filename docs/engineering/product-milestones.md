@@ -23,9 +23,9 @@ Windows/SQLite work #184/#193 were completed, and so were #142, #146, #195 and
 #98. #87 was resolved on 2026-12-31, and [cycle 3.3.0 is complete](cycle-3.3.0-review.md). This is a status snapshot, not a new R1
 Full Application Review.
 
-**Product Gate A was [approved on 2026-12-31](product-gate-a-decision.md). Product Gates B, C and D remain unapproved.** PySide6 + Qt Widgets 6.11.2
-was separately accepted on 2026-10-05, but P1/live WoFF binding, launcher,
-social RPG and release are not thereby authorized. A maintainer's test flight,
+**Product Gate A was [approved on 2026-12-31](product-gate-a-decision.md). [Product Gate C was approved on 2027-01-01](product-gate-c-decision.md). Product Gates B and D remain unapproved.** PySide6 + Qt Widgets 6.11.2
+was separately accepted on 2026-10-05, but P1/live WoFF binding, launcher
+and release are not thereby authorized. A maintainer's test flight,
 sanitized real-source decoding and any experimental read-only preview are
 valuable *scoped observations*, not an automatic reliable-data/recovery PASS.
 A later gate decision needs its own current evidence, review, demonstration and explicit

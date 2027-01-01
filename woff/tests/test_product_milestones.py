@@ -503,7 +503,8 @@ def test_security_baseline_ownership_and_scheduling_are_reconciled() -> None:
     assert "#153 and #154 are implemented" in quality
     assert "#155 is pre-release work" in quality
     assert "The maintainer approved Product Gate A on 2026-12-31" in quality
-    assert "Product Gates B, C and D remain unapproved" in policy
+    assert "Product Gates B and D remain unapproved" in policy
+    assert "Product Gate C was approved on 2027-01-01" in policy
     decision = _text("docs/engineering/product-gate-a-decision.md")
     assert "47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf" in decision
     assert "Product Gates B, C and D stay unapproved, and with Gate B, P1 stays unauthorized" in decision

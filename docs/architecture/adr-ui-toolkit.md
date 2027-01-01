@@ -27,7 +27,7 @@ PySide6 + Qt Widgets 6.11.2**. This is a technical recommendation, not acceptanc
 of this ADR. At that historical checkpoint, a separate explicit maintainer
 decision was still required; that acceptance occurred on 2026-10-05. P1 remains
 unauthorized and Product
-Gates B–D remain unapproved; Gate A was approved on 2026-12-31. Historical authorization/re-scope sections below
+Gates B and D remain unapproved; Gate A was approved on 2026-12-31 and Gate C on 2027-01-01. Historical authorization/re-scope sections below
 retain their original decision context.
 
 ## Context and evidence boundary

@@ -18,7 +18,7 @@
 
 The GitHub repository description, About homepage and topics are repository metadata; unlike tracked files, they cannot be changed through a branch/PR diff. After the maintainer accepts this proposal, update them directly in the repository About settings, with the current README and governance checkpoint as the source of truth. The existing public README changes can be reviewed and merged independently of this manual settings change.
 
-Do not claim publicly that WoFF Mate has a finished native desktop, live-data P1, a launcher, interactive social RPG, an approved Product Gate B–D, or an available public release. Preserve the historical R1 FAIL, first R2 HOLD, repeated R2 GO and subsequent explicit toolkit ADR acceptance as separate revision-bound decisions.
+Do not claim publicly that WoFF Mate has a finished native desktop, live-data P1, a launcher, an approved Product Gate B or D, or an available public release. Preserve the historical R1 FAIL, first R2 HOLD, repeated R2 GO and subsequent explicit toolkit ADR acceptance as separate revision-bound decisions.
 
 ## Visual assets and public screenshots
 

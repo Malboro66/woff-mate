@@ -2,15 +2,15 @@
 
 | Field | Recorded value |
 |---|---|
-| Decision | **NOT APPROVED.** It waits for the maintainer's explicit approval |
-| Revision | `91574d932210fb4b9e81bafc29a9f29b4806073c` (`main`, schema 3.21, story rules 2) |
+| Decision | **APPROVED by the maintainer on 2027-01-01**, who accepted the points below. The question named C1 to C7 in short form or linked this record, which lists them with the gaps |
+| Approved revision | `91574d932210fb4b9e81bafc29a9f29b4806073c` (`main`, schema 3.21, story rules 2) |
 | Prepared on | 2026-12-31 |
 
 Gate C asks whether the small social core is coherent and testable: a deterministic model, persistent
 relationships and safe simulation. The core is steps 1 to 15 of the [first version](../architecture/rpg-first-version-plan.md).
-A change of code after this revision is outside the decision until a check of what it affects.
+A change of code after this revision is outside the approval until a check of what it affects.
 
-The decision covers Gate C alone. Gate A stays [approved](product-gate-a-decision.md) for its own revision. Gates B and D stay unapproved,
+The approval covers Gate C alone. Gate A stays [approved](product-gate-a-decision.md) for its own revision. Gates B and D stay unapproved,
 and with Gate B, P1 stays unauthorized.
 
 ## Review
@@ -21,7 +21,7 @@ An independent reviewer examined the integrated social and persistence boundary,
 |---|---|---|
 | `0a419bab5828928d1219f07ef7dd96da91383ebf` | The whole social RPG | **FAIL.** One P1, four P2 and five P3 |
 | `f5b810310d2eefe1f72baf1e7ed67f0af42664be` | The corrections (#328) | No defect found |
-| `91574d932210fb4b9e81bafc29a9f29b4806073c` | The corrections on `main`, and the medals of the companions with schema 3.21 (#327) | **PASS only if the maintainer accepts the points below** |
+| `91574d932210fb4b9e81bafc29a9f29b4806073c` | The corrections on `main`, and the medals of the companions with schema 3.21 (#327) | **PASS only if the maintainer accepts the points below**, which happened on 2027-01-01 |
 
 The P1: a failure of the story's rules refused the import, and WoFF writes over its Dossier, so that evidence could
 be lost. It was provoked with an injected fault, and no input that triggers it is known. Now the records of
