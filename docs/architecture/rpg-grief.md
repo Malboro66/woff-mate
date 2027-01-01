@@ -1,10 +1,10 @@
 # RPG Grief
 
-Status: Approved by the maintainer on 2027-01-01, with the code of step 2. The lines of the four encounters are a
-draft that still waits for his review.
+Status: Approved by the maintainer on 2027-01-01, with the code of steps 2 and 3. On the same day he approved the lines of the four
+encounters and the sentences on screen without a change.
 
-The calculation is in `woff/rpg_grief.py`. The effect on the pilot is in `woff/rpg_condition.py`, and the four encounters are in
-`woff/rpg_encounters.py`, where `WAITING_FOR_LINES` keeps them from being offered until step 3.
+The calculation is in `woff/rpg_grief.py`. The effect on the pilot is in `woff/rpg_condition.py`, the four encounters are in
+`woff/rpg_encounters.py`, and their lines are in `woff/p0_desktop/encounter_lines.py`.
 
 Date: 2027-01-01
 
@@ -134,8 +134,7 @@ offers, answers, draws and repetition apply, with these additions:
 - None leaves a memory, so none comes back in "What you said".
 - G shortens the grief of the pilot and, if he is mourning the same man, that of the companion who speaks.
 
-The lines are a draft. The maintainer reviews them, with the second openings and replies still to be written,
-before they enter the application. The [rules for the lines](rpg-encounters.md#rules-for-the-lines) apply. In
+The maintainer approved the lines on 2027-01-01, with the second openings and replies. A change needs his review. The [rules for the lines](rpg-encounters.md#rules-for-the-lines) apply. In
 particular, no line mentions a grave, a coffin, a body or the place where the man fell.
 
 **21. A few words.** A Dossier companion is known to have been killed in the last 14 campaign days. With: a flier, or the
@@ -162,11 +161,11 @@ Exception: with low Sociability, the second answer is +3.
 Exception: with high Priority, the second answer is +2.
 
 **23. His glass.** With: a flier or the mechanic, in mourning.
-"Nobody has moved his glass. I think they are waiting for one of us."
+"Nobody has moved {name}'s glass. I think they are waiting for one of us."
 
 | Answer | Class | Regard | Pilot | Marks |
 |---|---|---:|---|---|
-| "Then fill it. We will drink to {name}." | S | +6 | F +5 | E, G |
+| "Then fill it. We will drink to him." | S | +6 | F +5 | E, G |
 | "Leave it where it is for tonight." | N | +2 | | |
 | "It is only a glass." | D | -6 | | |
 
@@ -183,16 +182,32 @@ Exception: with low Warmth, the third answer is 0.
 
 Exception: with high Discipline, the third answer is +2.
 
+### Second openings and replies of grief
+
+As in the [approved encounters](rpg-encounters.md#second-openings-and-replies): the second opening comes every time after the
+first, always about another man, and the last column replaces a reply when the answer meets the exception.
+
+| # | Second opening | Reply to answer 1 | Reply to answer 2 | Reply to answer 3 | When it meets his character |
+|---:|---|---|---|---|---|
+| 21 | "We have to find the words again, for {name} this time. Will you say them?" | "Thank you. They will listen to you." | "Then stand beside me. That will be enough." | "As you wish. They will notice, that is all." | 2: "Nor have I. We can be silent together." |
+| 22 | "I have another list to make. {name}'s things are on my table, and I would rather not do it alone." | "Thank you. You call them out, and I will write them down." | "Very well. It will be ready in the morning." | "No. I will see to it myself." | 2: "Good. Then it will be done tonight, and done properly." |
+| 23 | "There is a glass on the table that nobody will touch. It was {name}'s." | "To him, then. And to the rest of us." | "Yes. Tomorrow is soon enough." | "It was his glass." | 3: "So it is. Somebody had to say it." |
+| 24 | "I turned round to tell {name} something today. I was half way through it." | "Then it is not only me. Thank you." | "People keep telling me so. Perhaps they are right." | "I know what I need." | 3: "You are right. The work is still there." |
+
 ## On screen
 
 No new screen. Two sentences enter places that exist, in words and without a number or a count of days:
 
 | Place | Text |
 |---|---|
-| Operations, among the causes of the morale | `You are mourning {name}.` |
-| Page of the companion | `He is mourning {name}.` |
+| Operations and the Pilot Dossier, first below the scale of the spirits | `You are mourning {name}.` |
+| Page of the companion, below his description | `He is mourning {name}.` |
 
-Each shows the man of the largest remaining grief, and disappears when the grief ends.
+Each shows the man of the largest remaining grief, and disappears when the grief ends. Neither is shown once the career
+of the pilot is over, and the page of a companion who is missing or a prisoner says nothing of his grief, which goes on all the same.
+
+The card that offers the new rules to a story in progress says: `From now on, losing a companion who was close to you weighs on
+you for longer. Others mourn him too, and may come to talk to you about him.`
 
 ## Events and rules in use
 
@@ -291,9 +306,8 @@ Each is a draft pull request and needs the maintainer's authorization to enter `
 
 1. This document.
 2. The calculation, with the cases above, `rules_changed` and the new ruleset. No screen changes.
-3. The sentences and the four encounters on screen, after his review of all the lines. The card that offers new rules to a story
-   in progress needs new words too: today it describes the move to ruleset 2. So does the sentence for news of a missing man,
-   which step 2 wrote as a draft: `You knew by {date} that {name} was alive.`
+3. The sentences and the four encounters on screen, after his review of all the lines. With them go the new words of the card that offers new rules to a story
+   in progress, and the sentence for news of a missing man, `You knew by {date} that {name} was alive.`
 
 [Product Gate C](../engineering/product-gate-c-decision.md) approved the RPG without grief, so steps 2 and 3 need a new check of the
 part that they change.

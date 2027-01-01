@@ -129,8 +129,8 @@ first candidate whose sum is above `draw * total // 10000`. Everyday encounters 
 and have weight 1. People are in the order of their stable identity.
 
 Order of the groups: what happened, [grief](rpg-grief.md#the-four-encounters), a new comrade, what he remembers,
-how you are, everyday life. The group Grief has encounters 21 to 24 and limits of its own, and none of them is offered
-before the maintainer approves its lines. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
+how you are, everyday life. The group Grief has encounters 21 to 24 and limits of its own. The maintainer
+approved their lines on 2027-01-01. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
 candidate for everyday life.
 
 ### Offers and answers

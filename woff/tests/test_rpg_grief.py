@@ -391,12 +391,6 @@ def test_advancing_in_parts_is_the_same():
 # ── The four encounters ──
 
 
-@pytest.fixture
-def with_lines(monkeypatch):
-    """The four encounters wait for their lines. These cases are about the rules."""
-    monkeypatch.setattr(rpg_encounters, "WAITING_FOR_LINES", frozenset())
-
-
 def talking(a: dict | None = None, scores: dict | None = None, *also: str) -> Talks:
     talks = Talks(scores)
     talks.dossiers(dossier(0, companion("A"), companion("B"), *map(companion, also)))
@@ -418,14 +412,6 @@ def told(talks: Talks) -> list[tuple[int, int]]:
     return [(number, encounter) for number, encounter in talks.offered() if encounter not in rpg_encounters.EVERYDAY]
 
 
-def test_nothing_is_offered_before_the_lines_are_approved():
-    talks = bed_told(killed_on(talking(FRIEND), DEATH, "A"))
-    for number in range(5, 20):
-        talks.fly(number)
-    assert told(talks) == [(3, 1)]
-
-
-@pytest.mark.usefixtures("with_lines")
 def test_cases_23_and_24_the_subjects_have_room():
     talks = bed_told(killed_on(talking(FRIEND), DEATH, "A"))
     for number in range(5, 13):
@@ -447,7 +433,6 @@ def test_cases_23_and_24_the_subjects_have_room():
     assert losses(stranger.ledger).griefs == ()
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_only_the_first_answer_shortens_the_grief():
     for number, left in ((1, 20 - 4 - 5), (2, 16), (3, 16)):
         talks = bed_told(killed_on(talking(FRIEND), DEATH, "A"))
@@ -457,7 +442,6 @@ def test_only_the_first_answer_shortens_the_grief():
         assert remains(talks, 4) == left
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_encounter_21_is_about_the_latest_dead_and_the_adjutant_speaks_for_nobody():
     talks = talking()
     killed_on(talks, 2, "A")
@@ -468,7 +452,6 @@ def test_encounter_21_is_about_the_latest_dead_and_the_adjutant_speaks_for_nobod
     assert found[0][0] == 1 and found[1:] == [(FEW_WORDS, ADJUTANT, "B")]
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_encounter_21_waits_at_most_fourteen_days():
     for number, comes in ((16, True), (17, False)):
         talks = bed_told(killed_on(talking(), DEATH, "A"))
@@ -486,7 +469,6 @@ def mourned_by_b() -> Talks:
     return talks
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_encounters_23_and_24_come_from_a_man_in_mourning():
     talks = mourned_by_b()
     assert told(talks) == [(3, 1), (5, FEW_WORDS), (10, HIS_GLASS), (15, HIS_NAME)]
@@ -496,7 +478,6 @@ def test_encounters_23_and_24_come_from_a_man_in_mourning():
     assert [grief.remaining(day(15)) for grief in losses(talks.ledger, day(15)).griefs] == [20 - 13 - 5]
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_case_15_a_man_in_mourning_begins_no_everyday_talk():
     def everyday(known: int) -> list[int]:
         talks = Talks({"B": {"warmth": 90}})
@@ -512,7 +493,6 @@ def test_case_15_a_man_in_mourning_begins_no_everyday_talk():
     assert everyday(0) and not everyday(60)
 
 
-@pytest.mark.usefixtures("with_lines")
 @pytest.mark.parametrize("status", ["In Service", "Prisoner of War"])
 def test_case_32_the_offer_closes_when_he_is_alive(status):
     talks = bed_told(killed_on(talking(FRIEND), DEATH, "A"))
@@ -526,7 +506,6 @@ def test_case_32_the_offer_closes_when_he_is_alive(status):
     assert talks.last(12)[1] == CLOSED
 
 
-@pytest.mark.usefixtures("with_lines")
 @pytest.mark.parametrize("together", [True, False])
 def test_it_stays_closed_when_the_news_was_read_first_or_with_the_flight(together):
     talks = bed_told(killed_on(talking(FRIEND), DEATH, "A"))
@@ -549,7 +528,6 @@ def test_case_16_the_offer_of_a_missing_man_closes():
     assert talks.last(4)[1] == CLOSED
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_a_death_during_captivity_brings_no_farewell():
     talks = talking(FRIEND)
     talks.dossiers(dossier(2, companion("A"), status="Prisoner of War"),
@@ -560,7 +538,6 @@ def test_a_death_during_captivity_brings_no_farewell():
     assert FEW_WORDS not in [encounter for _, encounter in talks.offered()]
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_his_name_waits_five_days_and_encounter_1_may_still_come():
     talks = talking(None, {"B": {"warmth": 90}})
     talk(talks, 1, "B", "A", familiarity=40)
@@ -576,7 +553,6 @@ def test_his_name_waits_five_days_and_encounter_1_may_still_come():
     assert able(rpg_encounters.EMPTY_BED, 4)
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_an_offer_about_a_death_that_was_a_mistake_closes():
     talks = bed_told(killed_on(talking(FRIEND), DEATH, "A"))
     talks.fly(5)
@@ -584,7 +560,6 @@ def test_an_offer_about_a_death_that_was_a_mistake_closes():
     assert talks.last(5)[1] == CLOSED
 
 
-@pytest.mark.usefixtures("with_lines")
 def test_a_death_from_before_the_move_brings_no_farewell():
     talks = of_ruleset_2(killed_on(talking(FRIEND), DEATH, "A"))
     moved(talks, 3)

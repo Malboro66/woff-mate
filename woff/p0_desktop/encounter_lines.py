@@ -1,6 +1,6 @@
-"""The lines of the twenty encounters, from docs/architecture/rpg-encounters.md. None is generated.
+"""The lines of the encounters, from docs/architecture/rpg-encounters.md and rpg-grief.md. None is generated.
 
-The maintainer approved them on 2026-12-26, and a change needs his review. A test keeps both places equal.
+The maintainer approved 1 to 20 on 2026-12-26, and those of grief, 21 to 24, on 2027-01-01. A change needs his review. A test keeps both places equal.
 """
 from __future__ import annotations
 
@@ -238,6 +238,51 @@ LINES: Mapping[int, Lines] = {
          "Half an hour is a great deal, to a pile like this.",
          "So I do. Every night."),
         {2: "Half an hour. I see. I will note that I did the rest."},
+    ),
+    21: Lines(  # A few words.
+        ("We are saying a few words for {name} tonight. Will you speak?",
+         "We have to find the words again, for {name} this time. Will you say them?"),
+        ("Yes. Somebody should.",
+         "I will stand with you, but I have no words.",
+         "Say them without me."),
+        ("Thank you. They will listen to you.",
+         "Then stand beside me. That will be enough.",
+         "As you wish. They will notice, that is all."),
+        {2: "Nor have I. We can be silent together."},
+    ),
+    22: Lines(  # His things.
+        ("{name}'s things are on my table, and the list is not finished. You knew him. "
+         "Would you go through them with me?",
+         "I have another list to make. {name}'s things are on my table, and I would rather not do it alone."),
+        ("Yes. Let us do it properly.",
+         "Finish the list. I will sign it.",
+         "Not that table. Not today."),
+        ("Thank you. You call them out, and I will write them down.",
+         "Very well. It will be ready in the morning.",
+         "No. I will see to it myself."),
+        {2: "Good. Then it will be done tonight, and done properly."},
+    ),
+    23: Lines(  # His glass.
+        ("Nobody has moved {name}'s glass. I think they are waiting for one of us.",
+         "There is a glass on the table that nobody will touch. It was {name}'s."),
+        ("Then fill it. We will drink to him.",
+         "Leave it where it is for tonight.",
+         "It is only a glass."),
+        ("To him, then. And to the rest of us.",
+         "Yes. Tomorrow is soon enough.",
+         "It was his glass."),
+        {3: "So it is. Somebody had to say it."},
+    ),
+    24: Lines(  # His name.
+        ("I called somebody by {name}'s name today. He answered, too. He was kind about it.",
+         "I turned round to tell {name} something today. I was half way through it."),
+        ("I still listen for him as well.",
+         "Give it time.",
+         "You need to keep your mind on the work."),
+        ("Then it is not only me. Thank you.",
+         "People keep telling me so. Perhaps they are right.",
+         "I know what I need."),
+        {3: "You are right. The work is still there."},
     ),
 }
 # When the adjutant himself speaks of the empty bed.

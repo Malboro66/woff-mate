@@ -317,7 +317,8 @@ def rules_card(accept: Callable[[], None], decline: Callable[[], None], working:
         "The squadron story has new rules",
         ["WoFF Mate can replay your story with them. What happened stays the same, but your condition and "
          "what your companions think of you may change. A backup is made first.",
-        "From now on, your companions and the men who fly with you can also come to talk to you."],
+        "From now on, losing a companion who was close to you weighs on you for longer. Others mourn him too, "
+         "and may come to talk to you about him."],
         "Use the new rules", "Keep the current rules", accept, decline, "Changing…" if working else "",
         "The rules were not changed. Your story is as it was." if failed else "")
 
@@ -526,8 +527,10 @@ def condition_states(condition: PilotCondition) -> list[QWidget]:
     """Body, spirits and nerves, each on its scale with the causes below."""
     states = (("Body", "fatigue", condition.fatigue), ("Spirits", "morale", condition.morale),
               ("Nerves", "stress", condition.stress))
+    mourning = f"You are mourning {condition.mourning}." if condition.mourning else None
     return [_stack(ruled(caption, "paperMuted"), Scale(caption, SCALES[state], shown.band),
-                   *_sentences([condition_sentence(cause) for cause in shown.causes]))
+                   *_sentences([mourning if state == "morale" else None,
+                                *(condition_sentence(cause) for cause in shown.causes)]))
             for caption, state, shown in states]
 
 
@@ -645,6 +648,9 @@ class CompanionPage(QWidget):
         described = descriptors_text(companion)
         if described:
             sheet.add(ruled(described))
+        if companion.mourning:
+            sheet.add(ruled(f"He is mourning {companion.mourning}."))
+        if described or companion.mourning:
             sheet.blank()
         sheet.add(ruled(f"Toward you, until {day_text(companion.frozen_on)}"
                         if companion.frozen_on is not None else "Toward you", "paperTitle"))
