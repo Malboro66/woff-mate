@@ -143,16 +143,17 @@ def lose_a_friend(db: DatabaseManager, stored: StoredWorld) -> bool | None:
     def later(days: int) -> str:
         return (date.fromisoformat(today) + timedelta(days=days)).isoformat()
 
-    def dossier(name: str, day: str, status: str) -> None:
+    def dossier(day: str) -> None:
+        name = f"demonstration-{world}-{day}"
         with db.transaction(immediate=True) as connection:
             connection.execute(
                 "INSERT INTO dossier_records (id, pilotId, campaign_date, content_digest, missions, status, rank) "
-                "SELECT ?, pilotId, ?, ?, missions, status, rank FROM dossier_records WHERE id = ?",
+                "SELECT ?, pilotId, ?, ?, missions, 'In Service', rank FROM dossier_records WHERE id = ?",
                 (name, day, name, last[0][0]))
             connection.execute(
                 "INSERT INTO dossier_record_members (recordId, wingmanId, rank, status, missions) "
-                "SELECT ?, wingmanId, rank, CASE wingmanId WHEN ? THEN ? ELSE status END, missions "
-                "FROM dossier_record_members WHERE recordId = ?", (name, friend, status, last[0][0]))
+                "SELECT ?, wingmanId, rank, CASE wingmanId WHEN ? THEN 'Killed' ELSE status END, missions "
+                "FROM dossier_record_members WHERE recordId = ?", (name, friend, last[0][0]))
             RpgImport(db).dossier_added(pilot)
 
     def talk(index: int) -> Event:
@@ -166,12 +167,12 @@ def lose_a_friend(db: DatabaseManager, stored: StoredWorld) -> bool | None:
 
     with db.transaction(immediate=True):
         db.rpg_worlds._add_events([talk(index) for index in range(10)])  # only in this copy
-    dossier("demonstration-1", later(1), "Killed")
+    dossier(later(1))
     grief = [one for one in losses(db.rpg_worlds.ledger(world)).griefs
              if (one.mourner, one.person) == (pilot, friend)]
     if [one.size for one in grief] != [20] or grief[0].remaining(later(1)) != 20 or grief[0].remaining(later(21)):
         return False
-    dossier("demonstration-2", later(41), "Killed")
+    dossier(later(41))
     ledger = db.rpg_worlds.ledger(world)
     without = project_condition(ledger, later(6), lost=Losses()).condition.morale
     return (project_condition(ledger, later(6)).condition.morale < without
@@ -215,23 +216,25 @@ def demonstrate(config: WatchdogConfig) -> bool:
 
         def move(db: DatabaseManager) -> None:
             for stored in older:
-                if stored.projected_at is not None:
-                    RpgImport(db).adopt_ruleset(stored.world.career_id)
+                RpgImport(db).adopt_ruleset(stored.world.career_id)
 
         unmoved, _ = on("unmoved", mine)
         opened(mine, move)
         active = [stored for stored in opened(mine, stories) if stored.ruleset_version == RULESET_VERSION]
         moved = table(mine, "rpg_events")
-        # A story that waited for the new rules also receives what was flown meanwhile, which moves its states.
+        # A story that waited for the new rules also receives what the files stated meanwhile, which moves its states.
         before_move, after_move = (
             {world: len(rows(path, f"SELECT 1 FROM rpg_events WHERE worldId = '{world}' "
                                    "AND eventType NOT IN ('rules_changed', 'encounter_considered')")) for world in states}
             for path in (unmoved, mine))
-        still = [world for world in states if before_move[world] == after_move[world]]
+        dates = {stored.world.world_id: stored.projected_at for stored in active}
+        still = [stored.world.world_id for stored in older
+                 if before_move[stored.world.world_id] == after_move[stored.world.world_id]
+                 and dates.get(stored.world.world_id) == stored.projected_at]
         check(len(active) == len(every) and set(now) <= set(moved)
               and all(table(mine, "rpg_states", world) == states[world] for world in still),
               f"{len(older)} older stories moved to these rules in the copy: no past event changed, {len(moved) - len(now)} "
-              f"were added, and the present states of the {len(still)} without waiting flights are the same")
+              f"were added, and the present states of the {len(still)} without waiting evidence are the same")
         if not active:
             print("RESULT: FAIL")
             return False

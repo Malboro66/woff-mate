@@ -14,17 +14,27 @@ import pytest
 from ..rpg_import import RpgImport
 from .test_pilot_death_evidence import SHOT
 from .test_rpg_import import A, B, Game, flight, member
+from .test_rpg_world import rows
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "demonstrate_story.py"
 
 
-def played(tmp_path: Path) -> tuple[Game, Path]:
+def played(tmp_path: Path, *, another: bool = False, doubtful: bool = False) -> tuple[Game, Path]:
     game = Game(tmp_path, "Pilots")
     game.clock = "2026-01-01T00:00:00+00:00"
     game.dossier(0, member(A), member(B))
     game.activate()
     game.log(flight(1, SHOT))
     game.dossier(3, member(A), member(B, "Killed"), missions=2)
+    if doubtful:  # Two Dossiers of one date do not agree about the pilot.
+        game.dossier(3, member(A), member(B, "Killed"), missions=2, status="Wounded")
+    if another:
+        game.slot = 2
+        game.dossier(0, member(A), member(B), name="Another")
+        [(pilot,)] = rows(game.db, "SELECT id FROM pilots WHERE name LIKE '%Another%'")
+        game.engine.rpg.activate(pilot)
+        game.log(flight(1))
+        game.dossier(2, member(A), member(B), name="Another", missions=2)
     game.db.close()
     config = tmp_path / "config.json"
     config.write_text(json.dumps({
@@ -74,6 +84,36 @@ def test_the_demonstration_moves_an_older_story_in_its_copy(
     assert not demonstrate(load_config(str(config)))
     [failed] = [line for line in capsys.readouterr().out.splitlines() if line.startswith("[FAIL]")]
     assert "a friend was killed" in failed
+
+
+def _older(connection: sqlite3.Connection) -> None:
+    for table in ("rpg_worlds", "rpg_events"):
+        connection.execute(f"UPDATE {table} SET rulesetVersion = 2")
+
+
+def _older_and_waiting(connection: sqlite3.Connection) -> None:
+    _older(connection)
+    connection.execute("UPDATE rpg_worlds SET projectedAt = NULL")
+
+
+@pytest.mark.parametrize(("another", "doubtful", "change"), [
+    (True, False, None), (True, False, _older), (False, False, _older_and_waiting), (False, True, None)])
+def test_the_demonstration_passes_on_every_sound_database(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], another: bool,
+    doubtful: bool, change: Callable[[sqlite3.Connection], None] | None,
+) -> None:
+    from scripts.demonstrate_story import demonstrate
+
+    from ..config import load_config
+
+    game, config = played(tmp_path, another=another, doubtful=doubtful)
+    if change is not None:
+        with closing(sqlite3.connect(game.database_path)) as connection, connection:
+            change(connection)
+    passed = demonstrate(load_config(str(config)))
+    told = capsys.readouterr().out
+    assert passed, told
+    assert f"in {1 + another} stories a friend was killed" in told
 
 
 def _refuses(self: RpgImport, pilot_id: str, read: object) -> None:

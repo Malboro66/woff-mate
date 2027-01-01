@@ -366,7 +366,8 @@ def test_a_death_on_the_date_of_the_move_belongs_to_the_old_rules():
 
 
 @pytest.mark.parametrize("person", ["A", "z"])
-def test_the_move_does_not_reorder_a_past_date(person):
+@pytest.mark.parametrize("on", [DEATH, DEATH + 5])
+def test_the_move_does_not_reorder_a_past_date(person, on):
     """Before these rules the order of the events of a date decided, and the past stays as it was."""
     def career() -> Mess:
         made = Mess()
@@ -374,7 +375,7 @@ def test_the_move_does_not_reorder_a_past_date(person):
                       dossier(DEATH, companion(person, "Killed"), companion("B"), status="Prisoner of War"))
         return of_ruleset_2(made)
 
-    now = moved(career(), DEATH + 5)
+    now = moved(career(), on)
     killed_on(now, DEATH + 8, "B")
     assert len(losses(now.ledger).deaths) == 1
     first = [[change.after for change in project_condition(one.ledger).changes if change.date == day(DEATH)]

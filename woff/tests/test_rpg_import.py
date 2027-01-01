@@ -76,6 +76,9 @@ def member(name: tuple[str, str], status: str = "In Service", missions: int = 10
 class Game:
     """The files that the game writes, and the importer that reads them."""
 
+    slot = 1
+    """The career whose Dossier and log are written."""
+
     def __init__(self, base: Path, name: str = "career",
                  draw: Callable[[str, int, int], list[int]] = catalogue_draw) -> None:
         self.folder = base / name
@@ -112,10 +115,10 @@ class Game:
         for place, text in enumerate(members):
             lines[63 + 2 * place] = text
         lines[81] = str(len(members))
-        self.read("Pilot1Dossier.txt", _encode_dossier(lines, "Pilot1Dossier.txt"))
+        self.read(f"Pilot{self.slot}Dossier.txt", _encode_dossier(lines, f"Pilot{self.slot}Dossier.txt"))
 
     def log(self, *records: str) -> None:
-        self.read("Pilot1Log.txt", self.source(*records))
+        self.read(f"Pilot{self.slot}Log.txt", self.source(*records))
 
     def claims(self, *records: str) -> None:
         self.read("Pilot1Claims.txt", self.source(*records))
