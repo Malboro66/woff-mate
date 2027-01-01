@@ -6,12 +6,12 @@ from the events, so a correction or late evidence needs no special treatment.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .rpg_events import RULESET_VERSION, UNKNOWN, Event, career_events
-from .rpg_grief import Grief, losses
+from .rpg_grief import Grief, Losses, losses
 from .rpg_outcomes import CAREER_ENDED, DANGEROUS_TASKS, died, landing_of
 
 # What each cause adds to fatigue, morale and stress.
@@ -131,6 +131,8 @@ class _Projection:
     griefs: tuple[Grief, ...] = ()
     news: frozenset[str] = frozenset()
     """The changes of status by which a missing man is known to be alive."""
+    on_date: Mapping[str, str] = field(default_factory=dict)
+    """The last status of each date that decides what the pilot is told on it."""
     status: str = UNKNOWN
     died_in_mission: bool = False
     date: str = ""
@@ -179,12 +181,13 @@ class CharacterCondition:
 
 
 def project_condition(
-    ledger: Iterable[Event], until: str = "", character: str = ""
+    ledger: Iterable[Event], until: str = "", character: str = "", lost: Losses | None = None
 ) -> CharacterCondition:
     """The condition of one character on the campaign date ``until``.
 
     Without a date, the state is that of the last event. Without a character, it is
-    the career pilot. A companion receives only what names him.
+    the career pilot. A companion receives only what names him. ``lost`` is the result of
+    ``losses`` for the same arguments, when the caller has it.
     """
     ledger = list(ledger)
     pilot, events = career_events(ledger, until)
@@ -201,9 +204,9 @@ def project_condition(
 
     state = _Projection()
     if character == pilot:
-        lost = losses(ledger, until)
+        lost = lost or losses(ledger, until)
         state.griefs = tuple(grief for grief in lost.griefs if grief.mourner == pilot)
-        state.news = lost.news
+        state.news, state.on_date = lost.news, lost.pilot_status
     for event in events:
         state.advance(event.effective_at)
         if event.event_type == "status_changed":
@@ -244,7 +247,7 @@ def _apply_status(state: _Projection, event: Event, character: str, pilot: str) 
         if after == "wounded" and before != UNKNOWN:
             state.apply("wounded", event)
     elif (
-        character == pilot and state.status not in CAREER_ENDED
+        character == pilot and state.on_date.get(event.effective_at, state.status) not in CAREER_ENDED
         and after == "killed" and before != UNKNOWN
     ):
         state.apply("companion killed", event)

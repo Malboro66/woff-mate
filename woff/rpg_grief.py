@@ -5,14 +5,14 @@ the events, the relationships before the date of a death, and the answers of the
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .rpg_companions import familiarities, level
+from .rpg_companions import familiarities_after, level
 from .rpg_events import IN_SERVICE, UNKNOWN, Event, career_events
 from .rpg_outcomes import CAREER_ENDED, died
-from .rpg_social import project_social
+from .rpg_social import SocialState, project_social
 
 GRIEF_SINCE = 3
 """The first ruleset with grief."""
@@ -55,6 +55,11 @@ class Losses:
     """The deaths of which the pilot was told, in campaign order, also those that nobody mourns."""
     news: frozenset[str] = frozenset()
     """The changes of status that bring the pilot good news of a missing man."""
+    pilot_status: Mapping[str, str] = field(default_factory=dict)
+    """His last status on each date on which it changed, since these rules apply.
+
+    It decides what he is told on that date, in whatever order the events of the date come.
+    """
 
     def mourned(self, mourner: str, day: str) -> list[Grief]:
         """What somebody mourns on a date, the largest first."""
@@ -76,13 +81,20 @@ def _applies(ledger: Iterable[Event], events: Iterable[Event]) -> str | None:
     return min(moves, default=None)
 
 
-def losses(ledger: Iterable[Event], until: str = "") -> Losses:
-    """Every grief, and the news of missing men, known on a campaign date."""
+def losses(ledger: Iterable[Event], until: str = "", social: SocialState | None = None) -> Losses:
+    """Every grief, and the news of missing men, known on a campaign date.
+
+    ``social`` is the result of ``project_social`` for the same arguments, when the caller has it.
+    """
     ledger = list(ledger)
     pilot, events = career_events(ledger, until)
     since = _applies(ledger, events)
     if since is None:
         return Losses()
+    on_date = {
+        event.effective_at: event.facts["after"] for event in events
+        if event.event_type == "status_changed" and event.aggregate_id == pilot and event.effective_at > since
+    }
     status, fallen = UNKNOWN, False
     deaths: list[tuple[Event, bool]] = []
     """Each death, and whether the pilot heard of it."""
@@ -92,7 +104,7 @@ def losses(ledger: Iterable[Event], until: str = "") -> Losses:
             fallen = fallen or died(event)
         elif event.event_type == "status_changed":
             before, after = event.facts["before"], event.facts["after"]
-            hears = not fallen and status not in CAREER_ENDED
+            hears = not fallen and on_date.get(event.effective_at, status) not in CAREER_ENDED
             if event.aggregate_id == pilot:
                 status = after
             elif event.effective_at <= since or before == UNKNOWN:
@@ -104,14 +116,14 @@ def losses(ledger: Iterable[Event], until: str = "") -> Losses:
     if not deaths and not found:
         return Losses()
 
-    social = project_social(ledger, until)
+    social = social or project_social(ledger, until)
     known: dict[str, dict[tuple[str, str], int]] = {}
 
     def familiar(one: str, event: Event) -> bool:
         """Whether two people knew each other well before the date of the event."""
         day = (date.fromisoformat(event.effective_at) - timedelta(days=1)).isoformat()
         if day not in known:
-            known[day] = familiarities(ledger, day)
+            known[day] = familiarities_after([other for other in events if other.effective_at <= day])
         first, second = sorted((one, event.aggregate_id))
         return known[day].get((first, second), 0) >= CLOSE
 
@@ -127,7 +139,7 @@ def losses(ledger: Iterable[Event], until: str = "") -> Losses:
         griefs += [_grief(event, mourner, size, events, pilot) for mourner, size in sizes.items() if size]
     return Losses(
         tuple(griefs), tuple(event for event, hears in deaths if hears),
-        frozenset(event.event_key for event in found if closeness(event)),
+        frozenset(event.event_key for event in found if closeness(event)), on_date,
     )
 
 

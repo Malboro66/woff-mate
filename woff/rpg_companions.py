@@ -100,7 +100,12 @@ def companions(ledger: Iterable[Event], until: str = "") -> dict[str, Companion]
 
 def familiarities(ledger: Iterable[Event], until: str = "") -> dict[tuple[str, str], int]:
     """How well each two people know each other, by pair in alphabetical order."""
-    pilot, events = career_events(ledger, until)
+    return familiarities_after(career_events(ledger, until)[1])
+
+
+def familiarities_after(events: Sequence[Event]) -> dict[tuple[str, str], int]:
+    """The same after some of the events of :func:`~woff.rpg_events.career_events`."""
+    pilot = next((event.aggregate_id for event in events if event.event_type == "world_started"), "")
     created = [event for event in events if event.event_type == "character_created"]
     known = {event.aggregate_id: event.facts["known_at_activation"] for event in created}
     # A flight companion and an observer know only the pilot.

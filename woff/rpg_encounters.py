@@ -557,7 +557,7 @@ def consider(
     if not waiting:
         return []
     quiet = not considered or not max(considered, key=lambda event: event.effective_at).facts["encounter"]
-    changes = project_condition(ledger).changes
+    changes = project_condition(ledger, lost=campaign.losses).changes
     for day in waiting:
         previous = max((earlier for earlier in dates if earlier < day), default="")
         last_offer = max((offer.date for offer in campaign.offers), default="")
@@ -643,7 +643,7 @@ def resolve(
         raise ValueError("this encounter is not open")
     if number not in {1, 2, 3}:
         raise ValueError("this encounter has no such answer")
-    if closed_by(offer.encounter, number, project_condition(ledger, day).condition):
+    if closed_by(offer.encounter, number, project_condition(ledger, day, lost=campaign.losses).condition):
         raise ValueError("this answer is closed")
     encounter = ENCOUNTERS[offer.encounter]
     answer = encounter.answers[number - 1]

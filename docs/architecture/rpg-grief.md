@@ -73,6 +73,9 @@ are read as they were before the date of the death.
 
 A pilot whose career has ended, or who is a prisoner, is told nothing: as today, the death has no effect on him. No grief
 begins, and there is no news of a missing man either. A grief that began before his capture goes on losing its days.
+When his own status changes on the date of a death or of news, the last status of that date decides, in whatever order the
+events come: a pilot captured on that date is told nothing, and one who returned on it is told. The dates before these rules
+keep what they had.
 
 ### The companions
 
@@ -292,6 +295,8 @@ Unless stated, the pilot is Active, starts at morale 75 and flies nothing, and t
 | 30 | The pilot is a prisoner | A friend is killed | Nothing, also after the pilot returns |
 | 31 | Case 16, stated as `Missing` | A later Dossier writes `MIA` | No change of status |
 | 32 | Case 22 | An open offer of encounter 22 about him | It closes |
+| 33 | A friend in service | One Dossier states him killed and the pilot a prisoner | Nothing |
+| 34 | The pilot is a prisoner | One Dossier states a friend killed and the pilot in service | As case 4 |
 
 These properties must also hold:
 

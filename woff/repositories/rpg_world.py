@@ -42,6 +42,7 @@ from ..rpg_events import (
     reconcile,
 )
 from ..rpg_formation import companions_in_flight, formation_drafts
+from ..rpg_grief import losses
 from ..rpg_social import project_social
 from ..rpg_traits import reconcile_traits
 from .base import BaseRepository
@@ -472,8 +473,8 @@ class RpgWorldRepository(BaseRepository):
     # ── Projections ──
 
     def _save_projections(self, world_id: str, ledger: list[Event], day: str) -> None:
-        condition = project_condition(ledger, day)
         social = project_social(ledger, day)
+        condition = project_condition(ledger, day, lost=losses(ledger, day, social))
         pilot = social.pilot
         states: list[Row] = [
             (world_id, pilot, "", state, getattr(condition.condition, state))
