@@ -1009,3 +1009,24 @@ def test_a_story_that_begins_among_two_seaters_has_the_observers(tmp_path):
     game.log(flight(1).replace("SE.5a", "F.E.2b"))
     assert game.ledger == before
     game.db.close()
+
+
+def test_a_story_without_flights_is_repaired_by_its_unchanged_dossier(game, monkeypatch):
+    """Without a flight, only the Dossier can bring the story back after its rules failed."""
+    game.dossier(0, member(A))
+    game.activate()
+
+    def mistaken(*_: object) -> None:
+        raise ValueError("injected mistake")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(rpg_world_module, "derive", mistaken)
+        game.dossier(1, member(A, "Killed"))
+    assert rows(game.db, "SELECT projectedAt FROM rpg_worlds") == [(None,)]
+    game.read("Pilot1Dossier.txt")
+    assert rows(game.db, "SELECT projectedAt FROM rpg_worlds") == [(day(1),)]
+    assert [event.facts["after"] for event in game.current("status_changed")
+            if event.aggregate_id == game.person(A)][-1] == "killed"
+    before = contents(game.db)
+    game.read("Pilot1Dossier.txt")
+    assert contents(game.db) == before
