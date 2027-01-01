@@ -1,8 +1,7 @@
 # RPG Grief
 
-Status: Draft. On 2027-01-01 the maintainer approved the proposal behind it: how long grief lasts, that a
-closer man is a worse loss, and a farewell in place of a funeral. The text below, and the points marked
-**new**, still wait for his approval. No rule here is on `main` in code.
+Status: Approved by the maintainer on 2027-01-01, with the code of step 2. The lines of the four encounters are a
+draft that still waits for his review. No rule here is on `main` in code.
 
 Date: 2027-01-01
 
@@ -47,7 +46,7 @@ way. Until a real file shows the wording, `Missing`, `Missing In Action` and `MI
 | Wounded or in hospital | No grief. The [approved effects](rpg-character-social-state.md#regard) apply, and he speaks again when he is back in service. |
 | Not listed any more | Nothing, as today. A missing row is not proof. |
 
-**News of a missing man (new).** When the status of a companion changes from missing to prisoner, wounded, leave or in
+**News of a missing man.** When the status of a companion changes from missing to prisoner, wounded, leave or in
 service, the morale of the pilot rises by 5, if the man knew him well or was
 friendly to him, by the same two limits of 60 as below. It is an effect of that change of status, applied once.
 
@@ -107,7 +106,7 @@ returns, which is 75 without it.
 
 - For the step from one day to the next, the resting morale is 75 less the grief that remains on the first of the two.
 - Morale then moves toward it by the approved [recovery](rpg-psychological-state.md#recovery), from above or below.
-- **Leave (new):** the second step of a day on leave is not applied to morale if it would lower it during a grief. Otherwise
+- **Leave:** the second step of a day on leave is not applied to morale if it would lower it during a grief. Otherwise
   a rest would make the pilot worse.
 - **Wounded:** morale does not move, as today. The days of the grief pass all the same.
 - Fatigue and stress do not change.
@@ -126,7 +125,7 @@ offers, answers, draws and repetition apply, with these additions:
 
 - Each comes at most once for the same dead man. In this group a death serves each encounter by itself, also when
   encounter 1 has already used it.
-- Two offers of this group are at least 5 campaign days apart (**new**), so that the other subjects have room.
+- Two offers of this group are at least 5 campaign days apart, so that the other subjects have room.
 - Each considers only the men who meet its own condition and for whom it has not come yet. Among them it names the one of the largest remaining grief of the mourner required below, then the latest death, then the
   order of the stable identity.
 - None leaves a memory, so none comes back in "What you said".
