@@ -53,7 +53,7 @@ def test_a_transfer_does_not_change_the_badge(tmp_path: Path) -> None:
     path = career_database(tmp_path)
     change(path, "UPDATE pilots SET nation = 'German', rank = 'Leutnant', enlisted = '1917-03-01', squadron = 'Jasta 2' "
                  "WHERE id = ?", OWNER)
-    for position, squadron in enumerate(("Jasta 16b", "Jasta 2")):
+    for position, squadron in enumerate(("", "Jasta 16b", "Jasta 2")):  # The game may leave the first one open.
         change(path, "INSERT INTO service_records VALUES (?, ?, '08:00', '', '', ?, ?, '', '', ?)",
                OWNER, f"1917-0{position + 3}-01", squadron, squadron, position)
     papers = CareerQueries(lambda: sqlite3.connect(path)).papers(PilotId(OWNER))
@@ -173,4 +173,11 @@ def drawn(number):
     return paper_picture(replace(papers, number=number, items=StartingItems(paper='paper-royal-aero-club')), None).toImage()
 after = QRect(436, 515, 400, 35)  # The words printed behind the number.
 assert drawn('Number unknown, perhaps 12345 or 12346').copy(after) == drawn('').copy(after)
+# Nor does it lose letters where each letter takes whole pixels, as Windows may draw them.
+from PySide6.QtGui import QFont, QFontMetricsF
+from woff.p0_desktop.items import fitted
+for words_ in ('28 February', '1 September', 'Frederick Collishaw'):
+    for mark in marks(replace(papers, holder=words_, date=words_ + ' 1916', items=StartingItems(paper='paper-royal-aero-club'))):
+        font = QFont('Cutive Mono'); font.setBold(True); font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
+        assert fitted(mark, font) == mark.words and QFontMetricsF(font).horizontalAdvance(mark.words) <= mark.width, mark
 """)

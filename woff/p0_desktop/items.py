@@ -131,17 +131,23 @@ def paper_picture(papers: PilotPapers, photo: bytes | None) -> QPixmap | None:
     painter.setPen(_RIBBON if typed else _INK)
     for mark in marks(papers):
         font = QFont(list(_TYPEWRITER if typed else _PEN))
-        font.setPixelSize(mark.size)
         font.setBold(typed)  # As dark as the typed letter around it.
-        wide = QFontMetricsF(font).horizontalAdvance(mark.words)
-        if wide > mark.width:
-            font.setPixelSize(max(mark.size // 2, int(mark.size * mark.width / wide)))
+        words = fitted(mark, font)
         painter.setFont(font)
-        # What is longer than any line of the paper is cut, and its caption still tells it whole.
-        painter.drawText(QPointF(mark.x, mark.y), QFontMetricsF(font).elidedText(
-            mark.words, Qt.TextElideMode.ElideRight, mark.width + 1))
+        painter.drawText(QPointF(mark.x, mark.y), words)
     painter.end()
     return sheet
+
+
+def fitted(mark: Mark, font: QFont) -> str:
+    """Make the font as small as the line asks, to half its size; only what is longer still is cut."""
+    size = mark.size
+    font.setPixelSize(size)
+    # Step by step, because with whole-pixel letters the width does not shrink as the size does.
+    while QFontMetricsF(font).horizontalAdvance(mark.words) > mark.width and size > mark.size // 2:
+        size -= 1
+        font.setPixelSize(size)
+    return QFontMetricsF(font).elidedText(mark.words, Qt.TextElideMode.ElideRight, mark.width + 1)
 
 
 def _picture(name: str) -> QPixmap | None:
