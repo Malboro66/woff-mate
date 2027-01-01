@@ -2,7 +2,7 @@
 
 | Field | Recorded value |
 |---|---|
-| Decision | **NOT APPROVED.** It waits for the maintainer's demonstration and explicit approval |
+| Decision | **NOT APPROVED.** It waits for the maintainer's explicit approval |
 | Revision | `91574d932210fb4b9e81bafc29a9f29b4806073c` (`main`, schema 3.21, story rules 2) |
 | Prepared on | 2026-12-31 |
 
@@ -56,6 +56,7 @@ companions who die within 30 days, only one death brings a conversation; and one
 ## Evidence gaps
 
 - The reviewer did not use Windows or real files, and compared the texts of the screens, not their look.
+- Answering a conversation was tested with invented data. In both demonstrations none was waiting.
 - No test of a power failure during a migration. A killed process was tested.
 - The gaps of the [threat model](../security/threat-model.md#evidence-gaps).
 
@@ -66,7 +67,7 @@ companions who die within 30 days, only one death brings a conversation; and one
 | Where | Revision | Result |
 |---|---|---|
 | Linux, copies of the maintainer's real files and an earlier copy of their database | The files of `91574d9` | PASS: 3 stories and their 99 events unchanged; 454 states equal when calculated again; 15 of 15 orders equal; 3 Dossiers imported while the rules failed. These stories had just begun, without flights, so this run proves little about a long one. No conversation was waiting |
-| The maintainer's Windows computer, own campaign and database | | **Pending** |
+| The maintainer's Windows computer, own campaign and database, Python 3.10.11, 2027-01-01 | `91574d9` | PASS: 4 stories and their 1469 events unchanged; 865 states equal when calculated again; 20 of 20 orders equal; 2 Dossiers imported while the rules failed in the 2 stories whose files still exist; no conversation after the death that ended 1 story; files of the game unchanged. No conversation was waiting, so none was answered |
 
 The maintainer also played with the story in a French career, from 2026-12-25 to 2026-12-27, before this revision. The
 mechanic came to talk, and a flight companion was shot down. Their verdict was that everything worked.
