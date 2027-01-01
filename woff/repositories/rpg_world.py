@@ -6,6 +6,7 @@ what they calculate, each update in one transaction.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import uuid
 from collections.abc import Callable, Iterable, Sequence
@@ -36,6 +37,7 @@ from ..rpg_events import (
     MissionRecord,
     World,
     derive,
+    plain_name,
     reconcile,
 )
 from ..rpg_formation import companions_in_flight, formation_drafts
@@ -67,6 +69,12 @@ def _tuples(text: str) -> tuple:
         return tuple(map(convert, value)) if isinstance(value, list) else value
 
     return tuple(map(convert, json.loads(text)))
+
+
+def _unit(squadron: str) -> str:
+    """The same for the names of one British squadron: the RNAS had its numbers raised by 200 in the RAF."""
+    british = re.fullmatch(r"(rfc|raf|rnas)-(\d+)", name := plain_name(squadron))
+    return f"raf-{int(british[2]) + 200 * (british[1] == 'rnas')}" if british else name
 
 
 def _json(value: object) -> str:
@@ -155,6 +163,8 @@ class RpgWorldRepository(BaseRepository):
         draw: Draw,
         recorded_at: str,
         taken_names: tuple[str, ...] = (),
+        *,
+        advance: bool = True,
     ) -> list[Event]:
         """Add what the files state, and bring the events and the states up to date.
 
@@ -163,7 +173,7 @@ class RpgWorldRepository(BaseRepository):
         one there calls this in the same transaction, with ``None`` for ``read``.
 
         A world of another ruleset only keeps the evidence: its story waits until
-        :meth:`adopt_ruleset`.
+        :meth:`adopt_ruleset`. So does any world without ``advance``.
         """
         with self._db.transaction(immediate=True):
             stored = self._required(pilot_id, taken_names)
@@ -176,7 +186,7 @@ class RpgWorldRepository(BaseRepository):
                 if evidence == before and stored.projected_at is not None:
                     return []
                 self._save_evidence(stored.world.world_id, evidence)
-            if stored.ruleset_version != RULESET_VERSION:
+            if stored.ruleset_version != RULESET_VERSION or not advance:
                 return []
             return self._advance(stored.world, evidence, draw, recorded_at)
 
@@ -217,6 +227,17 @@ class RpgWorldRepository(BaseRepository):
             self._add_events(added)
             self._save_projections(world.world_id, [*ledger, *added], stored.projected_at)
             return added
+
+    def wait(self, pilot_id: str) -> None:
+        """Have the next update calculate the story again, also if the files state nothing new."""
+        self._query("UPDATE rpg_worlds SET projectedAt = NULL WHERE pilotId = ?", (pilot_id,))
+
+    def last_recorded(self, pilot_id: str) -> str:
+        """The time that the last event of a career has, or nothing."""
+        row = self._fetch_one(
+            "SELECT recordedAt FROM rpg_events WHERE worldId = (SELECT id FROM rpg_worlds WHERE pilotId = ?) "
+            "ORDER BY rowid DESC LIMIT 1", (pilot_id,))
+        return row[0] if row else ""
 
     def rebuild(self, pilot_id: str) -> None:
         """Calculate the states again from the stored events, adding none."""
@@ -315,6 +336,7 @@ class RpgWorldRepository(BaseRepository):
                 ConfirmationRecord(*values)
             )
         evidence.flights = self.flights(world_id)
+        evidence.transfers = self._transfers(world.career_id)
         evidence.names = {
             person: f"{first or ''} {last or ''}" for person, first, last in self._fetch_all(
                 "SELECT id, fName, sName FROM squad_members WHERE pilotId = ?", (world.career_id,)
@@ -323,6 +345,21 @@ class RpgWorldRepository(BaseRepository):
         for dossier in self._dossiers(world.career_id):
             evidence.add_dossier(dossier)
         return evidence
+
+    def _transfers(self, pilot_id: str) -> tuple[str, ...]:
+        """The dates on which PilotSquads states another squadron than the record before.
+
+        A squadron that only changed its name, with the birth of the RAF, is the same.
+        """
+        found, before = [], ""
+        for day, squadron in self._fetch_all(
+            "SELECT date, squadron FROM service_records WHERE pilotId = ? ORDER BY position", (pilot_id,)
+        ):
+            name = _unit(str(squadron or ""))
+            if before and name and name != before and day:
+                found.append(str(day))
+            before = name or before
+        return tuple(found)
 
     def flights(self, world_id: str) -> dict[MissionKey, FlightRecord]:
         """The formations read so far."""

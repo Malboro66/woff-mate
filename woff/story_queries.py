@@ -30,7 +30,6 @@ from .rpg_encounters import ANSWERED, OPEN, closed_by, offers
 from .rpg_events import (
     RULESET_VERSION,
     career_events,
-    normalize_service_status,
     unmarked,
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
@@ -42,6 +41,7 @@ from .rpg_story import (
     Cause,
     Standing,
     TracedChange,
+    already_ended,
     band_causes,
     moving_cause,
     standings,
@@ -79,11 +79,10 @@ def story_key(reader: CareerReader, career: PilotId) -> object | None:
 
 
 def _without_story(reader: CareerReader, career: PilotId, pilot: Row) -> CareerStory:
-    results = [str(row["result"] or "").casefold() for row in reader.missions(career.value)]
+    results = [str(row["result"] or "") for row in reader.missions(career.value)]
     # The rules follow the dated Dossiers too; the status of the career is only for one without them.
     status = reader.dossier_status(career.value) or str(pilot["status"] or "")
-    if (normalize_service_status(status) in CAREER_ENDED
-            or any("died" in result or "kia" in result for result in results)):
+    if already_ended(status, results):
         return CareerStory(career, StoryState.ENDED_BEFORE)
     day = reader.latest_campaign_date(career.value)
     if not day:

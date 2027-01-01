@@ -1,6 +1,6 @@
 # Personality, Values, Memory, Relationship and Pilot Traits
 
-Status: Approved by the maintainer on 2026-12-24. Specification only
+Status: Approved by the maintainer on 2026-12-24. Its rules are on `main`
 
 Owner: maintainer
 
@@ -53,7 +53,14 @@ which the first version does not define.
 | Rank | Yes | Direct. A promotion needs a known order between the two ranks. |
 | Number of missions flown | When the Dossier states it | Deduction of shared missions |
 | Skill, morale, opinions, friendships | No verified field | Never read as WoFF data |
-| Departure or transfer | No. A missing row is not proof. | Nothing is deduced |
+| Departure or transfer | Of the companion, no. A missing row is not proof. Of the pilot, yes: PilotSquads dates his transfer. | When the pilot changed squadron, see below. Otherwise nothing is deduced |
+
+**Those who stayed in the old squadron.** PilotSquads states that the pilot was transferred. When a
+Dossier of that date or later details other companions and not a man who was detailed before the transfer, that man
+gets the status `transferred` on the date of that Dossier. It is a probable deduction. He hears of nothing more,
+speaks in no encounter and his open offer closes. If a later
+Dossier details him again, the deduction is withdrawn. It is never set for a man known to be dead, a prisoner or retired.
+A British squadron that only took its RAF name, such as `RFC-56` to `RAF-56`, is no transfer.
 
 The Dossier details few members. In the one real career examined, it details one. For
 this reason the maintainer decided on 2026-12-23 to add fictional ground crew.

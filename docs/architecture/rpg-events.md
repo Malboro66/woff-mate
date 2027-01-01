@@ -1,6 +1,6 @@
 # RPG Event Types and Identity Keys
 
-Status: Approved by the maintainer on 2026-12-24. Specification only
+Status: Approved by the maintainer on 2026-12-24. Its rules are on `main`
 
 Owner: maintainer
 
@@ -81,7 +81,7 @@ This inventory describes `main` at `dea23a6`.
 | `mission_flown` | Mission key | Mission record and the claims linked to it | Task, result, damage, deductions with their certainty, and 2 draws |
 | `claim_submitted` | Claim key | Claim record | Event key of the mission |
 | `claim_decided` | Claim key | Claim and confirmation records | Confirmed or rejected |
-| `status_changed` | Person, date | Dossier records | Normalized status before and after: in service, leave, wounded, killed, prisoner, retired or another stated value |
+| `status_changed` | Person, date | Dossier records, and PilotSquads for one who [stayed in the old squadron](rpg-character-social-state.md#evidence-that-the-game-supplies) | Normalized status before and after: in service, leave, wounded, killed, prisoner, retired or another stated value |
 | `rank_changed` | Person, date | Dossier records | Rank before and after, and whether it is a promotion, by the [rank order](rpg-rank-order.md) |
 | `days_together` | The two people, start date, end date | Two consecutive Dossier records that state both statuses, both in service | Number of days |
 | `shared_missions` | Companion, start date, end date | Two consecutive Dossier records that also state his mission count, with every known status between them in service, and the missions of the pilot | Number of missions |
@@ -93,6 +93,9 @@ This inventory describes `main` at `dea23a6`.
 - The career pilot is one of the people in `status_changed` and `rank_changed`.
 - `mission_flown` always stores both draws, for the minor injury and the aftermath, even
   when the result does not use them. A later correction then needs no new draw.
+- Damage is true when the report states it. False means only that the report does not state it.
+- A decision on a claim may come after the death of the pilot. It keeps its date, and a Trait may follow it, because the
+  victory was won before.
 - In `mission_flown`, enemy contact is certain, probable or unknown. The number of machines
   that did not return is always probable, or unknown when a count is missing.
 - The 12 draws of `character_created` are two for each of the four Personality dimensions
@@ -211,6 +214,12 @@ gives to claims.
 
 - Evidence, events and projections of one import are saved in one transaction. If one
   fails, none is saved.
+- **A failure of the rules never costs a record of the game.** WoFF writes over its Dossier, so an import
+  refused for the story would lose it. When the rules fail, the story keeps the state that it had and waits. The import goes on, and what its file states is
+  kept as evidence. The next import calculates the story again from all of it, also if its files state nothing new. When the database
+  itself fails, nothing of the import is saved.
+- Each update has a `recorded_at` after that of the one before, so any two readings can be told apart. The rules compare it, and never
+  read it as a time.
 - `event_id` is unique. Adding an existing one is a mistake, not a second consequence.
 - A new `ruleset_version` never rewrites old events. The version in use is recorded, and
   changing the rules of an existing world is an explicit migration.
@@ -243,7 +252,7 @@ gives to claims.
 | 17 | Two careers with the same name, squadron, dates and missions | No `event_id` in common |
 | 18 | The projections are deleted and rebuilt | Equal states, and no new event |
 | 19 | The same evidence in any order, with the same draws and first observed dates for each key, and changed records read in the same order | The same latest revisions and equal states |
-| 20 | The import fails while saving a projection | No evidence, event or projection of that import is saved |
+| 20 | The database fails while saving a projection | No evidence, event or projection of that import is saved |
 | 21 | Case 5, and one confirmation in PilotLog on day 5 | The confirmed claim is decided on day 5, and the other stays rejected |
 | 22 | The pilot is on leave at activation | A first known value of leave, and two recovery steps a day from activation |
 | 23 | A mission with two claims | One `mission_flown` with certain contact, two `claim_submitted`. Stress rises by 6. |
@@ -254,6 +263,9 @@ gives to claims.
 | 28 | One reading of PilotLog holds two different records with the same complete key | Both are kept as evidence, with no event |
 | 29 | A mission of 10:00 disappears, and one of 10:05 is in its place | Both missions are kept |
 | 30 | Activation on day 0, Dossiers of days 5 and 10, two ground crew | `days_together` of 5 and 5 days |
+| 31 | The rules fail while a Dossier is imported | The records of the game are saved, no event or state changes, and the next import brings the story up to date |
+| 32 | The mission that killed the pilot, then a Dossier that states everybody in service | Familiarity with the pilot stays as on the day of his death |
+| 33 | Dossiers state the pilot killed, and later in service | Familiarity stops at the first and goes on from the second |
 
 Some things depend on when a file was read: the first observed date, which reading of
 a changed record is the latest, when a date was considered for an encounter, which offers were open, and
@@ -279,7 +291,7 @@ arrived. Only the latest revision of each key must be equal, apart from its numb
 
 ## Estimated size
 
-Measured on 2026-12-25 in the tables of schema 3.11, with an invented career of 500 missions in
+Measured on 2026-12-25 in the tables of schema 3.11, before the encounters, with an invented career of 500 missions in
 about two years, a Dossier after each mission, 200 claims, and everyone in service. This is the
 largest number of events, because each Dossier closes an interval for every pair of people. The
 size includes evidence, events and projections, but not the Dossier tables. The time is that of
@@ -294,6 +306,7 @@ one more mission, on the machine of the tests.
 
 - Most of it is `days_together`: 68% of the events with one companion and 87% with ten,
   because the pairs grow with the square of the people.
+- On 2026-12-31, with the encounters, 500 missions and one companion gave 5,764 events and 7.6 MB, and each file took 0.7 to 0.9 s.
 - Corrections are not in these numbers.
 - With one companion the size is not a problem. If a career with many companions appears,
   joining consecutive intervals of the same pair is the first thing to consider. It would

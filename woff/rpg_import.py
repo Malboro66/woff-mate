@@ -7,10 +7,11 @@ affected.
 """
 from __future__ import annotations
 
+import logging
 import random
 import sqlite3
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .database import DatabaseManager
 from .models import WoFFClaimConfirmation, WoFFMission, WoFFVictory
@@ -32,8 +33,12 @@ from .rpg_events import (
     unmarked,
 )
 from .rpg_formation import whole_squadron
+from .rpg_story import already_ended
 
+log = logging.getLogger("WoFFWatch")
 _chance = random.SystemRandom()
+# Errors of sqlite3 that a wrong value or statement causes, and not the database itself.
+_MISTAKES = (sqlite3.IntegrityError, sqlite3.DataError, sqlite3.ProgrammingError, sqlite3.InterfaceError)
 
 
 def _draw(key: str, count: int, highest: int) -> list[int]:
@@ -88,9 +93,14 @@ class RpgImport:
             latest = latest_campaign_date(connection, pilot_id)
             if not latest:
                 raise ValueError("this career has no known campaign date")
+            reader = CareerReader(connection)
+            pilot = reader.pilot(pilot_id)
+            status = reader.dossier_status(pilot_id) or str(pilot["status"] or "" if pilot else "")
+            if already_ended(status, (str(row["result"] or "") for row in reader.missions(pilot_id))):
+                raise ValueError("this career has already ended")
             nation = self._db.get_pilot_nation_service(pilot_id)
             world = self._db.rpg_worlds.create(
-                pilot_id, latest, nation.nation_raw if nation else "", self._now()
+                pilot_id, latest, nation.nation_raw if nation else "", self._moment(pilot_id)
             )
             flown = max((
                 (day, str(time or ""), str(aircraft))
@@ -105,7 +115,7 @@ class RpgImport:
                     evidence.read_log([MissionRecord(*flown)])
 
             self._db.rpg_worlds.update(
-                pilot_id, read, self._draw, self._now(),
+                pilot_id, read, self._draw, self._moment(pilot_id),
                 (*self._career_names(connection, pilot_id), *squadron_names),
             )
         return world
@@ -114,7 +124,7 @@ class RpgImport:
         """Move an active career to the rules of this application."""
         with self._db.transaction(immediate=True) as connection:
             self._db.rpg_worlds.adopt_ruleset(
-                pilot_id, self._draw, self._now(),
+                pilot_id, self._draw, self._moment(pilot_id),
                 (*self._career_names(connection, pilot_id), *squadron_names),
             )
 
@@ -131,10 +141,13 @@ class RpgImport:
 
     def dossier_added(self, pilot_id: str) -> None:
         """Call it in the transaction that adds a row to ``dossier_records``."""
-        self._update(pilot_id, None)
+        self._update_or_wait(pilot_id, None)
 
-    def read_pilot_file(self, pilot_id: str, parser: WoFFPilotDataParser) -> None:
-        """Call it in the transaction that stores what PilotLog or PilotClaims states."""
+    def read_pilot_file(self, pilot_id: str, parser: WoFFPilotDataParser, *, posted: bool = False) -> None:
+        """Call it in the transaction that stores what a file of the pilot states.
+
+        ``posted`` says that PilotSquads brought something new.
+        """
         def read(evidence: Evidence) -> None:
             evidence.read_log(
                 map(mission_record, parser.missions),
@@ -143,14 +156,16 @@ class RpgImport:
             evidence.read_claims(map(claim_record, parser.victories))
 
         if parser.missions or parser.confirmations or parser.victories:
-            self._update(pilot_id, read)
+            self._update_or_wait(pilot_id, read)
+        if posted:
+            self._update_or_wait(pilot_id, None)
 
     def flight_recorded(self, day: str, time: str) -> None:
         """Call it after mission.log is stored. The file names no career."""
         errors = []
         for pilot_id in self._db.rpg_worlds.careers_flying(day, time):
             try:
-                self._update(pilot_id, lambda evidence: None)
+                self._update_or_wait(pilot_id, lambda evidence: None)
             except Exception as error:  # noqa: BLE001 - one career never stops the others
                 errors.append(error)
         if errors:
@@ -161,9 +176,42 @@ class RpgImport:
         # Another career may have made a flight ambiguous since the last import. What that
         # changes is kept also when it closes the encounter.
         self._update(pilot_id, lambda evidence: None)
-        self._db.rpg_worlds.answer(pilot_id, offer, number, self._now())
+        self._db.rpg_worlds.answer(pilot_id, offer, number, self._moment(pilot_id))
 
-    def _update(self, pilot_id: str, read: Callable[[Evidence], None] | None) -> None:
+    def _moment(self, pilot_id: str) -> str:
+        """The time now, always after that of the last events: each reading can be told from every other."""
+        now, last = self._now(), self._db.rpg_worlds.last_recorded(pilot_id)
+        if not last or datetime.fromisoformat(now) > datetime.fromisoformat(last):
+            return now
+        return (datetime.fromisoformat(last) + timedelta(microseconds=1)).isoformat()
+
+    def _update_or_wait(self, pilot_id: str, read: Callable[[Evidence], None] | None) -> None:
+        """Update the story. If its rules fail, it waits, and the records of the game are kept.
+
+        WoFF writes over its Dossier, so an import refused for the story would lose it for
+        good. What the file states is kept for the story too, because the next import may be of
+        another file. A failure of the database is another matter: then nothing can be trusted.
+        """
+        with self._db.transaction(immediate=True):
+            if self._tried(pilot_id, read, advance=True):
+                return
+            self._tried(pilot_id, read, advance=False)
+            self._db.rpg_worlds.wait(pilot_id)
+
+    def _tried(self, pilot_id: str, read: Callable[[Evidence], None] | None, *, advance: bool) -> bool:
+        """Whether the rules did their work. If they failed, nothing of it stays."""
+        try:
+            with self._db.savepoint():
+                self._update(pilot_id, read, advance=advance)
+        except Exception as error:  # noqa: BLE001 - whatever it is, the import goes on
+            if isinstance(error, sqlite3.Error) and not isinstance(error, _MISTAKES):
+                raise
+            # The text of the error could hold a name, so only its kind is written.
+            log.error("the squadron story waits for the next import: %s", type(error).__name__)
+            return False
+        return True
+
+    def _update(self, pilot_id: str, read: Callable[[Evidence], None] | None, *, advance: bool = True) -> None:
         with self._db.transaction(immediate=True) as connection:
             stored = self._db.rpg_worlds.find(pilot_id)
             if stored is None:
@@ -178,7 +226,8 @@ class RpgImport:
                     evidence.flights.pop(key, None)  # Two missions may have one key.
 
             self._db.rpg_worlds.update(
-                pilot_id, read_all if read is not None or flights or unclear else None, self._draw, self._now()
+                pilot_id, read_all if read is not None or flights or unclear else None, self._draw,
+                self._moment(pilot_id), advance=advance,
             )
 
     def _new_flights(

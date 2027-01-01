@@ -57,6 +57,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- A fault in the squadron story can no longer stop the import of a mission or a Dossier: the story waits, and the next import brings it up to date. When you are transferred, the companions of the old squadron stop talking to you, and so does an observer as soon as you fly single-seaters.
 - A companion's death has the day of the Dossier that reports it. When the window was opened after the flight, the day of an earlier flight was taken, in the diary and in "The War This Week". The newspaper corrects the days already stored; diary entries stay as they are.
 - A career that began before schema 3.5 goes on importing. The companions stored without a birth date or place refused every later Dossier.
 - The game's correction of your last flight no longer replaces a diary entry that you edited.

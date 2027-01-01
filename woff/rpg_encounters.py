@@ -391,6 +391,7 @@ class _Campaign:
             current = [event for event in known.values() if not event.withdrawn]
             if (
                 any(event.event_type == "mission_flown" and died(event) for event in current)
+                or speaker.kind == OBSERVER_COMPANION and _in_single_seaters(current, offer.date)
                 or not CAREER_ENDED.isdisjoint(_statuses(current, self.pilot, offer.date))
                 or speaker.kind in {"companion", OBSERVER_COMPANION}
                 and _statuses(current, offer.speaker, offer.date) != {IN_SERVICE}
@@ -417,6 +418,12 @@ class _Campaign:
         return bool(latest) and all(
             not event.withdrawn and self.serves(offer.encounter, event) for event in latest + later
         )
+
+
+def _in_single_seaters(events: Iterable[Event], day: str) -> bool:
+    """Whether the squadron flew single-seaters on any date from this one on."""
+    flights = [tuple(map(str, event.key_parts)) for event in events if event.event_type == "mission_flown"]
+    return any(not flies_two_seaters(flights, flown[0]) for flown in flights if flown[0] >= day)
 
 
 def _statuses(events: Iterable[Event], person: str, day: str) -> set[str]:

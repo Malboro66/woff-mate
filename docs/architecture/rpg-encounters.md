@@ -136,7 +136,9 @@ Order of the groups: what happened, a new comrade, what he remembers, how you ar
 - The player may leave an encounter and return. An offer that closes without an answer changes
   nothing, is not remembered and does not count for a Trait.
 - An offer also closes when the career ends, the pilot is a prisoner, or the companion is known to
-  be dead or no longer in service. A flight companion who is only absent does not close it.
+  be dead or no longer in service, which includes one who
+  [stayed in the old squadron](rpg-character-social-state.md#evidence-that-the-game-supplies). That of an observer also closes on the first date when the
+  squadron flies single-seaters. A flight companion who is only absent does not close it.
   An offer that closed never opens again, also if the companion returns.
 - While the pilot is wounded or on leave, an open offer stays closed to answers, and its days go on.
 - An answer is final. Its campaign date is the latest known one when the player gives it.
@@ -590,9 +592,10 @@ are left out, except in cases 35 and 36.
 | 31 | Three machines took off and only the pilot landed | The date is considered | A man of that formation does not speak in encounter 5 |
 | 32 | An airman written as `Fictional Birch (HA)`, absent from the ace files | Ten flights together | No companion |
 | 33 | An observer, and a squadron of single-seaters | The first mission in a two-seater | He is created on that date |
-| 34 | An observer in the story | The pilot flies single-seaters again | He speaks in no encounter |
+| 34 | An observer in the story | The pilot flies single-seaters again | He speaks in no encounter, and his open offer closes |
 | 35 | A new story, and a draw that brings nothing | The first date with a mission | An everyday encounter is offered |
 | 36 | A date was considered without an offer, and the draw brings nothing | The next date with a mission | An everyday encounter is offered |
+| 37 | A Dossier companion with an open offer | The pilot is transferred, and the next Dossier details other men | The offer closes, and he speaks in no other encounter |
 
 ## Open points for the maintainer
 

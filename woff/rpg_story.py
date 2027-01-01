@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from .rpg_condition import CAREER_ENDED, died
-from .rpg_events import UNKNOWN, Event
+from .rpg_events import UNKNOWN, Event, normalize_service_status
 from .rpg_social import INFLUENCE
 
 FLIGHTS = "flights"
@@ -212,6 +212,12 @@ class Standing:
     since: str = ""
     first_known: bool = False
     """Whether nothing was known about him before this status."""
+
+
+def already_ended(status: str, results: Iterable[str]) -> bool:
+    """Whether a career ended before it had a story, by its status and the results of its missions."""
+    return normalize_service_status(status) in CAREER_ENDED or any(
+        "died" in result or "kia" in result for result in map(str.casefold, results))
 
 
 def standings(pilot: str, events: Sequence[Event]) -> dict[str, Standing]:
