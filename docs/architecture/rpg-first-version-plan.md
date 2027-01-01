@@ -1,6 +1,6 @@
 # RPG First Version Plan
 
-Status: Steps 1 to 15 are on `main`, each authorized by the maintainer. Product Gate C is not approved
+Status: Steps 1 to 15 are on `main`, each authorized by the maintainer. Product Gate C is not approved; its [record](../engineering/product-gate-c-decision.md) waits for the maintainer's demonstration and decision
 
 Owner: maintainer
 
