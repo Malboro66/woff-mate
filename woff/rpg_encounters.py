@@ -23,6 +23,7 @@ from .rpg_events import (
     Event,
     World,
     career_events,
+    current_events,
     no_draw,
     reconcile,
 )
@@ -477,15 +478,13 @@ class _Campaign:
         )
 
     def _alive(self, offer: Offer, day: str) -> bool:
-        """Whether a Dossier ever said, since the offer, that the man whom it names is alive."""
+        """Whether what was known at the offer, or read after it, ever said that its man is alive."""
         death = next(event.effective_at for event in self.ledger if event.event_key == offer.cause)
-        # One reading stores what the Dossier states before the offers that it brings.
-        read = self.ledger[self._made(offer)].recorded_at
-        since = next(index for index, event in enumerate(self.ledger) if event.recorded_at == read)
+        made = self._made(offer)
         return any(
             event.event_type == "status_changed" and event.aggregate_id == offer.about and not event.withdrawn
             and death < event.effective_at <= day and event.facts["after"] in ALIVE
-            for event in [*self.events, *self.ledger[since:]]
+            for event in [*current_events(self.ledger[:made]), *self.ledger[made:]]
         )
 
 

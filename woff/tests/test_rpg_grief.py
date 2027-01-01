@@ -527,11 +527,14 @@ def test_case_32_the_offer_closes_when_he_is_alive(status):
 
 
 @pytest.mark.usefixtures("with_lines")
-def test_it_stays_closed_when_one_import_brought_the_offer_and_the_news():
+@pytest.mark.parametrize("together", [True, False])
+def test_it_stays_closed_when_the_news_was_read_first_or_with_the_flight(together):
     talks = bed_told(killed_on(talking(FRIEND), DEATH, "A"))
     for number in range(5, 10):
         talks.fly(number)
     talks.evidence.add_dossier(dossier(12, companion("A")))
+    if not together:
+        talks.update()
     talks.fly(10)
     assert talks.last(12)[0].encounter == HIS_THINGS and talks.last(12)[1] == CLOSED
     talks.dossiers(dossier(12, companion("A", "Killed"), missions=1))
