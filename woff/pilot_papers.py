@@ -69,7 +69,8 @@ _GRADUATION_BEGAN = SERIES["Royal Flying Corps"][0][0]
 RAF_BEGAN = date(1918, 4, 1)
 _AVIATOR_RATING_BEGAN = date(1917, 6, 3)
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-_GERMAN_NAVY = {rank.casefold() for ranks in RANK_ORDER["German naval"] for rank in ranks}
+_BRITISH_NAVY, _GERMAN_NAVY = ({rank.casefold() for ranks in RANK_ORDER[navy] for rank in ranks}
+                               for navy in ("British RNAS", "German naval"))
 
 
 def _number(series: str, day: date) -> str:
@@ -90,7 +91,7 @@ def _day(day: date) -> str:
 def flew_for_the_navy(nation: str, first_rank: str) -> bool:
     service, rank = NationService(nation), first_rank.strip().casefold()
     if service.nation_code is NationCode.GB:
-        return service.service_code is ServiceCode.RNAS or rank.startswith("flight ")
+        return service.service_code is ServiceCode.RNAS or rank.startswith("flight ") or rank in _BRITISH_NAVY
     return service.nation_code is NationCode.DE and rank in _GERMAN_NAVY
 
 

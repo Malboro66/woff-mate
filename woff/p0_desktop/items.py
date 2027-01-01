@@ -52,7 +52,10 @@ class _Filled(NamedTuple):
     year: str  # Here they print 19.
 
     def date(self, months: tuple[str, ...], day_after: str = "") -> str:
-        return f"{self.day}{day_after} {months[self.month - 1]}".strip() if self.month else ""
+        if not self.month:
+            return ""
+        month = months[self.month - 1]
+        return f"{self.day}{day_after} {month}" if self.day else month
 
 
 def _filled(papers: PilotPapers) -> _Filled:
@@ -86,7 +89,7 @@ def _belgium(him: _Filled) -> list[Mark]:
     born = f"{him.born_day} {_FRENCH[him.born_month - 1]}" if him.born_month else ""
     return [Mark(140, 440, 320, 34, him.name), Mark(150, 478, 310, 32, him.place), Mark(112, 511, 275, 30, born),
             Mark(428, 511, 32, 28, him.born_year), Mark(256, 682, 130, 30, him.date(_FRENCH)),
-            Mark(428, 682, 32, 28, him.year), Mark(770, 772, 200, 34, him.number)]
+            Mark(428, 682, 32, 28, him.year), Mark(806, 770, 200, 34, him.number)]
 
 
 def _usa(him: _Filled) -> list[Mark]:
@@ -132,9 +135,11 @@ def paper_picture(papers: PilotPapers, photo: bytes | None) -> QPixmap | None:
         font.setBold(typed)  # As dark as the typed letter around it.
         wide = QFontMetricsF(font).horizontalAdvance(mark.words)
         if wide > mark.width:
-            font.setPixelSize(max(8, int(mark.size * mark.width / wide)))
+            font.setPixelSize(max(mark.size // 2, int(mark.size * mark.width / wide)))
         painter.setFont(font)
-        painter.drawText(QPointF(mark.x, mark.y), mark.words)
+        # What is longer than any line of the paper is cut, and its caption still tells it whole.
+        painter.drawText(QPointF(mark.x, mark.y), QFontMetricsF(font).elidedText(
+            mark.words, Qt.TextElideMode.ElideRight, mark.width + 1))
     painter.end()
     return sheet
 

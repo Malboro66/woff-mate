@@ -41,7 +41,7 @@ The Pilot Dossier shows the badge of the pilot and his paper, filled in with his
 | Germany, navy | Naval badge | None: the certificate is the army's |
 | RFC | Wings | Letter of the Royal Aero Club, for those with its certificate. There is no picture of the graduation certificate. |
 | RNAS | Eagle | Letter of the Royal Aero Club |
-| RAF: trained from April 1918 | Badge of the RAF, a cap badge, as the maintainer chose | None |
+| RAF: an RFC pilot trained from April 1918, or an RNAS pilot who joined his squadron from then on | Badge of the RAF, a cap badge, as the maintainer chose | That of his service: none, or for the RNAS the letter |
 
 The badge follows the service in which the pilot began: neither a transfer nor a promotion changes it. The game does not tell Bavarians from Prussians, and men of one kingdom also served in units of the other, so the page that changes the papers lets the player choose. The photo is the one chosen in the game and is read from its folder.
 

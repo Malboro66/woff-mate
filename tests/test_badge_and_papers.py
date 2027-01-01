@@ -38,6 +38,7 @@ def _items(nation: str, joined: str, rank: str = "Sergeant", squadron: str = "",
     (_items("RFC", "1917-03-02", "2nd Lieutenant"), "badge-rfc", ""),
     (_items("RFC", "1918-07-02", "2nd Lieutenant"), "badge-raf", ""),
     (_items("RNAS", "1916-11-02", "Flight Sub-Lieutenant"), "badge-rnas", "paper-royal-aero-club"),
+    (_items("Britain", "1916-11-02", "Squadron Commander"), "badge-rnas", "paper-royal-aero-club"),
     (_items("RNAS", "1918-06-02", "Flight Sub-Lieutenant"), "badge-raf", "paper-royal-aero-club"),
     (_items("Atlantis", "1917-03-02"), "", ""),
 ])
@@ -113,6 +114,7 @@ def on(paper, **changes): return words(replace(papers, items=StartingItems(paper
 name = '\u00c9tienne Vasseur'
 assert on('paper-royal-aero-club') == ['2 December', '16', '5000', name]
 assert on('paper-germany') == [name, '2. Dezember', '16']
+assert on('paper-germany', date='May 1917') == [name, 'Mai', '17']
 assert on('paper-belgium', number='') == [name, 'Rouen', '11 septembre', '94', '2 d\u00e9cembre', '16']
 assert on('paper-usa', number='', date='Dec 1916') == [name, '11', 'September', '94', 'December', '16']
 # A date that cannot be read, or of another century than the one printed, is not written.
@@ -161,4 +163,14 @@ def test_only_the_german_army_has_a_kingdom_to_choose(path: Path) -> None:
     _window(path, _SETUP + r"""
 assert papers.kingdom == '' and papers.items.badge == 'badge-france'
 buttons()[WRITE].click(); assert page().kingdoms == {}
+""")
+
+
+def test_a_long_text_stays_on_its_line(path: Path) -> None:
+    _window(path, _SETUP + r"""
+from PySide6.QtCore import QRect
+def drawn(number):
+    return paper_picture(replace(papers, number=number, items=StartingItems(paper='paper-royal-aero-club')), None).toImage()
+after = QRect(436, 515, 400, 35)  # The words printed behind the number.
+assert drawn('Number unknown, perhaps 12345 or 12346').copy(after) == drawn('').copy(after)
 """)

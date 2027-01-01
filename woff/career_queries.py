@@ -434,7 +434,7 @@ def _papers(owner: PilotId, pilot: Row, written: Row | None, ranks: Sequence[Row
     nation, enlisted = str(pilot["nation"] or ""), date.fromisoformat(joined) if joined else None
     # Neither a promotion nor a transfer changes what he came with.
     first_rank = str((ranks[0]["rank"] if ranks else pilot["rank"]) or "")
-    first_squadron = str((records[0]["squadron"] if records else pilot["squadron"]) or "")
+    first_squadron = str(next((row["squadron"] for row in records if row["squadron"]), pilot["squadron"]) or "")
     paper = suggested_document(nation, first_rank, enlisted, owner.value) or Document("Pilot's certificate", "Awarded", "", "")
     born, age = _day(pilot["birthDate"]), None
     if born.value is not None and today is not None and pilot["status"] not in DEAD:
