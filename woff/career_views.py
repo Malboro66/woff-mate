@@ -31,6 +31,7 @@ class CareerMember:
     biography: str
     member_id: str = ""  # The stable identity of a companion; two of them may share a name.
     observer: bool = False  # He flies in the second seat of the two-seaters.
+    medals: tuple[str, ...] = ()  # Of a companion; the Dossier gives them no date.
 
     @property
     def rank_and_role(self) -> str:

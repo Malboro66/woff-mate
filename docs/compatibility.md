@@ -107,6 +107,9 @@ observer slot of the right width whose nation number (field index 15) differs fr
 the one that every detailed pilot shares is not a man of that squadron. Without one
 shared number nobody is left out. Leftovers of a career of the same nation cannot
 be recognized.
+Fields 28-33 of a pilot record name his medals, as one real Dossier confirms: the name is that of a
+medal picture of the game. An observer record ends after field 31. Its fields 28-31 are read the same
+way, by the same position in the record; no filled one has been seen yet.
 
 These detailed records are **partial observations, not a complete active
 squadron census**. Omission cannot prove departure, transfer or death. Partial

@@ -2018,11 +2018,13 @@ class P0Window(QMainWindow):
                 rows, remarks = squadron_roster(notes.members if notes else None, period, told)
                 if told is not None:
                     remarks.append(TOWARD_NOTE)
-                photo = (self._live.pictures(self.active_career_id).photo
-                         if self.active_career_id is not None else None)
-                self._place(SquadronRoster([row._replace(photo=photo) if row.own else row for row in rows], remarks,
+                pictures = (self._live.pictures(self.active_career_id)
+                            if self.active_career_id is not None else DossierPictures(None, {}))
+                own = tuple(award.name for award in (notes.decorations if notes else None) or ())
+                self._place(SquadronRoster([row._replace(photo=pictures.photo, medals=own) if row.own else row
+                                            for row in rows], remarks,
                                            self._open_profile, self._open_companion if told is not None else None,
-                                           self._page_image), gap="space.4")
+                                           self._page_image, pictures.medals), gap="space.4")
                 if told is not None:
                     self._place(GroundCrewCard([one for one in told.companions if one.fictional],
                                                self._open_companion))

@@ -311,12 +311,17 @@ def _identity(owner: PilotId, pilot: Row, slot: int | None) -> PilotIdentityView
         FieldValue.unavailable(_NOT_SUPPLIED), _text(pilot["squadron"]), _text(pilot["status"]))
 
 
+def _medals(member: Row) -> tuple[str, ...]:
+    """The medals of a companion; a database not migrated yet lacks them."""
+    return tuple(str(member.get("medals") or "").splitlines())
+
+
 def _member(row: Row, name: object, victories: object, own: bool = False) -> CareerMember:
     return CareerMember(
         own, _text(name).value or "", _text(row["rank"]).value or "", _text(row["status"]).value or "",
         _number(row["missions"]), _number(victories), _day(row["birthDate"]),
         _text(row.get("bio")).value or "", "" if own else str(row["id"]),
-        not own and row.get("role") == OBSERVER)
+        not own and row.get("role") == OBSERVER, () if own else _medals(row))
 
 
 def _flight_minutes(pilot: Row, missions: Sequence[Row]) -> FieldValue[int]:
@@ -970,13 +975,17 @@ class CareerQueries:
         return self._fact(read) or ()
 
     def picture_keys(self, owner: PilotId) -> tuple[str, str, tuple[str, ...]] | None:
-        """What names the pictures of this pilot in the game: nation, photo number and medals."""
+        """What names the pictures in the game: nation, photo number, and the medals of the pilot and his companions."""
         def read(reader: CareerReader) -> tuple[str, str, tuple[str, ...]] | None:
             pilot = reader.pilot(owner.value)
             if pilot is None:
                 return None
-            medals = tuple(str(row["name"]) for row in reader.decorations(owner.value) if row["name"])
-            return str(pilot["nation"] or ""), str(pilot["photo"] or ""), medals
+            medals = [str(row["name"]) for row in reader.decorations(owner.value) if row["name"]]
+            try:
+                medals += [name for member in reader.members(owner.value) for name in _medals(member)]
+            except (sqlite3.Error, ValueError):
+                pass  # An invalid roster does not take away the pilot's own photo and medals.
+            return str(pilot["nation"] or ""), str(pilot["photo"] or ""), tuple(dict.fromkeys(medals))
 
         return self._fact(read)
 

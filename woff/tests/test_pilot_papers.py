@@ -132,7 +132,7 @@ def test_a_database_of_schema_319_gains_the_empty_table(path: Path) -> None:
         connection.execute("UPDATE meta SET value = '3.19' WHERE key = 'schema_version'")
     for _ in range(2):  # Migrated, then opened again.
         DatabaseManager(str(path)).close()
-    assert SCHEMA_VERSION == "3.20" and _stored(path) == []
+    assert SCHEMA_VERSION == "3.21" and _stored(path) == []
     with closing(sqlite3.connect(path)) as connection:
         assert connection.execute("SELECT name FROM pilots").fetchall() == [("Fictional Ash",)]
-        assert connection.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone() == ("3.20",)
+        assert connection.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone() == ("3.21",)

@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- Squadron, in the experimental window, shows the medals of each companion under his portrait, and those of your pilot, with the pictures of the installed game. The name appears when the mouse is over a medal. The game does not say when a companion received one. The database moves to schema 3.21.
 - The Pilot Dossier, in the experimental window, shows when and where your pilot was born and the document that made him a pilot: a French brevet or a British certificate with a number that fits its date, or the German, Belgian or American equivalent. You can change or clear them, and write a biography, which also goes in the career book. Nothing in the squadron story depends on them.
 - The experimental window has a new look: a wooden menu, a brass plate with your base and the day of your campaign, and period lettering that now comes with the application. Operations shows the map of the latest flight, your pilot, the last five flights and how you are bearing up. Missions groups the flights by month, with time in the air and stamped claims. The War Diary is one continuous sheet with the days in the margin, the answers to your claims and a list of months. Squadron is a wall of portraits.
 - Missions, in the experimental window, has a quiet row for each leave of the pilot, with its length and the day he was back. When the game's files tell only the day he left, the row says just that. It does not count as a mission. The Dossier keeps only the last leave, so earlier ones do not appear. The database moves to schema 3.19.
@@ -42,7 +43,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 ### Changed
 
 - The War Diary, in the experimental window, reads as a diary: the day in the margin, a list of the months that leads to each of them, a stamp where a claim was confirmed or rejected, and a link to the mission report. The date is no longer repeated in the text; the stored entries do not change.
-- The database moves to schema 3.20 on first start, after a backup, and older versions of the application no longer open it.
+- The database moves to schema 3.21 on first start, after a backup, and older versions of the application no longer open it.
 - Each Dossier now leaves a dated record of the status, rank and mission count of the pilot and of the companions that it details. Nothing shows this history yet. (Schema 3.7.)
 - Squadron data is stored in half the space (schema 3.6), also after a backup (#46).
 - A mission diary names the enemy aircraft of the claims submitted in that mission. A stored entry is updated only while it still holds the exact generated text (#43).

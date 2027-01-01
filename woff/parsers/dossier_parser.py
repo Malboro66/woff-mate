@@ -54,6 +54,9 @@ _OBSERVED_OBSERVER_POSITIONS = frozenset(range(113, 129))
 _DAYS_SINCE_LEAVE = 153
 # 1 France, 2 Britain, 3 Germany; 0 in a vacant record. Just before the birth date.
 _MEMBER_NATION_FIELD = 15
+# Six slots with the names of the medals, seen filled in the record of a real pilot. An observer's
+# shorter record ends after the fourth, where only blank slots were seen.
+_MEMBER_MEDAL_FIELDS = slice(28, 34)
 # Literal vacant observer record from a real scout-squadron (Jasta 2) capture.
 # Only this exact template means absence: a partially filled record, or the same
 # shape in a pilot slot, stays malformed evidence and rejects the generation.
@@ -119,6 +122,13 @@ def _last_leave(pilot: WoFFPilot, counted: str) -> str:
     served = (began - date.fromisoformat(pilot.enlisted)).days
     # On the day itself he has not come back yet.
     return began.isoformat() if int(counted) and served >= DAYS_BETWEEN_LEAVES else ""
+
+
+def _medals(fields: list[str]) -> str:
+    """The medals of a pilot or observer record, one on each line."""
+    return "\n".join(name for name in fields[_MEMBER_MEDAL_FIELDS]
+                     if name.casefold() not in _DOSSIER_MISSING_TOKENS | {"n/a", "spare"}
+                     and any(char.isalpha() for char in name))
 
 
 def _stated_nation(record: str) -> str | None:
@@ -818,6 +828,8 @@ class WoFFDossierParser:
                             # The slot is the only place where the game says it.
                             w.role = OBSERVER if record_index in _OBSERVED_OBSERVER_POSITIONS else ""
                             present_fields.add("role")
+                            w.medals = _medals(parts)
+                            present_fields.add("medals")
                         w.sName = parts[2]
                         if not observed_layout:
                             w.skill = wingman_numeric["skill"]
