@@ -1,7 +1,7 @@
 # RPG Grief
 
-Status: Approved by the maintainer on 2027-01-01, with the code of steps 2 and 3 in draft. The lines of the four encounters
-still wait for his review, and step 3 does not enter `main` before it.
+Status: Approved by the maintainer on 2027-01-01, with the code of steps 2 and 3. On the same day he approved the lines of the four
+encounters and the sentences on screen without a change.
 
 The calculation is in `woff/rpg_grief.py`. The effect on the pilot is in `woff/rpg_condition.py`, the four encounters are in
 `woff/rpg_encounters.py`, and their lines are in `woff/p0_desktop/encounter_lines.py`.
@@ -134,8 +134,7 @@ offers, answers, draws and repetition apply, with these additions:
 - None leaves a memory, so none comes back in "What you said".
 - G shortens the grief of the pilot and, if he is mourning the same man, that of the companion who speaks.
 
-The lines are a draft. The maintainer reviews them, with the second openings and replies,
-before they enter the application. The [rules for the lines](rpg-encounters.md#rules-for-the-lines) apply. In
+The maintainer approved the lines on 2027-01-01, with the second openings and replies. A change needs his review. The [rules for the lines](rpg-encounters.md#rules-for-the-lines) apply. In
 particular, no line mentions a grave, a coffin, a body or the place where the man fell.
 
 **21. A few words.** A Dossier companion is known to have been killed in the last 14 campaign days. With: a flier, or the
