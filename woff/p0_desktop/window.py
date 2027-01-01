@@ -1,7 +1,7 @@
 """Experimental Qt Widgets shell; no production service or mutable model imports."""
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import date
@@ -274,6 +274,8 @@ class LivePresentation(Presentation, Protocol):
     def squadron_period(self, career_id: PilotId) -> SquadronPeriod | SquadronGap: ...
 
     def pictures(self, career_id: PilotId) -> DossierPictures: ...
+
+    def medal_pictures(self, career_id: PilotId, names: Sequence[str]) -> Mapping[str, bytes]: ...
 
     def medal_card(self, career_id: PilotId, medal: str) -> bytes | None: ...
 
@@ -1412,7 +1414,8 @@ class P0Window(QMainWindow):
         profile = self._squadron_profile(snapshot)
         if profile is not None and isinstance(self._period, SquadronPeriod):
             return PilotProfile(
-                profile, self._period, self._page_image, lambda: self._close_profile(profile.identifier))
+                profile, self._period, self._page_image, lambda: self._close_profile(profile.identifier),
+                self._ace_pictures([profile]))
         if (award is None or self._live is None or self.active_career_id is None
                 or not isinstance(snapshot, PilotDossierSnapshot)
                 or snapshot.envelope.state is not ScreenState.READY):
@@ -1645,6 +1648,12 @@ class P0Window(QMainWindow):
         self._period = self._live.squadron_period(self.active_career_id)
         pilots = self._period.pilots if isinstance(self._period, SquadronPeriod) else ()
         return next((pilot for pilot in pilots if pilot.identifier == requested), None)
+
+    def _ace_pictures(self, pilots: Sequence[HistoricalPilot]) -> Mapping[str, bytes]:
+        names = tuple(dict.fromkeys(medal.name for pilot in pilots for medal in pilot.medals))
+        if not names or self._live is None or self.active_career_id is None:
+            return {}
+        return self._live.medal_pictures(self.active_career_id, names)
 
     def _open_profile(self, pilot_id: str) -> None:
         self._profile_id = pilot_id
@@ -2078,11 +2087,12 @@ class P0Window(QMainWindow):
                     remarks.append(TOWARD_NOTE)
                 pictures = (self._live.pictures(self.active_career_id)
                             if self.active_career_id is not None else DossierPictures(None, {}))
+                aces = self._ace_pictures(period.pilots if isinstance(period, SquadronPeriod) else ())
                 own = tuple(award.name for award in (notes.decorations if notes else None) or ())
                 self._place(SquadronRoster([row._replace(photo=pictures.photo, medals=own) if row.own else row
                                             for row in rows], remarks,
                                            self._open_profile, self._open_companion,
-                                           self._page_image, pictures.medals), gap="space.4")
+                                           self._page_image, {**aces, **pictures.medals}), gap="space.4")
                 if told is not None:
                     self._place(GroundCrewCard([one for one in told.companions if one.fictional],
                                                self._open_companion))

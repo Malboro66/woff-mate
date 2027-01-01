@@ -69,5 +69,7 @@ def starting_items(nation: str, first_rank: str, document: str, joined: date | N
             badge = (("badge-rnas", "Royal Naval Air Service eagle") if naval
                      else ("badge-rfc", "Royal Flying Corps wings"))
         letter = ("paper-royal-aero-club", "Letter of the Royal Aero Club") if document.startswith("Royal Aero Club") else ()
+        if document == "RFC graduation certificate":  # The form is the one for officers.
+            letter = ("paper-rfc", document)
         return StartingItems(*badge, *letter)
     return StartingItems()

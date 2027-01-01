@@ -459,7 +459,7 @@ def _papers(owner: PilotId, pilot: Row, written: Row | None, ranks: Sequence[Row
         born, _text(pilot["birthPlace"]).value or "", age, paper.name, paper.word,
         number if own["number"] is None else str(own["number"]),
         paper.date if own["date"] is None else str(own["date"]), number, paper.date, str(own["biography"]),
-        _text(pilot["name"]).value or "",
+        _text(pilot["name"]).value or "", first_rank,
         starting_items(nation, first_rank, paper.name, enlisted, today, kingdom, unit), kingdom, suggested)
 
 
@@ -477,7 +477,7 @@ def _companion_papers(pilot: Row, member: Row, records: Sequence[Row], today: da
                            suggested_kingdom(nation, rank, squadron), unit)
     return PilotPapers(
         _day(member["birthDate"]), _birth_place(member), None, items.paper_name,
-        "", "", "", "", "", "", f"{member['fName'] or ''} {member['sName'] or ''}".strip(), items)
+        "", "", "", "", "", "", f"{member['fName'] or ''} {member['sName'] or ''}".strip(), items=items)
 
 
 def _service_entries(rows: Sequence[Row]) -> list[ServiceEntry]:

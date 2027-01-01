@@ -35,7 +35,8 @@ def _items(nation: str, joined: str, rank: str = "Sergeant", squadron: str = "",
     (_items("German", "1917-08-10", "Leutnant", "Jasta 35"), "badge-bavaria", "paper-germany"),
     (_items("German", "1917-08-10", "Leutnant zur See", "MFJ 1"), "badge-german-navy", ""),
     (_items("RFC", "1916-03-02", "2nd Lieutenant"), "badge-rfc", "paper-royal-aero-club"),
-    (_items("RFC", "1917-03-02", "2nd Lieutenant"), "badge-rfc", ""),
+    (_items("RFC", "1917-03-02", "2nd Lieutenant"), "badge-rfc", "paper-rfc"),
+    (_items("RFC", "1917-03-02", "Sergeant"), "badge-rfc", ""),  # The form is for officers.
     (_items("RFC", "1918-07-02", "2nd Lieutenant"), "badge-raf", ""),
     (_items("RNAS", "1916-11-02", "Flight Sub-Lieutenant"), "badge-rnas", "paper-royal-aero-club"),
     (_items("Britain", "1916-11-02", "Squadron Commander"), "badge-rnas", "paper-royal-aero-club"),
@@ -133,6 +134,8 @@ assert on('paper-germany') == [name, '2. Dezember', '16']
 assert on('paper-germany', date='May 1917') == [name, 'Mai', '17']
 assert on('paper-belgium', number='') == [name, 'Rouen', '11 septembre', '94', '2 d\u00e9cembre', '16']
 assert on('paper-usa', number='', date='Dec 1916') == [name, '11', 'September', '94', 'December', '16']
+assert on('paper-rfc', rank='2nd Lieutenant') == ['5000', '2 December', '6', name, '2nd Lieutenant']
+assert on('paper-rfc', number='', date='', rank='') == [name]
 # A date that cannot be read, or of another century than the one printed, is not written.
 assert on('paper-germany', date='in the spring') == on('paper-germany', date='2 Dec 1816') == [name]
 later = FieldValue.known(datetime(1900, 2, 3))

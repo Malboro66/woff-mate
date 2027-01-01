@@ -17,6 +17,7 @@ from datetime import date
 from pathlib import Path
 from typing import TypeVar
 
+from .ace_medals import medals_of
 from .career_views import (
     AcePilot,
     AceRow,
@@ -300,7 +301,8 @@ class SquadronHistory:
         return HistoricalPilot(
             ace[0], _full_name(ace), self._rank(ace, on), victories,
             self._from_file("Aces", ace[17], read_bitmap),
-            self._from_file("Aces", ace[18], _biography) or ())
+            self._from_file("Aces", ace[18], _biography) or (),
+            medals_of(ace[0], ace[2], on))
 
     def _scored(self, ace: list[str], on: date, strangers: set[tuple[str, ...]]) -> int | None:
         """Victories dated up to that day, the day included; None without a readable dated list.

@@ -50,6 +50,7 @@ class _Filled(NamedTuple):
     day: str
     month: int
     year: str  # Here they print 19.
+    rank: str
 
     def date(self, months: tuple[str, ...], day_after: str = "") -> str:
         if not self.month:
@@ -66,7 +67,7 @@ def _filled(papers: PilotPapers) -> _Filled:
         str(born.day) if born is not None else "", born.month if born is not None else 0,
         f"{born.year % 100:02}" if born is not None and born.year // 100 == 18 else "",
         str(day.day) if day is not None and whole else "", day.month if day is not None else 0,
-        f"{day.year % 100:02}" if day is not None else "")
+        f"{day.year % 100:02}" if day is not None else "", papers.rank)
 
 
 def _france(him: _Filled) -> list[Mark]:
@@ -78,6 +79,14 @@ def _france(him: _Filled) -> list[Mark]:
 def _royal_aero_club(him: _Filled) -> list[Mark]:
     return [Mark(594, 209, 138, 20, him.date(_ENGLISH)), Mark(772, 211, 30, 20, him.year),
             Mark(388, 540, 44, 19, him.number), Mark(114, 922, 245, 20, him.name)]
+
+
+def _royal_flying_corps(him: _Filled) -> list[Mark]:
+    # The form prints 191; his regiment is not known.
+    decade, year = him.year[:1], him.year[1:]
+    return [Mark(540, 207, 100, 26, him.number), Mark(412, 444, 176, 26, him.date(_ENGLISH)),
+            Mark(624, 445, 24, 26, year if decade == "1" else ""), Mark(306, 544, 340, 32, him.name),
+            Mark(68, 597, 260, 30, him.rank)]
 
 
 def _germany(him: _Filled) -> list[Mark]:
@@ -101,6 +110,7 @@ def _usa(him: _Filled) -> list[Mark]:
 
 _MARKS: dict[str, Callable[[_Filled], list[Mark]]] = {
     "paper-france": _france, "paper-royal-aero-club": _royal_aero_club, "paper-germany": _germany,
+    "paper-rfc": _royal_flying_corps,
     "paper-belgium": _belgium, "paper-usa": _usa}
 # The booklets had a page for the photo of the pilot.
 _PHOTOS = {"paper-belgium": QRect(705, 72, 300, 375), "paper-usa": QRect(657, 62, 260, 325)}

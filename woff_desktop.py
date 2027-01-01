@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import sqlite3
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import fields
 from datetime import date, timedelta
 from pathlib import Path
@@ -192,6 +192,11 @@ class DatabasePresentation:
         if self._pictures is None or keys is None:
             return DossierPictures(None, {})
         return self._pictures.read(*keys)
+
+    def medal_pictures(self, career_id: PilotId, names: Sequence[str]) -> Mapping[str, bytes]:
+        """The game's pictures of these medals, in the nation of the career."""
+        keys = self._queries.picture_keys(career_id) if self._pictures is not None else None
+        return self._pictures.read(keys[0], "", names).medals if self._pictures is not None and keys is not None else {}
 
     def medal_card(self, career_id: PilotId, medal: str) -> bytes | None:
         keys = self._queries.picture_keys(career_id) if self._pictures is not None else None
