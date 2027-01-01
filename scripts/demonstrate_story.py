@@ -37,7 +37,7 @@ from woff.config import WatchdogConfig, load_config  # noqa: E402
 from woff.database import DatabaseManager  # noqa: E402
 from woff.repositories.rpg_tables import PROJECTIONS, RPG_TABLES  # noqa: E402
 from woff.repositories.rpg_world import StoredWorld  # noqa: E402
-from woff.rpg_condition import died, project_condition  # noqa: E402
+from woff.rpg_condition import project_condition  # noqa: E402
 from woff.rpg_encounters import OPEN, closed_by, offers  # noqa: E402
 from woff.rpg_events import (  # noqa: E402
     EVIDENCE_EVENTS,
@@ -51,6 +51,7 @@ from woff.rpg_events import (  # noqa: E402
 )
 from woff.rpg_formation import formation_drafts  # noqa: E402
 from woff.rpg_import import RpgImport  # noqa: E402
+from woff.rpg_outcomes import died  # noqa: E402
 from woff.version import SCHEMA_VERSION  # noqa: E402
 
 _STORY = tuple(RPG_TABLES)

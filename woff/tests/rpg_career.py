@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import random
 from datetime import date, timedelta
+from typing import TypeVar
 
 from woff.rpg_encounters import consider
 from woff.rpg_events import (
@@ -202,7 +203,10 @@ def in_mess(**scores: dict[str, int]) -> Mess:
     return career
 
 
-def killed_on(career: Mess, number: int, *names: str, **values) -> Mess:
+SomeMess = TypeVar("SomeMess", bound=Mess)
+
+
+def killed_on(career: SomeMess, number: int, *names: str, **values) -> SomeMess:
     career.dossiers(dossier(number, *(companion(name, "Killed") for name in names), **values))
     return career
 

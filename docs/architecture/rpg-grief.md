@@ -1,7 +1,10 @@
 # RPG Grief
 
 Status: Approved by the maintainer on 2027-01-01, with the code of step 2. The lines of the four encounters are a
-draft that still waits for his review. No rule here is on `main` in code.
+draft that still waits for his review.
+
+The calculation is in `woff/rpg_grief.py`. The effect on the pilot is in `woff/rpg_condition.py`, and the four encounters are in
+`woff/rpg_encounters.py`, where `WAITING_FOR_LINES` keeps them from being offered until step 3.
 
 Date: 2027-01-01
 
@@ -136,7 +139,7 @@ before they enter the application. The [rules for the lines](rpg-encounters.md#r
 particular, no line mentions a grave, a coffin, a body or the place where the man fell.
 
 **21. A few words.** A Dossier companion is known to have been killed in the last 14 campaign days. With: a flier, or the
-adjutant if there is none. It does not need anybody in mourning. If there are several dead, it is about the latest.
+adjutant if there is none. It does not need anybody in mourning. A death of which the pilot was told nothing does not count. If there are several dead, it is about the latest.
 "We are saying a few words for {name} tonight. Will you speak?"
 
 | Answer | Class | Regard | Pilot | Marks |
@@ -206,7 +209,7 @@ Each shows the man of the largest remaining grief, and disappears when the grief
 
 ## What this changes in the approved rules
 
-The approved documents stay as they are until the code is written. The step that writes it updates them.
+Step 2 updated the approved documents with these changes.
 
 | Approved today | Proposed |
 |---|---|
@@ -288,7 +291,9 @@ Each is a draft pull request and needs the maintainer's authorization to enter `
 
 1. This document.
 2. The calculation, with the cases above, `rules_changed` and the new ruleset. No screen changes.
-3. The sentences and the four encounters on screen, after his review of all the lines.
+3. The sentences and the four encounters on screen, after his review of all the lines. The card that offers new rules to a story
+   in progress needs new words too: today it describes the move to ruleset 2. So does the sentence for news of a missing man,
+   which step 2 wrote as a draft: `You knew by {date} that {name} was alive.`
 
 [Product Gate C](../engineering/product-gate-c-decision.md) approved the RPG without grief, so steps 2 and 3 need a new check of the
 part that they change.

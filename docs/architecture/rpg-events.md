@@ -81,14 +81,15 @@ This inventory describes `main` at `dea23a6`.
 | `mission_flown` | Mission key | Mission record and the claims linked to it | Task, result, damage, deductions with their certainty, and 2 draws |
 | `claim_submitted` | Claim key | Claim record | Event key of the mission |
 | `claim_decided` | Claim key | Claim and confirmation records | Confirmed or rejected |
-| `status_changed` | Person, date | Dossier records, and PilotSquads for one who [stayed in the old squadron](rpg-character-social-state.md#evidence-that-the-game-supplies) | Normalized status before and after: in service, leave, wounded, killed, prisoner, retired or another stated value |
+| `status_changed` | Person, date | Dossier records, and PilotSquads for one who [stayed in the old squadron](rpg-character-social-state.md#evidence-that-the-game-supplies) | Normalized status before and after: in service, leave, wounded, killed, prisoner, retired, missing or another stated value |
 | `rank_changed` | Person, date | Dossier records | Rank before and after, and whether it is a promotion, by the [rank order](rpg-rank-order.md) |
 | `days_together` | The two people, start date, end date | Two consecutive Dossier records that state both statuses, both in service | Number of days |
 | `shared_missions` | Companion, start date, end date | Two consecutive Dossier records that also state his mission count, with every known status between them in service, and the missions of the pilot | Number of missions |
 | `flown_together` | Flight companion, mission key | A flight record | One mission |
 | `trait_changed` | Trait, date | The Trait rules | Gained or lost, and the event keys that caused it |
+| `rules_changed` | Number of the ruleset | The player accepts newer rules for a story | That number. It has no effect. [Grief](rpg-grief.md#events-and-rules-in-use) counts only what happens after its date, the latest known one |
 | `encounter_considered` | Campaign date | The [rules of the encounters](rpg-encounters.md#when-an-encounter-happens) | Three draws and the offer, or none |
-| `encounter_resolved` | The key of the offer | The answer of the player | Answer, class, and effects on people and on the pilot |
+| `encounter_resolved` | The key of the offer | The answer of the player | Answer, class, and effects on people and on the pilot. In the group [Grief](rpg-grief.md#the-four-encounters), also the dead man and what the answer takes from the grief |
 
 - The career pilot is one of the people in `status_changed` and `rank_changed`.
 - `mission_flown` always stores both draws, for the minor injury and the aftermath, even
@@ -189,7 +190,7 @@ Events are sorted by these four parts, all taken from the evidence:
 3. type, in this order: `world_started`, `character_created`, `mission_flown`,
    `claim_submitted`, `claim_decided`, `encounter_resolved`, `days_together`,
    `shared_missions`, `flown_together`, `rank_changed`, `status_changed`, `trait_changed`,
-   `encounter_considered`;
+   `rules_changed`, `encounter_considered`;
 4. the parts of the key, compared one by one in the order of the event types table. A claim
    decision also uses the number that separates equal claims.
 

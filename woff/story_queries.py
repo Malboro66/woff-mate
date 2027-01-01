@@ -25,7 +25,7 @@ from .career_views import (
 )
 from .repositories.career_reader import CareerReader, Row
 from .rpg_companions import Companion, companions, familiarity_band, level
-from .rpg_condition import CAREER_ENDED, band, project_condition
+from .rpg_condition import band, project_condition
 from .rpg_encounters import ANSWERED, OPEN, closed_by, offers
 from .rpg_events import (
     RULESET_VERSION,
@@ -35,6 +35,7 @@ from .rpg_events import (
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
 from .rpg_ground_crew import GROUND_CREW, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION
+from .rpg_outcomes import CAREER_ENDED
 from .rpg_social import RESTING_REGARD, Memory, memory_band, project_social, regard_band
 from .rpg_story import (
     ENCOUNTER,

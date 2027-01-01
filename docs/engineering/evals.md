@@ -918,6 +918,10 @@ They have no issue, so they have no entry in the graph's eval registry, which ne
 | 14 | Cases 33 and 34: when the observers of the squadron take part, and with whom | `woff/tests/test_rpg_observers.py` |
 | 14 | Case 8 of the encounters, formations, answers and the move to ruleset 2, through the complete import | `woff/tests/test_rpg_import.py` |
 
+The second version adds the [cases of grief](../architecture/rpg-grief.md#evaluation-cases) 1 to 32 and their properties, in
+memory, in `woff/tests/test_rpg_grief.py`, and the move of a story to ruleset 3 through the complete import in
+`woff/tests/test_rpg_import.py`.
+
 ### Implemented confirmation and duration semantic evals
 
 - `EVAL-PARSE-SEM-001` is enforced by

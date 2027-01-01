@@ -9,18 +9,11 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cached_property
 from itertools import groupby
 
 from .rpg_companions import Companion, companions, level
-from .rpg_condition import (
-    CAREER_ENDED,
-    Condition,
-    band,
-    died,
-    fatal_missions,
-    landing_of,
-    project_condition,
-)
+from .rpg_condition import Condition, band, project_condition
 from .rpg_events import (
     GROUND_CREW,
     IN_SERVICE,
@@ -30,11 +23,15 @@ from .rpg_events import (
     Event,
     World,
     career_events,
+    current_events,
+    no_draw,
     reconcile,
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
+from .rpg_grief import ALIVE, EASED_BY, Losses, losses
 from .rpg_ground_crew import ADJUTANT, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION, flies_two_seaters
+from .rpg_outcomes import CAREER_ENDED, died, fatal_missions, landing_of
 from .rpg_social import project_social
 
 SUPPORTIVE, NEUTRAL, DISMISSIVE = "supportive", "neutral", "dismissive"
@@ -60,6 +57,13 @@ NEW_COMRADE = 8
 FAVOUR, WHAT_YOU_SAID, AS_YOU_TOLD, WHOSE_SIDE = range(9, 13)
 STILL_HANDS, SIT_DOWN, QUIET_MAN = range(13, 16)
 ALL_DAY, IN_A_FIGHT, BETWEEN_TWO, AWAKE, REPORTS = EVERYDAY = tuple(range(16, 21))
+FEW_WORDS, HIS_THINGS, HIS_GLASS, HIS_NAME = GRIEF = tuple(range(21, 25))
+# The groups before everyday life, in their order.
+FIRST = (*range(EMPTY_BED, NEW_COMRADE), *GRIEF, *range(NEW_COMRADE, ALL_DAY))
+# The player sees no encounter before the maintainer approves its lines.
+WAITING_FOR_LINES = frozenset(GRIEF)
+DAYS_BETWEEN_GRIEFS = 5
+NAME_WAITS = 5
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,8 @@ class Answer:
     stress: int = 0
     mark: str = ""
     remembered: bool = False
+    eases: bool = False
+    """Whether it shortens the grief for the man whom the opening names."""
 
 
 @dataclass(frozen=True)
@@ -83,8 +89,9 @@ class Encounter:
     """The regard of the answers that the exception changes, by number."""
 
 
-def _s(regard: int, f: int = 0, m: int = 0, s: int = 0, mark: str = "", memory: bool = False) -> Answer:
-    return Answer(SUPPORTIVE, regard, f, m, s, mark, memory)
+def _s(regard: int, f: int = 0, m: int = 0, s: int = 0, mark: str = "", memory: bool = False,
+       eases: bool = False) -> Answer:
+    return Answer(SUPPORTIVE, regard, f, m, s, mark, memory, eases)
 
 
 def _n(regard: int, f: int = 0, m: int = 0, s: int = 0, mark: str = "", memory: bool = False) -> Answer:
@@ -129,6 +136,12 @@ ENCOUNTERS: dict[int, Encounter] = {
         (_s(6, f=8, m=3, mark="E", memory=True), _n(0), _d(-4, f=-3)), "discipline", "high", {3: 0}),
     REPORTS: Encounter(
         (_s(6, f=6, mark="E"), _n(2, f=3), _d(-6, f=-3, memory=True)), "credit", "high", {2: 0}),
+    FEW_WORDS: Encounter(
+        (_s(5, f=3, mark="E", eases=True), _n(1), _d(-5, s=-3)), "sociability", "low", {2: 3}),
+    HIS_THINGS: Encounter(
+        (_s(6, s=5, mark="O", eases=True), _n(0), _d(-3, s=-3)), "priority", "high", {2: 2}),
+    HIS_GLASS: Encounter((_s(6, f=5, mark="E", eases=True), _n(2), _d(-6)), "warmth", "low", {3: 0}),
+    HIS_NAME: Encounter((_s(6, s=5, mark="O", eases=True), _n(2), _d(-6)), "discipline", "high", {3: 2}),
 }
 # The answers of the mechanic's encounter that also reach the adjutant.
 _ADJUTANT_REGARD = {1: -4, 3: 5}
@@ -206,6 +219,10 @@ class _Campaign:
         self.missions = [event for event in self.events if event.event_type == "mission_flown"]
         self.flights = [tuple(map(str, event.key_parts)) for event in self.missions]
 
+    @cached_property
+    def losses(self) -> Losses:
+        return losses(self.ledger, self.until)
+
     # ── People ──
 
     def status(self, person: str, day: str) -> str:
@@ -263,7 +280,10 @@ class _Campaign:
         formations: Mapping[str, Collection[str]],
     ) -> list[_Trigger]:
         """Everybody who could speak now, each with the latest thing to speak about."""
-        used = {offer.cause for offer in self.offers}
+        if encounter in GRIEF:
+            return self._about_the_dead(encounter, day, begins)
+        # A death that the group Grief told still serves encounter 1.
+        used = {offer.cause for offer in self.offers if offer.encounter not in GRIEF}
         if encounter <= REFUSED:
             waits = 0 if encounter == SHORT_TABLE else EVENT_WAITS
             causes = [
@@ -299,7 +319,43 @@ class _Campaign:
             }[encounter]
             if band(state, getattr(condition, state)) not in words:
                 return []
-        return [_Trigger(person) for person in self._speakers(encounter, day, formations)]
+        return [
+            _Trigger(person) for person in self._speakers(encounter, day, formations)
+            if encounter not in EVERYDAY or not self.losses.mourned(person, day)
+        ]
+
+    def _about_the_dead(self, encounter: int, day: str, begins: str) -> list[_Trigger]:
+        told = [offer for offer in self.offers if offer.encounter in GRIEF]
+        if any(_days(offer.date, day) < DAYS_BETWEEN_GRIEFS for offer in told):
+            return []
+        over = {offer.about for offer in told if offer.encounter == encounter}
+        if encounter == FEW_WORDS:
+            dead = [
+                event for event in self.losses.deaths
+                if begins < event.effective_at <= day and event.aggregate_id not in over
+                and _days(event.effective_at, day) <= EVENT_WAITS
+                and self.status(event.aggregate_id, day) == "killed"
+            ]
+            if not dead:
+                return []
+            latest = max(event.effective_at for event in dead)
+            about = min((event for event in dead if event.effective_at == latest), key=lambda event: event.aggregate_id)
+            return [
+                _Trigger(person, about.event_key, about.aggregate_id)
+                for person in self.fliers(day) or [ADJUTANT]
+            ]
+        mourners = {ADJUTANT: self.pilot} if encounter == HIS_THINGS else {
+            person: person for person in (*self.fliers(day), MECHANIC)}
+        waits = NAME_WAITS if encounter == HIS_NAME else 0
+        found = []
+        for speaker, mourner in mourners.items():
+            griefs = [
+                grief for grief in self.losses.mourned(mourner, day)
+                if grief.person not in over and _days(grief.date, day) >= waits
+            ]
+            if griefs:
+                found.append(_Trigger(speaker, griefs[0].cause, griefs[0].person))
+        return found
 
     def _speakers(
         self, encounter: int, day: str, formations: Mapping[str, Collection[str]]
@@ -361,6 +417,7 @@ class _Campaign:
             or offer.speaker not in self.people
             or self._left(offer, day)
             or not self._holds(offer)
+            or offer.encounter in GRIEF and self._alive(offer, day)
         ):
             return CLOSED
         return SUSPENDED if self.status(self.pilot, day) in AWAY else OPEN
@@ -411,12 +468,23 @@ class _Campaign:
 
     def _holds(self, offer: Offer) -> bool:
         """Whether the evidence never took back what brought the offer."""
-        if offer.encounter > REFUSED:
+        if offer.encounter > REFUSED and offer.encounter not in GRIEF:
             return True
+        served = EMPTY_BED if offer.encounter in GRIEF else offer.encounter
         latest = [event for event in self.events if event.event_key == offer.cause]
         later = [event for event in self.ledger[self._made(offer):] if event.event_key == offer.cause]
         return bool(latest) and all(
-            not event.withdrawn and self.serves(offer.encounter, event) for event in latest + later
+            not event.withdrawn and self.serves(served, event) for event in latest + later
+        )
+
+    def _alive(self, offer: Offer, day: str) -> bool:
+        """Whether what was known at the offer, or read after it, ever said that its man is alive."""
+        death = next(event.effective_at for event in self.ledger if event.event_key == offer.cause)
+        made = self._made(offer)
+        return any(
+            event.event_type == "status_changed" and event.aggregate_id == offer.about and not event.withdrawn
+            and death < event.effective_at <= day and event.facts["after"] in ALIVE
+            for event in [*current_events(self.ledger[:made]), *self.ledger[made:]]
         )
 
 
@@ -455,11 +523,7 @@ def _record(
     world: World, ledger: Iterable[Event], day: str, payload: dict, recorded_at: str
 ) -> list[Event]:
     draft = Draft("encounter_considered", (day,), day, payload, ("career", world.career_id), "Rule")
-    return reconcile(world, ledger, [draft], _no_draw, recorded_at, frozenset())
-
-
-def _no_draw(key: str, count: int, highest: int) -> Sequence[int]:
-    raise ValueError("an offer brings its own draws")
+    return reconcile(world, ledger, [draft], no_draw, recorded_at, frozenset())
 
 
 def _choose(draw: int, weights: Sequence[int]) -> int:
@@ -526,12 +590,12 @@ def _considered(
     chance, which, who = draws
 
     def able(encounter: int) -> list[_Trigger]:
-        if not campaign.may_return(encounter, day):
+        if encounter in WAITING_FOR_LINES or not campaign.may_return(encounter, day):
             return []
         return campaign.triggers(encounter, day, begins, condition, formations)
 
     chosen, people = 0, []
-    for encounter in range(1, EVERYDAY[0]):
+    for encounter in FIRST:
         if people := able(encounter):
             chosen = encounter
             break
@@ -607,8 +671,12 @@ def resolve(
         ],
         "pilot": [answer.fatigue, answer.morale, answer.stress], "familiarity": FAMILIARITY,
     }
+    if offer.encounter in GRIEF:
+        payload["about"] = offer.about
+        if answer.eases:
+            payload["grief"] = EASED_BY
     draft = Draft(
         "encounter_resolved", (offer.key,), day, payload,
         ("relationship", "|".join(sorted((campaign.pilot, offer.speaker)))), "Player choice",
     )
-    return reconcile(world, ledger, [draft], _no_draw, recorded_at, frozenset())
+    return reconcile(world, ledger, [draft], no_draw, recorded_at, frozenset())

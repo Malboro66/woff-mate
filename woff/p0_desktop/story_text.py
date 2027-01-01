@@ -53,6 +53,7 @@ _CONDITION = {
     "claim confirmed": "Your victory had been confirmed by {date}.",
     "claim rejected": "Your claim had been rejected by {date}.",
     "companion killed": "{name} had been killed by {date}.",
+    "missing man alive": "You knew by {date} that {name} was alive.",
     "wounded": "You had been wounded by {date}.",
     "minor injury": "You were bruised on {date}.",
     "a good night's rest": "You slept well after {date}.",

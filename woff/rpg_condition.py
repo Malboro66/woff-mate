@@ -1,15 +1,18 @@
 """Fatigue, morale, stress and recovery, calculated from the events of the social RPG.
 
-Implements docs/architecture/rpg-psychological-state.md. The state is always rebuilt
+Implements docs/architecture/rpg-psychological-state.md, and what a grief changes in the pilot
+from docs/architecture/rpg-grief.md. The state is always rebuilt
 from the events, so a correction or late evidence needs no special treatment.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 from .rpg_events import RULESET_VERSION, UNKNOWN, Event, career_events
+from .rpg_grief import Grief, losses
+from .rpg_outcomes import CAREER_ENDED, DANGEROUS_TASKS, died, landing_of
 
 # What each cause adds to fatigue, morale and stress.
 EFFECTS = {
@@ -29,6 +32,7 @@ EFFECTS = {
     "machine not returned": (0, -2, 3),
     "minor injury": (10, -3, 0),
     "companion killed": (0, -8, 10),
+    "missing man alive": (0, 5, 0),
     "wounded": (0, -20, 20),
     "a good night's rest": (-10, 0, 0),
     "a sleepless night": (15, 0, 0),
@@ -37,9 +41,6 @@ EFFECTS = {
     "the danger comes back to mind": (0, 0, 10),
 }
 QUIET_TASKS = frozenset({"Test Flight", "Free Flight"})
-DANGEROUS_TASKS = frozenset({
-    "Balloon Busting", "Ground Attack / Strafing", "Close Air Support (CAS)",
-})
 MAX_NOT_RETURNED = 3
 # The first draw that no longer means an injury, for each hard landing.
 INJURY_BELOW = {"shot down": 40, "crash landing": 30, "forced landing": 10}
@@ -52,7 +53,6 @@ AFTERMATH = (
     (34, "the danger comes back to mind"),
 )
 AFTERMATH_STRESS = 25
-CAREER_ENDED = frozenset({"killed", "prisoner", "retired"})
 
 RESTING_MORALE = 75
 MAX_ENCOUNTER_EFFECT = 10
@@ -96,28 +96,41 @@ class Change:
     ruleset_version: int = RULESET_VERSION
 
 
-def recover(condition: Condition, status: str, days: int) -> Condition:
-    """The condition after some days, the same as advancing them one by one."""
+def recover(condition: Condition, status: str, days: int, grief: Sequence[int] = ()) -> Condition:
+    """The condition after some days, the same as advancing them one by one.
+
+    ``grief`` is what remains of the largest grief on the first day of each step.
+    """
     if status in CAREER_ENDED:
         return condition
-    for _ in range(days * (2 if status == "leave" else 1)):
-        # Every fraction is rounded up, in whole numbers.
-        distance = 0 if status == "wounded" else RESTING_MORALE - condition.morale
-        step = -(-abs(distance) // 10)
-        after = Condition(
-            condition.fatigue - -(-condition.fatigue * 30 // 100),
-            condition.morale + (step if distance > 0 else -step),
-            condition.stress - -(-condition.stress * 20 // 100),
-        )
-        if after == condition:
+    for day in range(days):
+        remains = grief[day] if day < len(grief) else 0
+        before = condition
+        for step in range(2 if status == "leave" else 1):
+            condition = _rested(condition, status, remains, falls=not (step and remains))
+        if condition == before and not remains:
             break
-        condition = after
     return condition
+
+
+def _rested(condition: Condition, status: str, grief: int, *, falls: bool) -> Condition:
+    """One step of recovery. The second one of a leave does not lower morale during a grief."""
+    # Every fraction is rounded up, in whole numbers.
+    distance = 0 if status == "wounded" else RESTING_MORALE - grief - condition.morale
+    step = -(-abs(distance) // 10)
+    return Condition(
+        condition.fatigue - -(-condition.fatigue * 30 // 100),
+        condition.morale + (step if distance > 0 else -step if falls else 0),
+        condition.stress - -(-condition.stress * 20 // 100),
+    )
 
 
 @dataclass
 class _Projection:
     condition: Condition = field(default_factory=Condition)
+    griefs: tuple[Grief, ...] = ()
+    news: frozenset[str] = frozenset()
+    """The changes of status by which a missing man is known to be alive."""
     status: str = UNKNOWN
     died_in_mission: bool = False
     date: str = ""
@@ -125,10 +138,15 @@ class _Projection:
 
     def advance(self, day: str) -> None:
         if self.date and day > self.date:
-            days = (date.fromisoformat(day) - date.fromisoformat(self.date)).days
+            first = date.fromisoformat(self.date)
+            days = (date.fromisoformat(day) - first).days
+            grief = [
+                max(one.remaining((first + timedelta(passed)).isoformat()) for one in self.griefs)
+                for passed in range(days)
+            ] if self.griefs else []
             self._record(
                 Change(day, "recovery", self.condition,
-                       recover(self.condition, self.status, days), basis=self.status)
+                       recover(self.condition, self.status, days, grief), basis=self.status)
             )
         self.date = max(self.date, day)
 
@@ -168,6 +186,7 @@ def project_condition(
     Without a date, the state is that of the last event. Without a character, it is
     the career pilot. A companion receives only what names him.
     """
+    ledger = list(ledger)
     pilot, events = career_events(ledger, until)
     character = character or pilot
     claims: dict[str, list[Event]] = {}
@@ -181,6 +200,10 @@ def project_condition(
     stated = {(event.effective_at, event.facts["after"]) for event in statuses}
 
     state = _Projection()
+    if character == pilot:
+        lost = losses(ledger, until)
+        state.griefs = tuple(grief for grief in lost.griefs if grief.mourner == pilot)
+        state.news = lost.news
     for event in events:
         state.advance(event.effective_at)
         if event.event_type == "status_changed":
@@ -225,45 +248,8 @@ def _apply_status(state: _Projection, event: Event, character: str, pilot: str) 
         and after == "killed" and before != UNKNOWN
     ):
         state.apply("companion killed", event)
-
-
-def landing_of(result: str) -> str:
-    """The kind of hard landing that a stored result states, if any."""
-    words = result.casefold()
-    if words.startswith("shot down"):
-        return "shot down"
-    if words.startswith("crash"):
-        return "crash landing"
-    if words.startswith(("force-landed", "forced landing")):
-        return "forced landing"
-    return ""
-
-
-def died(event: Event) -> bool:
-    """Whether the result of a mission states the death of the pilot."""
-    words = event.facts["result"].casefold()
-    return "died" in words or "kia" in words
-
-
-def fatal_missions(pilot: str, events: Iterable[Event]) -> frozenset[str]:
-    """The keys of the missions that killed the pilot, or that may have killed him.
-
-    When only a Dossier states his death, any mission of that date may be the one.
-    """
-    events = list(events)
-    fatal = {
-        event.event_key: event.effective_at
-        for event in events if event.event_type == "mission_flown" and died(event)
-    }
-    unexplained = {
-        event.effective_at for event in events
-        if event.event_type == "status_changed" and event.aggregate_id == pilot
-        and event.facts["after"] == "killed"
-    } - set(fatal.values())
-    return frozenset(fatal) | {
-        event.event_key for event in events
-        if event.event_type == "mission_flown" and event.effective_at in unexplained
-    }
+    elif event.event_key in state.news:
+        state.apply("missing man alive", event)
 
 
 def _apply_mission(

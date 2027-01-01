@@ -37,6 +37,7 @@ from ..rpg_events import (
     MissionRecord,
     World,
     derive,
+    move_rules,
     plain_name,
     reconcile,
 )
@@ -209,9 +210,10 @@ class RpgWorldRepository(BaseRepository):
                 (RULESET_VERSION, stored.world.world_id),
             )
             evidence = self.evidence(stored.world)
+            ledger = self.ledger(stored.world.world_id)
+            today = max(stored.world.activation, evidence.latest_date())
+            self._add_events(move_rules(stored.world, ledger, RULESET_VERSION, today, recorded_at))
             if stored.ruleset_version < _ENCOUNTERS_SINCE:
-                ledger = self.ledger(stored.world.world_id)
-                today = max(stored.world.activation, evidence.latest_date())
                 self._add_events(begin_encounters(stored.world, ledger, today, recorded_at))
             return self._advance(stored.world, evidence, draw, recorded_at)
 

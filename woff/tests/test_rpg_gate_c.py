@@ -39,6 +39,7 @@ from .test_rpg_import import A, B, Game, claimed, confirmed, flight, member
 from .test_rpg_world import catalogue_draw, contents, rows
 
 DOCUMENT = Path(__file__).parents[2] / "docs/architecture/rpg-encounters.md"
+GRIEF = DOCUMENT.with_name("rpg-grief.md")
 
 
 @pytest.fixture
@@ -343,6 +344,8 @@ def test_a_dead_pilot_begins_no_story(tmp_path):
 def _documented() -> dict[int, list[tuple]]:
     text = DOCUMENT.read_text(encoding="utf-8")
     text = text[text.index("## The twenty encounters"):text.index("### Rules for the lines")]
+    grief = GRIEF.read_text(encoding="utf-8")
+    text += grief[grief.index("**21. "):grief.index("## On screen")]
     choices = {"S": "supportive", "N": "neutral", "D": "dismissive"}
     found = {}
     for part in re.split(r"\n\*\*(?=\d+\. )", text)[1:]:
@@ -355,7 +358,7 @@ def _documented() -> dict[int, list[tuple]]:
             kept = [mark.strip() for mark in marks.split(",") if mark.strip()]
             answers.append((
                 choices[kind], int(amount.group()), *(stated.get(name, 0) for name in "Fms"),
-                "".join(mark for mark in kept if mark != "M"), "M" in kept,
+                "".join(mark for mark in kept if mark not in {"M", "G"}), "M" in kept, "G" in kept,
             ))
         found[int(part.split(".")[0])] = answers
     return found
@@ -363,7 +366,8 @@ def _documented() -> dict[int, list[tuple]]:
 
 def test_every_answer_changes_what_the_document_says():
     assert {number: [
-        (answer.choice, answer.regard, answer.fatigue, answer.morale, answer.stress, answer.mark, answer.remembered)
+        (answer.choice, answer.regard, answer.fatigue, answer.morale, answer.stress, answer.mark, answer.remembered,
+         answer.eases)
         for answer in encounter.answers
     ] for number, encounter in ENCOUNTERS.items()} == _documented()
 
@@ -379,6 +383,8 @@ def test_the_exceptions_of_the_document():
         13: ("priority", "high", {1: 2}), 14: ("discipline", "high", {2: 3}), 15: ("warmth", "low", {1: 3}),
         16: ("sociability", "low", {1: 3}), 17: ("boldness", "high", {1: -1, 2: 6}), 18: ("priority", "high", {1: 4}),
         19: ("discipline", "high", {3: 0}), 20: ("credit", "high", {2: 0}),
+        21: ("sociability", "low", {2: 3}), 22: ("priority", "high", {2: 2}), 23: ("warmth", "low", {3: 0}),
+        24: ("discipline", "high", {3: 2}),
     }
 
 

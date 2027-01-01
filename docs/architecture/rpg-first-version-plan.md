@@ -176,5 +176,5 @@ Continuing an existing world in another career: the contract allows it, but what
 one career to the other is not defined, and the mission key does not separate two careers
 inside one world. It needs its own definition first.
 
-Also squadron morale, grief, confidence, competence, interests, goals, reputation beyond Traits,
+Also squadron morale, [grief](rpg-grief.md), which the second version adds, confidence, competence, interests, goals, reputation beyond Traits,
 fictional pilots, wounds or deaths of ground crew, and any generated text.

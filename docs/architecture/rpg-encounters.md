@@ -115,7 +115,7 @@ A date that rule 1 excludes stores nothing, and is looked at again until a later
 2. The candidates are the encounters whose condition is met and whose participant exists and is
    present. Ground crew are always present. A Dossier companion is present while in service.
 3. An encounter does not return before **30 campaign days and 20 counted missions**.
-4. If a candidate of the first four groups below exists, the first one in the order of the list is offered.
+4. If a candidate of a group before everyday life exists, the first one in the order of the list is offered.
 5. Otherwise the first draw decides. Below 5000, one everyday encounter is offered, chosen by the second
    draw. From 5000, nothing happens. After a date considered without an offer, and on the first date of a
    story, the first draw is not used: an everyday encounter is offered if there is a candidate. So the
@@ -128,7 +128,10 @@ The three draws go from 0 to 9999 and are made together. A choice adds the weigh
 first candidate whose sum is above `draw * total // 10000`. Everyday encounters are in the order of the list
 and have weight 1. People are in the order of their stable identity.
 
-Order of the groups: what happened, a new comrade, what he remembers, how you are, everyday life.
+Order of the groups: what happened, [grief](rpg-grief.md#the-four-encounters), a new comrade, what he remembers,
+how you are, everyday life. The group Grief has encounters 21 to 24 and limits of its own, and none of them is offered
+before the maintainer approves its lines. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
+candidate for everyday life.
 
 ### Offers and answers
 

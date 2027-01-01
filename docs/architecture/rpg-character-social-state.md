@@ -120,8 +120,9 @@ The game does not record ground crew, so these people contradict none of its dat
 - "In service" means that the Dossier states `In Service` or `Active`. Ground crew are
   always in service.
 - Nationality, service, rank, age and squadron never set or change these values.
-- In the first version, these states do not change fatigue, morale or stress, and
-  those do not change them. Encounters may read all of them.
+- These states do not change fatigue, morale or stress, and those do not change them, with one
+  exception since ruleset 3: the Familiarity and the Regard of a dead companion decide how long the pilot
+  [mourns him](rpg-grief.md#who-mourns). Encounters may read all of them.
 
 Companions, Personality and Familiarity are in `woff/rpg_companions.py`. Values, Regard and
 Memory are in `woff/rpg_social.py`, and the Traits in `woff/rpg_traits.py`. All of them work
@@ -551,5 +552,5 @@ The regard table above does not include Traits, because it was made without them
 - The mission count of a companion needs more real Dossiers before it is trusted.
 - Which encounter choices are supportive or dismissive, and their effects, are in the
   [definition of the encounters](rpg-encounters.md), inside the limits given here.
-- Slow changes of Personality, competence and grief need their own specification.
+- Slow changes of Personality and competence need their own specification. Grief has [its own](rpg-grief.md).
 - The numbers need a playtest before the ruleset becomes final.
