@@ -82,3 +82,63 @@ mechanic came to talk, and a flight companion was shot down. Their verdict was t
 4. The gaps are listed above.
 
 Passing `SEC-GATE` approves no Product Gate. The maintainer's explicit approval does.
+
+## Grief: check of 2027-01-01
+
+Grief (#331 to #334) came after the approved revision. This section records the check of that part. It does not change the decision above.
+
+| Field | Recorded value |
+|---|---|
+| Decision | **PENDING.** Only the maintainer can extend the approval to this part |
+| Revision checked | `b39cf839a917d12f284db40c01f28c4a01fe52fe` (`main`, schema 3.22, story rules 3) |
+| Scope | The [rules of grief](../architecture/rpg-grief.md), their four encounters, the move of a story to these rules, and whatever else changed in the story since `91574d9` |
+
+The same reviewer examined the three revisions, with synthetic data on Linux.
+
+| Revision | Scope | Verdict |
+|---|---|---|
+| `8de62c13b5b4cd081292028bc409554a8756dd61` | Grief on `main` | **PASS only if accepted**, with one P2: when the pilot and a companion changed status on one date, grief depended on random ids |
+| `0ad59615404022233d7665278fec230943d0f0e2` | The corrections | The rules passed. One P2 in the demonstration, which failed with two active careers |
+| `b39cf839a917d12f284db40c01f28c4a01fe52fe` | The corrections on `main` (#334) | **PASS only if the maintainer accepts the points below.** No P0, P1 or P2 |
+
+What the review tested:
+
+- **The right grief:** 147 griefs of 28 random careers equal an independent calculation.
+- **Nothing else moved:** 300 random careers gave the same condition, grief and news before and after the corrections, and 160 gave the
+  same story in `91574d9` where no death under the new rules is involved.
+- **Any order:** 800 careers, most with the pilot and a companion changing on one date, gave the same grief, deaths, news and encounter 21 under three orders of ids.
+- **The move:** 42 stories of rules 1 and 2 moved with their old events intact. Migrating 10 databases from schema 3.21 changed no row of the story. #330 touches no rule of it.
+- **Safe:** a process killed at 68 writes, 69 write faults and 60 faults of the rules were all recovered, and one career never changed another.
+
+Full suites: 3994 passed in `woff/tests` at the merged tree, and 1220 in `tests` one commit before it, which differs only in the demonstration
+and its tests. The 12 checks of GitHub passed, also on Windows.
+
+### What the maintainer is asked to accept for grief
+
+| # | Priority | What remains |
+|---|---|---|
+| G1 | P2, evidence gap | No real file of a missing, captured, wounded or hospitalized companion was seen. If the game writes other words, the story does not understand them |
+| G2 | P3 | With morale near 0, a death and good news on one date can leave a different morale according to random ids: at most 5 points, 1 in the tests. This is older than grief |
+| G3 | P3 | If the Dossier states a man killed, then missing, then killed again, the pilot mourns him twice |
+| G4 | P3 | Many deaths still cost time. With 8 detailed companions, 5 deaths and 500 missions, a file took 0.9 to 1.6 seconds before #334 made that part faster; the whole import was not measured again |
+| G5 | P3 | The sizes and days are a choice that the maintainer approved on paper. No loss was played yet |
+| G6 | P3 | A story that accepts these rules can't go back to the older ones |
+
+### Demonstration of grief
+
+`scripts/demonstrate_story.py` now also moves older stories to these rules in its copy, and invents the death of a friend there. If a story had
+evidence waiting, its states are not compared after the move, so a wrong date would pass there; the report says how many were compared.
+
+| Where | Revision | Result |
+|---|---|---|
+| Linux, copies of the maintainer's real files and an earlier copy of their database | The files of `b39cf83` | PASS: 3 stories moved from the older rules, their 99 events and all their states unchanged; 454 states equal when calculated again; an invented loss in the 1 story that goes on gave 20 days of grief and a lower morale that came back |
+| The maintainer's Windows computer | `b39cf83` | Not run yet |
+
+### SEC-GATE for grief
+
+1. The threat model was reviewed for this revision. Grief adds no network use, credential, file or table. It adds one stored event, the
+   move of a story to new rules, which the threat model already covers as part of the story.
+2. `test_security_governance.py` and `test_dependency_policy.py` passed at this revision. The latest `Dependency audit` run (2026-12-28,
+   at `31d4939d`) passed, and no dependency changed after it.
+3. No finding with `priority:P0` or `priority:P1` is open. The open issues are #101 (P2), #131 (P3) and #155 (P3).
+4. The gaps are the points above, and those of the first record.
