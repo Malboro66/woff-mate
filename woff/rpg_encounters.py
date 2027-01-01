@@ -60,8 +60,6 @@ ALL_DAY, IN_A_FIGHT, BETWEEN_TWO, AWAKE, REPORTS = EVERYDAY = tuple(range(16, 21
 FEW_WORDS, HIS_THINGS, HIS_GLASS, HIS_NAME = GRIEF = tuple(range(21, 25))
 # The groups before everyday life, in their order.
 FIRST = (*range(EMPTY_BED, NEW_COMRADE), *GRIEF, *range(NEW_COMRADE, ALL_DAY))
-# The player sees no encounter before the maintainer approves its lines.
-WAITING_FOR_LINES = frozenset(GRIEF)
 DAYS_BETWEEN_GRIEFS = 5
 NAME_WAITS = 5
 
@@ -590,7 +588,7 @@ def _considered(
     chance, which, who = draws
 
     def able(encounter: int) -> list[_Trigger]:
-        if encounter in WAITING_FOR_LINES or not campaign.may_return(encounter, day):
+        if not campaign.may_return(encounter, day):
             return []
         return campaign.triggers(encounter, day, begins, condition, formations)
 

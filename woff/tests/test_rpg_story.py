@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from .. import rpg_social, story_queries, story_service
+from .. import rpg_grief, rpg_social, story_queries, story_service
 from ..career_queries import CareerQueries
 from ..career_views import (
     CareerStory,
@@ -27,7 +27,7 @@ from ..career_views import (
 from ..database import DatabaseManager
 from ..repositories import rpg_world as rpg_world_module
 from ..rpg_condition import AFTERMATH, EFFECTS
-from ..rpg_encounters import ENCOUNTERS, MARKS, WAITING_FOR_LINES
+from ..rpg_encounters import ENCOUNTERS, MARKS
 from ..rpg_events import RULESET_VERSION
 from ..rpg_import import RpgImport
 from ..rpg_story import AT_REST, TracedChange, band_causes, moving_cause
@@ -452,12 +452,14 @@ def test_the_lines_of_the_encounters_are_those_of_the_definition():
     pytest.importorskip("PySide6")
     from ..p0_desktop.encounter_lines import CLOSED, LINES, lines_of
 
-    root = Path(__file__).resolve().parents[2]
-    definition = (root / "docs/architecture/rpg-encounters.md").read_text(encoding="utf-8")
-    first = definition[definition.index("## The twenty encounters"):definition.index("### Rules for the lines")]
+    folder = Path(__file__).resolve().parents[2] / "docs/architecture"
+    definition = (folder / "rpg-encounters.md").read_text(encoding="utf-8")
+    grief = (folder / "rpg-grief.md").read_text(encoding="utf-8")
+    first = (definition[definition.index("## The twenty encounters"):definition.index("### Rules for the lines")]
+             + grief[grief.index("## The four encounters"):grief.index("### Second openings and replies of grief")])
     parts = re.split(r"^\*\*(\d+)\. ", first, flags=re.MULTILINE)
-    rows = {int(row.split("|")[1]): row for row in definition.splitlines() if re.match(r'\| \d+ \| "', row)}
-    assert set(LINES) == set(ENCOUNTERS) - WAITING_FOR_LINES == {int(number) for number in parts[1::2]} == set(rows)
+    rows = {int(row.split("|")[1]): row for row in (definition + grief).splitlines() if re.match(r'\| \d+ \| "', row)}
+    assert set(LINES) == set(ENCOUNTERS) == {int(number) for number in parts[1::2]} == set(rows)
     for number, text in zip(map(int, parts[1::2]), parts[2::2], strict=True):
         lines = LINES[number]
         assert re.findall(r'^\| "(.*?)" \|', text, flags=re.MULTILINE) == list(lines.answers), number
@@ -469,6 +471,38 @@ def test_the_lines_of_the_encounters_are_those_of_the_definition():
     adjutant = lines_of(1, "adjutant")
     assert f'"{adjutant.answers[1]}"' in definition and f'"{adjutant.replies[1]}"' in definition
     assert set(CLOSED) == set(MARKS) and all(f"`{text}`" in definition for text in CLOSED.values())
+
+
+# ── Grief ──
+
+
+def test_the_story_names_whom_the_pilot_and_his_companions_mourn(game, monkeypatch):
+    monkeypatch.setattr(rpg_grief, "CLOSE", 0)  # Everybody was close to everybody.
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.dossier(2, member(A), member(B))
+    before = told(game)
+    assert before.condition is not None and before.condition.mourning == "" and not any(one.mourning for one in before.companions)
+    game.dossier(4, member(A), member(B, "Killed"))
+    story = told(game)
+    people = {one.name: one for one in story.companions}
+    assert story.condition is not None and story.condition.mourning == "Blair Baker" == people["Alex Able"].mourning
+    assert people["Blair Baker"].dead and people["Blair Baker"].mourning == ""
+    assert all(one.mourning == "Blair Baker" for one in story.companions if one.role)
+    game.dossier(40, member(A), member(B, "Killed"))
+    over = told(game)
+    assert over.condition is not None and over.condition.mourning == "" and not any(one.mourning for one in over.companions)
+
+
+def test_nobody_is_in_mourning_once_the_career_is_over(game, monkeypatch):
+    monkeypatch.setattr(rpg_grief, "CLOSE", 0)
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.dossier(4, member(A), member(B, "Killed"))
+    assert any(one.mourning for one in told(game).companions)
+    game.dossier(5, member(A), member(B, "Killed"), status="Killed")
+    story = told(game)
+    assert story.condition is None and not any(one.mourning for one in story.companions)
 
 
 # ── Encounters ──

@@ -206,6 +206,8 @@ biplane drawing is absent while this card or the one of section 4 is present.
 The order comes from the [bands](../architecture/rpg-psychological-state.md#common-rules).
 
 - At most two causes under each scale, one sentence each. With no cause, no sentence.
+- While the pilot mourns, `You are mourning {name}.` comes first below `Spirits`, also in Operations and besides the two causes.
+  The [rules of grief](../architecture/rpg-grief.md#on-screen) say whom it names.
 - **Traits** appear with the sentence of their cause. Without any Trait, the heading and the
   section are absent.
 - When a career ends, `How you are bearing up` disappears, because a dead, captured or retired
@@ -252,7 +254,7 @@ and has the same link `Back to the squadron`. In order:
 1. On plain paper, the name and rank from the Dossier, or `Not available` without a rank. For ground
    crew this part is on ruled paper, with the role and origin of the list. What follows is on ruled
    paper for everyone, and starts with the descriptors: `Reserved and methodical.` With one,
-   `Reserved.` With none, nothing.
+   `Reserved.` With none, nothing. While he mourns somebody, `He is mourning {name}.` comes below them.
 2. `Toward you`, with the scale in words of section 6.
 3. While the relationship can still change, familiarity as a sentence: `You barely know each other.`, `You know each other.` or
    `You know each other well.`
@@ -277,7 +279,7 @@ When a newer ruleset exists for an active career, Operations shows a card on rul
 | Part | Text |
 |---|---|
 | Title | `The squadron story has new rules` |
-| Body | `WoFF Mate can replay your story with them. What happened stays the same, but your condition and what your companions think of you may change. A backup is made first.` Then `From now on, your companions and the men who fly with you can also come to talk to you.` |
+| Body | `WoFF Mate can replay your story with them. What happened stays the same, but your condition and what your companions think of you may change. A backup is made first.` Then `From now on, losing a companion who was close to you weighs on you for longer. Others mourn him too, and may come to talk to you about him.` |
 | Actions | `Use the new rules`, `Keep the current rules` |
 | It worked | `Your story now uses the new rules.` |
 | It failed | `The rules were not changed. Your story is as it was.` |

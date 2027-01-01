@@ -279,6 +279,8 @@ def use(self, career, names):
 Service.use_new_rules = use
 tell(0, state=StoryState.NEWER_RULES); w.navigate('OPR-01')
 [card] = cards(ChoiceCard); assert card.accessibleName() == 'The squadron story has new rules'
+assert ('From now on, losing a companion who was close to you weighs on you for longer. '
+        'Others mourn him too, and may come to talk to you about him.') in said(card)
 press('Use the new rules'); assert len(answers) == 1 and 'Changing\\u2026' in buttons()
 w.navigate('SQD-01'); w.navigate('OPR-01'); assert 'Changing\\u2026' in buttons()  # Still in progress.
 answers[0].set_result(False); failure = 'The rules were not changed. Your story is as it was.'
@@ -390,6 +392,23 @@ w.navigate('SQD-01'); assert not w.page.findChildren(EncounterPage)
 # An offer that closed meanwhile leads back to the page below.
 w._open_encounter('b'); page().answers[0].click(); story = replace(whole, encounters=())
 kept[2].set_result(False); until(lambda: not w.page.findChildren(EncounterPage)); assert focused() == 'Squadron page heading', focused()
+''')
+
+
+def test_a_man_in_mourning_is_named_on_his_page_and_below_the_spirits(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+line = 'You are mourning Edward Marsh.'; his = 'He is mourning Edward Marsh.'
+low = StoryBand('Low', (cause('companion killed', False, person='Edward Marsh'),))
+for band in (low, StoryBand('Steady')):
+    tell(0, condition=replace(whole.condition, morale=band, mourning='Edward Marsh'))
+    for page in ('OPR-01', 'DOS-01'):
+        w.navigate(page); text = said()
+        assert text.count(line) == 1, (page, text)
+        assert not band.causes or text[text.index(line) + 1].startswith('Edward Marsh had been killed by'), text
+tell(0); w.navigate('OPR-01'); assert line not in said()
+story = replace(whole, companions=(replace(real[0], mourning='Edward Marsh'), *real[1:])); source.story = lambda career: story
+w.navigate('SQD-01'); w._open_companion(real[0].person); assert said(w.page.findChildren(CompanionPage)[0]).count(his) == 1
+w.navigate('SQD-01'); w._open_companion(real[1].person); assert his not in said(w.page.findChildren(CompanionPage)[0])
 ''')
 
 

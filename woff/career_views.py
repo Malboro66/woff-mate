@@ -499,6 +499,7 @@ class PilotCondition:
     fatigue: StoryBand
     morale: StoryBand
     stress: StoryBand
+    mourning: str = ""  # The man whose loss weighs most on the pilot today.
 
 
 class StorySubject(Enum):
@@ -552,6 +553,7 @@ class CompanionStory:
     frozen_on: date | None = None  # When his relationship with the pilot stopped changing.
     from_flights: bool = False  # Known only by name, from the formations of mission.log.
     absent: bool = False  # He has not flown with the pilot lately.
+    mourning: str = ""  # The man whom he mourns today.
 
     @property
     def fictional(self) -> bool:

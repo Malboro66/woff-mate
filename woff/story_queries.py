@@ -33,6 +33,7 @@ from .rpg_events import (
     unmarked,
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
+from .rpg_grief import losses
 from .rpg_ground_crew import GROUND_CREW, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION
 from .rpg_outcomes import CAREER_ENDED
@@ -116,6 +117,7 @@ class _Telling:
                 TracedChange(day, rule, amount, basis, event_id or ""))
         self._standings = standings(self._pilot, self._events)
         self._held = held_traits(self._ledger, self._today)
+        self._losses = losses(self._ledger, self._today)
         self._people = companions(self._ledger, self._today)
         self._names = {person: made.name for person, made in self._people.items() if made.name}
         for row in reader.names(self._career):
@@ -197,7 +199,16 @@ class _Telling:
             return StoryBand(word, self._causes(band_causes(
                 word, self._trace.get(place, ()), self._by_id, _CONDITION_CAUSES)))
 
-        return PilotCondition(self._owner, told("fatigue"), told("morale"), told("stress"))
+        return PilotCondition(self._owner, told("fatigue"), told("morale"), told("stress"),
+                              self._mourned(self._pilot))
+
+    def _mourned(self, mourner: str) -> str:
+        """The man of the largest grief. One without a name is never shown."""
+        for grief in self._losses.mourned(mourner, self._today):
+            if name := self._names.get(grief.person, ""):
+                return name
+            log.warning("grief left out, because its person has no name")
+        return ""
 
     # ── Companions ──
 
@@ -216,7 +227,8 @@ class _Telling:
             familiarity_band(self._familiarity(identity)),
             () if dead else self._memories(identity), dead,
             date.fromisoformat(min(ends)) if ends else None,
-            identity in self._flying, not self._flying.get(identity, True))
+            identity in self._flying, not self._flying.get(identity, True),
+            "" if ends else self._mourned(identity))
 
     def _familiarity(self, person: str) -> int:
         one, other = sorted((person, self._pilot))
