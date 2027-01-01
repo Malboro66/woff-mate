@@ -5,7 +5,8 @@ Status: Approved by the maintainer on 2026-12-24. Its rules are on `main`
 Owner: maintainer
 
 Scope: specification only. This contract authorizes no production code, schema
-migration, formula rebalance or issue, and it does not approve Product Gate C.
+migration, formula rebalance or issue, and it does not approve Product Gate C,
+which was [decided apart](../engineering/product-gate-c-decision.md).
 
 ## Context
 

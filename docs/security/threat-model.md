@@ -8,7 +8,8 @@ and does not replace the
 
 Owner: the maintainer (`Malboro66` on GitHub). Written on 2026-12-23 against
 `main` at `6a5adef86abfeaaa9ebae9f48ce5e4d3efd60cf3`. Reviewed on 2026-12-31 against `main` at
-`47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf`, for the [Gate A record](../engineering/product-gate-a-decision.md).
+`47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf`, for the [Gate A record](../engineering/product-gate-a-decision.md), and at
+`91574d932210fb4b9e81bafc29a9f29b4806073c`, for the [Gate C record](../engineering/product-gate-c-decision.md).
 
 ## What is protected
 
@@ -18,7 +19,7 @@ client. That leaves four things to protect:
 
 - the original game files, which must never be changed;
 - the campaign database, diaries and their backups. The diary text, the biography and the papers that the player
-  writes exist nowhere else, so no import can bring them back;
+  writes exist nowhere else, so no import can bring them back. The same is true of what the squadron story drew and of the player's answers in it;
 - private data: campaign content, the player's own texts, local paths, and any WoFF activation credential;
 - the source code, the CI and, once one exists, the distributed program.
 
@@ -54,7 +55,7 @@ becomes a finding only when a reproduction or structural evidence supports it.
 | ID | Threat | Kind | Current controls | Left open |
 |---|---|---|---|---|
 | T1 | A malformed or hostile local file stops the program, uses its resources or corrupts the import | Both | Stable snapshots with a size limit, bounded queues and retries, strict parsers, XML entity expansion refused: `woff/tests/test_stable_snapshot.py`, `woff/tests/test_issue147_snapshot_bounds.py`, `woff/tests/test_ingestion_scheduler.py`, `woff/tests/test_numeric_parser.py`, `woff/tests/test_issue44_xml_boundary.py`, `woff/tests/test_security_governance.py` | The limit covers source bytes, not what a parser builds from them |
-| T2 | WoFF Mate loses, mixes or overwrites campaign data, or changes a game file | Data safety | Transactions, backups before migration, output kept away from game folders: `woff/tests/test_composable_transactions.py`, `woff/tests/test_database_manager.py`, `woff/tests/test_output_path_isolation.py`, `woff/tests/test_career_selection.py` | Two same-name pilots in one slot, enlisted at the same game date and time, stay one career. A leave, and the day of a companion's death, are deduced from dated Dossiers |
+| T2 | WoFF Mate loses, mixes or overwrites campaign data, or changes a game file | Data safety | Transactions, backups before migration, output kept away from game folders: `woff/tests/test_composable_transactions.py`, `woff/tests/test_database_manager.py`, `woff/tests/test_output_path_isolation.py`, `woff/tests/test_career_selection.py`. A failure of the story's rules keeps the import: `woff/tests/test_rpg_gate_c.py` | Two same-name pilots in one slot, enlisted at the same game date and time, stay one career. A leave, and the day of a companion's death, are deduced from dated Dossiers |
 | T3 | A compromised package or GitHub Action runs in CI or enters a build | Adversarial | Hashed locks, actions fixed by commit, weekly audit: `docs/engineering/dependency-policy.md`, `woff/tests/test_dependency_policy.py`, `.github/workflows/dependency-audit.yml` | The inputs listed as not fixed in the dependency policy |
 | T4 | A pull request adds harmful code or uses CI to reach a secret | Adversarial | `main` accepts only pull requests with passing checks; workflows have read-only permission, no secret and no privileged trigger: `docs/engineering/main-protection-2026-09-27.md`, `woff/tests/test_security_governance.py` | No approving review is required, so the control is the maintainer's own review or, for [reviewed issue fixes](../engineering/autonomy.md#reviewed-issue-fixes), the `woff-reviewer` agent's |
 | T5 | A credential is committed, collected or logged | Both | Known credential formats and local data files are rejected in the repository; activation data is never read: `woff/tests/test_security_governance.py`, `woff/tests/test_privacy_contracts.py` | The check knows only common formats and only current files, not the Git history |

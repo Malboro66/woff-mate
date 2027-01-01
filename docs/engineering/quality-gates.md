@@ -420,7 +420,7 @@ and #81, #82 and #140/P0 are integrated and complete. The first R2 review of
 that integrated state returned HOLD and remains unchanged. Bounded readiness is
 now integrated through PR #178; the repeated R2 at `f394ece9` recommends retention.
 `review-r2` is done and its eval Implemented as a technical review, while the
-explicit ADR decision was accepted on 2026-10-05 while Product Gates B–D remain
+explicit ADR decision was accepted on 2026-10-05 while Product Gates B and D remain
 unapproved. The review is a
 product-review checkpoint, not another release-cycle issue. Issue #101
 remains incomplete; #43, #44, #76 and #96 are completed.
