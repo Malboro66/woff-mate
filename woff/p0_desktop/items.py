@@ -217,7 +217,8 @@ def _item(picture: QPixmap, name: str, image: ImageHook, *words: QWidget) -> QWi
 class PaperSheet(PaperCard):
     """The paper alone, as wide as the page allows. Its words are also in the accessible description."""
 
-    def __init__(self, papers: PilotPapers, photo: bytes | None, image: ImageHook, close: Callable[[], None]) -> None:
+    def __init__(self, papers: PilotPapers, photo: bytes | None, image: ImageHook, close: Callable[[], None],
+                 back: str = "Back to the dossier") -> None:
         super().__init__()
         name = papers.items.paper_name
         self.setAccessibleName(name)
@@ -225,7 +226,7 @@ class PaperSheet(PaperCard):
         layout = QVBoxLayout(self)
         pad(layout)
         layout.setSpacing(SIZES["space.3"])
-        layout.addWidget(link("Back to the dossier", partial(close)))
+        layout.addWidget(link(back, partial(close)))
         layout.addWidget(text(name, "paperDisplay"))
         self._sheet: GamePicture | None = None
         picture = paper_picture(papers, photo)

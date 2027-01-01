@@ -71,6 +71,7 @@ _AVIATOR_RATING_BEGAN = date(1917, 6, 3)
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _BRITISH_NAVY, _GERMAN_NAVY = ({rank.casefold() for ranks in RANK_ORDER[navy] for rank in ranks}
                                for navy in ("British RNAS", "German naval"))
+_NAVAL_UNIT = re.compile(r"\bRNAS\b|^(?:Defence|War) Flight\b", re.IGNORECASE)
 
 
 def _number(series: str, day: date) -> str:
@@ -88,14 +89,17 @@ def _day(day: date) -> str:
     return f"{day.day} {_month(day)}"
 
 
-def flew_for_the_navy(nation: str, first_rank: str) -> bool:
+def flew_for_the_navy(nation: str, first_rank: str, first_unit: str = "") -> bool:
+    """By the rank, or by the unit: the RNAS flights that defended Britain hold army ranks in the game."""
     service, rank = NationService(nation), first_rank.strip().casefold()
     if service.nation_code is NationCode.GB:
-        return service.service_code is ServiceCode.RNAS or rank.startswith("flight ") or rank in _BRITISH_NAVY
+        return service.service_code is ServiceCode.RNAS or rank.startswith("flight ") or rank in _BRITISH_NAVY \
+            or _NAVAL_UNIT.search(first_unit) is not None
     return service.nation_code is NationCode.DE and rank in _GERMAN_NAVY
 
 
-def suggested_document(nation: str, first_rank: str, joined: date | None, career: str) -> Document | None:
+def suggested_document(nation: str, first_rank: str, joined: date | None, career: str,
+                       first_unit: str = "") -> Document | None:
     """The document of a pilot who joined his squadron on that day, the same at every reading.
 
     ``first_rank`` is the rank with which he came. None when no document is known for him.
@@ -106,7 +110,7 @@ def suggested_document(nation: str, first_rank: str, joined: date | None, career
     day = joined - timedelta(days=_AFTER + drawn[0] % _SPREAD) if joined is not None else None
     rank = first_rank.strip().casefold()
     if service.nation_code is NationCode.GB:
-        return _british(flew_for_the_navy(nation, first_rank), rank == "sergeant", day, joined, drawn[1])
+        return _british(flew_for_the_navy(nation, first_rank, first_unit), rank == "sergeant", day, joined, drawn[1])
     if service.nation_code is NationCode.FR:
         return Document("Military pilot's brevet", "Granted", _number("France", day) if day else "",
                         _day(day) if day else "", "France")

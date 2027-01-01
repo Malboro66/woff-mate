@@ -57,6 +57,7 @@ from ..career_views import (
     CampaignMap,
     CampaignPlace,
     CareerFigures,
+    CareerMember,
     CareerNotes,
     CareerStory,
     ClaimsBook,
@@ -427,6 +428,7 @@ class P0Window(QMainWindow):
         # The next page of the dossier is the one where the player writes; every later one, the dossier.
         self._writing = False
         self._paper_open = False
+        self._companion_paper: str | None = None
         self._drafts: dict[PilotId, Draft] = {}  # What he wrote and did not save, until the window closes.
         self._keeping: _Keeping | None = None
         self._not_kept: set[PilotId] = set()  # Whose draft could not be saved, until it is or he gives up.
@@ -1395,6 +1397,13 @@ class P0Window(QMainWindow):
             page = self._encounter_page(encounter[1])
             if page is not None:
                 return page
+        paper_of, self._companion_paper = self._companion_paper, None
+        if paper_of is not None and isinstance(snapshot, SquadronSnapshot):
+            his = self._member(paper_of)
+            if his is not None and his.papers is not None:
+                # The game has no photo of him.
+                return PaperSheet(his.papers, None, self._page_image, partial(self._close_companion_paper, his),
+                                  f"Back to {his.name}" if his.name else "Back to his page")
         companion_id, self._companion_id = self._companion_id, None
         if companion_id is not None and isinstance(snapshot, SquadronSnapshot):
             about = self._companion_page(companion_id)
@@ -1478,6 +1487,9 @@ class P0Window(QMainWindow):
     def _close_paper(self, papers: PilotPapers) -> None:
         """Back to the dossier, on the paper that was open."""
         self._render(focus=True)
+        self._arrive_at_paper(papers)
+
+    def _arrive_at_paper(self, papers: PilotPapers) -> None:
         for name in self.page.findChildren(NameButton):
             if name.accessibleName() == paper_link(papers):
                 self._arrive(name)
@@ -1656,16 +1668,35 @@ class P0Window(QMainWindow):
         story = self._live.story(self.active_career_id)
         return story if story is not None and story.career == self.active_career_id else None
 
-    def _companion_page(self, person: str) -> CompanionPage | None:
-        story, notes = self._story(), self._notes()
-        companion = next((one for one in story.companions if one.person == person), None) if story else None
-        if companion is None:
-            return None
+    def _member(self, person: str) -> CareerMember | None:
+        notes = self._notes()
         members = (notes.members if notes is not None else None) or ()
-        rank = next((member.rank_and_role for member in members if member.member_id == person), "")
+        return next((member for member in members if person and member.member_id == person), None)
+
+    def _companion_page(self, person: str) -> CompanionPage | None:
+        story, member = self._story(), self._member(person)
+        companion = next((one for one in story.companions if one.person == person), None) if story else None
+        if companion is None and member is None:
+            return None
+        pictures = (self._live.pictures(self.active_career_id) if self._live is not None
+                    and self.active_career_id is not None else DossierPictures(None, {}))
+        kit = (items_card(member.papers, None, self._page_image, partial(self._open_companion_paper, person))
+               if member is not None and member.papers is not None else None)
         waiting = next((one.key for one in self._waiting(story) if one.person == person), None)
-        return CompanionPage(companion, rank, lambda: self._close_companion(person),
+        return CompanionPage(companion, member, lambda: self._close_companion(person), self._page_image,
+                             pictures.medals, kit,
                              partial(self._open_encounter, waiting) if waiting is not None else None)
+
+    def _open_companion_paper(self, person: str) -> None:
+        self._companion_paper = person
+        self._render(focus=True)
+        self._scroll_to_top()
+
+    def _close_companion_paper(self, member: CareerMember) -> None:
+        """Back to the page of the companion, on the paper that was open."""
+        self._open_companion(member.member_id)
+        if member.papers is not None:
+            self._arrive_at_paper(member.papers)
 
     def _waiting(self, story: CareerStory | None) -> list[StoryEncounter]:
         """Who wants to talk, where the player can answer."""
@@ -2050,7 +2081,7 @@ class P0Window(QMainWindow):
                 own = tuple(award.name for award in (notes.decorations if notes else None) or ())
                 self._place(SquadronRoster([row._replace(photo=pictures.photo, medals=own) if row.own else row
                                             for row in rows], remarks,
-                                           self._open_profile, self._open_companion if told is not None else None,
+                                           self._open_profile, self._open_companion,
                                            self._page_image, pictures.medals), gap="space.4")
                 if told is not None:
                     self._place(GroundCrewCard([one for one in told.companions if one.fictional],

@@ -367,3 +367,62 @@ def test_nonconflicting_rfc_and_raf_still_admitted(
     )
     assert parser.validation_status is DossierValidationStatus.SUPPORTED_FULL
     assert not parser.roster_complete
+
+
+@pytest.mark.parametrize("verified", [False, True], ids=["diagnostic", "runtime"])
+@pytest.mark.parametrize(
+    ("nation", "squadron", "source_unit", "pilot_rank", "observer_rank"),
+    [
+        ("Britain", "RNAS Yarmouth", "Defence Flight Yarmouth", "Lieutenant", "Captain"),
+        ("Britain", "RNAS Example", "War Flight Example", "Sergeant", "N/A"),
+        ("Britain", "Home Defence", "39 Sqn", "2nd Lieutenant", "N/A"),
+        ("Britain", "68 RFC", "AFC-2", "Captain", "N/A"),
+        ("Britain", "2 AFC", "AFC-2", "Captain", "N/A"),
+        ("Belgium", "Escadrille I", "Esc I", "Adjudant", "Adjutant"),
+        ("Belgium", "Escadrille I", "Esc I", "1.eme Lieutenant", "Lieutenant"),
+        ("Germany", "Marine KEK", "MFJ I", "Vizeflugmeister", "Leutnant"),
+        ("Germany", "MFJ I", "MFJ I", "Leutnant zur See", "N/A"),
+        ("Germany", "MFJ I MJG 'Example'", "MFJ I", "Flugmaat", "N/A"),
+        ("Germany", "MFJ III", "MFJ III", "Flugmaat", "N/A"),
+    ],
+)
+def test_units_whose_careers_were_refused_are_read(
+    nation: str, squadron: str, source_unit: str, pilot_rank: str, observer_rank: str, verified: bool,
+) -> None:
+    parser = WoFFDossierParser()
+    assert parser.parse_bytes(
+        _case(nation, squadron, pilot_rank, observer_rank, source_unit=source_unit),
+        "Pilot1Dossier.txt", require_verified_layout=verified,
+    )
+    assert parser.validation_status is DossierValidationStatus.SUPPORTED_FULL
+
+
+@pytest.mark.parametrize(
+    ("nation", "squadron", "source_unit", "pilot_rank", "observer_rank"),
+    [
+        ("Britain", "RNAS Yarmouth", "Defence Flight Yarmouth", "Flugmaat", "N/A"),
+        ("Belgium", "Escadrille I", "Esc I", "Adjutant", "N/A"),
+        ("Belgium", "Escadrille I", "Esc I", "Adjudant", "Capitaine"),
+        ("Germany", "Marine KEK", "MFJ II", "Flugmaat", "N/A"),
+        ("Germany", "MFJ III", "MFJ II", "Flugmaat", "N/A"),
+        ("Germany", "MFJ I", "MFJ I", "Gefreiter", "N/A"),
+    ],
+)
+def test_the_new_units_still_refuse_a_rank_of_another_list(
+    nation: str, squadron: str, source_unit: str, pilot_rank: str, observer_rank: str,
+) -> None:
+    parser = WoFFDossierParser()
+    assert not parser.parse_bytes(
+        _case(nation, squadron, pilot_rank, observer_rank, source_unit=source_unit), "Pilot1Dossier.txt",
+    )
+    assert parser.validation_status is DossierValidationStatus.INVALID_ROSTER
+
+
+def test_a_belgian_name_with_broken_accents_is_mended() -> None:
+    broken = _member("Sergent", "Ren\u00c3\u00a9", "Example")
+    parser = WoFFDossierParser()
+    assert parser.parse_bytes(
+        _case("Belgium", "Escadrille I", "Sergent", source_unit="Esc I", change_index=63, change_to=broken),
+        "Pilot1Dossier.txt",
+    )
+    assert parser.wingmen[0].fName == "Ren\u00e9"

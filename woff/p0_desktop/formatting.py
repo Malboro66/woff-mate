@@ -271,7 +271,7 @@ def _career_row(member: CareerMember, story: CareerStory | None) -> RosterRow:
         lines.append(f"Toward you: {toward}")
     return RosterRow(member.name or "Name not available", member.rank_and_role or "Rank not available",
                      field_text(member.confirmed_victories), ". ".join(about) + ".",
-                     companion_id=told.person if told is not None else None, toward=toward,
+                     companion_id=member.member_id or None, toward=toward,
                      group="Observers" if member.observer else "In your career",
                      lines=tuple(line for line in lines if line), own=member.is_own_pilot,
                      medals=member.medals)
