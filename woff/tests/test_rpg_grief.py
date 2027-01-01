@@ -9,7 +9,7 @@ import pytest
 
 from woff import rpg_encounters
 from woff.rpg_companions import companions, familiarity
-from woff.rpg_condition import Condition, project_condition
+from woff.rpg_condition import Condition, project_condition, recover
 from woff.rpg_encounters import (
     CLOSED,
     FEW_WORDS,
@@ -141,6 +141,12 @@ def test_case_9_leave_does_not_make_it_worse():
     assert resting.status == "leave" and resting.condition.fatigue == 0
 
 
+def test_morale_that_reached_its_rest_follows_the_grief_again():
+    """A day without a change is not the last one while the grief still falls."""
+    low = Condition(0, 65, 0)
+    assert recover(low, "in service", 4, [10, 9, 8, 7]) == Condition(0, 68, 0)
+
+
 def test_case_10_a_wounded_pilot_waits_while_the_days_pass():
     career = friend_killed(status="Wounded")
     assert (morale(career, 8), remains(career, 8)) == (67, 12)
@@ -151,6 +157,35 @@ def test_case_30_a_prisoner_is_told_nothing():
     career.dossiers(dossier(DEATH + 3))
     assert [remains(career, number) for number in (0, 4)] == [0, 0]
     assert morale(career, 10) == 75
+
+
+# Identities are random in the application, so one of them may come before or after that of the pilot.
+@pytest.mark.parametrize("person", ["A", "z"])
+def test_cases_33_and_34_the_pilot_and_his_friend_on_one_date(person):
+    def career(before: str, after: str) -> Mess:
+        made = Mess()
+        made.dossiers(dossier(0, companion(person), companion("B")))
+        talk(made, 1, person, PILOT, **FRIEND)
+        if before:
+            made.dossiers(dossier(1, companion(person), companion("B"), status=before))
+        made.dossiers(dossier(DEATH, companion(person, "Killed"), companion("B"), status=after))
+        made.dossiers(dossier(DEATH + 3, companion(person, "Killed"), companion("B")))
+        return made
+
+    taken = career("", "Prisoner of War")
+    assert losses(taken.ledger).deaths == () and morale(taken, 0) == morale(taken, 4) == 75
+    back = career("Prisoner of War", "In Service")
+    assert len(losses(back.ledger).deaths) == 1 and (morale(back, 0), remains(back, 0)) == (67, 20)
+
+
+@pytest.mark.parametrize("person", ["A", "z"])
+def test_news_on_the_date_when_the_pilot_returns(person):
+    career = Mess()
+    career.dossiers(dossier(0, companion(person)))
+    talk(career, 1, person, PILOT, **FRIEND)
+    career.dossiers(dossier(DEATH, companion(person, "Missing"), status="Prisoner of War"),
+                    dossier(DEATH + 1, companion(person)))
+    assert morale(career, 1) == 80
 
 
 def test_a_grief_from_before_his_capture_goes_on():
@@ -325,6 +360,28 @@ def test_cases_25_and_26_a_story_that_receives_the_rules_later():
     assert (mark.effective_at, mark.facts, mark.key_parts) == (day(DEATH + 5), {"ruleset": 3}, (3,))
 
 
+def test_a_death_on_the_date_of_the_move_belongs_to_the_old_rules():
+    career = moved(of_ruleset_2(friend_killed()), DEATH)
+    assert losses(career.ledger).deaths == () and morale(career, 1) == 68
+
+
+@pytest.mark.parametrize("person", ["A", "z"])
+def test_the_move_does_not_reorder_a_past_date(person):
+    """Before these rules the order of the events of a date decided, and the past stays as it was."""
+    def career() -> Mess:
+        made = Mess()
+        made.dossiers(dossier(0, companion(person), companion("B")),
+                      dossier(DEATH, companion(person, "Killed"), companion("B"), status="Prisoner of War"))
+        return of_ruleset_2(made)
+
+    now = moved(career(), DEATH + 5)
+    killed_on(now, DEATH + 8, "B")
+    assert len(losses(now.ledger).deaths) == 1
+    first = [[change.after for change in project_condition(one.ledger).changes if change.date == day(DEATH)]
+             for one in (now, career())]
+    assert first[0] == first[1] and bool(first[0]) is (person == "A")
+
+
 def test_the_move_has_a_place_of_its_own_on_its_date():
     career = moved(hard_day(), 1)
     kinds = [event.event_type for event in sorted(career.ledger, key=lambda event: event.order)
@@ -450,6 +507,19 @@ def test_encounter_21_is_about_the_latest_dead_and_the_adjutant_speaks_for_nobod
         talks.fly(number)
     found = [(offer.encounter, offer.speaker, offer.about) for offer, _ in offers(talks.ledger, day(6))]
     assert found[0][0] == 1 and found[1:] == [(FEW_WORDS, ADJUTANT, "B")]
+
+
+def test_encounter_21_speaks_once_of_each_man_and_only_while_he_is_dead():
+    talks = killed_on(talking(), DEATH, "A")
+    talks.dossiers(dossier(30, companion("A", "Missing")), dossier(40, companion("A", "Killed")))
+    alive = killed_on(talking(), DEATH, "A")
+    alive.dossiers(dossier(DEATH + 1, companion("A")))
+    for number in (*range(4, 16), *range(41, 54)):
+        talks.fly(number)
+        alive.fly(number)
+    assert len(losses(talks.ledger).deaths) == 2
+    assert [number for _, number in talks.offered()].count(FEW_WORDS) == 1
+    assert FEW_WORDS not in [number for _, number in alive.offered()]
 
 
 def test_encounter_21_waits_at_most_fourteen_days():

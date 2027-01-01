@@ -10,6 +10,7 @@ WoFF Mate first: a file that changes meanwhile makes a check fail.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import random
 import sqlite3
@@ -18,6 +19,7 @@ import tempfile
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import replace
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -37,21 +39,26 @@ from woff.config import WatchdogConfig, load_config  # noqa: E402
 from woff.database import DatabaseManager  # noqa: E402
 from woff.repositories.rpg_tables import PROJECTIONS, RPG_TABLES  # noqa: E402
 from woff.repositories.rpg_world import StoredWorld  # noqa: E402
-from woff.rpg_condition import project_condition  # noqa: E402
+from woff.rpg_companions import companions  # noqa: E402
+from woff.rpg_condition import RESTING_MORALE, project_condition  # noqa: E402
 from woff.rpg_encounters import OPEN, closed_by, offers  # noqa: E402
 from woff.rpg_events import (  # noqa: E402
     EVIDENCE_EVENTS,
+    IN_SERVICE,
     RULESET_VERSION,
     Event,
     Evidence,
     career_events,
     current_events,
     derive,
+    event_id,
     event_key,
 )
 from woff.rpg_formation import formation_drafts  # noqa: E402
+from woff.rpg_grief import Losses, losses  # noqa: E402
 from woff.rpg_import import RpgImport  # noqa: E402
 from woff.rpg_outcomes import died  # noqa: E402
+from woff.rpg_story import Standing, standings  # noqa: E402
 from woff.version import SCHEMA_VERSION  # noqa: E402
 
 _STORY = tuple(RPG_TABLES)
@@ -118,6 +125,59 @@ def ending(events: list[Event], pilot: str) -> str:
                 and event.facts["after"] == "killed"), default="")
 
 
+def lose_a_friend(db: DatabaseManager, stored: StoredWorld) -> bool | None:
+    """Whether an invented loss gives the grief of a friend, and nothing when no such loss can be invented."""
+    pilot, world = stored.world.career_id, stored.world.world_id
+    ledger, today = db.rpg_worlds.ledger(world), stored.projected_at or stored.world.activation
+    found = standings(pilot, career_events(ledger, today)[1])
+    last = rows(Path(db.db_path), f"SELECT id FROM dossier_records WHERE pilotId = '{pilot}' "
+                                  "ORDER BY campaign_date DESC, rowid DESC LIMIT 1")
+    stated = {person for [person] in rows(Path(db.db_path), "SELECT wingmanId FROM dossier_record_members "
+                                          f"WHERE recordId = '{last[0][0]}'")} if last else set()
+    recorded = db.rpg_worlds.last_recorded(pilot)
+    friend = next((person for person in sorted(stated) if person in companions(ledger, today)
+                   and found.get(person, Standing()).status == IN_SERVICE), "")
+    if not friend or found.get(pilot, Standing()).status != IN_SERVICE:
+        return None
+
+    def later(days: int) -> str:
+        return (date.fromisoformat(today) + timedelta(days=days)).isoformat()
+
+    def dossier(name: str, day: str, status: str) -> None:
+        with db.transaction(immediate=True) as connection:
+            connection.execute(
+                "INSERT INTO dossier_records (id, pilotId, campaign_date, content_digest, missions, status, rank) "
+                "SELECT ?, pilotId, ?, ?, missions, status, rank FROM dossier_records WHERE id = ?",
+                (name, day, name, last[0][0]))
+            connection.execute(
+                "INSERT INTO dossier_record_members (recordId, wingmanId, rank, status, missions) "
+                "SELECT ?, wingmanId, rank, CASE wingmanId WHEN ? THEN ? ELSE status END, missions "
+                "FROM dossier_record_members WHERE recordId = ?", (name, friend, status, last[0][0]))
+            RpgImport(db).dossier_added(pilot)
+
+    def talk(index: int) -> Event:
+        parts = ("demonstration", index)
+        key = event_key(world, "encounter_resolved", parts)
+        return Event(
+            event_id(key, 1), key, 1, False, world, "relationship", "|".join(sorted((friend, pilot))),
+            "encounter_resolved", json.dumps({
+                "effects": [{"owner": friend, "person": pilot, "regard": 8}], "familiarity": 10}),
+            today, "", recorded, "Rule", (), (), parts)
+
+    with db.transaction(immediate=True):
+        db.rpg_worlds._add_events([talk(index) for index in range(10)])  # only in this copy
+    dossier("demonstration-1", later(1), "Killed")
+    grief = [one for one in losses(db.rpg_worlds.ledger(world)).griefs
+             if (one.mourner, one.person) == (pilot, friend)]
+    if [one.size for one in grief] != [20] or grief[0].remaining(later(1)) != 20 or grief[0].remaining(later(21)):
+        return False
+    dossier("demonstration-2", later(41), "Killed")
+    ledger = db.rpg_worlds.ledger(world)
+    without = project_condition(ledger, later(6), lost=Losses()).condition.morale
+    return (project_condition(ledger, later(6)).condition.morale < without
+            and project_condition(ledger, later(41)).condition.morale == RESTING_MORALE)
+
+
 def demonstrate(config: WatchdogConfig) -> bool:
     results: list[bool] = []
 
@@ -146,11 +206,32 @@ def demonstrate(config: WatchdogConfig) -> bool:
         had = table(mine, "rpg_events")
         done = run_import(mine_config)
         every = opened(mine, stories)
-        active = [stored for stored in every if stored.ruleset_version == RULESET_VERSION]
+        older = [stored for stored in every if stored.ruleset_version < RULESET_VERSION]
         now = table(mine, "rpg_events")
-        check(done and healthy(mine) and bool(active) and set(had) <= set(now),
-              f"{len(active)} of {len(every)} stories use these rules; none of their {len(had)} events was changed, "
-              f"and {len(now) - len(had)} were added")
+        check(done and healthy(mine) and bool(every) and set(had) <= set(now),
+              f"{len(every)} stories; none of their {len(had)} events was changed, and {len(now) - len(had)} were added")
+
+        states = {stored.world.world_id: table(mine, "rpg_states", stored.world.world_id) for stored in older}
+
+        def move(db: DatabaseManager) -> None:
+            for stored in older:
+                if stored.projected_at is not None:
+                    RpgImport(db).adopt_ruleset(stored.world.career_id)
+
+        unmoved, _ = on("unmoved", mine)
+        opened(mine, move)
+        active = [stored for stored in opened(mine, stories) if stored.ruleset_version == RULESET_VERSION]
+        moved = table(mine, "rpg_events")
+        # A story that waited for the new rules also receives what was flown meanwhile, which moves its states.
+        before_move, after_move = (
+            {world: len(rows(path, f"SELECT 1 FROM rpg_events WHERE worldId = '{world}' "
+                                   "AND eventType NOT IN ('rules_changed', 'encounter_considered')")) for world in states}
+            for path in (unmoved, mine))
+        still = [world for world in states if before_move[world] == after_move[world]]
+        check(len(active) == len(every) and set(now) <= set(moved)
+              and all(table(mine, "rpg_states", world) == states[world] for world in still),
+              f"{len(older)} older stories moved to these rules in the copy: no past event changed, {len(moved) - len(now)} "
+              f"were added, and the present states of the {len(still)} without waiting flights are the same")
         if not active:
             print("RESULT: FAIL")
             return False
@@ -237,6 +318,21 @@ def demonstrate(config: WatchdogConfig) -> bool:
                   "was refused")
         else:
             print("[----] no conversation is waiting, so none was answered")
+
+        mourning, _ = on("mourning", mine)
+        mourned = []
+        for stored in active:
+            others = [other.world.world_id for other in active if other is not stored]
+            untouched = [story_of(mourning, other) for other in others]
+            lost = opened(mourning, lambda db, stored=stored: lose_a_friend(db, stored))
+            if lost is not None:
+                mourned.append(lost and untouched == [story_of(mourning, other) for other in others])
+        if mourned:
+            check(all(mourned) and healthy(mourning),
+                  f"in {len(mourned)} stories a friend was killed in an invented Dossier: 20 days of grief, a lower "
+                  "morale that came back after them, and no other story changed")
+        else:
+            print("[----] no story has a man in service, so no loss was invented")
 
         late = ended = 0
         for stored in active:

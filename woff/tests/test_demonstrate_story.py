@@ -50,9 +50,30 @@ def test_the_demonstration_of_the_story(tmp_path: Path, damage: str) -> None:
     assert done.returncode == (1 if damage else 0), done.stdout + done.stderr
     assert done.stdout.rstrip().endswith("RESULT: FAIL" if damage else "RESULT: PASS")
     if not damage:
-        assert "1 waiting conversations answered" in done.stdout
+        assert "1 waiting conversations answered" in done.stdout and "0 older stories" in done.stdout
+        assert "in 1 stories a friend was killed" in done.stdout
     assert str(tmp_path) not in done.stdout and "Able" not in done.stdout and "Synthetic" not in done.stdout
     assert Path(game.database_path).read_bytes() == source
+
+
+def test_the_demonstration_moves_an_older_story_in_its_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from scripts.demonstrate_story import demonstrate
+
+    from ..config import load_config
+
+    game, config = played(tmp_path)
+    with closing(sqlite3.connect(game.database_path)) as connection, connection:
+        for table in ("rpg_worlds", "rpg_events"):
+            connection.execute(f"UPDATE {table} SET rulesetVersion = 2")
+    source = Path(game.database_path).read_bytes()
+    assert demonstrate(load_config(str(config)))
+    assert "1 older stories" in capsys.readouterr().out and Path(game.database_path).read_bytes() == source
+    monkeypatch.setattr("woff.rpg_grief.FRIEND", 19)
+    assert not demonstrate(load_config(str(config)))
+    [failed] = [line for line in capsys.readouterr().out.splitlines() if line.startswith("[FAIL]")]
+    assert "a friend was killed" in failed
 
 
 def _refuses(self: RpgImport, pilot_id: str, read: object) -> None:

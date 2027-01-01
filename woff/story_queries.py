@@ -149,7 +149,7 @@ class _Telling:
         """The answers are of the rules of this application, so an older story shows none."""
         if not self._own_rules:
             return ()
-        condition = project_condition(self._ledger, self._today).condition
+        condition = project_condition(self._ledger, self._today, lost=self._losses).condition
         answers = {event.facts["offer"]: event.facts for event in self._events
                    if event.event_type == "encounter_resolved" and "offer" in event.facts}
         found = []
