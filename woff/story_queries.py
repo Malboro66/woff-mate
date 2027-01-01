@@ -33,7 +33,7 @@ from .rpg_events import (
     unmarked,
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
-from .rpg_grief import losses
+from .rpg_grief import MISSING, losses
 from .rpg_ground_crew import GROUND_CREW, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION
 from .rpg_outcomes import CAREER_ENDED
@@ -228,7 +228,7 @@ class _Telling:
             () if dead else self._memories(identity), dead,
             date.fromisoformat(min(ends)) if ends else None,
             identity in self._flying, not self._flying.get(identity, True),
-            "" if ends else self._mourned(identity))
+            "" if ends or standing.status in {MISSING, "prisoner"} else self._mourned(identity))
 
     def _familiarity(self, person: str) -> int:
         one, other = sorted((person, self._pilot))

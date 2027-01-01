@@ -494,6 +494,22 @@ def test_the_story_names_whom_the_pilot_and_his_companions_mourn(game, monkeypat
     assert over.condition is not None and over.condition.mourning == "" and not any(one.mourning for one in over.companions)
 
 
+def test_the_largest_grief_is_named_and_only_for_a_man_who_is_there(game, monkeypatch):
+    monkeypatch.setattr(rpg_grief, "CLOSE", 0)
+    c = ("Casey", "Cole")
+    men = [member(A), member(B), member(c)]
+    game.dossier(0, *men)
+    game.activate()
+    game.dossier(4, member(A), member(B, "Killed"), member(c))
+    game.dossier(7, member(A), member(B, "Killed"), member(c, "Killed"))
+    story = told(game)
+    assert story.condition is not None and story.condition.mourning == "Casey Cole"  # 20 days left, against 17.
+    for number, status in ((8, "Missing"), (9, "Prisoner Of War"), (10, "Killed")):
+        game.dossier(number, member(A, status), member(B, "Killed"), member(c, "Killed"))
+        alex = next(one for one in told(game).companions if one.name == "Alex Able")
+        assert alex.mourning == "", status
+
+
 def test_nobody_is_in_mourning_once_the_career_is_over(game, monkeypatch):
     monkeypatch.setattr(rpg_grief, "CLOSE", 0)
     game.dossier(0, member(A), member(B))

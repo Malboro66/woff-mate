@@ -191,7 +191,7 @@ first, always about another man, and the last column replaces a reply when the a
 | # | Second opening | Reply to answer 1 | Reply to answer 2 | Reply to answer 3 | When it meets his character |
 |---:|---|---|---|---|---|
 | 21 | "We have to find the words again, for {name} this time. Will you say them?" | "Thank you. They will listen to you." | "Then stand beside me. That will be enough." | "As you wish. They will notice, that is all." | 2: "Nor have I. We can be silent together." |
-| 22 | "I have another list to make. It is {name}'s things this time, and I would rather not do it alone." | "Thank you. You call them out, and I will write them down." | "Very well. It will be ready in the morning." | "No. I will see to it myself." | 2: "Good. Then it will be done tonight, and done properly." |
+| 22 | "I have another list to make. {name}'s things are on my table, and I would rather not do it alone." | "Thank you. You call them out, and I will write them down." | "Very well. It will be ready in the morning." | "No. I will see to it myself." | 2: "Good. Then it will be done tonight, and done properly." |
 | 23 | "There is a glass on the table that nobody will touch. It was {name}'s." | "To him, then. And to the rest of us." | "Yes. Tomorrow is soon enough." | "It was his glass." | 3: "So it is. Somebody had to say it." |
 | 24 | "I turned round to tell {name} something today. I was half way through it." | "Then it is not only me. Thank you." | "People keep telling me so. Perhaps they are right." | "I know what I need." | 3: "You are right. The work is still there." |
 
@@ -205,7 +205,7 @@ No new screen. Two sentences enter places that exist, in words and without a num
 | Page of the companion, below his description | `He is mourning {name}.` |
 
 Each shows the man of the largest remaining grief, and disappears when the grief ends. Neither is shown once the career
-of the pilot is over.
+of the pilot is over, and the page of a companion who is missing or a prisoner says nothing of his grief, which goes on all the same.
 
 The card that offers the new rules to a story in progress says: `From now on, losing a companion who was close to you weighs on
 you for longer. Others mourn him too, and may come to talk to you about him.`

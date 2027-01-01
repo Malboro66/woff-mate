@@ -254,7 +254,7 @@ LINES: Mapping[int, Lines] = {
     22: Lines(  # His things.
         ("{name}'s things are on my table, and the list is not finished. You knew him. "
          "Would you go through them with me?",
-         "I have another list to make. It is {name}'s things this time, and I would rather not do it alone."),
+         "I have another list to make. {name}'s things are on my table, and I would rather not do it alone."),
         ("Yes. Let us do it properly.",
          "Finish the list. I will sign it.",
          "Not that table. Not today."),
