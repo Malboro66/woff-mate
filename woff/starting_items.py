@@ -13,6 +13,7 @@ from datetime import date
 from .nation import NationCode, NationService
 from .pilot_papers import RAF_BEGAN, flew_for_the_navy
 
+_RFC_OFFICERS = ("2nd Lieutenant", "Lieutenant", "Captain", "Major")
 _FRENCH_BADGE_BEGAN = date(1916, 9, 1)
 _AMERICAN_WINGS_BEGAN = date(1917, 8, 1)
 PRUSSIAN, BAVARIAN = "Prussian", "Bavarian"
@@ -69,7 +70,8 @@ def starting_items(nation: str, first_rank: str, document: str, joined: date | N
             badge = (("badge-rnas", "Royal Naval Air Service eagle") if naval
                      else ("badge-rfc", "Royal Flying Corps wings"))
         letter = ("paper-royal-aero-club", "Letter of the Royal Aero Club") if document.startswith("Royal Aero Club") else ()
-        if document == "RFC graduation certificate":  # The form is the one for officers.
+        # The form is the one for officers, and not every officer without a date trained late enough for it.
+        if document == "RFC graduation certificate" and joined is not None and first_rank in _RFC_OFFICERS:
             letter = ("paper-rfc", document)
         return StartingItems(*badge, *letter)
     return StartingItems()

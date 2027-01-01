@@ -37,6 +37,8 @@ def _items(nation: str, joined: str, rank: str = "Sergeant", squadron: str = "",
     (_items("RFC", "1916-03-02", "2nd Lieutenant"), "badge-rfc", "paper-royal-aero-club"),
     (_items("RFC", "1917-03-02", "2nd Lieutenant"), "badge-rfc", "paper-rfc"),
     (_items("RFC", "1917-03-02", "Sergeant"), "badge-rfc", ""),  # The form is for officers.
+    (_items("RFC", "1917-03-02", ""), "badge-rfc", ""),
+    (starting_items("RFC", "2nd Lieutenant", "RFC graduation certificate", None, None, ""), "badge-rfc", ""),
     (_items("RFC", "1918-07-02", "2nd Lieutenant"), "badge-raf", ""),
     (_items("RNAS", "1916-11-02", "Flight Sub-Lieutenant"), "badge-rnas", "paper-royal-aero-club"),
     (_items("Britain", "1916-11-02", "Squadron Commander"), "badge-rnas", "paper-royal-aero-club"),

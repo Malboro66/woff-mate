@@ -1816,7 +1816,7 @@ def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePict
 # The dossier shows the photo chosen in the game and the medals it has a picture for.
 w.career.setCurrentIndex(0); w.navigate('DOS-01')
 assert 'Portrait unavailable' not in said() and pictures() == [
-    'Portrait of Fictional Aster', 'Royal Flying Corps wings', 'RFC graduation certificate', 'Fictional Cross']
+    'Portrait of Fictional Aster', 'Royal Flying Corps wings', 'Fictional Cross']
 photo = w.page.findChildren(GamePicture)[0]
 size = w.size()
 for width in (640, 1400):
