@@ -29,7 +29,7 @@
 ![Game files](https://img.shields.io/badge/WOFF%20files-read--only-3A785A)
 ![Project](https://img.shields.io/badge/status-active%20development-C1782A)
 
-> **Development software, not a public release.** There is no installer yet: WoFF Mate runs from its source code. **Product Gate A, reliable data, is approved; Gates B–D are not**, so the desktop window is experimental, and the launcher, the social RPG and public distribution are neither complete nor authorized.
+> **Development software, not a public release.** There is no installer yet: WoFF Mate runs from its source code. **Product Gates A, reliable data, and C, the first version of the social RPG, are approved; Gates B and D are not**, so the desktop window is experimental, and the launcher and public distribution are neither complete nor authorized.
 
 ## What is WoFF Mate?
 
@@ -243,7 +243,8 @@ versão exata do WoFF ainda não foi confirmada
 | **P0 desktop prototype** | [Synthetic data only](docs/ui/p0-functional-desktop.md), `python -m woff.p0_desktop`. | Demonstration of the interface; reads no campaign. |
 | **Source preview** | [Diagnostic preview](docs/ui/real-source-preview.md) of explicitly selected local copies. | Not connected to the database. |
 | **UI V2** | [Published design reference](https://woff-mate-ui-v2.pilotohans.chatgpt.site/). | A design site, **not** the application. |
-| **Installer, launcher and social RPG** | Planned; the RPG has an approved domain contract, and its [first steps](docs/architecture/rpg-first-version-plan.md) are being built without anything visible. | Separate scope, evidence and approvals required. |
+| **Social RPG** | [First version](docs/architecture/rpg-first-version-plan.md) implemented in the career window. **Product Gate C approved on 2027-01-01.** | The [decision record](docs/engineering/product-gate-c-decision.md) lists the accepted limits. |
+| **Installer and launcher** | Planned. | Separate scope, evidence and approvals required. |
 
 The desktop toolkit is **PySide6 + Qt Widgets 6.11.2**, accepted on 2026-10-05 in the [UI toolkit ADR](docs/architecture/adr-ui-toolkit.md). The [2026-12-23 governance checkpoint](docs/engineering/governance-checkpoint-2026-12-23.md) records the decisions and the evidence missing at that date. A green CI run or a working prototype is not a release approval.
 
@@ -252,7 +253,7 @@ The desktop toolkit is **PySide6 + Qt Widgets 6.11.2**, accepted on 2026-10-05 i
 1. **Reliable companion (Gate A):** approved on 2026-12-31.
 2. **Read-only desktop (applicable Gate B):** turn the experimental career window into an approved part of the product.
 3. **Installable alpha and beta:** installer, diagnostics and ordinary use, each with its own packaging and recovery evidence.
-4. **Headquarters and social RPG (Gate C):** squadron relationships, memory, morale, promotions, transfers and encounters, never inferring events without evidence.
+4. **Headquarters and social RPG (Gate C):** the first version was approved on 2027-01-01: fatigue, morale and nerves, companions, memory, opinion and encounters. No version may infer events without evidence.
 5. **Public release (Gate D):** distribution only after the final product, privacy, compatibility and release reviews.
 
 This is a **direction of work, not a delivery schedule or permission to implement gated features**. Follow [GitHub Issues](https://github.com/Malboro66/woff-mate/issues), the [development board](https://github.com/users/Malboro66/projects/1) and the [product checkpoints](docs/engineering/product-milestones.md) for progress.

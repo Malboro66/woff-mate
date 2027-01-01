@@ -237,7 +237,7 @@ Implemented for the completed technical review. Neither review state independent
 separate maintainer decision was made on 2026-10-05.
 A scope-impact determination may cover only unrelated, non-material intervening
 changes between the audited revision and the final decision; it cannot replace
-review of material changes. P1 remains unauthorized and Product Gates B–D remain
+review of material changes. P1 remains unauthorized and Product Gates B and D remain
 unapproved. `review-r2` remains a repository review work item outside engineering
 cycle membership, not a newly numbered GitHub issue.
 
