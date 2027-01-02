@@ -198,7 +198,7 @@ C1 to C7 and G1 to G6 stay as they are.
 | Where | Revision | Result |
 |---|---|---|
 | Linux, copies of the maintainer's real files and an earlier copy of their database | The application of `7b8730a` | PASS: 3 stories moved from the older rules, their 99 events and all their states unchanged; 454 states equal when calculated again; the invented loss in the 1 story that goes on lowered the squadron, which came back |
-| The maintainer's Windows computer | | Missing |
+| The maintainer's Windows computer | The application of `7b8730a` | **PASS.** 7 stories and 1568 events unchanged; 7 older stories moved with their states equal; 1549 states equal when calculated again; 35 of 35 orders equal; the 5 stories whose rules were made to fail were repaired; the invented loss in 6 stories gave 20 days of grief and lowered the squadron, which came back. No conversation was waiting, so none was answered |
 
 ### SEC-GATE for the squadron
 
