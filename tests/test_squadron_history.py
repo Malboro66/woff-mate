@@ -19,6 +19,7 @@ from squadron_files_support import (
 )
 
 import woff_desktop
+from woff.ace_medals import AceMedal
 from woff.career_queries import CareerQueries, _last_squadron
 from woff.career_views import CareerMember, HistoricalPilot, SquadronGap, SquadronPeriod
 from woff.p0_desktop.formatting import squadron_history_card, squadron_roster
@@ -434,3 +435,21 @@ def test_picture_and_biography_names_cannot_point_outside_the_folder(game: Path)
     (game / "TestlandAces.txt").write_text("\n".join(["1", "20", *record]))
     [pilot] = _found(SquadronHistory(game)).pilots
     assert (pilot.photo, pilot.biography) == (None, ())
+
+
+def test_a_historical_ace_has_the_medals_of_that_day(tmp_path: Path) -> None:
+    squadron_file(tmp_path, "Cedar 9.txt", [period(("01", "01", "1916"), ("31", "01", "1916"), aces=("GermanAce10", "TestAce1"))])
+    ace_file(tmp_path)
+    (tmp_path / "TestlandAces.txt").write_text("\n".join(
+        ["2", "20", *ace_record("GermanAce10", "Boelcke"), *ace_record("TestAce1", "Alder")]), encoding="cp1252")
+    boelcke, alder = _found(SquadronHistory(tmp_path), on=date(1916, 1, 12)).pilots
+    assert [medal.name for medal in boelcke.medals][-1] == "Orden Pour le Merite" and alder.medals == ()
+    assert len(_found(SquadronHistory(tmp_path), on=date(1916, 1, 11)).pilots[0].medals) == 3
+
+
+def test_a_bar_takes_the_place_of_its_medal_on_the_portrait_only() -> None:
+    held = tuple(AceMedal(name, date(1917, 9, 1), True) for name in ("Military Cross", "Military Cross with the 1st bar"))
+    pilot = HistoricalPilot("TestAce1", "Fictional Alder", "Captain", 2, None, (), held)
+    view = SquadronPeriod("Cedar 9", IN_APRIL, IN_APRIL, IN_APRIL, "", "", (), "", "", "", "", (pilot,), 0, None, ())
+    [row], _ = squadron_roster((), view)
+    assert row.medals == ("Military Cross with the 1st bar",) and "Medal: Military Cross with the 1st bar" in row.about

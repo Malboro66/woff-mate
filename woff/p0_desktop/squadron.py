@@ -23,6 +23,7 @@ from ..ui_theme import SIZES
 from .formatting import (
     RosterRow,
     day_text,
+    medal_day_text,
     short_month_text,
     squadron_history_card,
     victories_text,
@@ -37,6 +38,7 @@ from .widgets import (
     NameButton,
     game_picture,
     link,
+    medal_line,
     pad,
     text,
 )
@@ -195,7 +197,7 @@ class PilotProfile(PaperCard):
     """What the simulator's files tell about one historical pilot."""
 
     def __init__(self, pilot: HistoricalPilot, period: SquadronPeriod, image: ImageHook,
-                 close: Callable[[], None]) -> None:
+                 close: Callable[[], None], medals: Mapping[str, bytes] | None = None) -> None:
         super().__init__()
         self.setAccessibleName(f"Profile of {pilot.name}")
         # A one-time target when the profile opens; Tab goes on to the link below.
@@ -212,6 +214,11 @@ class PilotProfile(PaperCard):
         if photo is None:
             body.append(text("No photo available.", "paperMuted"))
         layout.addWidget(_beside(photo, _column(*body)))
+        if pilot.medals:
+            layout.addWidget(text("Medals", "paperTitle"))
+            for medal in pilot.medals:
+                layout.addWidget(medal_line(medal.name, medals or {}, image, medal_day_text(medal)))
+            layout.addWidget(text("Medals whose date is not known are not listed.", "paper"))
         layout.addWidget(text("Biography", "paperTitle"))
         for paragraph in pilot.biography or ("No biography available.",):
             layout.addWidget(text(paragraph, "paper"))

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import Enum
 
+from .ace_medals import AceMedal
 from .starting_items import StartingItems
 from .ui_contracts import FieldValue, MissionId, PilotId
 
@@ -115,6 +116,7 @@ class PilotPapers:
     suggested_date: str
     biography: str
     holder: str = ""
+    rank: str = ""  # With which he came; empty for a companion, whose rank of that day is not known.
     items: StartingItems = StartingItems()
     kingdom: str = ""  # Prussian or Bavarian, for a pilot of the German army.
     suggested_kingdom: str = ""
@@ -422,6 +424,7 @@ class HistoricalPilot:
     victories: int | None  # None when no dated list of victories can be read.
     photo: bytes | None
     biography: tuple[str, ...]  # Paragraphs, about the whole life.
+    medals: tuple[AceMedal, ...] = ()  # Received by that day; the game has none, so they are the project's.
 
 
 def squadron_unit(name: str) -> str:

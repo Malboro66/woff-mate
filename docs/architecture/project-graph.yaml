@@ -56,6 +56,7 @@ modules:
       - woff/pilot_papers.py
       - woff/starting_items.py
       - woff/squadron_past.py
+      - woff/ace_medals.py
       - woff/rpg_ranks.py
       - woff/rpg_social.py
       - woff/rpg_story.py

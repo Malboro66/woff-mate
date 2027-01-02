@@ -9,7 +9,8 @@ and does not replace the
 Owner: the maintainer (`Malboro66` on GitHub). Written on 2026-12-23 against
 `main` at `6a5adef86abfeaaa9ebae9f48ce5e4d3efd60cf3`. Reviewed on 2026-12-31 against `main` at
 `47f6c9fb38ed9f5edc4be3f4d629f3d95e2a15cf`, for the [Gate A record](../engineering/product-gate-a-decision.md), and at
-`91574d932210fb4b9e81bafc29a9f29b4806073c`, for the [Gate C record](../engineering/product-gate-c-decision.md).
+`91574d932210fb4b9e81bafc29a9f29b4806073c`, for the [Gate C record](../engineering/product-gate-c-decision.md). Reviewed on 2027-01-01 at
+`1068ff009ec78ea241d1494b753006f6539938c8`, for the [grief part of that record](../engineering/product-gate-c-decision.md#grief-check-of-2027-01-01).
 
 ## What is protected
 

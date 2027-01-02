@@ -380,6 +380,9 @@ def test_nonconflicting_rfc_and_raf_still_admitted(
         ("Britain", "RNAS Dover", "War Flight Dover", "Flight Commander", "N/A"),
         ("Britain", "1 Sqn RNAS", "1 Sqn", "Flight Lieutenant", "N/A"),
         ("Britain", "3 Sqn RNAS", "3 Sqn", "Flight Lieutenant", "N/A"),
+        ("Britain", "3 Naval", "3 Sqn", "Flight Lieutenant", "N/A"),
+        ("Britain", "203 RAF", "3 Sqn", "Flight Commander", "N/A"),
+        ("Britain", "203 RAF", "3 Sqn", "Captain", "N/A"),
         ("Britain", "68 RFC", "AFC-2", "Captain", "N/A"),
         ("Britain", "2 AFC", "AFC-2", "Captain", "N/A"),
         ("Belgium", "Escadrille I", "Esc I", "Adjudant", "Adjutant"),
@@ -405,6 +408,8 @@ def test_units_whose_careers_were_refused_are_read(
     ("nation", "squadron", "source_unit", "pilot_rank", "observer_rank"),
     [
         ("Britain", "RNAS Yarmouth", "Defence Flight Yarmouth", "Flugmaat", "N/A"),
+        ("Britain", "3 Sqn RNAS", "3 Sqn", "Captain", "N/A"),
+        ("Britain", "2 AFC", "AFC-2", "Flight Lieutenant", "N/A"),
         ("Belgium", "Escadrille I", "Esc I", "Adjutant", "N/A"),
         ("Belgium", "Escadrille I", "Esc I", "Adjudant", "Capitaine"),
         ("Germany", "Marine KEK", "MFJ II", "Flugmaat", "N/A"),
@@ -431,3 +436,23 @@ def test_a_belgian_name_with_broken_accents_is_mended(name: str) -> None:
         "Pilot1Dossier.txt",
     )
     assert parser.wingmen[0].fName == name
+
+
+@pytest.mark.parametrize("nation", ["France", "Britain"])
+def test_the_name_of_another_nation_stays_as_it_was_stored(nation: str) -> None:
+    # The name is part of who the companion is: read in another way, he would no longer match himself.
+    name = "Beno\u00eat".encode("utf-8").decode("cp1252")
+    unit, rank = ("Esc 57", "Sergent") if nation == "France" else ("16 RFC", "Sergeant")
+    parser = WoFFDossierParser()
+    assert parser.parse_bytes(
+        _case(nation, unit, rank, change_index=63, change_to=_member(rank, name, "Example")), "Pilot1Dossier.txt",
+    )
+    assert parser.wingmen[0].fName == name
+
+
+def test_a_name_that_was_always_refused_is_mended_in_any_nation() -> None:
+    broken = _member("Sergent", "Beno\u00eet".encode("utf-8").decode("cp1252"), "Example")
+    parser = WoFFDossierParser()
+    assert parser.parse_bytes(
+        _case("France", "Esc 57", "Sergent", change_index=63, change_to=broken), "Pilot1Dossier.txt")
+    assert parser.wingmen[0].fName == "Beno\u00eet"

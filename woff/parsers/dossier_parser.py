@@ -119,9 +119,11 @@ _GB_RFC_SQUADRON = frozenset({"16 rfc"})
 _GB_NUMBERED_SOURCE = re.compile(r"(?:rfc|raf)-([1-9][0-9]{0,2})")
 _GB_NUMBERED_DISPLAY = re.compile(r"([1-9][0-9]{0,2}) (rfc|raf)")
 # A home flight of the RNAS may hold the ranks of the army: RNAS Yarmouth states them. So do the home
-# defence squadrons and the Australian ones, for which the game has no other British list.
+# defence squadrons and the Australian ones, for which the game has no other British list. "3 Sqn" is
+# also the source of a naval squadron, whose name of the day may be "3 Naval" or "203 RAF".
 _GB_HOME_FLIGHT = re.compile(r"(?:defence|war) flight +[a-z]+")
-_GB_ARMY_RANKS_SOURCE = re.compile(r"[1-9][0-9]{0,2} sqn|afc-[1-9]")
+_GB_NUMBER_ALONE = re.compile(r"[1-9][0-9]{0,2} sqn")
+_GB_AUSTRALIAN_SOURCE = re.compile(r"afc-[1-9]")
 _GB_RNAS_SQUADRON = frozenset({"1 sqn rnas", "hq sqn 1 wing rnas"})
 
 
@@ -159,8 +161,14 @@ def _drawn_day(value: str) -> str:
     return f"{year:04}-{month:02}-{day:02}" if 1 <= day <= 31 and 1 <= month <= 12 else ""
 
 
-def _mended(name: str) -> str:
-    """A name from the Belgian lists of the game, whose accents are UTF-8 read as single letters."""
+def _mended(name: str, nation: NationCode | None) -> str:
+    """A name from the Belgian lists of the game, whose accents are UTF-8 read as single letters.
+
+    The name is part of who a companion is. In the other nations a broken one made only of letters was
+    already admitted and stored, so it stays as it is, or he would no longer match himself.
+    """
+    if nation is not NationCode.BE and all(char.isalpha() or char in _DOSSIER_NAME_SEPARATORS for char in name):
+        return name
     try:
         return name.encode("cp1252").decode("utf-8")
     except UnicodeError:
@@ -233,11 +241,12 @@ def _observed_rank_profile(
                 # the shared British general catalogue.
                 return frozenset(), frozenset()
             return _GB_GENERAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
-        if _GB_HOME_FLIGHT.fullmatch(context_unit):
-            return _GB_GENERAL_PILOT_RANKS | _GB_NAVAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
-        if unit in _GB_RFC_SQUADRON or unit == "raf" or (
-            _GB_ARMY_RANKS_SOURCE.fullmatch(context_unit) and "rnas" not in unit
+        if _GB_HOME_FLIGHT.fullmatch(context_unit) or (
+            _GB_NUMBER_ALONE.fullmatch(context_unit)
+            and "rnas" not in unit and unit not in _GB_RFC_SQUADRON and unit != "raf"
         ):
+            return _GB_GENERAL_PILOT_RANKS | _GB_NAVAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
+        if unit in _GB_RFC_SQUADRON or unit == "raf" or _GB_AUSTRALIAN_SOURCE.fullmatch(context_unit):
             return _GB_GENERAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
         if unit in _GB_RNAS_SQUADRON:
             return _GB_NAVAL_PILOT_RANKS, _OBSERVED_OBSERVER_RANKS
@@ -782,7 +791,7 @@ class WoFFDossierParser:
                     continue
                 source_parts = s.strip().split(";")
                 parts = [p.strip() for p in source_parts]
-                parts[1:3] = map(_mended, parts[1:3])
+                parts[1:3] = (_mended(name, self.pilot.nation_code) for name in parts[1:3])
                 known_rank = (
                     parts[0] in (
                         observed_pilot_ranks
