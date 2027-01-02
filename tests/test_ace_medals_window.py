@@ -38,7 +38,7 @@ app = QApplication([]); folder = Path(sys.argv[1]).parent
 w = P0Window(live=DatabasePresentation(CareerQueries(lambda: connect_db(sys.argv[1])), SquadronHistory(folder), PilotPictures(folder)))
 w.show(); w.career.setCurrentIndex(0); w.navigate('SQD-01'); app.processEvents()
 def said(): app.processEvents(); return [l.text() for l in w.page.findChildren(QLabel) if l.isVisibleTo(w)]
-def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture) if p.isVisibleTo(w)]
+def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture) if p.isVisibleTo(w) and 'Insignia' not in p.accessibleName()]
 assert pictures() == ['Victoria Cross'] and 'Distinguished Service Order' in said(), (pictures(), said())
 w._open_profile('BritishAce251'); shown = said()
 assert pictures() == ['Victoria Cross']

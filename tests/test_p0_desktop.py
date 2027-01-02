@@ -1801,7 +1801,7 @@ for career in range(2):
                 own, birch, alder = (men[f'Fictional {name}'] for name in ('Aster', 'Birch', 'Alder'))
                 assert birch.accessibleDescription() == (
                     'Companion in your career. In Service. Born 1 Jan 1890. Medals: Fictional Garter, Fictional Cross.')
-                pinned = lambda man: [p.toolTip() for p in man.findChildren(GamePicture)]
+                pinned = lambda man: [p.toolTip() for p in man.findChildren(GamePicture) if p.toolTip()]
                 assert [pinned(man) for man in (own, birch, alder)] == [['Fictional Cross'], ['Fictional Cross'], []]
                 assert 'Fictional Garter' in said()  # The game has no picture of it.
                 assert own.property('own') == 'true' and own.x() < birch.x() and own.y() == birch.y() < alder.y()
@@ -1811,8 +1811,11 @@ for career in range(2):
 from woff.p0_desktop.squadron import SquadronHistory, SquadronRoster
 from woff.p0_desktop.widgets import GamePicture
 def medals_apart(): return [name for name in pictures() if name != 'Fictional Cross']
-def pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture)
+def shown_pictures(): return [p.accessibleName() for p in w.page.findChildren(GamePicture)
                         if not p.pixmap().isNull() and p.isVisibleTo(w)]
+# The insignia of the ranks, which are the project's own, apart from the pictures of the game.
+def insignia(): return sorted(name.removeprefix('Insignia of the rank ') for name in shown_pictures() if name.startswith('Insignia'))
+def pictures(): return [name for name in shown_pictures() if not name.startswith('Insignia')]
 # The dossier shows the photo chosen in the game and the medals it has a picture for.
 w.career.setCurrentIndex(0); w.navigate('DOS-01')
 assert 'Portrait unavailable' not in said() and pictures() == [
@@ -1877,6 +1880,7 @@ for name in ('line.bmp', 'strip.bmp'):  # Too thin to be seen, the second only i
 # A historical pilot opens in place of the list, and closing returns to the same name.
 w.career.setCurrentIndex(0); w.navigate('SQD-01'); said()
 assert sorted(pictures()) == ['Emblem of Cedar Squadron', 'Fictional Cross', 'Fictional Cross']
+assert insignia() == ['Captain']  # The nation of the historical pilot is invented.
 [name] = w.page.findChild(SquadronRoster).names.values()
 name.click(); shown = said()
 assert app.focusWidget().accessibleName() == 'Profile of Fictional Alder' and pictures() == ['Photo of Fictional Alder']
@@ -1887,7 +1891,7 @@ from PySide6.QtWidgets import QPushButton
 [back] = [b for b in w.page.findChildren(QPushButton) if b.text() == 'Back to the squadron']
 back.click(); assert 'In your career' in said() and app.focusWidget().text() == 'Fictional Alder'
 app.focusWidget().click(); w.navigate('SQD-01'); assert 'In your career' in said()
-size = w.size(); w.resize(800, 420); w.navigate('SQD-01'); said()
+size = w.size(); w.resize(800, 420); w.navigate('SQD-01'); said(); w.scroll_area.verticalScrollBar().setValue(0)
 w._open_profile('TestAce1'); said(); bar = w.scroll_area.verticalScrollBar(); bar.setValue(bar.maximum()); assert bar.value()
 w.navigate('SQD-01'); said(); assert w.scroll_area.verticalScrollBar().value() == 0 and w.heading.hasFocus()
 w.resize(size); said()

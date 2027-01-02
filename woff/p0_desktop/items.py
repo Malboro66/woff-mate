@@ -6,7 +6,7 @@ from functools import partial
 from typing import NamedTuple
 
 from PySide6.QtCore import QPointF, QRect, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPixmap, QShowEvent
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -208,7 +208,13 @@ class RankCard(QWidget):
         layout.addWidget(self._name)
         self.fit(self.WIDE)
 
+    def showEvent(self, event: QShowEvent) -> None:
+        """Only inside the window does the name have the font of the theme, which its room depends on."""
+        super().showEvent(event)
+        self.fit(self._room)
+
     def fit(self, width: int) -> None:
+        self._room = width
         self._shown.fit(QSize(width, width * 2))
         self._name.ensurePolished()
         # No word of the rank is broken: some German ones are wider than the small insignia.
@@ -218,7 +224,9 @@ class RankCard(QWidget):
         self.setFixedWidth(width)
         # The layouts around it do not ask how tall a rank of two lines is.
         self._name.setMinimumHeight(0)
-        self._name.setMinimumHeight(self._name.heightForWidth(width))
+        tall = self._name.heightForWidth(width)
+        self._name.setMinimumHeight(tall)
+        self.setFixedHeight(self._shown.height() + SIZES["space.2"] + tall)
 
 
 def rank_card(insignia: str, rank: str, image: ImageHook) -> RankCard | None:

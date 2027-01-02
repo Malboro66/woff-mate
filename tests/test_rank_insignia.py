@@ -125,12 +125,17 @@ for width in (1440, 1056, 680):
                 assert label is picture or not label.geometry().intersects(picture.geometry()), (width, label.text())
 assert 'Flieger' in said()
 def page(opens, rank, words):
-    for width in (1440, 680):
-        w.resize(width, 800); opens(); shown, = ranks(w.page); app.processEvents()
+    w.navigate('SQD-01'); opens()
+    for width in (1440, 680, 1000, 1440):
+        w.resize(width, 800); app.processEvents(); shown, = ranks(w.page); app.processEvents()
         assert name(shown) == rank and words in said() and 'Rank' not in said(), (width, said())
         top = shown.mapTo(w.page, shown.rect().topLeft()); status = next(l for l in w.page.findChildren(QLabel) if l.text() in ('Status', 'Squadron') and l.objectName() == 'paperMuted')
-        assert (top.y() > status.mapTo(w.page, status.rect().topLeft()).y()) == (width == 680)
-        assert not w.scroll_area.horizontalScrollBar().maximum(); w.navigate('SQD-01')
+        assert (top.y() > status.mapTo(w.page, status.rect().topLeft()).y()) == (width < 1440), width
+        assert not w.scroll_area.horizontalScrollBar().maximum()
+        label, = [l for l in shown.parentWidget().findChildren(QLabel) if l.text() == words]
+        assert label.y() >= shown.y() + shown.height() and label.height() >= label.heightForWidth(label.width()), (width, words)
+        assert max(label.fontMetrics().horizontalAdvance(word) for word in words.split()) <= label.width(), (width, words)
+        assert shown.parentWidget().height() >= label.y() + label.height()
 page(lambda: w._open_companion('w-1'), 'Oberleutnant', 'Oberleutnant, observer')
 page(lambda: w._open_profile('A2'), 'Offizierstellvertreter', 'Offizierstellvertreter')
 w._open_profile('A3'); assert not ranks(w.page) and {'Rank', 'Flieger'} <= set(said())
