@@ -20,6 +20,7 @@ WEIGHTS = {SHAKEN: 10, SUBDUED: 5, STEADY: 0, HIGH: -5}
 LOSSES = {"wounded": 5, "missing": 8, "prisoner": 8, "killed": 15}
 ALIVE = frozenset({"in service", "leave", "wounded", "prisoner"})
 FOUND, VICTORY, FORMATION = 5, 8, 3
+FOUND_ALIVE = "missing man alive"
 FAREWELL = 21
 """The encounter about a dead man, whose answer belongs to the squadron in which he died."""
 
@@ -74,6 +75,19 @@ class SquadronMorale:
     def weight(self, day: str) -> int:
         """What it takes from the resting morale of the pilot. Below 0, it lifts him."""
         return WEIGHTS.get(self.word(day), 0)
+
+    def standing(self, day: str) -> list[SquadronChange]:
+        """The changes since the value was last at rest, or on the other side of it."""
+        now = self.value(day)
+        if now is None or now == RESTING:
+            return []
+        first = date.fromisoformat(day)
+        while True:
+            value = self.value((first - timedelta(1)).isoformat())
+            if value is None or (value - RESTING) * (now - RESTING) <= 0:
+                break
+            first -= timedelta(1)
+        return [change for change in self.changes if first.isoformat() <= change.date <= day]
 
     def days_low(self, day: str) -> int:
         """The days passed since the squadron stopped being steady, or -1 if it is steady."""
@@ -145,7 +159,7 @@ def _effect(event: Event, pilot: str) -> tuple[str, int]:
         if event.aggregate_id == pilot:
             return ("wounded", -LOSSES["wounded"]) if after == "wounded" and before not in LOSSES else ("", 0)
         if before == "missing" and after in ALIVE:
-            return "missing man alive", FOUND
+            return FOUND_ALIVE, FOUND
         # Only the difference counts when a man goes from one loss to a worse one.
         return after, -max(0, LOSSES.get(after, 0) - LOSSES.get(before, 0))
     if event.event_type == "claim_decided" and facts["decision"] == "confirmed":

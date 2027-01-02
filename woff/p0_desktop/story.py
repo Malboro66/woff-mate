@@ -33,6 +33,7 @@ from ..career_views import (
     CompanionStory,
     HeldTrait,
     PilotCondition,
+    SquadronSpirits,
     StoryBand,
     StoryChange,
     StoryEncounter,
@@ -49,6 +50,7 @@ from .story_text import (
     NO_DATE,
     SCALES,
     UNREADABLE,
+    WEIGHT,
     change_lines,
     condition_sentence,
     descriptors_text,
@@ -57,6 +59,7 @@ from .story_text import (
     regard_sentence,
     role_text,
     scale_name,
+    squadron_sentence,
     trait_sentence,
 )
 from .widgets import (
@@ -327,13 +330,21 @@ def begin_card(story: CareerStory, begin: Callable[[], None], decline: Callable[
         "The story did not begin. Your records were not changed." if failed else "")
 
 
-def rules_card(accept: Callable[[], None], decline: Callable[[], None], working: bool, failed: bool) -> ChoiceCard:
+NEW_RULES: Mapping[str, str] = {
+    "grief": "From now on, losing a companion who was close to you weighs on you for longer. Others mourn him too, "
+             "and may come to talk to you about him.",
+    "squadron": "From now on, the squadron has spirits of its own. Losses lower them, victories raise them, and some "
+                "of what you say to the men counts too.",
+}
+
+
+def rules_card(gains: Sequence[str], accept: Callable[[], None], decline: Callable[[], None],
+               working: bool, failed: bool) -> ChoiceCard:
     return ChoiceCard(
         "The squadron story has new rules",
         ["WoFF Mate can replay your story with them. What happened stays the same, but your condition and "
          "what your companions think of you may change. A backup is made first.",
-        "From now on, losing a companion who was close to you weighs on you for longer. Others mourn him too, "
-         "and may come to talk to you about him."],
+         *(NEW_RULES[name] for name in gains)],
         "Use the new rules", "Keep the current rules", accept, decline, "Changing…" if working else "",
         "The rules were not changed. Your story is as it was." if failed else "")
 
@@ -545,6 +556,7 @@ def condition_states(condition: PilotCondition) -> list[QWidget]:
     mourning = f"You are mourning {condition.mourning}." if condition.mourning else None
     return [_stack(ruled(caption, "paperMuted"), Scale(caption, SCALES[state], shown.band),
                    *_sentences([mourning if state == "morale" else None,
+                                WEIGHT.get(condition.squadron) if state == "morale" else None,
                                 *(condition_sentence(cause) for cause in shown.causes)]))
             for caption, state, shown in states]
 
@@ -571,6 +583,18 @@ class DossierStoryCard(RuledCard):
 
 
 # ── Squadron ──
+
+
+class SquadronCard(RuledCard):
+    """How the squadron is as a whole, and why."""
+
+    def __init__(self, squadron: SquadronSpirits) -> None:
+        said = squadron_sentence(squadron.spirits.band)
+        super().__init__(said)
+        for line in _sentences([condition_sentence(cause) for cause in squadron.spirits.causes]):
+            self.add(line)
+        self.blank()
+        self.footnote()
 
 
 class PeopleCard(RuledCard):

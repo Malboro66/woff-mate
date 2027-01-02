@@ -523,6 +523,148 @@ def test_nobody_is_in_mourning_once_the_career_is_over(game, monkeypatch):
     assert story.condition is None and not any(one.mourning for one in story.companions)
 
 
+# ── The spirits of the squadron ──
+
+
+def causes(story: CareerStory) -> list[tuple[str, str, date | None]]:
+    assert story.squadron is not None
+    return [(one.kind, one.person, one.on) for one in story.squadron.spirits.causes]
+
+
+def test_the_squadron_is_told_with_what_lowered_it(game):
+    c = ("Casey", "Cole")
+    game.dossier(0, member(A), member(B), member(c))
+    game.activate()
+    game.dossier(2, member(A), member(B), member(c))
+    steady = told(game)
+    assert steady.squadron is not None and steady.squadron.spirits == StoryBand("Steady")
+    assert steady.condition is not None and steady.condition.squadron == ""
+    game.dossier(3, member(A), member(B, "Killed"), member(c))
+    game.dossier(5, member(A), member(B, "Killed"), member(c, "Missing"))
+    low = told(game)
+    assert low.squadron is not None and low.squadron.spirits.band == "Subdued"
+    assert causes(low) == [("companion killed", "Blair Baker", on(3)), ("companion missing", "Casey Cole", on(5))]
+    assert low.condition is not None and low.condition.squadron == "weighs"
+    # What came before the squadron was at rest again is no longer told.
+    game.dossier(40, member(A, "Killed"), member(B, "Killed"), member(c, "Missing"))
+    assert causes(told(game)) == [("companion killed", "Alex Able", on(40))]
+
+
+def test_one_man_is_one_cause(game):
+    men = [(name, "Cole") for name in ("Ada", "Ben", "Cyd", "Dan")]
+
+    def state(number: int, *statuses: str) -> None:
+        game.dossier(number, *(member(man, status) for man, status in zip(men, statuses, strict=True)))
+
+    well = "In Service"
+    state(0, well, well, well, well)
+    game.activate()
+    state(2, "Killed", "Killed", "Missing", well)
+    state(4, "Killed", "Killed", "Killed", "Missing")
+    assert set(causes(told(game))) == {
+        ("companion killed", "Ada Cole", on(2)), ("companion killed", "Ben Cole", on(2)),
+        ("companion killed", "Cyd Cole", on(4))}
+
+
+def test_a_man_who_was_found_is_no_longer_a_loss(game):
+    c = ("Casey", "Cole")
+    game.dossier(0, member(A), member(B), member(c))
+    game.activate()
+    game.dossier(2, member(A, "Missing"), member(B, "Killed"), member(c))
+    game.dossier(3, member(A), member(B, "Killed"), member(c, "Missing"))
+    assert causes(told(game)) == [("companion killed", "Blair Baker", on(2)), ("companion missing", "Casey Cole", on(3))]
+
+
+def test_a_story_of_newer_rules_shows_no_squadron(game):
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.dossier(3, member(A), member(B, "Killed"))
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE rpg_worlds SET rulesetVersion = ?", (RULESET_VERSION + 1,))
+    story = told(game)
+    assert story.squadron is None and story.condition is not None and story.condition.squadron == ""
+
+
+def test_grief_speaks_before_the_squadron_and_a_wounded_pilot_hears_neither(game, monkeypatch):
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.dossier(3, member(A), member(B, "Killed"), status="Wounded")
+    wounded = told(game)
+    assert wounded.squadron is not None and wounded.squadron.spirits.band == "Subdued"
+    assert wounded.condition is not None and wounded.condition.squadron == ""
+    monkeypatch.setattr(rpg_grief, "CLOSE", 0)
+    game.dossier(4, member(A, "Killed"), member(B, "Killed"))
+    mourning = told(game)
+    assert mourning.condition is not None and mourning.condition.mourning and mourning.condition.squadron == ""
+
+
+@pytest.mark.parametrize("status", ["Prisoner of War", "Killed"])
+def test_no_squadron_while_he_is_a_prisoner_or_after_the_end(game, status):
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.dossier(3, member(A), member(B, "Killed"))
+    game.dossier(4, member(A), member(B, "Killed"), status=status)
+    assert told(game).squadron is None
+
+
+def test_a_change_of_the_squadron_since_the_last_flight(game):
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.log(flight(1), flight(3))
+    game.dossier(3, member(A), member(B, "Killed"), missions=2)
+    [change] = [one for one in told(game).changes if one.subject is StorySubject.SQUADRON]
+    assert (change.before, change.now) == ("Steady", "Subdued")
+    assert change.cause is not None and (change.cause.kind, change.cause.person) == ("companion killed", "Blair Baker")
+
+
+def test_another_squadron_is_not_compared_with_the_one_before(game):
+    def postings(*stated: tuple[int, str]) -> None:
+        lines = []
+        for number, squadron in stated:
+            year, month, of_month = day(number).split("-")
+            lines.append(f"{of_month}/;{month}/;{year};10h;00;Flanders;Savy;{squadron};SE.5a;SE5a;Transferred.;{squadron}\n")
+        game.read("Pilot1Squads.txt", game.source(*lines))
+
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.dossier(3, member(A), member(B, "Killed"))
+    postings((0, "No. 56 Squadron"), (4, "No. 60 Squadron"))
+    game.log(flight(4))
+    story = told(game)
+    assert story.squadron is not None and story.squadron.spirits == StoryBand("Steady")
+    assert not [one for one in story.changes if one.subject is StorySubject.SQUADRON]
+
+
+@pytest.mark.parametrize(("ruleset", "gains"), [(2, ("grief", "squadron")), (3, ("squadron",))])
+def test_an_older_story_says_which_rules_it_lacks(game, ruleset, gains):
+    game.dossier(0, member(A))
+    game.activate()
+    assert told(game).gains == ()
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE rpg_worlds SET rulesetVersion = ?", (ruleset,))
+        connection.execute("UPDATE rpg_events SET rulesetVersion = ?", (ruleset,))
+    story = told(game)
+    assert story.gains == gains and story.squadron is None
+
+
+def test_the_sentences_of_the_squadron_are_those_of_the_definition(caplog):
+    pytest.importorskip("PySide6")
+    from ..p0_desktop import story_text as words
+    from ..p0_desktop.story import NEW_RULES
+
+    folder = Path(__file__).resolve().parents[2] / "docs/architecture"
+    text = " ".join((folder / "rpg-squadron-morale.md").read_text(encoding="utf-8").split())
+    from ..rpg_squadron import WORDS
+
+    for _, word in WORDS:
+        assert f"`{words.squadron_sentence(word)}`" in text
+    assert all(f"`{said}`" in text for said in (*words.WEIGHT.values(), NEW_RULES["squadron"]))
+    for kind in ("companion missing", "companion captured", "companion wounded", "formation victory"):
+        said = words.condition_sentence(StoryCause(kind, False, on(1), "Alex Able"))
+        assert said is not None and f"`{words._CONDITION[kind]}`" in text
+    assert not caplog.records
+
+
 # ── Encounters ──
 
 

@@ -157,6 +157,7 @@ from .story import (
     OutcomeCard,
     PeopleCard,
     SinceCard,
+    SquadronCard,
     WaitingCard,
     begin_card,
     link_card,
@@ -1830,7 +1831,7 @@ class P0Window(QMainWindow):
             made = begin_card(story, self._begin_story, self._decline_story, working, failed)
         elif not begins and (working or story.state is StoryState.NEWER_RULES):
             closed, caption = actions.keeps_rules(career.value), "Use the new story rules"
-            made = rules_card(self._change_rules, self._decline_rules, working, failed)
+            made = rules_card(story.gains, self._change_rules, self._decline_rules, working, failed)
         else:
             return None
         if work is None and closed != dossier:
@@ -2094,6 +2095,8 @@ class P0Window(QMainWindow):
                                             for row in rows], remarks,
                                            self._open_profile, self._open_companion,
                                            self._page_image, {**aces, **pictures.medals}), gap="space.4")
+                if told is not None and told.squadron is not None:
+                    self._place(SquadronCard(told.squadron))
                 if told is not None:
                     self._place(GroundCrewCard([one for one in told.companions if one.fictional],
                                                self._open_companion))

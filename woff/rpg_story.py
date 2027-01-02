@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from .rpg_events import UNKNOWN, Event, normalize_service_status
 from .rpg_outcomes import CAREER_ENDED, died
 from .rpg_social import INFLUENCE
+from .rpg_squadron import FOUND_ALIVE, HIGH, STEADY, SquadronChange
 
 FLIGHTS = "flights"
 RECOVERY = "recovery"
@@ -202,6 +203,52 @@ def moving_cause(
     if not found or (time if raised else -time) > abs(found[0].amount):
         return Cause(RECOVERY, raised)
     return found[0].cause
+
+
+_LOST = {"killed": "companion killed", "missing": "companion missing", "prisoner": "companion captured",
+         "wounded": "companion wounded"}
+
+
+def traced(changes: Iterable[SquadronChange], pilot: str) -> list[TracedChange]:
+    """The changes of the squadron as lines of a trace, with the kind of each cause.
+
+    What a companion went through until he was lost for good is one line, with his last status.
+    """
+    found: list[TracedChange] = []
+    lost: dict[str, int] = {}
+    """The place of the line of each companion who is still a loss."""
+    for change in changes:
+        own = change.person == pilot
+        line = TracedChange(change.date, change.rule if own else _LOST.get(change.rule, change.rule),
+                            change.amount, "", change.event_id)
+        if own or change.rule not in _LOST:
+            lost.pop(change.person, None)
+        elif change.person in lost:
+            place = lost[change.person]
+            line = replace(line, amount=line.amount + found[place].amount)
+            found[place] = replace(found[place], amount=0)
+            lost[change.person] = len(found)
+        else:
+            lost[change.person] = len(found)
+        found.append(line)
+    return [line for line in found if line.amount]
+
+
+def squadron_causes(word: str, changes: Iterable[TracedChange], events: Mapping[str, Event],
+                    limit: int) -> tuple[Cause, ...]:
+    """What moved the squadron in the direction of its word, the largest first and then the latest."""
+    if word == STEADY:
+        return ()
+    standing: list[TracedChange] = []
+    for change in changes:
+        if change.rule == FOUND_ALIVE and word != HIGH:
+            man = events[change.event_id].aggregate_id
+            standing = [one for one in standing if one.rule not in _LOST.values()
+                        or events[one.event_id].aggregate_id != man]
+        elif (change.amount > 0) == (word == HIGH):
+            standing.append(change)
+    found = _grouped(((change, change.amount) for change in standing), events, (), False)
+    return tuple(item.cause for item in found[:limit])
 
 
 @dataclass(frozen=True)

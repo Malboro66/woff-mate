@@ -509,6 +509,15 @@ class PilotCondition:
     morale: StoryBand
     stress: StoryBand
     mourning: str = ""  # The man whose loss weighs most on the pilot today.
+    squadron: str = ""  # Whether the squadron "weighs" on him or "lifts" him, when he would notice.
+
+
+@dataclass(frozen=True)
+class SquadronSpirits:
+    """How the squadron is as a whole."""
+
+    owner: StoryOwner
+    spirits: StoryBand
 
 
 class StorySubject(Enum):
@@ -517,6 +526,7 @@ class StorySubject(Enum):
     MORALE = "morale"
     FATIGUE = "fatigue"
     REGARD = "regard"
+    SQUADRON = "squadron"
 
 
 @dataclass(frozen=True)
@@ -599,11 +609,15 @@ class CareerStory:
     traits: tuple[HeldTrait, ...] = ()
     companions: tuple[CompanionStory, ...] = ()
     encounters: tuple[StoryEncounter, ...] = ()  # Those open to an answer and those answered.
+    squadron: SquadronSpirits | None = None
+    gains: tuple[str, ...] = ()  # What the newer rules would bring to this story.
 
     def __post_init__(self) -> None:
         parts = [*self.changes, *self.traits, *self.companions, *self.encounters]
         if self.condition is not None:
             parts.append(self.condition)
+        if self.squadron is not None:
+            parts.append(self.squadron)
         if any(part.owner != self.owner for part in parts):
             raise ValueError("a part of the story belongs to another career or world")
         if self.owner is not None and self.owner.career != self.career:

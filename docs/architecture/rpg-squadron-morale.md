@@ -1,7 +1,7 @@
 # RPG Squadron Morale
 
 Status: Rules approved by the maintainer on 2027-01-01, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have).
-The calculation of step 2 is programmed, in `woff/rpg_squadron.py`. The lines still need his review, and no screen shows the squadron yet.
+The maintainer approved all the lines and the sentences on screen on 2027-01-01, without a change. Steps 2 and 3 are programmed.
 
 Date: 2027-01-01
 
@@ -118,7 +118,7 @@ answers, draws and repetition apply, with these additions:
 - As with every offer, one that closed never opens again, also if the evidence is corrected.
 
 S, N and D, and the marks E and B, have the [approved meaning](rpg-encounters.md#condition-closes-answers). The openings
-were in the proposal. All the lines are drafts until the maintainer reviews them in step 3.
+were in the proposal. The maintainer approved all the lines on 2027-01-01.
 
 **25. A few words at dinner.** The squadron is Shaken. With: the adjutant.
 "They hardly speak at dinner now. A few words from you might do more than any order of mine."
@@ -167,7 +167,7 @@ A transfer dated up to the move to these rules is not an event, so it does not t
 
 ## On screen
 
-Drafts for step 3, in words and without a number:
+Approved by the maintainer on 2027-01-01, in words and without a number:
 
 | Place | Text |
 |---|---|
@@ -176,7 +176,11 @@ Drafts for step 3, in words and without a number:
 | Operations and the Pilot Dossier, below the scale of the spirits, when it moves his resting value and he is neither mourning nor wounded | `The spirits of the squadron weigh on you.` or `The spirits of the squadron lift you.` |
 
 - The causes go in the direction of the word: what lowered the value for Shaken and Subdued, and what raised it for high spirits. Steady shows
-  none. They are those since the value was last at 70 or on the other side of it, the largest first and then the latest. A man of the Dossier is named.
+  none. They are those since the value was last at 70 or on the other side of it, the largest first and then the latest. A man of the Dossier is named,
+  once: with his last status, or not at all when he was found alive.
+- The causes use the [sentences](../ui/rpg-story-screens.md#10-sentences) of the condition, and four new ones: `{name} was missing by {date}.`,
+  `{name} had been captured by {date}.`, `{name} had been wounded by {date}.` and `Your formation reported a victory on {date}.`
+- After a transfer since the last flight, `Since your last flight` does not compare the two squadrons.
 - The card is absent while the pilot is a prisoner and after his career has ended.
 - It carries the line `Part of the WoFF Mate story, not a game record.`
 - The card that offers the new rules to a story in progress says: `From now on, the squadron has spirits of its own. Losses

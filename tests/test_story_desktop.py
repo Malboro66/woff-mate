@@ -20,7 +20,7 @@ import re, sqlite3, sys, time
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QScrollBar, QWidget
 from woff.career_views import *
 from woff.p0_desktop.story import *
 from woff.p0_desktop.squadron import SquadronRoster
@@ -277,8 +277,12 @@ def use(self, career, names):
     from concurrent.futures import Future
     answers.append(Future()); return answers[-1]
 Service.use_new_rules = use
-tell(0, state=StoryState.NEWER_RULES); w.navigate('OPR-01')
-[card] = cards(ChoiceCard); assert card.accessibleName() == 'The squadron story has new rules'
+new = ('From now on, the squadron has spirits of its own. Losses lower them, victories raise them, '
+       'and some of what you say to the men counts too.')
+tell(0, state=StoryState.NEWER_RULES, gains=('squadron',)); w.navigate('OPR-01')
+assert new in said(cards(ChoiceCard)[0]) and not any('Others mourn him' in t for t in said(cards(ChoiceCard)[0]))
+tell(0, state=StoryState.NEWER_RULES, gains=('grief', 'squadron')); w.navigate('SQD-01'); w.navigate('OPR-01')
+[card] = cards(ChoiceCard); assert new in said(card); assert card.accessibleName() == 'The squadron story has new rules'
 assert ('From now on, losing a companion who was close to you weighs on you for longer. '
         'Others mourn him too, and may come to talk to you about him.') in said(card)
 press('Use the new rules'); assert len(answers) == 1 and 'Changing\\u2026' in buttons()
@@ -409,6 +413,35 @@ tell(0); w.navigate('OPR-01'); assert line not in said()
 story = replace(whole, companions=(replace(real[0], mourning='Edward Marsh'), *real[1:])); source.story = lambda career: story
 w.navigate('SQD-01'); w._open_companion(real[0].person); assert said(w.page.findChildren(CompanionPage)[0]).count(his) == 1
 w.navigate('SQD-01'); w._open_companion(real[1].person); assert his not in said(w.page.findChildren(CompanionPage)[0])
+''')
+
+
+def test_the_squadron_card_and_what_it_weighs_on_the_pilot(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+line = 'The spirits of the squadron weigh on you.'; lift = 'The spirits of the squadron lift you.'
+def spirits(word, *causes): return SquadronSpirits(o, StoryBand(word, causes))
+for size in ((960, 600), (1440, 900)):
+    w.resize(*size)
+    tell(0, condition=replace(whole.condition, squadron='weighs'))
+    for page in ('OPR-01', 'DOS-01'):
+        w.navigate(page); assert said().count(line) == 1, page
+    tell(0, condition=replace(whole.condition, squadron='lifts'))
+    w.navigate('OPR-01'); assert said().count(lift) == 1 and line not in said()
+    tell(0, squadron=spirits('Shaken', cause('companion killed', False, person='Edward Marsh'),
+                             cause('companion missing', False, person='Harold Finch')))
+    w.navigate('SQD-01'); [card] = cards(SquadronCard)
+    assert said(card) == ['The squadron is shaken.', 'Edward Marsh had been killed by 13 Apr 1917.',
+                          'Harold Finch was missing by 13 Apr 1917.', FOOTNOTE]
+    assert all(b.maximum() == 0 for b in w.findChildren(QScrollBar) if b.orientation().name == 'Horizontal' and b.isVisibleTo(w))
+tell(0, squadron=spirits('In high spirits', cause('formation victory')))
+w.navigate('SQD-01'); assert said(cards(SquadronCard)[0])[0] == 'The squadron is in high spirits.'
+tell(0, squadron=None); w.navigate('SQD-01'); assert not cards(SquadronCard)
+# A change since the last flight.
+source.story = lambda career: replace(whole, changes=(StoryChange(
+    o, StorySubject.SQUADRON, 'Steady', 'In high spirits', cause('claim confirmed')),))
+w.navigate('OPR-01'); text = said(cards(SinceCard)[0])
+assert text[text.index('The squadron is in high spirits') + 1] == (
+    'Your victory had been confirmed by 13 Apr 1917. Before, it was steady.')
 ''')
 
 
