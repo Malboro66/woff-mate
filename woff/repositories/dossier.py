@@ -19,11 +19,22 @@ from ..identity import (
     resolve_wingman_identity,
     wingman_identity_key,
 )
-from ..models import WoFFPilot, WoFFWingman, _uid
+from ..models import WoFFDecoration, WoFFPilot, WoFFWingman, _uid
 from ..normalization import normalize_date
 from .base import BaseRepository
 
 _Member = tuple[str, str | None, str | None, int | None]
+
+
+def _medals(decorations: Sequence[WoFFDecoration] | None) -> str | None:
+    """The names of the medals, one on each line, or nothing when the Dossier does not state them."""
+    if decorations is None:
+        return None
+    names = (" ".join(medal.name.split()) for medal in decorations)
+    return "\n".join(sorted({
+        name for name in names
+        if name.casefold() not in {"n/a", "spare"} and any(character.isalpha() for character in name)
+    }))
 
 
 class DossierRecordRepository(BaseRepository):
@@ -45,6 +56,7 @@ class DossierRecordRepository(BaseRepository):
         pilot: WoFFPilot,
         wingmen: Sequence[WoFFWingman],
         stored: Sequence[WoFFWingman],
+        decorations: Sequence[WoFFDecoration] | None = None,
     ) -> bool:
         """Store one Dossier state and tell whether it is new.
 
@@ -73,8 +85,11 @@ class DossierRecordRepository(BaseRepository):
 
         rank = pilot.rank if pilot.rank and pilot.rank.casefold() != "n/a" else None
         values = (pilot.missions, pilot.statedStatus or None, rank)
-        payload = json.dumps([*values, members], ensure_ascii=False, separators=(",", ":"))
-        digest = "dossier-record-v1:" + hashlib.sha256(payload.encode()).hexdigest()
+        medals = _medals(decorations)
+        # A record without medals keeps the identity that it had before they were stored.
+        version, content = (1, [*values, members]) if medals is None else (2, [*values, members, medals])
+        payload = json.dumps(content, ensure_ascii=False, separators=(",", ":"))
+        digest = f"dossier-record-v{version}:" + hashlib.sha256(payload.encode()).hexdigest()
         with self._db.transaction():
             # Reading first keeps a known Dossier free of the write lock.
             if self._fetch_one(
@@ -87,10 +102,10 @@ class DossierRecordRepository(BaseRepository):
             self._query(
                 """
                 INSERT INTO dossier_records (
-                    id, pilotId, campaign_date, content_digest, missions, status, rank
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    id, pilotId, campaign_date, content_digest, missions, status, rank, medals
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (record_id, pilot_id, campaign_date, digest, *values),
+                (record_id, pilot_id, campaign_date, digest, *values, medals),
             )
             self._conn.executemany(
                 "INSERT INTO dossier_record_members "

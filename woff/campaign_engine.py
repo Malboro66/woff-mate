@@ -586,7 +586,7 @@ class CampaignEngine:
                 # this history existed gets the record of its current Dossier.
                 # And a story that waits is tried again, or one without flights would wait for a change.
                 if real_pilot_id is not None and (
-                    self.db_manager.record_dossier(real_pilot_id, pilot, wingmen)
+                    self.db_manager.record_dossier(real_pilot_id, pilot, wingmen, decorations)
                     or self.db_manager.rpg_worlds.waits(real_pilot_id)
                 ):
                     self.rpg.dossier_added(real_pilot_id)

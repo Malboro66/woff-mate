@@ -8,6 +8,7 @@ from .rpg_events import Event
 DANGEROUS_TASKS = frozenset({
     "Balloon Busting", "Ground Attack / Strafing", "Close Air Support (CAS)",
 })
+QUIET_TASKS = frozenset({"Test Flight", "Free Flight"})
 CAREER_ENDED = frozenset({"killed", "prisoner", "retired"})
 
 

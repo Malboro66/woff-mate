@@ -65,8 +65,9 @@ class StoredCareer:
             for record in records:
                 key = f"{self.pilot} {record!r}"
                 connection.execute(
-                    "INSERT OR IGNORE INTO dossier_records VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (key, self.pilot, record.date, key, record.missions, record.status, record.rank),
+                    "INSERT OR IGNORE INTO dossier_records VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (key, self.pilot, record.date, key, record.missions, record.status, record.rank,
+                     None if record.medals is None else "\n".join(record.medals)),
                 )
                 for member in record.companions:
                     connection.execute(
@@ -513,7 +514,7 @@ def test_an_application_that_supports_310_refuses_the_new_database(tmp_path, mon
     path = tmp_path / "career.sqlite"
     DatabaseManager(str(path)).close()
     monkeypatch.setattr(database_module, "SCHEMA_VERSION", "3.10")
-    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.22"):
+    with pytest.raises(database_module.UnsupportedSchemaVersion, match="future schema 3.23"):
         DatabaseManager(str(path))
 
 

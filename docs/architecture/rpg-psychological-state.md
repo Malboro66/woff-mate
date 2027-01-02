@@ -97,6 +97,8 @@ the current formulas are not converted, because they have no recorded cause.
 | Claim confirmed | The record is explicitly confirmed | 0 | +3 | 0 |
 | Claim rejected | The record is explicitly unconfirmed or rejected | 0 | -5 | 0 |
 | Encounter | The [answer of the player](rpg-encounters.md#the-twenty-encounters) | -10 to +10 | -10 to +10 | -10 to +10 |
+| Goal within reach met; missed or given up | The end of a [personal goal](rpg-personal-goals.md#what-it-does) | 0 | +5; -3 | 0 |
+| Demanding goal met; missed or given up | The same | 0 | +10; -8 | 0 |
 | Companion killed | The Dossier states the death of an identified companion | 0 | -8 | +10 |
 | Missing man alive | The Dossier states that a [missing companion](rpg-grief.md#what-the-game-states-about-a-companion) who was close to the pilot is alive | 0 | +5 | 0 |
 | Pilot wounded | The Dossier status changes to wounded | 0 | -20 | +20 |
@@ -181,6 +183,7 @@ For one day, with every fraction rounded up:
 - Morale moves toward 75 by 10% of the distance, from above or below. During a
   [grief](rpg-grief.md#what-it-changes-in-the-pilot) it moves toward 75 less what remains of the largest one.
   The [spirits of the squadron](rpg-squadron-morale.md#what-it-does-to-the-pilot) can also lower or raise that 75.
+  For ten days a demanding [goal](rpg-personal-goals.md#what-it-does) that was met makes it 85, less the weight of a low squadron, unless he mourns.
 
 | Pilot status | Effect on recovery |
 |---|---|

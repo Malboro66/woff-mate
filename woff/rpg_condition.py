@@ -1,7 +1,7 @@
 """Fatigue, morale, stress and recovery, calculated from the events of the social RPG.
 
 Implements docs/architecture/rpg-psychological-state.md, and what a grief changes in the pilot
-from docs/architecture/rpg-grief.md. The state is always rebuilt
+from docs/architecture/rpg-grief.md and his goals from docs/architecture/rpg-personal-goals.md. The state is always rebuilt
 from the events, so a correction or late evidence needs no special treatment.
 """
 from __future__ import annotations
@@ -11,8 +11,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .rpg_events import RULESET_VERSION, UNKNOWN, Event, career_events
+from .rpg_goals import LIFT, LIFT_DAYS, MET, Goal, outcomes
 from .rpg_grief import Grief, Losses, losses
-from .rpg_outcomes import CAREER_ENDED, DANGEROUS_TASKS, died, landing_of
+from .rpg_outcomes import CAREER_ENDED, DANGEROUS_TASKS, QUIET_TASKS, died, landing_of
 from .rpg_squadron import SquadronMorale, project_squadron
 
 # What each cause adds to fatigue, morale and stress.
@@ -40,8 +41,13 @@ EFFECTS = {
     "good news or good company": (0, 8, 0),
     "bad news": (0, -8, 0),
     "the danger comes back to mind": (0, 0, 10),
+    "goal met, within reach": (0, 5, 0),
+    "goal met, demanding": (0, 10, 0),
+    "goal missed, within reach": (0, -3, 0),
+    "goal missed, demanding": (0, -8, 0),
+    "goal given up, within reach": (0, -3, 0),
+    "goal given up, demanding": (0, -8, 0),
 }
-QUIET_TASKS = frozenset({"Test Flight", "Free Flight"})
 MAX_NOT_RETURNED = 3
 # The first draw that no longer means an injury, for each hard landing.
 INJURY_BELOW = {"shot down": 40, "crash landing": 30, "forced landing": 10}
@@ -97,27 +103,31 @@ class Change:
     ruleset_version: int = RULESET_VERSION
 
 
-def recover(condition: Condition, status: str, days: int, weights: Sequence[int] = ()) -> Condition:
+def recover(
+    condition: Condition, status: str, days: int, weights: Sequence[int] = (), lifts: Sequence[int] = ()
+) -> Condition:
     """The condition after some days, the same as advancing them one by one.
 
     ``weights`` are what the first day of each step takes from the resting morale. Below 0, it rises.
+    ``lifts`` are what a goal that was met adds to it on the same days.
     """
     if status in CAREER_ENDED:
         return condition
     for day in range(days):
         weight = weights[day] if day < len(weights) else 0
+        lift = lifts[day] if day < len(lifts) else 0
         before = condition
         for step in range(2 if status == "leave" else 1):
-            condition = _rested(condition, status, weight, falls=not (step and weight > 0))
-        if condition == before and not any(weights[day:]):
+            condition = _rested(condition, status, weight, lift, falls=not (step and weight > 0))
+        if condition == before and not any(weights[day:]) and not any(lifts[day:]):
             break
     return condition
 
 
-def _rested(condition: Condition, status: str, weight: int, *, falls: bool) -> Condition:
+def _rested(condition: Condition, status: str, weight: int, lift: int, *, falls: bool) -> Condition:
     """One step of recovery. The second one of a leave does not lower morale under a weight."""
     # Every fraction is rounded up, in whole numbers.
-    distance = 0 if status == "wounded" else RESTING_MORALE - weight - condition.morale
+    distance = 0 if status == "wounded" else RESTING_MORALE - weight + lift - condition.morale
     step = -(-abs(distance) // 10)
     return Condition(
         condition.fatigue - -(-condition.fatigue * 30 // 100),
@@ -131,6 +141,10 @@ class _Projection:
     condition: Condition = field(default_factory=Condition)
     griefs: tuple[Grief, ...] = ()
     squadron: SquadronMorale = field(default_factory=SquadronMorale)
+    goals: Mapping[str, tuple[str, Goal]] = field(default_factory=dict)
+    """The ends of his goals that count, by the id of the event."""
+    lifted: tuple[str, ...] = ()
+    """The dates on which he met a demanding goal."""
     news: frozenset[str] = frozenset()
     """The changes of status by which a missing man is known to be alive."""
     on_date: Mapping[str, str] = field(default_factory=dict)
@@ -144,20 +158,29 @@ class _Projection:
         if self.date and day > self.date:
             first = date.fromisoformat(self.date)
             days = (date.fromisoformat(day) - first).days
-            weights = [
-                self._weight((first + timedelta(passed)).isoformat()) for passed in range(days)
-            ] if self.griefs or self.squadron.changes else []
+            resting = [
+                self._resting((first + timedelta(passed)).isoformat()) for passed in range(days)
+            ] if self.griefs or self.squadron.changes or self.lifted else []
+            weights, lifts = [weight for weight, _ in resting], [lift for _, lift in resting]
             self._record(
                 Change(day, "recovery", self.condition,
-                       recover(self.condition, self.status, days, weights), basis=self.status)
+                       recover(self.condition, self.status, days, weights, lifts), basis=self.status)
             )
         self.date = max(self.date, day)
 
-    def _weight(self, day: str) -> int:
-        """The larger of the grief and the squadron, because one death is often behind both."""
+    def _resting(self, day: str) -> tuple[int, int]:
+        """What is taken from the resting morale, and what a goal that was met adds to it.
+
+        Of the grief and the squadron only the larger counts, because one death is often behind both.
+        A goal lifts nobody who mourns, and high spirits of the squadron add nothing to it.
+        """
         grief = max((one.remaining(day) for one in self.griefs), default=0)
         squadron = self.squadron.weight(day)
-        return max(grief, squadron) if grief else squadron
+        if grief:
+            return max(grief, squadron), 0
+        if any(met <= day < (date.fromisoformat(met) + timedelta(LIFT_DAYS)).isoformat() for met in self.lifted):
+            return max(0, squadron), LIFT
+        return squadron, 0
 
     def apply(self, rule: str, event: Event, basis: str = "", times: int = 1) -> None:
         after = self.condition.changed(*(value * times for value in EFFECTS[rule]))
@@ -215,6 +238,10 @@ def project_condition(
         state.griefs = tuple(grief for grief in lost.griefs if grief.mourner == pilot)
         state.squadron = project_squadron(ledger, until)
         state.news, state.on_date = lost.news, lost.pilot_status
+        state.goals = outcomes(events)
+        state.lifted = tuple(
+            event.effective_at for event in events
+            if (found := state.goals.get(event.event_id)) and found[0] == MET and found[1].demanding)
     for event in events:
         state.advance(event.effective_at)
         if event.event_type == "status_changed":
@@ -236,6 +263,9 @@ def project_condition(
             continue
         elif event.event_type == "encounter_resolved":
             state.talk(event)
+        elif event.event_id in state.goals:
+            end, goal = state.goals[event.event_id]
+            state.apply(f"goal {end}, {goal.size}", event)
         elif event.event_type == "claim_decided":
             state.apply(
                 f"claim {event.facts['decision']}", event,

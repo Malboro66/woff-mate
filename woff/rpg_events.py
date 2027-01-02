@@ -23,22 +23,26 @@ from .rpg_observers import OBSERVER_COMPANION, first_two_seater
 from .rpg_ranks import is_promotion
 
 EVENT_SCHEMA_VERSION = 1
-RULESET_VERSION = 4
+RULESET_VERSION = 5
 SQUADRON_SINCE = 4
 """The first ruleset with the morale of the squadron, and with the transfers of the pilot as events."""
+GOALS_SINCE = 5
+"""The first ruleset with the personal goals of the pilot."""
 
 # The order of the types within one date and time.
 EVENT_TYPES = (
     "world_started", "character_created", "mission_flown", "claim_submitted",
     "claim_decided", "encounter_resolved", "days_together", "shared_missions",
-    "flown_together", "rank_changed", "status_changed", "squadron_changed", "trait_changed",
-    "rules_changed", "encounter_considered",
+    "flown_together", "rank_changed", "medal_received", "status_changed", "squadron_changed", "trait_changed",
+    "goal_given_up", "goal_ended", "goal_set", "rules_changed", "encounter_considered",
 )
-# Traits come from the other events. Encounters are offered once and lived by the player,
-# so nothing withdraws them.
+# Traits come from the other events, and the end of a goal from them and the evidence.
+# Encounters are offered once and lived by the player, and he chooses his goals, so nothing
+# withdraws them.
 TRAIT_EVENTS = frozenset({"trait_changed"})
-EVIDENCE_EVENTS = frozenset(EVENT_TYPES) - TRAIT_EVENTS - {
-    "rules_changed", "encounter_considered", "encounter_resolved",
+GOAL_EVENTS = frozenset({"goal_ended"})
+EVIDENCE_EVENTS = frozenset(EVENT_TYPES) - TRAIT_EVENTS - GOAL_EVENTS - {
+    "rules_changed", "encounter_considered", "encounter_resolved", "goal_set", "goal_given_up",
 }
 # Task names that the game writes and that need no entry in MISSION_TYPE_MAP.
 _UNMAPPED_TASKS = ("Test Flight", "Free Flight")
@@ -120,6 +124,8 @@ class DossierRecord:
     status: str | None = None
     rank: str | None = None
     companions: tuple[CompanionRecord, ...] = ()
+    medals: tuple[str, ...] | None = None
+    """The medals of the pilot, or ``None`` when the record does not keep them."""
 
 
 @dataclass(frozen=True)
@@ -236,14 +242,26 @@ class Evidence:
 
     def latest_date(self) -> str:
         """The latest campaign date that any evidence states."""
-        return max(
-            [
-                *(key[0] for key in self.missions),
-                *(group[0] for group in self.claims),
-                *(item.date for items in self.confirmations.values() for item in items),
-                *(dossier.date for dossier in self.dossiers),
-            ],
-            default="",
+        return max(self.dates(), default="")
+
+    def dates(self) -> set[str]:
+        """Every campaign date that the evidence states."""
+        return {
+            *(key[0] for key in self.missions),
+            *(group[0] for group in self.claims),
+            *(item.date for items in self.confirmations.values() for item in items),
+            *(dossier.date for dossier in self.dossiers),
+        }
+
+    def stated_by_pilot(self) -> Stated:
+        """What the Dossiers state about the career pilot."""
+        return _stated((dossier, dossier) for dossier in self.dossiers)
+
+    def stated_by_companion(self, person: str) -> Stated:
+        """What the Dossiers state about one companion."""
+        return _stated(
+            (dossier, companion) for dossier in self.dossiers for companion in dossier.companions
+            if companion.person == person
         )
 
     def single_missions(self) -> dict[MissionKey, MissionRecord]:
@@ -354,7 +372,10 @@ class Event:
     @property
     def order(self) -> tuple:
         """Position in the campaign, taken only from the evidence."""
-        place = {"character_created": 0, "trait_changed": 2, "rules_changed": 3, "encounter_considered": 4}
+        place = {
+            "character_created": 0, "trait_changed": 2, "goal_given_up": 3, "goal_ended": 3, "goal_set": 3,
+            "rules_changed": 4, "encounter_considered": 5,
+        }
         return (
             self.event_type != "world_started",
             self.effective_at,
@@ -387,7 +408,7 @@ def normalize_service_status(raw: str) -> str:
 
 
 @dataclass(frozen=True)
-class _Person:
+class Stated:
     """What the Dossiers state about one person, one value for each date."""
 
     status: dict[str, str]
@@ -410,7 +431,7 @@ def _dated(stated: Iterable[tuple[str, int, Any]]) -> dict[str, Any]:
     return {day: next(iter(values)) for day, (_, values) in sorted(best.items()) if len(values) == 1}
 
 
-def _person(records: Iterable[tuple[DossierRecord, DossierRecord | CompanionRecord]]) -> _Person:
+def _stated(records: Iterable[tuple[DossierRecord, DossierRecord | CompanionRecord]]) -> Stated:
     status, rank, missions = [], [], []
     for dossier, person in records:
         count = -1 if dossier.missions is None else dossier.missions
@@ -420,7 +441,7 @@ def _person(records: Iterable[tuple[DossierRecord, DossierRecord | CompanionReco
             rank.append((dossier.date, count, person.rank.strip()))
         if person.missions is not None:
             missions.append((dossier.date, count, person.missions))
-    return _Person(_dated(status), _dated(rank), _dated(missions))
+    return Stated(_dated(status), _dated(rank), _dated(missions))
 
 
 def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> list[Draft]:
@@ -457,7 +478,7 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
     }
     drafts += _missions_and_claims(world, evidence, missions)
 
-    people = {world.career_id: _person((dossier, dossier) for dossier in evidence.dossiers)}
+    people = {world.career_id: evidence.stated_by_pilot()}
     baseline = max((item.date for item in evidence.dossiers if item.date <= start), default="")
     seen: dict[str, list[tuple[DossierRecord, CompanionRecord]]] = {}
     for dossier in evidence.dossiers:
@@ -469,7 +490,7 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
     for event in current_events(ledger):
         if event.event_type == "encounter_resolved":
             answered.setdefault(event.facts.get("speaker", ""), event.effective_at)
-    observers: dict[str, _Person] = {}
+    observers: dict[str, Stated] = {}
     created: dict[str, str] = {}
     for person, records in seen.items():
         first = min(dossier.date for dossier, _ in records)
@@ -482,9 +503,9 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
             if not joined:
                 continue  # He waits until the squadron flies two-seaters.
             begins = joined
-            observers[person] = _person(records)
+            observers[person] = _stated(records)
         else:
-            people[person] = _person(records)
+            people[person] = _stated(records)
         created[person] = begins
         drafts.append(Draft(
             "character_created", (person,), begins,
@@ -501,6 +522,7 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
         drafts += _changes(begins, person, "status_changed", stated.status | left, left)
         drafts += _changes(begins, person, "rank_changed", stated.rank)
     drafts += _days_together(start, people, evidence)
+    drafts += _medals(world, evidence)
     pilot = {world.career_id: people[world.career_id]}
     for person, stated in observers.items():
         drafts += _days_together(created[person], pilot | {person: stated}, evidence, crew=())
@@ -515,6 +537,26 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
             for moved in sorted(set(evidence.transfers)) if moved > max(start, since)
         ]
     return drafts
+
+
+def first_with_medals(evidence: Evidence) -> str:
+    """The date of the first Dossier whose record keeps the medals of the pilot, or nothing."""
+    return min((dossier.date for dossier in evidence.dossiers if dossier.medals is not None), default="")
+
+
+def _medals(world: World, evidence: Evidence) -> list[Draft]:
+    """Each new medal, on the date of the first Dossier that states it. Those of the first record are old."""
+    first: dict[str, tuple[str, str]] = {}
+    for dossier in evidence.dossiers:
+        for name in dossier.medals or ():
+            key = plain_name(name)
+            first[key] = min(first.get(key, (dossier.date, name)), (dossier.date, name))
+    begins = max(world.activation, first_with_medals(evidence))
+    return [
+        Draft("medal_received", (world.career_id, key), day, {"name": name}, ("character", world.career_id),
+              "WoFF", (("Dossier", day),))
+        for key, (day, name) in sorted(first.items()) if day > begins
+    ]
 
 
 def _not_returned(record: MissionRecord) -> int | None:
@@ -638,7 +680,7 @@ def _elapsed(first: str, last: str) -> int:
 
 
 def _days_together(
-    start: str, people: dict[str, _Person], evidence: Evidence,
+    start: str, people: dict[str, Stated], evidence: Evidence,
     crew: Iterable[str] = GROUND_CREW,
 ) -> list[Draft]:
     """Intervals between Dossiers at whose ends both people are in service."""
@@ -668,7 +710,7 @@ def _days_together(
 
 
 def _shared_missions(
-    world: World, people: dict[str, _Person], missions: dict[MissionKey, MissionRecord]
+    world: World, people: dict[str, Stated], missions: dict[MissionKey, MissionRecord]
 ) -> list[Draft]:
     """Missions that the pilot and a companion probably flew together."""
     pilot = people[world.career_id].status

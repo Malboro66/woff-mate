@@ -1,7 +1,8 @@
 """The lines of the encounters, from the documents docs/architecture/rpg-*.md. None is generated.
 
 The maintainer approved 1 to 20 on 2026-12-26, and those of grief, 21 to 24, and of the squadron,
-25 to 27, on 2027-01-01. A change needs his review. A test keeps both places equal.
+25 to 27, on 2027-01-01. Those of the goals, 28 to 30, are drafts that wait for his review. A change
+needs his review. A test keeps both places equal.
 """
 from __future__ import annotations
 
@@ -317,6 +318,39 @@ LINES: Mapping[int, Lines] = {
          "Sleep well, if you can with this noise.",
          "As you wish. I will tell them."),
         {3: "You are right. It is late enough."},
+    ),
+    28: Lines(  # So you did it.
+        ("So you did it. We had begun to wonder if you would.",
+         "You have done what you set out to do. Again."),
+        ("I did not do it alone.",
+         "So had I.",
+         "You should have known better."),
+        ("No. But it was you who wanted it.",
+         "Then we were both wrong. I am glad of it.",
+         "Perhaps. I will say nothing next time."),
+        {3: "I should have. I would say the same in your place."},
+    ),
+    29: Lines(  # A hard thing.
+        ("You set yourself a hard thing. Nobody here thinks less of you.",
+         "It did not come off. That happens to better plans than ours."),
+        ("That is good to hear. Thank you.",
+         "I do, a little.",
+         "Nobody here was asked."),
+        ("It is only the truth.",
+         "Then you are the only one.",
+         "No. I said it all the same."),
+        {2: "Good. Then you will go about it better next time."},
+    ),
+    30: Lines(  # Worth the trouble.
+        ("I hear you have set yourself something. Is it still worth the trouble?",
+         "You have that look again. Are you still set on it?"),
+        ("It is. Ask me again when you like.",
+         "I will tell you when it is over.",
+         "That is my affair."),
+        ("I will. I like to see a thing finished.",
+         "As you wish. I shall wait.",
+         "So it is. I have papers enough of my own."),
+        {2: "That suits me. Tell me then."},
     ),
 }
 # When the adjutant himself speaks of the empty bed.

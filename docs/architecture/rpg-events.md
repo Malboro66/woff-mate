@@ -12,7 +12,7 @@ one is identified, and how late evidence and corrections work. It follows the
 It authorizes no production code or schema migration.
 
 The rules for the events that come from the evidence are in `woff/rpg_events.py`, in memory
-only, and those for `trait_changed` in `woff/rpg_traits.py`. The tables are in `woff/repositories/rpg_tables.py` and are read and written by
+only, those for `trait_changed` in `woff/rpg_traits.py`, and the goals in `woff/rpg_goals.py`. The tables are in `woff/repositories/rpg_tables.py` and are read and written by
 `woff/repositories/rpg_world.py`. `woff/rpg_import.py` activates a career and updates its
 world in the transaction of each import. The player activates it in the career window, so every other career
 is without it. The flight companions are in `woff/rpg_formation.py`, and the encounters, by
@@ -88,6 +88,10 @@ This inventory describes `main` at `dea23a6`.
 | `flown_together` | Flight companion, mission key | A flight record | One mission |
 | `trait_changed` | Trait, date | The Trait rules | Gained or lost, and the event keys that caused it |
 | `squadron_changed` | Pilot, date | PilotSquads states another squadron at the end of that date than before it | None. Since ruleset 4. The [squadron morale](rpg-squadron-morale.md#transfer-of-the-pilot) begins again |
+| `medal_received` | Pilot, name of the medal | The first Dossier that states it, after the first whose record keeps medals | The name. Since ruleset 5 |
+| `goal_set` | Pilot, date, number of the choice on that date | The player sets a [personal goal](rpg-personal-goals.md) | The goal, its term, and the men of the companions' goal |
+| `goal_given_up` | The key of `goal_set` | The player gives it up | None |
+| `goal_ended` | The key of `goal_set` | The [rules of the goals](rpg-personal-goals.md#how-a-goal-ends) | Met, missed or closed, why, and the keys of the events that decided it |
 | `rules_changed` | Number of the ruleset | The player accepts newer rules for a story | That number. It has no effect. [Grief](rpg-grief.md#events-and-rules-in-use) counts only what happens after its date, the latest known one |
 | `encounter_considered` | Campaign date | The [rules of the encounters](rpg-encounters.md#when-an-encounter-happens) | Three draws and the offer, or none |
 | `encounter_resolved` | The key of the offer | The answer of the player | Answer, class, and effects on people and on the pilot. In the group [Grief](rpg-grief.md#the-four-encounters), also the dead man and what the answer takes from the grief. In encounter 21 and the group [The squadron](rpg-squadron-morale.md#three-encounters), also what it gives the squadron |
@@ -176,6 +180,8 @@ events that should exist, and compare it with the latest revision of each key.
 - `trait_changed` comes from the other events. It is calculated and compared in the same way,
   after the events of the evidence. Its payload names, by `event_key`, the events that were
   counted when the Trait changed.
+- `goal_ended` comes from the other events and the evidence records together, and is compared in the same way, after the Traits.
+  `goal_set` and `goal_given_up` are choices of the player, so a correction never withdraws them.
 - Disappearance of a record from a file withdraws nothing. The evidence was seen, and a
   missing record is not negative evidence.
 - A mission with another date, start time or aircraft is another mission, even if it is in
@@ -190,8 +196,8 @@ Events are sorted by these four parts, all taken from the evidence:
 2. time of day, with events without a time after the others;
 3. type, in this order: `world_started`, `character_created`, `mission_flown`,
    `claim_submitted`, `claim_decided`, `encounter_resolved`, `days_together`,
-   `shared_missions`, `flown_together`, `rank_changed`, `status_changed`, `squadron_changed`, `trait_changed`,
-   `rules_changed`, `encounter_considered`;
+   `shared_missions`, `flown_together`, `rank_changed`, `medal_received`, `status_changed`, `squadron_changed`, `trait_changed`,
+   `goal_given_up`, `goal_ended`, `goal_set`, `rules_changed`, `encounter_considered`;
 4. the parts of the key, compared one by one in the order of the event types table. A claim
    decision also uses the number that separates equal claims.
 
@@ -200,12 +206,14 @@ Events are sorted by these four parts, all taken from the evidence:
 | `world_started` | Activation | None, but always first |
 | `mission_flown`, `claim_submitted` | The mission | Start of the mission |
 | `claim_decided` | The confirmation record. Without one, the date when it was first observed. | That of the confirmation record, or none |
-| `status_changed`, `rank_changed` | The Dossier that first states the new value | None |
+| `status_changed`, `rank_changed`, `medal_received` | The Dossier that first states the new value | None |
 | `days_together`, `shared_missions` | The end date | None |
 | `encounter_resolved` | The campaign date when the player had it | None |
 | `character_created` | The earliest Dossier with complete identity, or activation | None, but before all others on its date except `world_started` |
 | `flown_together` | The mission | Start of the mission |
-| `trait_changed` | The date of the event that completed the condition | None, after all the others except `encounter_considered` |
+| `trait_changed` | The date of the event that completed the condition | None, after all the others except those of the goals, `rules_changed` and `encounter_considered` |
+| `goal_set`, `goal_given_up` | The latest known campaign date when the player chose | None, after the Traits |
+| `goal_ended` | The [end of the goal](rpg-personal-goals.md#how-a-goal-ends) | None, after the Traits |
 | `encounter_considered` | The date considered | None, and always last |
 
 `claim_submitted` is applied together with its mission, at the place that the

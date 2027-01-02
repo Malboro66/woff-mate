@@ -45,6 +45,7 @@ The player sees the word, never the number. Class: Persistent Simulation State. 
 | A victory of the pilot is confirmed | `claim_decided` | +8 |
 | The formation shot down enemy aircraft | The report says so, and the pilot has no claim in that mission | +3, once per mission |
 | An answer of the player | `encounter_resolved`, encounters 21 and 25 to 27 | -5 to +6 |
+| The pilot meets the [goal](rpg-personal-goals.md#what-it-does) of 30 days without a loss, or of the whole formation | `goal_ended`, since ruleset 5 | +4 |
 
 - **Who counts:** the identified companions of the Dossier who are in the story, by the [approved rules](rpg-character-social-state.md#common-rules).
   An observer counts once he has [entered it](rpg-encounters.md#observers). It does not matter how well a man knew the pilot.

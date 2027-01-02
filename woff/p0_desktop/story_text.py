@@ -66,6 +66,14 @@ _CONDITION = {
     "bad news": "Bad news after {date}.",
     "the danger comes back to mind": "{date} came back to you.",
     "encounter": "You talked with {name} on {date}.",
+    # Drafts of docs/architecture/rpg-personal-goals.md. Nobody can set a goal yet, so none is shown.
+    "goal met": "You met your goal on {date}.",
+    "goal met, within reach": "You met your goal on {date}.",
+    "goal met, demanding": "You met your goal on {date}.",
+    "goal missed, within reach": "You missed your goal on {date}.",
+    "goal missed, demanding": "You missed your goal on {date}.",
+    "goal given up, within reach": "You gave up your goal on {date}.",
+    "goal given up, demanding": "You gave up your goal on {date}.",
     "recovery": "This changed with time.",
 }
 _REGARD = {

@@ -15,7 +15,7 @@ from woff.rpg_encounters import (
     WORDS_AT_DINNER,
     offers,
 )
-from woff.rpg_events import RULESET_VERSION, move_rules
+from woff.rpg_events import move_rules
 from woff.rpg_ground_crew import ADJUTANT, MECHANIC
 from woff.rpg_squadron import project_squadron, word
 
@@ -445,7 +445,7 @@ def offered(talks: Talks, encounter: int, number: int):
 
 
 def test_the_group_comes_before_the_rest():
-    assert rpg_encounters.FIRST == (*range(1, 8), *range(21, 28), *range(8, 16))
+    assert rpg_encounters.FIRST == (*range(1, 8), *range(21, 31), *range(8, 16))
 
 
 def test_case_30_the_invitation_closes_when_a_companion_is_killed():
@@ -555,6 +555,3 @@ def test_a_transfer_before_the_move_does_not_take_the_answer_away():
     talks.answer(ZERO + 5, 1)
     assert value(talks, 5) == 74
 
-
-def test_the_ruleset():
-    assert RULESET_VERSION == 4

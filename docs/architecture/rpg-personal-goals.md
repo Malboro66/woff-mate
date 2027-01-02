@@ -1,6 +1,6 @@
 # RPG Personal Goals
 
-Status: Rules approved by the maintainer on 2027-01-02, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have). The lines still need his review. Nothing here is programmed.
+Status: Rules approved by the maintainer on 2027-01-02, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have). The calculation of step 2 is programmed, in `woff/rpg_goals.py`. The lines still need his review, and no screen offers a goal yet.
 
 Date: 2027-01-02
 
@@ -230,7 +230,7 @@ Drafts for step 3. Counts and dates of real flights are allowed, and no amount o
 - **Order on one date:** `medal_received` comes after `rank_changed`. `goal_given_up`, `goal_ended` and `goal_set`, in this order, come after `trait_changed` and before `rules_changed`.
   A `goal_given_up` names its `goal_set` by the key, so it also cancels one of the same date. A goal chosen after the move to ruleset 5, still on the date of the move, is valid.
 - The last day is not stored. It is calculated from the term and the statuses.
-- **Evidence:** the dated Dossier record does not keep the medals today, so step 2 needs them there, which changes the schema. The counts of the
+- **Evidence:** the dated Dossier record keeps the medals since [schema 3.23](../database-migrations.md#schema-323-medals-in-the-dossier-history). The counts of the
   formation and the landing at home are already in the mission record, and `mission_flown` does not change.
 - A medal stated by the first record that keeps medals is known, not new. So a goal of a medal is offered only after there is such a record.
 
@@ -251,7 +251,7 @@ The maintainer approved these with the document:
 
 ## What this changes in the approved rules
 
-The approved documents change with step 2.
+The approved documents have these changes.
 
 | Approved today | With this document |
 |---|---|
