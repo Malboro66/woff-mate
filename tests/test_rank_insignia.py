@@ -76,6 +76,7 @@ def test_the_ranks_of_the_historical_pilots_have_a_drawing() -> None:
 
 
 def test_squadron_shows_the_rank_of_every_member(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
     path = career_database(tmp_path)
     change(path, "UPDATE pilots SET nation = 'German', rank = 'Feldwebel', squadron = 'Cedar 9' WHERE id = ?", OWNER)
     change(path, "UPDATE squad_members SET rank = 'Oberleutnant', role = 'observer' WHERE id = 'w-1'")
