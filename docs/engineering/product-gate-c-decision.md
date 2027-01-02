@@ -127,7 +127,7 @@ Full suites at the tree of `1068ff0`: 4042 passed in `woff/tests` and 1227 in `t
 | G4 | P3 | Many deaths still cost time. With 8 detailed companions, 5 deaths and 500 missions, a file took 0.9 to 1.6 seconds before #334 made that part faster; the whole import was not measured again |
 | G5 | P3 | The sizes and days are a choice that the maintainer approved on paper. No loss was played yet |
 | G6 | P3 | A story that accepts these rules can't go back to the older ones |
-| G7 | P2, conditional | Since #336, a career that is not Belgian stops reading its changed Dossiers if a companion was stored with a broken accent in his name, so a death would not arrive. None of the maintainer's seven current Dossiers has such a name. The correction is asked for, in a PR of its own |
+| G7 | P2, conditional | Since #336, a career that is not Belgian stops reading its changed Dossiers if a companion was stored with a broken accent in his name, so a death would not arrive. None of the maintainer's seven current Dossiers has such a name. Draft #339 corrects it |
 
 ### Demonstration of grief
 
@@ -139,7 +139,7 @@ evidence waiting, its states are not compared after the move, so a wrong date wo
 | Linux, copies of the maintainer's real files and an earlier copy of their database | `b39cf83` | PASS: 3 stories moved from the older rules, their 99 events and all their states unchanged; 454 states equal when calculated again; an invented loss in the 1 story that goes on gave 20 days of grief and a lower morale that came back |
 | The maintainer's Windows computer | `b39cf83` | **FAIL in one check.** 5 stories and 1492 events unchanged, 959 states equal, 25 of 25 orders equal, and an invented loss in 4 stories gave 20 days of grief. With the rules made to fail, a career without flights was not repaired by the next import: a defect of the application, corrected by #337 |
 | Linux, copies of the files of the maintainer's seven pilots | The tree of `1068ff0` | PASS: 5 stories, repaired in all of them; an invented loss in the 5 gave 20 days of grief |
-| The maintainer's Windows computer | `1068ff0` | Not run yet |
+| The maintainer's Windows computer | `1068ff0` | **PASS.** 5 stories and 1492 events unchanged; 1 older story moved with its states equal; 959 states equal when calculated again; 25 of 25 orders equal; the 3 stories whose rules were made to fail were repaired; an invented loss in 4 stories gave 20 days of grief. No conversation was waiting, so none was answered |
 
 ### SEC-GATE for grief
 
