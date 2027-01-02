@@ -58,6 +58,7 @@ from woff.rpg_formation import formation_drafts  # noqa: E402
 from woff.rpg_grief import Losses, losses  # noqa: E402
 from woff.rpg_import import RpgImport  # noqa: E402
 from woff.rpg_outcomes import died  # noqa: E402
+from woff.rpg_squadron import HIGH, RESTING, project_squadron, word  # noqa: E402
 from woff.rpg_story import Standing, standings  # noqa: E402
 from woff.version import SCHEMA_VERSION  # noqa: E402
 
@@ -125,8 +126,17 @@ def ending(events: list[Event], pilot: str) -> str:
                 and event.facts["after"] == "killed"), default="")
 
 
-def lose_a_friend(db: DatabaseManager, stored: StoredWorld) -> bool | None:
-    """Whether an invented loss gives the grief of a friend, and nothing when no such loss can be invented."""
+def lowered(ledger: list[Event], first: Callable[[int], str]) -> bool:
+    """Whether the invented loss took 15 from the squadron on the first day, and nothing is left of it on the last."""
+    told = project_squadron(ledger)
+    without = project_squadron([event for event in ledger if event.effective_at < first(1)])
+    was, now = without.value(first(1)), told.value(first(1))
+    return (was is not None and now == max(0, was - 15) and told.value(first(41)) == RESTING
+            and (word(was) == HIGH or told.weight(first(1)) > 0))
+
+
+def lose_a_friend(db: DatabaseManager, stored: StoredWorld) -> tuple[bool, bool] | None:
+    """Whether an invented loss gives the grief of a friend and lowers the squadron, or nothing if none can be invented."""
     pilot, world = stored.world.career_id, stored.world.world_id
     ledger, today = db.rpg_worlds.ledger(world), stored.projected_at or stored.world.activation
     found = standings(pilot, career_events(ledger, today)[1])
@@ -171,12 +181,13 @@ def lose_a_friend(db: DatabaseManager, stored: StoredWorld) -> bool | None:
     grief = [one for one in losses(db.rpg_worlds.ledger(world)).griefs
              if (one.mourner, one.person) == (pilot, friend)]
     if [one.size for one in grief] != [20] or grief[0].remaining(later(1)) != 20 or grief[0].remaining(later(21)):
-        return False
+        return False, False
     dossier(later(41))
     ledger = db.rpg_worlds.ledger(world)
     without = project_condition(ledger, later(6), lost=Losses()).condition.morale
-    return (project_condition(ledger, later(6)).condition.morale < without
-            and project_condition(ledger, later(41)).condition.morale == RESTING_MORALE)
+    mourned = (project_condition(ledger, later(6)).condition.morale < without
+               and project_condition(ledger, later(41)).condition.morale == RESTING_MORALE)
+    return mourned, lowered(ledger, later)
 
 
 def demonstrate(config: WatchdogConfig) -> bool:
@@ -323,17 +334,20 @@ def demonstrate(config: WatchdogConfig) -> bool:
             print("[----] no conversation is waiting, so none was answered")
 
         mourning, _ = on("mourning", mine)
-        mourned = []
+        mourned, subdued = [], []
         for stored in active:
             others = [other.world.world_id for other in active if other is not stored]
             untouched = [story_of(mourning, other) for other in others]
             lost = opened(mourning, lambda db, stored=stored: lose_a_friend(db, stored))
             if lost is not None:
-                mourned.append(lost and untouched == [story_of(mourning, other) for other in others])
+                mourned.append(lost[0] and untouched == [story_of(mourning, other) for other in others])
+                subdued.append(lost[1])
         if mourned:
             check(all(mourned) and healthy(mourning),
                   f"in {len(mourned)} stories a friend was killed in an invented Dossier: 20 days of grief, a lower "
                   "morale that came back after them, and no other story changed")
+            check(all(subdued),
+                  f"in {len(subdued)} stories the same loss lowered the spirits of the squadron, which came back")
         else:
             print("[----] no story has a man in service, so no loss was invented")
 

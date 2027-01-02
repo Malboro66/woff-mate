@@ -177,7 +177,8 @@ Approved by the maintainer on 2027-01-01, in words and without a number:
 
 - The causes go in the direction of the word: what lowered the value for Shaken and Subdued, and what raised it for high spirits. Steady shows
   none. They are those since the value was last at 70 or on the other side of it, the largest first and then the latest. A man of the Dossier is named,
-  once: with his last status, or not at all when he was found alive.
+  once: with his last status, or not at all when he was missing and was found alive. A man who came back from captivity
+  or a wound stays, because the sentence has its date and is still true.
 - The causes use the [sentences](../ui/rpg-story-screens.md#10-sentences) of the condition, and four new ones: `{name} was missing by {date}.`,
   `{name} had been captured by {date}.`, `{name} had been wounded by {date}.` and `Your formation reported a victory on {date}.`
 - After a transfer since the last flight, `Since your last flight` does not compare the two squadrons.
@@ -311,7 +312,8 @@ Each is a draft pull request and needs the maintainer's authorization to enter `
 2. The calculation, with the cases above, `squadron_changed` and the new ruleset. No screen changes.
 3. The card, the sentences and the three encounters on screen, after his review of all the lines.
 
-[Product Gate C](../engineering/product-gate-c-decision.md) does not cover this part. It needs a new check after step 3.
+[Product Gate C](../engineering/product-gate-c-decision.md) approved the RPG without this part. After a new check of
+steps 2 and 3, the maintainer [approved them too](../engineering/product-gate-c-decision.md#squadron-morale-check-of-2027-01-02) on 2027-01-02.
 
 ## Open points
 

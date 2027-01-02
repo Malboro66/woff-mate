@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from ..rpg_import import RpgImport
+from ..rpg_squadron import LOSSES
 from .test_pilot_death_evidence import SHOT
 from .test_rpg_import import A, B, Game, flight, member
 from .test_rpg_world import rows
@@ -62,6 +63,7 @@ def test_the_demonstration_of_the_story(tmp_path: Path, damage: str) -> None:
     if not damage:
         assert "1 waiting conversations answered" in done.stdout and "0 older stories" in done.stdout
         assert "in 1 stories a friend was killed" in done.stdout
+        assert "in 1 stories the same loss lowered the spirits of the squadron" in done.stdout
     assert str(tmp_path) not in done.stdout and "Able" not in done.stdout and "Synthetic" not in done.stdout
     assert Path(game.database_path).read_bytes() == source
 
@@ -82,8 +84,21 @@ def test_the_demonstration_moves_an_older_story_in_its_copy(
     assert "1 older stories" in capsys.readouterr().out and Path(game.database_path).read_bytes() == source
     monkeypatch.setattr("woff.rpg_grief.FRIEND", 19)
     assert not demonstrate(load_config(str(config)))
+    assert any("a friend was killed" in line for line in capsys.readouterr().out.splitlines() if line.startswith("[FAIL]"))
+
+
+def test_the_demonstration_sees_a_squadron_that_a_loss_does_not_move(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    from scripts.demonstrate_story import demonstrate
+
+    from ..config import load_config
+
+    _, config = played(tmp_path)
+    monkeypatch.setitem(LOSSES, "killed", 14)
+    assert not demonstrate(load_config(str(config)))
     [failed] = [line for line in capsys.readouterr().out.splitlines() if line.startswith("[FAIL]")]
-    assert "a friend was killed" in failed
+    assert "spirits of the squadron" in failed
 
 
 def _older(connection: sqlite3.Connection) -> None:

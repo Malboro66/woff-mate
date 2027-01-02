@@ -9,7 +9,7 @@
 Gate C asks whether the small social core is coherent and testable: a deterministic model, persistent
 relationships and safe simulation. The core is steps 1 to 15 of the [first version](../architecture/rpg-first-version-plan.md).
 A change of code after this revision is outside the approval until a check of what it affects.
-Grief has its [own approval](#grief-check-of-2027-01-01), for a later revision.
+Grief has its [own approval](#grief-check-of-2027-01-01), for a later revision. So does the [squadron's morale](#squadron-morale-check-of-2027-01-02).
 
 The approval covers Gate C alone. Gate A stays [approved](product-gate-a-decision.md) for its own revision. Gates B and D stay unapproved,
 and with Gate B, P1 stays unauthorized.
@@ -150,3 +150,62 @@ evidence waiting, its states are not compared after the move, so a wrong date wo
    at `31d4939d`) passed, and no dependency changed after it.
 3. No finding with `priority:P0` or `priority:P1` is open. The open issues are #101 (P2), #131 (P3) and #155 (P3).
 4. The gaps are the points above, and those of the first record.
+
+## Squadron morale: check of 2027-01-02
+
+The morale of the squadron (#342 to #344) came after the revision approved for grief. This section records the check of that part, and
+extends the decisions above to it. A later change of code is outside the approval until a check of what it affects.
+
+| Field | Recorded value |
+|---|---|
+| Decision | **APPROVED by the maintainer on 2027-01-02**, who accepted the points below. The question named S1 to S6 in short form and linked this record |
+| Approved revision | `7b8730a153ccd9ddb5854c523fc4a352651341c1` (`main`, schema 3.22, story rules 4) |
+| Scope | The [rules of squadron morale](../architecture/rpg-squadron-morale.md), their three encounters, the move of a story to these rules, and whatever else changed in the story since `1068ff0` |
+
+The same independent reviewer examined it, with synthetic data on Linux: **PASS only if the maintainer accepts the points below**, which
+happened on 2027-01-02. No P0 or P1, and no P2 defect.
+What the review tested:
+
+- **The right value:** 380 readings of random careers equal an independent calculation, with all four words and 166 answers that move the
+  squadron. Three orders of files and ids gave the same.
+- **Nothing else moved:** 120 careers without any effect of the squadron have the events, condition, grief, news, offers and memories of
+  `1068ff0`. 36 databases made by `1068ff0` opened without a changed row.
+- **The move:** 36 stories moved to rules 4 with their old events intact. Rules 1 and 2 were simulated. The schema is the same.
+- **Safe:** a process killed at 88 points and 31 faults of the rules were all recovered, and one career never changed another.
+- **What the player reads:** 280 readings have no number except dates, no man twice, and a cause for every word but Steady.
+- **Cost:** with 500 missions, a flight or a Dossier takes at most 0.04 seconds more in the database. One whole import took 0.72 seconds
+  against 0.42, measured once with other programs running.
+- **The other changes of `main`:** #338, #340, #341 and #345 write nothing to the story.
+
+The suites at this revision: the 12 checks of GitHub passed for #344, also on Windows.
+
+### What the maintainer accepted for the squadron
+
+| # | Priority | What remains |
+|---|---|---|
+| S1 | P2, evidence gap | No real file of a transfer of the pilot, or of a missing, captured or wounded companion, was seen. These now move the squadron too |
+| S2 | P3 | The sizes, the days and the frequency of the three encounters are a choice that the maintainer approved on paper. Nobody has played them |
+| S3 | P3 | Only the men that the Dossier details count, so a squadron with few of them hardly feels a loss |
+| S4 | P3 | A career that is not Belgian can refuse later Dossiers if a companion with a broken accent was stored first between #336 and #339, less than two hours apart. #339 corrected the older databases (G7). None of the maintainer's seven Dossiers had such a name on 2027-01-01 |
+| S5 | P3 | A transfer dated before the move to these rules does not take away what the answer to encounter 21 gives the squadron |
+| S6 | P3 | A story that accepts these rules can't go back to the older ones |
+
+C1 to C7 and G1 to G6 stay as they are.
+
+### Demonstration of the squadron
+
+`scripts/demonstrate_story.py` now also checks that the invented loss takes the defined amount from the squadron, and that nothing of it is left 40 days later.
+
+| Where | Revision | Result |
+|---|---|---|
+| Linux, copies of the maintainer's real files and an earlier copy of their database | The application of `7b8730a` | PASS: 3 stories moved from the older rules, their 99 events and all their states unchanged; 454 states equal when calculated again; the invented loss in the 1 story that goes on lowered the squadron, which came back |
+| The maintainer's Windows computer | The application of `7b8730a` | **PASS.** 7 stories and 1568 events unchanged; 7 older stories moved with their states equal; 1549 states equal when calculated again; 35 of 35 orders equal; the 5 stories whose rules were made to fail were repaired; the invented loss in 6 stories gave 20 days of grief and lowered the squadron, which came back. No conversation was waiting, so none was answered |
+
+### SEC-GATE for the squadron
+
+1. The threat model was reviewed for this revision. This part adds no network use, credential, dependency, file or table. It adds one event
+   type, the transfer of the pilot, and one amount in the stored answers, which the threat model already covers as part of the story.
+2. `test_security_governance.py` and `test_dependency_policy.py` passed. The latest `Dependency audit` run (2026-12-28, at `31d4939d`)
+   passed, and no dependency changed after it.
+3. No finding with `priority:P0` or `priority:P1` is open. The open issues are #101 (P2), #131 (P3) and #155 (P3).
+4. The gaps are the points above, and those of the earlier records.
