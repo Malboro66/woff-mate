@@ -1,7 +1,7 @@
 """The lines of the encounters, from the documents docs/architecture/rpg-*.md. None is generated.
 
-The maintainer approved 1 to 20 on 2026-12-26, and those of grief, 21 to 24, on 2027-01-01.
-Those of the squadron, 25 to 27, are drafts that wait for his review. A change needs his review. A test keeps both places equal.
+The maintainer approved 1 to 20 on 2026-12-26, and those of grief, 21 to 24, and of the squadron,
+25 to 27, on 2027-01-01. A change needs his review. A test keeps both places equal.
 """
 from __future__ import annotations
 

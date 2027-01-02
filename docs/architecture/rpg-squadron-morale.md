@@ -1,7 +1,7 @@
 # RPG Squadron Morale
 
 Status: Rules approved by the maintainer on 2027-01-01, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have).
-Steps 2 and 3 are programmed. The lines and the sentences on screen are drafts that still need his review.
+The maintainer approved all the lines and the sentences on screen on 2027-01-01, without a change. Steps 2 and 3 are programmed.
 
 Date: 2027-01-01
 
@@ -118,7 +118,7 @@ answers, draws and repetition apply, with these additions:
 - As with every offer, one that closed never opens again, also if the evidence is corrected.
 
 S, N and D, and the marks E and B, have the [approved meaning](rpg-encounters.md#condition-closes-answers). The openings
-were in the proposal. All the lines are drafts until the maintainer reviews them in step 3.
+were in the proposal. The maintainer approved all the lines on 2027-01-01.
 
 **25. A few words at dinner.** The squadron is Shaken. With: the adjutant.
 "They hardly speak at dinner now. A few words from you might do more than any order of mine."
@@ -167,7 +167,7 @@ A transfer dated up to the move to these rules is not an event, so it does not t
 
 ## On screen
 
-Drafts that the maintainer has not reviewed, in words and without a number:
+Approved by the maintainer on 2027-01-01, in words and without a number:
 
 | Place | Text |
 |---|---|

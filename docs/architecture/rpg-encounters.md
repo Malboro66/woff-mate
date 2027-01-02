@@ -130,7 +130,7 @@ and have weight 1. People are in the order of their stable identity.
 
 Order of the groups: what happened, [grief](rpg-grief.md#the-four-encounters), [the squadron](rpg-squadron-morale.md#three-encounters), a new comrade, what he remembers,
 how you are, everyday life. The group Grief has encounters 21 to 24 and limits of its own. The maintainer
-approved their lines on 2027-01-01. The group The squadron has encounters 25 to 27, whose lines are drafts. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
+approved their lines on 2027-01-01. The group The squadron has encounters 25 to 27, whose lines he approved on the same date. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
 candidate for everyday life.
 
 ### Offers and answers
