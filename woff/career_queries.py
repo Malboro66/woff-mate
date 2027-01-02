@@ -324,12 +324,12 @@ def _birth_place(member: Row) -> str:
 
 
 def _member(row: Row, name: object, victories: object, own: bool = False,
-            papers: PilotPapers | None = None) -> CareerMember:
+            papers: PilotPapers | None = None, insignia: str = "") -> CareerMember:
     return CareerMember(
         own, _text(name).value or "", _text(row["rank"]).value or "", _text(row["status"]).value or "",
         _number(row["missions"]), _number(victories), _day(row["birthDate"]),
         _text(row.get("bio")).value or "", "" if own else str(row["id"]),
-        not own and row.get("role") == OBSERVER, () if own else _medals(row), _birth_place(row), papers)
+        not own and row.get("role") == OBSERVER, () if own else _medals(row), _birth_place(row), papers, insignia)
 
 
 def _flight_minutes(pilot: Row, missions: Sequence[Row]) -> FieldValue[int]:
@@ -727,11 +727,14 @@ class CareerQueries:
             if pilot is None:
                 return ()
             today, records = _day_seen(pilot, reader.missions(owner.value))[0], reader.service_records(owner.value)
-            return (_member(pilot, pilot["name"], pilot["killsCount"], own=True), *(
+            nation = str(pilot["nation"] or "")
+            return (_member(pilot, pilot["name"], pilot["killsCount"], own=True,
+                            insignia=rank_insignia(nation, str(pilot["rank"] or ""), today)), *(
                 # The Dossier's victory count of a companion is not stored.
                 _member(row, f"{row['fName'] or ''} {row['sName'] or ''}", None,
                         # Without a role, nobody knows yet in which seat he flies.
-                        papers=_companion_papers(pilot, row, records, today) if row.get("role") == "" else None)
+                        papers=_companion_papers(pilot, row, records, today) if row.get("role") == "" else None,
+                        insignia=rank_insignia(nation, str(row["rank"] or ""), today))
                 for row in reader.members(owner.value)))
 
         def undated(reader: CareerReader) -> int:

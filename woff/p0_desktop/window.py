@@ -2051,7 +2051,7 @@ class P0Window(QMainWindow):
                                          self.current_case_id == "pilot-ready", self._page_image,
                                          coverage=self._live is None, photo=pictures.photo,
                                          papers=papers_fields(papers) if papers is not None else (),
-                                         insignia=rank_card(papers, self._page_image) if papers is not None else None,
+                                         insignia=rank_card(papers.insignia, papers.rank_now, self._page_image) if papers is not None else None,
                                          change=link(CHANGE if biography else WRITE, self._open_papers)
                                          if writable else None))
                 kit = (items_card(papers, pictures.photo, self._page_image, self._open_paper)

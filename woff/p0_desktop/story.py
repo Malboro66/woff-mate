@@ -41,7 +41,7 @@ from ..career_views import (
 from ..ui_theme import COLORS, SIZES
 from .encounter_lines import CLOSED, lines_of
 from .formatting import date_text, day_text
-from .items import ItemsCard
+from .items import ItemsCard, beside_rank, rank_card
 from .painting import PaperCard, theme_font
 from .story_text import (
     ABSENT,
@@ -635,34 +635,50 @@ class FlightCard(PeopleCard):
                          FROM_FLIGHTS)
 
 
-def _record(name: str, member: CareerMember | None, back: QWidget, image: ImageHook,
-            medals: Mapping[str, bytes]) -> PaperCard:
+class _Record(PaperCard):
     """What the game keeps of a companion; a medal without a picture in the game is only named."""
-    record = PaperCard()
-    inside = QVBoxLayout(record)
-    pad(inside)
-    inside.setSpacing(SIZES["space.2"])
-    inside.addWidget(back)
-    inside.addWidget(text(name, "paperDisplay"))
-    inside.addWidget(Field("Rank", member.rank_and_role if member is not None and member.rank_and_role
-                           else "Not available"))
-    if member is None:
-        return record
-    inside.addWidget(Field("Status", member.status or "Not available"))
-    if member.missions.value is not None:
-        inside.addWidget(Field("Missions", str(member.missions.value)))
-    born = ", ".join(part for part in (date_text(member.born_on) if member.born_on.value is not None else "",
-                                       member.birth_place) if part)
-    if born:
-        inside.addWidget(Field("Born", born))
-    if member.medals:
-        inside.addWidget(text("Medals", "paperTitle"))
-        for medal in member.medals:
-            inside.addWidget(medal_line(medal, medals, image))
-    if member.biography:
-        inside.addWidget(text("Biography", "paperTitle"))
-        inside.addWidget(text(member.biography, "paper"))
-    return record
+
+    def __init__(self, name: str, member: CareerMember | None, back: QWidget, image: ImageHook,
+                 medals: Mapping[str, bytes]) -> None:
+        super().__init__()
+        inside = QVBoxLayout(self)
+        pad(inside)
+        inside.setSpacing(SIZES["space.2"])
+        inside.addWidget(back)
+        rank = rank_card(member.insignia, member.rank_and_role, image) if member is not None else None
+        about: list[QWidget] = [text(name, "paperDisplay")]
+        if rank is None:
+            about.append(Field("Rank", (member.rank_and_role if member is not None else "") or "Not available"))
+        if member is not None:
+            about.append(Field("Status", member.status or "Not available"))
+            if member.missions.value is not None:
+                about.append(Field("Missions", str(member.missions.value)))
+            born = ", ".join(part for part in (date_text(member.born_on) if member.born_on.value is not None else "",
+                                               member.birth_place) if part)
+            if born:
+                about.append(Field("Born", born))
+        column = QWidget()
+        lines = QVBoxLayout(column)
+        lines.setContentsMargins(0, 0, 0, 0)
+        lines.setSpacing(SIZES["space.2"])
+        for part in about:
+            lines.addWidget(part)
+        lines.addStretch(1)
+        self._top = beside_rank(column, rank)
+        inside.addWidget(self._top)
+        if member is None:
+            return
+        if member.medals:
+            inside.addWidget(text("Medals", "paperTitle"))
+            for medal in member.medals:
+                inside.addWidget(medal_line(medal, medals, image))
+        if member.biography:
+            inside.addWidget(text("Biography", "paperTitle"))
+            inside.addWidget(text(member.biography, "paper"))
+
+    def adapt(self, width: int) -> None:
+        if isinstance(self._top, Columns):
+            self._top.adapt(width)
 
 
 class CompanionPage(QWidget):
@@ -682,6 +698,7 @@ class CompanionPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SIZES["space.6"])
+        self._about: _Record | None = None
         self._items, self._sheet = items, RuledCard(f"{name} and you", heading=False)
         sheet, back = self._sheet, link("Back to the squadron", close)
         if companion is not None and (companion.fictional or companion.from_flights):
@@ -691,7 +708,8 @@ class CompanionPage(QWidget):
             if companion.absent:
                 sheet.add(ruled(ABSENT, "paperMuted"))
         else:
-            layout.addWidget(_record(name or _NAMELESS, member, back, image, medals))
+            self._about = _Record(name or _NAMELESS, member, back, image, medals)
+            layout.addWidget(self._about)
             if items is not None:
                 layout.addWidget(items)
         if companion is None or companion.regard is None:
@@ -709,6 +727,8 @@ class CompanionPage(QWidget):
 
     def adapt(self, width: int) -> None:
         self._sheet.adapt(width)
+        if self._about is not None:
+            self._about.adapt(width)
         if self._items is not None:
             self._items.adapt(width)
 

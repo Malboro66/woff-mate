@@ -30,6 +30,7 @@ from .career_views import (
 )
 from .nation import NationCode, NationService
 from .parsers.dossier_parser import WoFFDossierParser
+from .rank_insignia import rank_insignia
 
 log = logging.getLogger("WoFFWatch")
 
@@ -145,6 +146,12 @@ def _victory_days(path: Path) -> tuple[date, ...]:
             # A real list has one month 17. The lists run in order, so that victory was won by the day of the next one.
             days.append(days[-1])
     return tuple(reversed(days))
+
+
+def _nation(record: list[str]) -> str:
+    """The nation of a squadron record, as the files of aces name it."""
+    nation = record[2].partition("Pilots")[0]
+    return _ACE_FILES.get(nation, nation)
 
 
 def _rank(path: Path, identifier: str, on: date) -> str:
@@ -295,14 +302,15 @@ class SquadronHistory:
         return next((picture for name in names
                      if (picture := self._from_file("Squadrons", name, read_bitmap)) is not None), None)
 
-    def _pilot(self, ace: list[str], on: date, strangers: set[tuple[str, ...]]) -> HistoricalPilot:
+    def _pilot(self, ace: list[str], nation: str, on: date, strangers: set[tuple[str, ...]]) -> HistoricalPilot:
         # Only a total of zero says something about one day of the war.
         victories = 0 if ace[11] in _NO_VICTORIES else self._scored(ace, on, strangers)
+        rank = self._rank(ace, on)
         return HistoricalPilot(
-            ace[0], _full_name(ace), self._rank(ace, on), victories,
+            ace[0], _full_name(ace), rank, victories,
             self._from_file("Aces", ace[17], read_bitmap),
             self._from_file("Aces", ace[18], _biography) or (),
-            medals_of(ace[0], ace[2], on))
+            medals_of(ace[0], ace[2], on), rank_insignia(nation, rank, on))
 
     def _scored(self, ace: list[str], on: date, strangers: set[tuple[str, ...]]) -> int | None:
         """Victories dated up to that day, the day included; None without a readable dated list.
@@ -449,8 +457,7 @@ class SquadronHistory:
         return {ace[0]: ace for ace in records if uses[ace[0]] == 1}
 
     def _nation_records(self, record: list[str]) -> list[list[str]]:
-        nation = record[2].partition("Pilots")[0]
-        nation = _ACE_FILES.get(nation, nation)
+        nation = _nation(record)
         try:
             # The nation comes from file content, so it may only be a plain name.
             return _ace_records(self._folder / f"{nation}Aces.txt") if nation.isalpha() else []
@@ -479,11 +486,11 @@ class SquadronHistory:
 
     def _view(self, record: list[str], on: date, path: Path) -> SquadronPeriod:
         ids = list(dict.fromkeys(shown for value in record[39:49] if (shown := _shown(value))))
-        aces = self._nation_pilots(record)
+        aces, nation = self._nation_pilots(record), _nation(record)
         counted = any(ace in aces and aces[ace][11] not in _NO_VICTORIES for ace in ids)
         strangers = self._namesakes() if counted else set()
         pilots = tuple(pilot for ace in ids if ace in aces
-                       if (pilot := self._pilot(aces[ace], on, strangers)).name)
+                       if (pilot := self._pilot(aces[ace], nation, on, strangers)).name)
         aircraft = dict.fromkeys(shown for value in record[11:39:4] if (shown := _shown(value)))
         return SquadronPeriod(
             name=record[1].strip(), seen_on=on, starts_on=_day(record[5:8]), ends_on=_day(record[8:11]),

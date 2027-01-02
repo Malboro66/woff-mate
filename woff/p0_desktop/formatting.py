@@ -237,6 +237,7 @@ class RosterRow(NamedTuple):
     own: bool = False
     photo: bytes | None = None
     medals: tuple[str, ...] = ()
+    insignia: str = ""  # Of his rank: the name of its drawing.
 
 
 _SERVING = {"active", "in service"}  # What a card leaves out, since it is the rule.
@@ -279,7 +280,7 @@ def _career_row(member: CareerMember, story: CareerStory | None) -> RosterRow:
                      companion_id=member.member_id or None, toward=toward,
                      group="Observers" if member.observer else "In your career",
                      lines=tuple(line for line in lines if line), own=member.is_own_pilot,
-                     medals=member.medals)
+                     medals=member.medals, insignia=member.insignia)
 
 
 def victories_text(pilot: HistoricalPilot) -> str:
@@ -304,7 +305,7 @@ def _historical_row(pilot: HistoricalPilot) -> RosterRow:
     return RosterRow(pilot.name, pilot.rank or "Rank not available", victories_text(pilot),
                      f"Historical pilot.{said}", pilot.identifier, group="Historical pilots of the squadron",
                      lines=(_count_text(pilot.victories, "victory", "victories")
-                            or "Victories: Not available",), photo=pilot.photo, medals=medals)
+                            or "Victories: Not available",), photo=pilot.photo, medals=medals, insignia=pilot.insignia)
 
 
 def squadron_roster(members: Sequence[CareerMember] | None, period: SquadronPeriod | SquadronGap,
