@@ -17,8 +17,8 @@ Today each man feels things alone. Three deaths in a week do not change the life
 Squadron screen says in words how the squadron is and why, its spirits weigh a little on the pilot, and some of the men
 ask him for help or for company.
 
-Squadron morale is not the [morale of the pilot](rpg-psychological-state.md#common-rules), and it is not the average of the companions, who have
-none. It is never called military cohesion, and it changes no flight, mission or record of the game.
+Squadron morale is not the [morale of the pilot](rpg-psychological-state.md#common-rules), and it is not the average of the companions, whose
+own morale is neither shown nor used here. It is never called military cohesion, and it changes no flight, mission or record of the game.
 
 ## The value
 
@@ -51,23 +51,25 @@ The player sees the word, never the number. Class: Persistent Simulation State. 
   Flight companions have no known status, and ground crew are never lost.
 - **A change between two known statuses** is needed, as everywhere. A first known status has no effect.
 - **A man counts once.** When he goes from one of these losses directly to a worse one, only the difference counts: 7 from
-  missing or prisoner to killed, 10 from wounded to killed, 3 from wounded to missing or prisoner. From a worse one to
-  another, nothing is added. For a missing man who is alive only the +5 counts, also when he is wounded or a prisoner.
+  missing or prisoner to killed, 10 from wounded to killed, 3 from wounded to missing or prisoner. Only the two statuses decide, also
+  when the first loss had no effect, for example because it came before these rules. For a missing man who is alive only the +5 counts, also when he is wounded or a prisoner.
+- **Any other change of status** has no effect, such as prisoner to missing, missing to retired, killed to in service, or `transferred`.
 - **One victory counts once.** The report does not say whose the aircraft of the formation were. When the pilot has a claim in the
   mission, his own victory counts if it is confirmed, and the line of the formation does not.
 - **Machines that did not return** do not count. The game does not say who was in them, and the Dossier may state the same loss later.
 
 ### When nothing counts
 
-- After the career of the pilot has ended, the value is not calculated.
-- While the pilot is a prisoner nobody tells him anything. Events of those dates have no effect, also after he returns, and the
+- While the pilot is a prisoner, nobody tells him anything. Events of those dates have no effect, also after he returns, and the
   days still bring the value back toward 70. As in [grief](rpg-grief.md#the-pilot), his last status of a date decides for that date.
+- The same holds after his career has ended. The value is then not shown. It only matters again if a later Dossier states him back in service.
 - While he is wounded or on leave, everything counts.
 
 ### Transfer of the pilot
 
 PilotSquads dates it. On that date the value is 70, whatever else the date holds, because the spirits of the old squadron stay there. A
-British squadron that only took its RAF name is the same squadron. Open offers of the group below close.
+British squadron that only took its RAF name is the same squadron. An open offer of the group below closes when a transfer is dated
+on or after the date of the offer.
 
 ## How it returns
 
@@ -108,8 +110,11 @@ They form a new group, **The squadron**, placed after Grief and before "A new co
 answers, draws and repetition apply, with these additions:
 
 - The word used is the one at the end of the date considered.
+- For encounter 26, the days are counted from the first date, after the last one at Steady or better, on which the value was below 60. More than 5 must have passed.
 - They leave no memory, so none comes back in "What you said".
-- An open offer stays when the word changes, like the others, except that of encounter 27, which closes when a companion is killed.
+- An open offer stays when the word changes, like the others, except that of encounter 27. It closes when
+  a companion is known to have been killed on or after the date of the offer, by a change from another known status. A death dated before the offer does not close it.
+- As with every offer, one that closed never opens again, also if the evidence is corrected.
 
 S, N and D, and the marks E and B, have the [approved meaning](rpg-encounters.md#condition-closes-answers). The openings
 were in the proposal. All the lines are drafts until the maintainer reviews them in step 3.
@@ -147,18 +152,16 @@ Exception: with high Discipline, the third answer is -1.
 
 Exception: with high Discipline, the third answer is 0.
 
-**21. A few words.** The first answer of the approved [farewell](rpg-grief.md#the-four-encounters) also gives the squadron +4, unless the pilot has changed squadron since the
-death. Its lines and its other effects stay as they are.
+**21. A few words.** The first answer of the approved [farewell](rpg-grief.md#the-four-encounters) also gives the squadron +4, unless a transfer of the pilot is dated
+on the date of the death or after it, up to the answer. The 4 is always stored, and the transfer is checked each time the value is calculated. Its lines and its other effects stay as they are.
 
 ### Second openings and replies
 
 | # | Second opening | Reply to answer 1 | Reply to answer 2 | Reply to answer 3 | When it meets his character |
 |---:|---|---|---|---|---|
-| 25 | "It has gone quiet at dinner again. They listened to you the last time." | "Thank you. I will see that they are all there." | "Perhaps. I had hoped for something quicker." | "Then I will do it, as well as I can." | 2: "I think so too. Let them be quiet." |
-| 26 | "It is quiet in the hangar again. You could hear a spanner drop." | "They will like that. So will I." | "I hope so. It is a long day without it." | "They work. That was not what I meant." | 3: "True enough. The work comes first." |
+| 25 | "They are quiet at dinner. I have asked you before, and I am asking again." | "Thank you. I will see that they are all there." | "Perhaps. I had hoped for something quicker." | "Then I will do it, as well as I can." | 2: "I think so too. Let them be quiet." |
+| 26 | "It is very quiet in the hangar. You could hear a spanner drop." | "They will like that. So will I." | "I hope so. It is a long day without it." | "They work. That was not what I meant." | 3: "True enough. The work comes first." |
 | 27 | "The gramophone is out again. They sent me to fetch you." | "Good. I will keep you a chair." | "Sleep well, if you can with this noise." | "As you wish. I will tell them." | 3: "You are right. It is late enough." |
-
-The second opening of encounter 25 is true only when the player spoke the last time. After another answer it reads "It has gone quiet at dinner again. I thought I would ask once more."
 
 ## On screen
 
@@ -168,10 +171,10 @@ Drafts for step 3, in words and without a number:
 |---|---|
 | Squadron, a card on ruled paper | `The squadron is shaken.`, `The squadron is subdued.`, `The squadron is steady.` or `The squadron is in high spirits.`, then at most three causes |
 | `Since your last flight` | The same sentence when the word changed |
-| Operations and the Pilot Dossier, below the scale of the spirits, when it moves his resting value and he is not mourning | `The spirits of the squadron weigh on you.` or `The spirits of the squadron lift you.` |
+| Operations and the Pilot Dossier, below the scale of the spirits, when it moves his resting value and he is neither mourning nor wounded | `The spirits of the squadron weigh on you.` or `The spirits of the squadron lift you.` |
 
-- The causes are the largest ones that have moved the value since the word was last Steady, the latest first when they tie. A man of the Dossier is named. With
-  no cause there is no sentence.
+- The causes go in the direction of the word: what lowered the value for Shaken and Subdued, and what raised it for high spirits. Steady shows
+  none. They are those since the value was last at 70 or on the other side of it, the largest first and then the latest. A man of the Dossier is named.
 - The card is absent while the pilot is a prisoner and after his career has ended.
 - It carries the line `Part of the WoFF Mate story, not a game record.`
 - The card that offers the new rules to a story in progress says: `From now on, the squadron has spirits of its own. Losses
@@ -180,13 +183,15 @@ Drafts for step 3, in words and without a number:
 ## Events and rules in use
 
 - It is ruleset 4. A new story uses it from its activation. An active one receives it only when the player accepts the
-  move, by a `rules_changed` with the number 4. Its value is 70 on that date, and only later dates count. A story of ruleset 2
-  that moves to 4 receives grief on the same terms.
+  move, by a `rules_changed` with the number 4. Its value is 70 on that date, and only what is dated later counts, with one
+  exception: an answer given after the move counts even if the campaign date is still the same. A story of an older ruleset
+  that moves to 4 also receives what came between, such as grief, on the same terms.
 - A new event type, `squadron_changed`, states the transfer of the pilot. Its key is the pilot and the date, and its evidence is the record of
-  PilotSquads that names another squadron. On its date it comes after `status_changed` and before `trait_changed`. It exists only after
-  the date on which ruleset 4 applies.
+  PilotSquads that names another squadron. There is one for each date, without a time of day, also if that file states a time. With several records of
+  one date, the last one is compared with the squadron before that date, and if it is the same there is no event. On its date it comes after
+  `status_changed` and before `trait_changed`. It exists only after the date on which ruleset 4 applies.
 - `encounter_resolved` also keeps what the answer gives the squadron, for the encounters of this document. An answer given before the
-  move gave nothing.
+  move has no such amount and gives nothing.
 - The formation needs no new fact. `mission_flown` already states enemy contact as probable when the report says that the formation shot down aircraft
   and no claim is linked to the mission.
 - No change of the database schema is expected. Step 2 confirms it.
@@ -213,13 +218,16 @@ Step 2 updates the approved documents with these changes.
 | The morale of the pilot returns to 75 less the largest remaining grief | To 75 less the larger of that grief and the weight of the squadron, or to 80 |
 | The second step of a day on leave does not lower morale during a grief | Also while the squadron is Shaken or Subdued |
 | Six groups and twenty-four encounters | Seven groups and twenty-seven encounters |
+| An offer closes by the general rules | That of encounter 27 also by a death, and the whole group by a transfer |
+| `encounter_resolved` keeps the effects on people and on the pilot | And what the answer gives the squadron |
 | Encounter 21 changes the grief, the regard and the pilot | Its first answer also changes the squadron |
 | Fourteen event types | `squadron_changed` is the fifteenth |
 
 ## Balance check
 
 A simulation of 800 invented careers of 120 campaign days for each sector, without answers, wounds, missing men or leave. The rates are
-assumptions, not measurements of the game.
+assumptions, not measurements of the game. The pilot flies on 60% of the days. On a day with a flight, a victory of his is confirmed with a chance of 1 in 25, 12 and 8 in the three
+sectors, and the formation counts with a chance of 5%, 10% and 20%.
 
 | Sector | Deaths assumed | Shaken | Subdued | Steady | In high spirits | Careers that are ever Shaken |
 |---|---|---:|---:|---:|---:|---:|
@@ -266,15 +274,20 @@ acquaintances of the pilot. The numbers were calculated from the rules above.
 | 23 | Case 1 | The morale of the pilot | 67 on day 0, 70 on days 3 to 5, 75 on day 10 |
 | 24 | Case 1, but he was a friend | The morale of the pilot | As with [grief](rpg-grief.md#evaluation-cases) alone: 65 on day 1, 60 on day 6, 75 on day 21 |
 | 25 | Case 2 | The morale of the pilot | 59 on day 0, 70 on days 10 to 15, 75 on day 20 |
-| 26 | Case 12 | The morale of the pilot | 75 on day 0, 80 on days 5 to 7, 75 on day 12 |
-| 27 | Case 12, with a grief of 1 remaining on day 0 | The morale of the pilot | 74 on day 1. From then on it goes toward 80 |
+| 26 | Case 12, with the approved +3 of each confirmation | The morale of the pilot | 81 on day 0, 80 on days 1 to 7, 75 on day 12 |
+| 27 | The squadron at 86, the pilot at 75, and 1 remains of a grief | The next two days | His morale is 74 on day 1 and 75 on day 2, on its way to 80 |
 | 28 | Case 1 | A date with a mission on day 5 | Encounter 26 is not a candidate, because the squadron is Steady |
 | 29 | Case 2 | A date with a mission on day 5, and one on day 6 | Encounter 26 is a candidate on day 6, not on day 5 |
 | 30 | Case 12, and an open offer of encounter 27 | A companion is killed on day 2 | The offer closes |
 | 31 | A story of ruleset 3 with a death on day 0 | The player accepts ruleset 4 on day 2 | 70 on day 2, and no morale of a past day changes |
 | 32 | An offer of encounter 21 | The first answer on day 2 of case 1 | 61 and Steady on day 2 |
 | 33 | Case 1 | The Dossier of day 0 is corrected, and he is in service | 70 on every day |
-| 34 | The pilot had not changed squadron | The companion is missing, then killed, on the same date in two Dossiers | The last status of the date decides, as in the approved rules: 55 |
+| 34 | A companion in service | Two Dossiers of day 0 state him missing and killed, the second with more missions of the pilot | 55. The approved rule for Dossiers of one date leaves only the second. |
+| 35 | Case 31 | On the same date, after the move, the first answer of encounter 21 | 74 on day 2 |
+| 36 | A man who was missing before the move | A later Dossier states his death | 63, because only 7 count |
+| 37 | | PilotSquads states two transfers on day 0, the second back to the old squadron | No event, and no change |
+| 38 | Case 32 | PilotSquads is read later and states a transfer on day 1 | 70 on day 2. The answer gives the squadron nothing |
+| 39 | An open offer of encounter 27 from day 3 | A Dossier read later states a death on day 2 | The offer stays open |
 
 These properties must also hold:
 
