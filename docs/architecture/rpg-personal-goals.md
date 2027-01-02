@@ -213,7 +213,7 @@ Drafts until the maintainer reviews them. Counts and dates of real flights are a
   `No companion lost for 30 days`, `Home in your own machine, ten flying days in a row` and `Every machine home, ten flying days in a row`.
 - When no goal can be set, as while he is wounded or on leave, the card is absent, or only tells of the goal that closed.
 - The card carries the line `Part of the WoFF Mate story, not a game record.`
-- `woff_desktop.py`, which only reads, shows the goal without buttons. After the career has ended the card is absent.
+- `woff_desktop.py`, which only reads, shows an open goal without buttons, and nothing else of this card. After the career has ended the card is absent.
 
 ## Events and rules in use
 

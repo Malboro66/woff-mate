@@ -597,7 +597,9 @@ class GoalActs(Protocol):
     def working(self) -> bool: ...
 
     @property
-    def failed(self) -> bool: ...
+    def failure(self) -> str:
+        """Why the last press came to nothing, or nothing."""
+        ...
 
     def choose(self, name: str) -> None: ...
 
@@ -668,6 +670,10 @@ class GoalCard(RuledCard):
             self.add(ruled(GOAL_CLOSED))
             if offered:
                 self.blank()
+        if act is not None and act.failure:
+            # It is of the press, whatever the card shows by now.
+            self.failure = outcome(act.failure)
+            self.add(self.failure)
         if act is not None and goals.current is not None:
             self._leave(goals.current, act)
         elif act is not None and offered:
@@ -684,7 +690,6 @@ class GoalCard(RuledCard):
             self.add(ruled(line))
 
     def _leave(self, told: OpenGoal, act: GoalActs) -> None:
-        self._say_failure(act, "Your goal was not given up. Your records were not changed.")
         if not act.leaving and not act.working:
             self.add(_on_line(link("Give it up", act.ask)))
             return
@@ -722,13 +727,7 @@ class GoalCard(RuledCard):
                 choose(goal)
             self.choices[goal.name].toggled.connect(lambda on, goal=goal: choose(goal) if on else None)
         button.clicked.connect(lambda: act.set_goal(act.chosen))
-        self._say_failure(act, "Your goal was not set. Your records were not changed.")
         self.add(_in_row(button))
-
-    def _say_failure(self, act: GoalActs, said: str) -> None:
-        if act.failed:
-            self.failure = outcome(said)
-            self.add(self.failure)
 
 
 # ── Squadron ──

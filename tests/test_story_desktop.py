@@ -455,7 +455,8 @@ assert not button('Set this goal').isEnabled()
 card.choices['three victories'].click(); assert button('Set this goal').isEnabled()
 assert card.choices['three victories'].accessibleName() == 'Three confirmed victories. Last day: 1 Nov 1916'
 # An import draws the page again, and the mark stays.
-game.log(flight(1), flight(2)); refresh(); [card] = cards(GoalCard); assert card.choices['three victories'].isChecked()
+card.choices['three victories'].setFocus(); game.log(flight(1), flight(2)); refresh(); [card] = cards(GoalCard)
+assert card.choices['three victories'].isChecked() and w.focusWidget() is card.choices['three victories']
 # A failure keeps the card and the mark.
 whole = RpgImport.set_goal
 def fails(self, *_): time.sleep(.3); raise sqlite3.OperationalError('injected')
@@ -472,6 +473,12 @@ text = said(cards(GoalCard)[0]); assert text[1:] == ['Three confirmed victories'
 # A window that only reads tells the goal, without a button.
 plain = P0Window(live=source); plain.show(); plain.navigate('DOS-01'); app.processEvents()
 [told] = plain.page.findChildren(GoalCard); assert not told.findChildren(QPushButton); plain.close()
+# It ended elsewhere while the player gave it up: the card, now with the list, still says what failed.
+real = RpgImport.give_up_goal
+def late(self, pilot, key): real(self, pilot, key); raise ValueError
+RpgImport.give_up_goal = late; press('Give it up'); press('Give it up'); line = 'Your goal was not given up. Your records were not changed.'
+until(lambda: line in said()); assert focused() == line and not any('was not set' in t for t in said()); RpgImport.give_up_goal = real
+cards(GoalCard)[0].choices['three victories'].click(); press('Set this goal'); until(lambda: 'What you have set yourself' in said())
 # Giving up asks first.
 press('Give it up'); assert 'You have only just chosen it. You may choose again.' in said()
 press('Keep it'); assert 'Keep it' not in buttons()

@@ -225,7 +225,7 @@ The order comes from the [bands](../architecture/rpg-psychological-state.md#comm
 - While the choice is being kept, the buttons are disabled. Then the focus goes to the card, or to the sentence that says it failed, which also
   waits for the next visit when the player left the page.
 - The mark stays when an import draws the page again. It goes when the player leaves the page.
-- `woff_desktop.py` shows a goal without buttons, and no list. The card is absent after the career has ended, and while the pilot is a prisoner.
+- `woff_desktop.py` shows an open goal without buttons, and neither the list nor a goal that closed. The card is absent after the career has ended, and while the pilot is a prisoner.
 
 ## 7. Squadron: people and what they think
 

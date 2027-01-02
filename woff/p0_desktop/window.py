@@ -341,8 +341,10 @@ class _GoalDesk:
     start: Callable[[_GoalDesk, Callable[[StoryActions], Future[bool]]], None]
     chosen: str = ""
     leaving: bool = False
-    failed: bool = False
-    told: bool = False  # Whether the card already showed that it failed.
+    pressed: str = ""
+    """What the card says if the last press fails."""
+    failure: str = ""
+    told: bool = False  # Whether the card already showed the failure.
     result: Future[bool] | None = None
 
     @property
@@ -353,7 +355,7 @@ class _GoalDesk:
         self.chosen = name
 
     def ask(self) -> None:
-        self.leaving, self.failed = True, False
+        self.leaving, self.failure = True, ""
         self.draw()
 
     def keep(self) -> None:
@@ -361,9 +363,11 @@ class _GoalDesk:
         self.draw()
 
     def set_goal(self, name: str) -> None:
+        self.pressed = "Your goal was not set. Your records were not changed."
         self.start(self, lambda actions: actions.set_goal(self.career.value, name))
 
     def give_up(self, key: str) -> None:
+        self.pressed = "Your goal was not given up. Your records were not changed."
         self.start(self, lambda actions: actions.give_up_goal(self.career.value, key))
 
 
@@ -931,7 +935,9 @@ class P0Window(QMainWindow):
                 return ""  # Its name counts the missions.
             if isinstance(one, QPushButton) and one.objectName() == "month":
                 return one.text()  # Its name counts the entries.
-            return one.accessibleName() or (one.text() if isinstance(one, (QPushButton, QCheckBox, QRadioButton)) else "")
+            if isinstance(one, QRadioButton):
+                return " ".join(one.text().split())  # That of a goal has a last day, which moves with the campaign.
+            return one.accessibleName() or (one.text() if isinstance(one, (QPushButton, QCheckBox)) else "")
 
         alike = [one for one in self.page.findChildren(type(widget)) if name(one) == name(widget)]
         return type(widget), name(widget), alike.index(widget) if widget in alike else -1
@@ -1851,7 +1857,7 @@ class P0Window(QMainWindow):
         """What came of an earlier press is told on one visit, the first after the answer."""
         self._story_choice = False
         self._desks = {career: desk for career, desk in self._desks.items()
-                       if desk.working or (desk.failed and not desk.told)}
+                       if desk.working or (desk.failure and not desk.told)}
         self._work = {career: work for career, work in self._work.items()
                       if work.worked is None or not work.told}
 
@@ -1896,7 +1902,7 @@ class P0Window(QMainWindow):
         if career not in self._desks:
             self._desks[career] = _GoalDesk(career, self._draw_goal, self._start_goal)
         desk = self._desks[career]
-        desk.told = desk.failed
+        desk.told = bool(desk.failure)
         return GoalCard(goals, desk)
 
     def _draw_goal(self) -> None:
@@ -1907,7 +1913,7 @@ class P0Window(QMainWindow):
     def _start_goal(self, desk: _GoalDesk, press: Callable[[StoryActions], Future[bool]]) -> None:
         if desk.working or self._actions is None:
             return
-        desk.failed, desk.result = False, press(self._actions)
+        desk.failure, desk.result = "", press(self._actions)
         self._answered.start()
         self._render(focus=False)
 
@@ -1916,7 +1922,7 @@ class P0Window(QMainWindow):
             if desk.result is None or not desk.result.done():
                 continue
             worked = desk.result.exception() is None and desk.result.result()
-            desk.result, desk.leaving, desk.failed = None, False, not worked
+            desk.result, desk.leaving, desk.failure = None, False, "" if worked else desk.pressed
             reading = self._rendered is not None and self._rendered[0] == "detail"
             if career == self.active_career_id and self.destination == "DOS-01" and not reading:
                 self._draw_goal()
