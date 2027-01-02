@@ -40,7 +40,7 @@ from .rpg_ground_crew import GROUND_CREW, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION
 from .rpg_outcomes import CAREER_ENDED
 from .rpg_social import RESTING_REGARD, Memory, memory_band, project_social, regard_band
-from .rpg_squadron import project_squadron
+from .rpg_squadron import SquadronMorale, project_squadron
 from .rpg_squadron import word as squadron_word
 from .rpg_story import (
     ENCOUNTER,
@@ -128,7 +128,8 @@ class _Telling:
         self._standings = standings(self._pilot, self._events)
         self._held = held_traits(self._ledger, self._today)
         self._losses = losses(self._ledger, self._today)
-        self._squadron = project_squadron(self._ledger, self._today)
+        # What newer rules say of the squadron cannot be calculated here.
+        self._squadron = project_squadron(self._ledger, self._today) if self._own_rules else SquadronMorale()
         self._people = companions(self._ledger, self._today)
         self._names = {person: made.name for person, made in self._people.items() if made.name}
         for row in reader.names(self._career):

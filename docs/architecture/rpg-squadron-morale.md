@@ -176,7 +176,8 @@ Drafts that the maintainer has not reviewed, in words and without a number:
 | Operations and the Pilot Dossier, below the scale of the spirits, when it moves his resting value and he is neither mourning nor wounded | `The spirits of the squadron weigh on you.` or `The spirits of the squadron lift you.` |
 
 - The causes go in the direction of the word: what lowered the value for Shaken and Subdued, and what raised it for high spirits. Steady shows
-  none. They are those since the value was last at 70 or on the other side of it, the largest first and then the latest. A man of the Dossier is named.
+  none. They are those since the value was last at 70 or on the other side of it, the largest first and then the latest. A man of the Dossier is named,
+  once: with his last status, or not at all when he was found alive.
 - The causes use the [sentences](../ui/rpg-story-screens.md#10-sentences) of the condition, and four new ones: `{name} was missing by {date}.`,
   `{name} had been captured by {date}.`, `{name} had been wounded by {date}.` and `Your formation reported a victory on {date}.`
 - After a transfer since the last flight, `Since your last flight` does not compare the two squadrons.

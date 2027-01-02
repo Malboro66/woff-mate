@@ -20,6 +20,7 @@ WEIGHTS = {SHAKEN: 10, SUBDUED: 5, STEADY: 0, HIGH: -5}
 LOSSES = {"wounded": 5, "missing": 8, "prisoner": 8, "killed": 15}
 ALIVE = frozenset({"in service", "leave", "wounded", "prisoner"})
 FOUND, VICTORY, FORMATION = 5, 8, 3
+FOUND_ALIVE = "missing man alive"
 FAREWELL = 21
 """The encounter about a dead man, whose answer belongs to the squadron in which he died."""
 
@@ -158,7 +159,7 @@ def _effect(event: Event, pilot: str) -> tuple[str, int]:
         if event.aggregate_id == pilot:
             return ("wounded", -LOSSES["wounded"]) if after == "wounded" and before not in LOSSES else ("", 0)
         if before == "missing" and after in ALIVE:
-            return "missing man alive", FOUND
+            return FOUND_ALIVE, FOUND
         # Only the difference counts when a man goes from one loss to a worse one.
         return after, -max(0, LOSSES.get(after, 0) - LOSSES.get(before, 0))
     if event.event_type == "claim_decided" and facts["decision"] == "confirmed":

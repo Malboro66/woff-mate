@@ -550,6 +550,41 @@ def test_the_squadron_is_told_with_what_lowered_it(game):
     assert causes(told(game)) == [("companion killed", "Alex Able", on(40))]
 
 
+def test_one_man_is_one_cause(game):
+    men = [(name, "Cole") for name in ("Ada", "Ben", "Cyd", "Dan")]
+
+    def state(number: int, *statuses: str) -> None:
+        game.dossier(number, *(member(man, status) for man, status in zip(men, statuses, strict=True)))
+
+    well = "In Service"
+    state(0, well, well, well, well)
+    game.activate()
+    state(2, "Killed", "Killed", "Missing", well)
+    state(4, "Killed", "Killed", "Killed", "Missing")
+    assert set(causes(told(game))) == {
+        ("companion killed", "Ada Cole", on(2)), ("companion killed", "Ben Cole", on(2)),
+        ("companion killed", "Cyd Cole", on(4))}
+
+
+def test_a_man_who_was_found_is_no_longer_a_loss(game):
+    c = ("Casey", "Cole")
+    game.dossier(0, member(A), member(B), member(c))
+    game.activate()
+    game.dossier(2, member(A, "Missing"), member(B, "Killed"), member(c))
+    game.dossier(3, member(A), member(B, "Killed"), member(c, "Missing"))
+    assert causes(told(game)) == [("companion killed", "Blair Baker", on(2)), ("companion missing", "Casey Cole", on(3))]
+
+
+def test_a_story_of_newer_rules_shows_no_squadron(game):
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.dossier(3, member(A), member(B, "Killed"))
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE rpg_worlds SET rulesetVersion = ?", (RULESET_VERSION + 1,))
+    story = told(game)
+    assert story.squadron is None and story.condition is not None and story.condition.squadron == ""
+
+
 def test_grief_speaks_before_the_squadron_and_a_wounded_pilot_hears_neither(game, monkeypatch):
     game.dossier(0, member(A), member(B))
     game.activate()
