@@ -9,7 +9,7 @@
 Gate C asks whether the small social core is coherent and testable: a deterministic model, persistent
 relationships and safe simulation. The core is steps 1 to 15 of the [first version](../architecture/rpg-first-version-plan.md).
 A change of code after this revision is outside the approval until a check of what it affects.
-Grief has its [own approval](#grief-check-of-2027-01-01), for a later revision. The [squadron's morale](#squadron-morale-check-of-2027-01-02) is checked, and waits for the decision.
+Grief has its [own approval](#grief-check-of-2027-01-01), for a later revision. So does the [squadron's morale](#squadron-morale-check-of-2027-01-02).
 
 The approval covers Gate C alone. Gate A stays [approved](product-gate-a-decision.md) for its own revision. Gates B and D stay unapproved,
 and with Gate B, P1 stays unauthorized.
@@ -153,16 +153,17 @@ evidence waiting, its states are not compared after the move, so a wrong date wo
 
 ## Squadron morale: check of 2027-01-02
 
-The morale of the squadron (#342 to #344) came after the revision approved for grief. This section records the check of that part. Until the
-maintainer decides, no approval above covers it.
+The morale of the squadron (#342 to #344) came after the revision approved for grief. This section records the check of that part, and
+extends the decisions above to it. A later change of code is outside the approval until a check of what it affects.
 
 | Field | Recorded value |
 |---|---|
-| Decision | **Not decided yet** |
-| Examined revision | `7b8730a153ccd9ddb5854c523fc4a352651341c1` (`main`, schema 3.22, story rules 4) |
+| Decision | **APPROVED by the maintainer on 2027-01-02**, who accepted the points below. The question named S1 to S6 in short form and linked this record |
+| Approved revision | `7b8730a153ccd9ddb5854c523fc4a352651341c1` (`main`, schema 3.22, story rules 4) |
 | Scope | The [rules of squadron morale](../architecture/rpg-squadron-morale.md), their three encounters, the move of a story to these rules, and whatever else changed in the story since `1068ff0` |
 
-The same independent reviewer examined it, with synthetic data on Linux: **PASS only if the maintainer accepts the points below.** No P0 or P1, and no P2 defect.
+The same independent reviewer examined it, with synthetic data on Linux: **PASS only if the maintainer accepts the points below**, which
+happened on 2027-01-02. No P0 or P1, and no P2 defect.
 What the review tested:
 
 - **The right value:** 380 readings of random careers equal an independent calculation, with all four words and 166 answers that move the
@@ -178,7 +179,7 @@ What the review tested:
 
 The suites at this revision: the 12 checks of GitHub passed for #344, also on Windows.
 
-### What the maintainer would accept for the squadron
+### What the maintainer accepted for the squadron
 
 | # | Priority | What remains |
 |---|---|---|

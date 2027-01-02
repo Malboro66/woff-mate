@@ -312,7 +312,8 @@ Each is a draft pull request and needs the maintainer's authorization to enter `
 2. The calculation, with the cases above, `squadron_changed` and the new ruleset. No screen changes.
 3. The card, the sentences and the three encounters on screen, after his review of all the lines.
 
-[Product Gate C](../engineering/product-gate-c-decision.md) does not cover this part. It needs a new check after step 3.
+[Product Gate C](../engineering/product-gate-c-decision.md) approved the RPG without this part. After a new check of
+steps 2 and 3, the maintainer [approved them too](../engineering/product-gate-c-decision.md#squadron-morale-check-of-2027-01-02) on 2027-01-02.
 
 ## Open points
 
