@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- Squadron, in the experimental window, shows the insignia of each member's rank: small on his card, and large on the page of a companion, an observer or a historical pilot. Eight ranks that only historical pilots hold have new drawings, such as Offizierstellvertreter and Adjudant-Chef. A few rare ones, such as generals, stay in words.
 - The squadron history of the French escadrille 112, in Squadron of the experimental window, also tells what the squadron did in the real war, up to the day of your campaign: its names, its work and aircraft, its commanders and its bases, with their dates, and a drawing of its two red bands in place of the game's picture. What the game records for your campaign stays apart. The other squadrons stay as they were.
 - The Pilot Dossier, in the experimental window, shows the insignia of your pilot's rank beside his name, with the rank below it, for the ranks that the game gives to British, American, French, Belgian and German pilots, those of the two naval services included. The stars of the British naval flight and squadron commanders appear in June 1917.
 - Squadron, in the experimental window, shows the medals of the best known historical aces, under the portrait and, with the day of each, in the profile: Boelcke has the Pour le Merite from 12 January 1916. The game lists none for them, so the list is WoFF Mate's own, with its sources. It covers German, British and French aces, and only medals whose date is known.

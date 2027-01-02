@@ -10,6 +10,7 @@ from PySide6.QtGui import QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QPushButton,
     QSizePolicy,
@@ -28,6 +29,7 @@ from .formatting import (
     squadron_history_card,
     victories_text,
 )
+from .items import beside_rank, insignia_picture, insignia_shown, rank_card
 from .painting import ASSETS, PaperCard, PinnedBoard
 from .widgets import (
     NARROW,
@@ -48,6 +50,7 @@ _CARD = 180  # The least width that a card needs, before a row takes one more.
 _MEDAL, _MEDALS = QSize(28, 44), 5  # As many in a row as the narrowest card holds.
 _EMBLEM, _DRAWN_EMBLEM = QSize(96, 110), QSize(190, 131)
 _CHAPTER = 200  # The least width of a chapter beside the others, before they are stacked.
+_INSIGNIA = QSize(44, 54)
 _PHOTO_SHAPE = 200 / 173
 _DRAWINGS = ASSETS.parent / "squadrons"
 _UNKNOWN_MAN = ASSETS / "portraits/ui_portrait_unavailable.svg"
@@ -211,13 +214,15 @@ class PilotProfile(PaperCard):
         layout.setSpacing(SIZES["space.3"])
         layout.addWidget(link("Back to the squadron", close))
         photo = game_picture(pilot.photo, QSize(200, 250), f"Photo of {pilot.name}", image)
+        rank = rank_card(pilot.insignia, pilot.rank, image)
         body = [text("Historical pilot", "paperMuted"), text(pilot.name, "paperDisplay"),
-                Field("Rank", pilot.rank or "Not available"),
+                *([] if rank is not None else [Field("Rank", pilot.rank or "Not available")]),
                 Field(f"Victories up to {day_text(period.seen_on)}", victories_text(pilot)),
                 Field("Squadron", period.name)]
         if photo is None:
             body.append(text("No photo available.", "paperMuted"))
-        layout.addWidget(_beside(photo, _column(*body)))
+        self._top = beside_rank(_beside(photo, _column(*body)), rank)
+        layout.addWidget(self._top)
         if pilot.medals:
             layout.addWidget(text("Medals", "paperTitle"))
             for medal in pilot.medals:
@@ -226,6 +231,10 @@ class PilotProfile(PaperCard):
         layout.addWidget(text("Biography", "paperTitle"))
         for paragraph in pilot.biography or ("No biography available.",):
             layout.addWidget(text(paragraph, "paper"))
+
+    def adapt(self, width: int) -> None:
+        if isinstance(self._top, Columns):
+            self._top.adapt(width)
 
 
 class _Photo(QLabel):
@@ -289,12 +298,26 @@ class ManCard(QFrame):
         layout.addWidget(self.photo)
         layout.addSpacing(SIZES["space.2"])
         layout.addWidget(self.name)
+        self._above, words, beside = QVBoxLayout(), QVBoxLayout(), QHBoxLayout()
+        self._words = words
+        layout.addLayout(self._above)
+        words.setSpacing(0)
+        beside.setSpacing(SIZES["space.2"])
+        beside.addLayout(words, 1)
+        layout.addLayout(beside)
+        picture, self._insignia = insignia_picture(row.insignia), None
+        if picture is not None:
+            self._insignia = insignia_shown(picture, row.rank, _INSIGNIA, image or (lambda draw: None))
+            beside.addWidget(self._insignia, 0, Qt.AlignmentFlag.AlignTop)
         for caption, line in (("Rank", row.rank), *(("", line) for line in row.lines)):
             label = text(line, "paperMuted")
             label.setAccessibleName(f"{caption}: {line}" if caption else line)
             if opens is not None:  # Text that can be selected would keep the click from the card.
                 label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-            layout.addWidget(label)
+            words.addWidget(label)
+            if caption:
+                self._rank = label
+        words.addStretch(1)
         self._pin(row.medals, medals or {}, image or (lambda draw: None), layout)
         layout.addStretch(1)
 
@@ -322,6 +345,12 @@ class ManCard(QFrame):
         self.setFixedWidth(width)
         inside = width - 2 * SIZES["space.2"] - 2 * SIZES["border.marker"]
         self.photo.fit(QSize(inside, round(inside * _PHOTO_SHAPE)))
+        if self._insignia is not None:
+            # A rank with a word too long to stand beside the insignia, as some German ones, stands above it.
+            self._rank.ensurePolished()
+            longest = max(self._rank.fontMetrics().horizontalAdvance(word) for word in self._rank.text().split())
+            fits = longest < inside - self._insignia.width() - SIZES["space.2"]
+            (self._words if fits else self._above).insertWidget(0, self._rank)
         if isinstance(self.name, NameButton):
             self.name.ensurePolished()
             for characters in range(len(self.name.accessibleName()), 5, -1):  # The longest lines that fit.

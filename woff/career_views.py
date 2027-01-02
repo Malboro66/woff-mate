@@ -36,6 +36,7 @@ class CareerMember:
     medals: tuple[str, ...] = ()  # Of a companion; the Dossier gives them no date.
     birth_place: str = ""
     papers: PilotPapers | None = None  # Of a companion who is a pilot: his badge and his paper.
+    insignia: str = ""  # Of his rank: the name of its drawing, empty when there is none.
 
     @property
     def rank_and_role(self) -> str:
@@ -427,6 +428,7 @@ class HistoricalPilot:
     photo: bytes | None
     biography: tuple[str, ...]  # Paragraphs, about the whole life.
     medals: tuple[AceMedal, ...] = ()  # Received by that day; the game has none, so they are the project's.
+    insignia: str = ""  # Of that rank, as for a CareerMember.
 
 
 def squadron_unit(name: str) -> str:
