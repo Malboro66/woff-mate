@@ -234,6 +234,12 @@ def test_his_last_status_of_a_date_decides(person):
     assert value(career("Prisoner of War", "In Service"), 0) == 55
 
 
+def test_a_pilot_who_returns_wounded_from_prison_was_lost_before():
+    career = squadron(status="Prisoner of War")
+    career.dossiers(dossier(ZERO, status="Wounded"))
+    assert value(career, 0) == 70
+
+
 def test_after_the_death_of_the_pilot_nothing_counts():
     career = squadron()
     career.log(mission(ZERO, result="Shot Down - Died", shot_down_enemy=True))
@@ -263,6 +269,17 @@ def test_on_leave_the_second_step_does_not_lower_it():
     assert recover(Condition(0, 60, 0), "leave", 1, [5]).morale == 62
     # Nothing weighs on him, so a rest brings him back from high spirits as before.
     assert recover(Condition(0, 85, 0), "leave", 1).morale == 83
+    assert recover(Condition(0, 85, 0), "leave", 1, [-5]).morale == 83
+
+
+def test_the_larger_of_the_two_weights_counts():
+    friend = squadron()
+    talk(friend, 1, "A", "career-1", **FRIEND)
+    killed_on(friend, ZERO, "A")
+    assert morale(friend, 18, 19) == [72, 73]
+    # Little remains of the grief, and the squadron is shaken.
+    spoke(friend, 18, -40)
+    assert morale(friend, 18, 19) == [72, 71]
 
 
 def test_case_27_high_spirits_do_not_lift_a_pilot_who_mourns():
@@ -450,12 +467,36 @@ def test_case_39_an_older_death_does_not_close_it():
     assert state(1) == OPEN
 
 
-def test_an_offer_of_the_group_closes_with_a_transfer():
+def test_a_death_on_the_date_of_the_invitation_closes_it():
+    talks = high(talking())
+    state = offered(talks, GRAMOPHONE, 1)
+    killed_on(talks, ZERO + 1, "A")
+    assert state(1) == CLOSED
+
+
+def whistling():
     talks = killed_on(talking(), ZERO, *"AB")
     # Encounters 1 and 21 speak of the dead first.
     for number in (1, 3, 5, 7):
         talks.fly(ZERO + number)
-    state = offered(talks, WHISTLE, 9)
+    return talks, offered(talks, WHISTLE, 9)
+
+
+def test_a_death_closes_only_the_invitation():
+    talks, state = whistling()
+    killed_on(talks, ZERO + 10, "C")
+    assert state(10) == OPEN
+
+
+def test_a_transfer_on_the_date_of_the_offer_closes_it():
+    talks, state = whistling()
+    talks.evidence.transfers = (day(ZERO + 9),)
+    talks.update()
+    assert state(9) == CLOSED
+
+
+def test_an_offer_of_the_group_closes_with_a_transfer():
+    talks, state = whistling()
     talks.evidence.transfers = (day(ZERO + 10),)
     talks.update()
     assert (state(9), state(10)) == (OPEN, CLOSED)
@@ -492,6 +533,27 @@ def test_cases_32_and_38_the_farewell():
     talks.update()
     assert value(talks, 3) == 70
     assert talks.current("encounter_resolved")[-1].facts["squadron"] == 4
+
+
+@pytest.mark.parametrize(("transfer", "expected"), [(0, 70), (3, 70), (4, 62)])
+def test_a_transfer_from_the_death_to_the_answer_takes_it_away(transfer, expected):
+    talks = farewell()
+    talks.evidence.transfers = (day(ZERO + transfer),)
+    talks.update()
+    # Everything is known here, also what came after the answer.
+    assert project_squadron(talks.ledger).value(day(ZERO + 3)) == expected
+
+
+def test_a_transfer_before_the_move_does_not_take_the_answer_away():
+    talks = of_ruleset(killed_on(talking(), ZERO, "A"), 3)
+    talks.evidence.transfers = (day(ZERO + 1),)
+    talks.update()
+    moved(talks, 2)
+    for flown in (3, 4, 5):
+        talks.fly(ZERO + flown)
+    assert talks.last(ZERO + 5)[0].encounter == rpg_encounters.FEW_WORDS
+    talks.answer(ZERO + 5, 1)
+    assert value(talks, 5) == 74
 
 
 def test_the_ruleset():

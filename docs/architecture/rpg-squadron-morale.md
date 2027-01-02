@@ -155,6 +155,7 @@ Exception: with high Discipline, the third answer is 0.
 
 **21. A few words.** The first answer of the approved [farewell](rpg-grief.md#the-four-encounters) also gives the squadron +4, unless a transfer of the pilot is dated
 on the date of the death or after it, up to the answer. The 4 is always stored, and the transfer is checked each time the value is calculated. Its lines and its other effects stay as they are.
+A transfer dated up to the move to these rules is not an event, so it does not take the 4 away.
 
 ### Second openings and replies
 
