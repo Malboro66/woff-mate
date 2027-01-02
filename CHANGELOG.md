@@ -62,6 +62,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Fixed
 
+- A career whose companion has a name with broken accents, stored by an earlier version, keeps being updated. The accents are mended in Belgian careers and where the name was refused before. British careers of a naval squadron shown as "3 Naval" or "203 RAF" are read again with naval ranks.
 - Careers that the application refused without a word are imported: every Belgian one; those of the RNAS home flights such as Yarmouth, of the British home defence squadrons and of the Australian ones; and those of the German Navy from September 1915 on. A career was also refused, in any nation, when the game had put a stray TAB in the birthplace of a companion, as in "Lubbock, TX, USA", or given him a birthday that never existed, such as 29 February 1890. A pilot of an RNAS home flight gets the eagle of the RNAS and the letter of the Royal Aero Club.
 - A fault in the squadron story can no longer stop the import of a mission or a Dossier: the story waits, and the next import brings it up to date. When you are transferred, the companions of the old squadron stop talking to you, and so does an observer as soon as you fly single-seaters.
 - A companion's death has the day of the Dossier that reports it. When the window was opened after the flight, the day of an earlier flight was taken, in the diary and in "The War This Week". The newspaper corrects the days already stored; diary entries stay as they are.
