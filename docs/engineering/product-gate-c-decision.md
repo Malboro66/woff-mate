@@ -128,7 +128,7 @@ Full suites at the tree of `1068ff0`: 4042 passed in `woff/tests` and 1227 in `t
 | G4 | P3 | Many deaths still cost time. With 8 detailed companions, 5 deaths and 500 missions, a file took 0.9 to 1.6 seconds before #334 made that part faster; the whole import was not measured again |
 | G5 | P3 | The sizes and days are a choice that the maintainer approved on paper. No loss was played yet |
 | G6 | P3 | A story that accepts these rules can't go back to the older ones |
-| G7 | P2, conditional | Since #336, a career that is not Belgian stops reading its changed Dossiers if a companion was stored with a broken accent in his name, so a death would not arrive. None of the maintainer's seven current Dossiers has such a name. Draft #339 corrects it |
+| G7 | P2, conditional | Since #336, a career that is not Belgian stops reading its changed Dossiers if a companion was stored with a broken accent in his name, so a death would not arrive. None of the maintainer's seven current Dossiers has such a name. Draft #339 corrected it, and was merged after the decision as `82cd68a` |
 
 ### Demonstration of grief
 

@@ -322,4 +322,4 @@ steps 2 and 3, the maintainer [approved them too](../engineering/product-gate-c-
 1. Real files of a companion who was wounded, missing, captured or taken to hospital. Only the words of the file can
    confirm that the application reads them.
 2. Grief for flight companions, whose death the game does not state.
-3. Squadron morale, a memorial of the dead and a burial need their own definitions.
+3. A memorial of the dead and a burial need their own definitions. That of [squadron morale](rpg-squadron-morale.md) is a draft.
