@@ -1928,7 +1928,7 @@ def ink(widget):
     return sum(rows), max(rows) / image.width()
 w.career.setCurrentIndex(0); w.navigate('SQD-01'); w.heading.setFocus(); said()
 [name] = w.page.findChild(SquadronRoster).names.values()
-QTest.mouseMove(w.heading, QPoint(1, 1)); said()
+w.scroll_area.ensureWidgetVisible(name); QTest.mouseMove(w.heading, QPoint(1, 1)); said()
 (rest, line), place = ink(name), name.geometry()
 assert line < 0.8, 'the name is underlined'
 QTest.mouseMove(name, name.rect().center()); said()
