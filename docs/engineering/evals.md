@@ -927,7 +927,8 @@ memory, in `woff/tests/test_rpg_grief.py`, and the move of a story to ruleset 3 
 `woff/tests/test_rpg_gate_c.py`. Its card and sentences are in `woff/tests/test_rpg_story.py` and `tests/test_story_desktop.py`. The
 [cases of the personal goals](../architecture/rpg-personal-goals.md#evaluation-cases) 1 to 56 and their properties are in
 `woff/tests/test_rpg_goals.py`, and a goal through the complete import, with the medals of the Dossier and the migration to
-schema 3.23, in `woff/tests/test_rpg_goals_import.py`.
+schema 3.23, in `woff/tests/test_rpg_goals_import.py`. Their card and sentences are in `woff/tests/test_rpg_story.py` and
+`tests/test_story_desktop.py`.
 
 ### Implemented confirmation and duration semantic evals
 

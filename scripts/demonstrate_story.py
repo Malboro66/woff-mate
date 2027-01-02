@@ -55,6 +55,7 @@ from woff.rpg_events import (  # noqa: E402
     event_key,
 )
 from woff.rpg_formation import formation_drafts  # noqa: E402
+from woff.rpg_goals import chosen  # noqa: E402
 from woff.rpg_grief import Losses, losses  # noqa: E402
 from woff.rpg_import import RpgImport  # noqa: E402
 from woff.rpg_outcomes import died  # noqa: E402
@@ -135,9 +136,36 @@ def lowered(ledger: list[Event], first: Callable[[int], str]) -> bool:
             and (word(was) == HIGH or told.weight(first(1)) > 0))
 
 
+def open_goal(ledger: list[Event]) -> str:
+    return next((one.key for one in chosen(career_events(ledger)[1]) if not one.end), "")
+
+
+def aim(db: DatabaseManager, stored: StoredWorld) -> bool | None:
+    """Whether a goal is set once, and given up on the same date without a trace, or nothing if none is possible."""
+    world, pilot, rpg = stored.world.world_id, stored.world.career_id, RpgImport(db)
+    path = Path(db.db_path)
+    if left := open_goal(db.rpg_worlds.ledger(world)):
+        rpg.give_up_goal(pilot, left)
+    possible = db.rpg_worlds.possible_goals(pilot)
+    if not possible:
+        return None
+    states = table(path, "rpg_states", world)
+    rpg.set_goal(pilot, possible[0].name)
+    kept = story_of(path, world)
+    try:
+        rpg.set_goal(pilot, possible[0].name)
+        return False
+    except ValueError:
+        refused = story_of(path, world) == kept
+    rpg.give_up_goal(pilot, open_goal(db.rpg_worlds.ledger(world)))
+    return refused and table(path, "rpg_states", world) == states and not open_goal(db.rpg_worlds.ledger(world))
+
+
 def lose_a_friend(db: DatabaseManager, stored: StoredWorld) -> tuple[bool, bool] | None:
     """Whether an invented loss gives the grief of a friend and lowers the squadron, or nothing if none can be invented."""
     pilot, world = stored.world.career_id, stored.world.world_id
+    if left := open_goal(db.rpg_worlds.ledger(world)):
+        RpgImport(db).give_up_goal(pilot, left)  # Its end would move his morale in the days that are compared.
     ledger, today = db.rpg_worlds.ledger(world), stored.projected_at or stored.world.activation
     found = standings(pilot, career_events(ledger, today)[1])
     last = rows(Path(db.db_path), f"SELECT id FROM dossier_records WHERE pilotId = '{pilot}' "
@@ -332,6 +360,21 @@ def demonstrate(config: WatchdogConfig) -> bool:
                   "was refused")
         else:
             print("[----] no conversation is waiting, so none was answered")
+
+        aiming, _ = on("aiming", mine)
+        aimed = []
+        for stored in active:
+            others = [other.world.world_id for other in every if other.world.world_id != stored.world.world_id]
+            untouched = [story_of(aiming, other) for other in others]
+            done_well = opened(aiming, lambda db, stored=stored: aim(db, stored))
+            if done_well is not None:
+                aimed.append(done_well and untouched == [story_of(aiming, other) for other in others])
+        if aimed:
+            check(all(aimed) and healthy(aiming),
+                  f"in {len(aimed)} stories a goal was set in a copy: a second one was refused, giving it up on the same "
+                  "date left every state as it was, and no other story changed")
+        else:
+            print("[----] no story can set a goal now, so none was set")
 
         mourning, _ = on("mourning", mine)
         mourned, subdued = [], []

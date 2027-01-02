@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from ..database import DatabaseManager
 from ..rpg_import import RpgImport
 from ..rpg_squadron import LOSSES
 from .test_pilot_death_evidence import SHOT
@@ -63,6 +64,7 @@ def test_the_demonstration_of_the_story(tmp_path: Path, damage: str) -> None:
     if not damage:
         assert "1 waiting conversations answered" in done.stdout and "0 older stories" in done.stdout
         assert "in 1 stories a friend was killed" in done.stdout
+        assert "in 1 stories a goal was set" in done.stdout
         assert "in 1 stories the same loss lowered the spirits of the squadron" in done.stdout
     assert str(tmp_path) not in done.stdout and "Able" not in done.stdout and "Synthetic" not in done.stdout
     assert Path(game.database_path).read_bytes() == source
@@ -129,6 +131,18 @@ def test_the_demonstration_passes_on_every_sound_database(
     told = capsys.readouterr().out
     assert passed, told
     assert f"in {1 + another} stories a friend was killed" in told
+
+
+def test_the_demonstration_passes_while_a_goal_is_open(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from scripts.demonstrate_story import demonstrate
+
+    from ..config import load_config
+
+    game, config = played(tmp_path)
+    with closing(DatabaseManager(game.database_path)) as db:
+        [(pilot,)] = rows(db, "SELECT pilotId FROM rpg_worlds")
+        RpgImport(db).set_goal(pilot, "one victory")
+    assert demonstrate(load_config(str(config))), capsys.readouterr().out
 
 
 def _refuses(self: RpgImport, pilot_id: str, read: object) -> None:

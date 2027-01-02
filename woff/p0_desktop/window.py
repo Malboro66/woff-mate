@@ -153,6 +153,7 @@ from .story import (
     DossierStoryCard,
     EncounterPage,
     FlightCard,
+    GoalCard,
     GroundCrewCard,
     OutcomeCard,
     PeopleCard,
@@ -294,6 +295,10 @@ class StoryActions(Protocol):
 
     def answer(self, career: str, encounter: str, number: int) -> Future[bool]: ...
 
+    def set_goal(self, career: str, name: str) -> Future[bool]: ...
+
+    def give_up_goal(self, career: str, key: str) -> Future[bool]: ...
+
     def keep_papers(self, career: str, number: str | None, day: str | None,
                     biography: str, kingdom: str | None = None) -> Future[bool]: ...
 
@@ -325,6 +330,45 @@ class _Talk:
     result: Future[bool]
     worked: bool | None = None
     told: bool = False  # Whether his page already showed what came of it.
+
+
+@dataclass
+class _GoalDesk:
+    """The card of the goal of one career: what is marked in it, and a press on its way to the database."""
+
+    career: PilotId
+    draw: Callable[[], None]
+    start: Callable[[_GoalDesk, Callable[[StoryActions], Future[bool]]], None]
+    chosen: str = ""
+    leaving: bool = False
+    pressed: str = ""
+    """What the card says if the last press fails."""
+    failure: str = ""
+    told: bool = False  # Whether the card already showed the failure.
+    result: Future[bool] | None = None
+
+    @property
+    def working(self) -> bool:
+        return self.result is not None
+
+    def choose(self, name: str) -> None:
+        self.chosen = name
+
+    def ask(self) -> None:
+        self.leaving, self.failure = True, ""
+        self.draw()
+
+    def keep(self) -> None:
+        self.leaving = False
+        self.draw()
+
+    def set_goal(self, name: str) -> None:
+        self.pressed = "Your goal was not set. Your records were not changed."
+        self.start(self, lambda actions: actions.set_goal(self.career.value, name))
+
+    def give_up(self, key: str) -> None:
+        self.pressed = "Your goal was not given up. Your records were not changed."
+        self.start(self, lambda actions: actions.give_up_goal(self.career.value, key))
 
 
 @dataclass
@@ -434,6 +478,7 @@ class P0Window(QMainWindow):
         self._companion_paper: str | None = None
         self._drafts: dict[PilotId, Draft] = {}  # What he wrote and did not save, until the window closes.
         self._keeping: _Keeping | None = None
+        self._desks: dict[PilotId, _GoalDesk] = {}
         self._not_kept: set[PilotId] = set()  # Whose draft could not be saved, until it is or he gives up.
         self._answered = QTimer(self, interval=100)
         self._answered.timeout.connect(self._read_answers)
@@ -890,7 +935,9 @@ class P0Window(QMainWindow):
                 return ""  # Its name counts the missions.
             if isinstance(one, QPushButton) and one.objectName() == "month":
                 return one.text()  # Its name counts the entries.
-            return one.accessibleName() or (one.text() if isinstance(one, (QPushButton, QCheckBox, QRadioButton)) else "")
+            if isinstance(one, QRadioButton):
+                return " ".join(one.text().split())  # That of a goal has a last day, which moves with the campaign.
+            return one.accessibleName() or (one.text() if isinstance(one, (QPushButton, QCheckBox)) else "")
 
         alike = [one for one in self.page.findChildren(type(widget)) if name(one) == name(widget)]
         return type(widget), name(widget), alike.index(widget) if widget in alike else -1
@@ -1809,6 +1856,8 @@ class P0Window(QMainWindow):
     def _leave_story(self) -> None:
         """What came of an earlier press is told on one visit, the first after the answer."""
         self._story_choice = False
+        self._desks = {career: desk for career, desk in self._desks.items()
+                       if desk.working or (desk.failure and not desk.told)}
         self._work = {career: work for career, work in self._work.items()
                       if work.worked is None or not work.told}
 
@@ -1840,6 +1889,44 @@ class P0Window(QMainWindow):
             return link_card(caption, self._open_choice)
         return made
 
+    # ── The goal of the pilot ──
+
+    def _goal_card(self, story: CareerStory) -> GoalCard | None:
+        goals, career = story.goals, story.career
+        if goals is None:
+            return None
+        if self._actions is None:
+            return GoalCard(goals, None) if goals.current is not None else None
+        if goals.current is None and not goals.possible and not goals.closed:
+            return None
+        if career not in self._desks:
+            self._desks[career] = _GoalDesk(career, self._draw_goal, self._start_goal)
+        desk = self._desks[career]
+        desk.told = bool(desk.failure)
+        return GoalCard(goals, desk)
+
+    def _draw_goal(self) -> None:
+        self._render(focus=False)
+        for made in self.page.findChildren(GoalCard):
+            self._arrive(made.failure or made)
+
+    def _start_goal(self, desk: _GoalDesk, press: Callable[[StoryActions], Future[bool]]) -> None:
+        if desk.working or self._actions is None:
+            return
+        desk.failure, desk.result = "", press(self._actions)
+        self._answered.start()
+        self._render(focus=False)
+
+    def _read_goals(self) -> None:
+        for career, desk in self._desks.items():
+            if desk.result is None or not desk.result.done():
+                continue
+            worked = desk.result.exception() is None and desk.result.result()
+            desk.result, desk.leaving, desk.failure = None, False, "" if worked else desk.pressed
+            reading = self._rendered is not None and self._rendered[0] == "detail"
+            if career == self.active_career_id and self.destination == "DOS-01" and not reading:
+                self._draw_goal()
+
     def _open_choice(self) -> None:
         self._story_choice = True
         self._render(focus=False)
@@ -1867,6 +1954,7 @@ class P0Window(QMainWindow):
     def _read_answers(self) -> None:
         self._read_talk()
         self._read_keeping()
+        self._read_goals()
         for career, work in self._work.items():
             if work.worked is not None or not work.result.done():
                 continue
@@ -1878,7 +1966,7 @@ class P0Window(QMainWindow):
                 self._show_answer()
         if (all(work.worked is not None for work in self._work.values())
                 and (self._talk is None or self._talk.worked is not None)
-                and self._keeping is None):
+                and self._keeping is None and not any(desk.working for desk in self._desks.values())):
             self._answered.stop()
 
     def _show_answer(self) -> None:
@@ -1916,6 +2004,8 @@ class P0Window(QMainWindow):
             cards.append(no_date_card())
         if dossier and (story.condition is not None or story.traits):
             cards.append(DossierStoryCard(story.condition, story.traits))
+        if dossier:
+            cards.append(self._goal_card(story))
         if not dossier and story.changes:
             cards.append(SinceCard(story, lambda: self.navigate("DOS-01"), self._open_companion))
         shown = [made for made in cards if made is not None]
