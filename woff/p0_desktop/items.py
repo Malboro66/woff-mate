@@ -192,9 +192,14 @@ class RankCard(QWidget):
 
     def fit(self, width: int) -> None:
         self._shown.fit(QSize(width, width * 2))
+        self._name.ensurePolished()
+        # No word of the rank is broken: some German ones are wider than the small insignia.
+        metrics = self._name.fontMetrics()
+        width = max(width, *(metrics.horizontalAdvance(word) + metrics.averageCharWidth()
+                             for word in self._name.text().split()))
         self.setFixedWidth(width)
         # The layouts around it do not ask how tall a rank of two lines is.
-        self._name.ensurePolished()
+        self._name.setMinimumHeight(0)
         self._name.setMinimumHeight(self._name.heightForWidth(width))
 
 

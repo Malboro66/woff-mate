@@ -64,3 +64,22 @@ from woff.p0_desktop.widgets import GamePicture
 app.processEvents()
 assert not [p for p in w.page.findChildren(GamePicture) if p.accessibleName().startswith('Insignia')]
 """)
+
+
+@pytest.mark.parametrize("rank", ["Oberflugmeister", "Unteroffizier", "Oberleutnant zur See", "Vizefeldwebel"])
+def test_no_word_of_a_rank_is_broken(tmp_path: Path, rank: str) -> None:
+    path = career_database(tmp_path)
+    change(path, "UPDATE pilots SET nation = 'German', rank = ? WHERE id = ?", rank, OWNER)
+    _window(path, f"RANK = {rank!r}" + """
+from woff.p0_desktop.items import RankCard
+def name():
+    app.processEvents(); app.processEvents()
+    card, = w.page.findChildren(RankCard); label, = [l for l in card.findChildren(QLabel) if l.text() == RANK]
+    return label
+w.resize(1440, 800); before = name().height()
+for width in (680, 1056, 1440):
+    w.resize(width, 800); label = name()
+    assert max(label.fontMetrics().horizontalAdvance(word) for word in RANK.split()) < label.width(), width
+    assert not w.scroll_area.horizontalScrollBar().maximum()
+assert name().height() == before
+""")

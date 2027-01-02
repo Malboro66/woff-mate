@@ -18,12 +18,12 @@ Only the ranks that the game gives to pilots are drawn ([rpg-rank-order.md](arch
 
 ## Choices and gaps
 
-- **Stars of the RNAS:** they were introduced in June 1917; the day is not known, so the 1st is used. Before it, a Flight Commander has the two stripes of a Flight Lieutenant, and a Squadron Commander two and a half stripes. The source names no Flight Commander before that month, so his stripes are inferred.
+- **Stars of the RNAS:** they were introduced in June 1917; the day is not known, so the 1st is used. A career without any date has the stars. Before it, a Flight Commander has the two stripes of a Flight Lieutenant, and a Squadron Commander two and a half stripes. The source names no Flight Commander before that month, so his stripes are inferred.
 - **Squadron Commander after June 1917:** one of eight years' seniority kept two and a half stripes without stars. The game does not give the seniority, so every one has the two stars.
 - **Royal Air Force:** the game keeps the army ranks after 1 April 1918, and the drawing stays that of the RFC.
 - **2nd Lieutenant of the United States:** the gold bar dates from 1917. The drawing does not change with the day.
 - **Lt Colonel and Captain of the United States:** the source does not describe those of 1917 and 1918 directly; the drawings follow its earlier history and the later pattern.
 - **France before the horizon blue:** the earlier dark uniforms had other bars by branch. The drawing does not change with the day. "Adjutant" is the game's spelling.
-- **The five `Flug-` ranks of the German Navy:** no source that shows their insignia was found. They have those of the general ranks that the order of [rpg-rank-order.md](architecture/rpg-rank-order.md) suggests: Maat, Obermaat, Vizefeldwebel, Deckoffizier and Oberdeckoffizier. The first three are sleeve patches and the last two shoulder straps.
+- **The five `Flug-` ranks of the German Navy:** no source that shows their insignia was found. They have those of Maat, Obermaat, Vizefeldwebel, Deckoffizier and Oberdeckoffizier. This is a choice: Flugmeister and Oberflugmeister are formed like the titles of the Deckoffiziere, such as Steuermann and Obersteuermann, but the order of [rpg-rank-order.md](architecture/rpg-rank-order.md) would also allow Feldwebel for Flugmeister. The first three are sleeve patches and the last two shoulder straps.
 - **German shoulder boards** have no device of the flying troops and no unit number, and the black thread is that of Prussia, also for Bavarians.
 - **Belgium:** the source covers the khaki uniform from 1916 to 1935 and shows no colors for the aviation, so the stars are drawn on the plain collar of the coat. The silver star of Capitaine rests on this source alone. The drawing does not change with the day. "1.eme Lieutenant" is the game's spelling.
