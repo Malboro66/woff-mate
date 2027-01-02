@@ -14,6 +14,7 @@ from .career_views import (
     CompanionStory,
     HeldTrait,
     PilotCondition,
+    SquadronSpirits,
     StoryBand,
     StoryCause,
     StoryChange,
@@ -29,15 +30,18 @@ from .rpg_condition import band, project_condition
 from .rpg_encounters import ANSWERED, OPEN, closed_by, offers
 from .rpg_events import (
     RULESET_VERSION,
+    SQUADRON_SINCE,
     career_events,
     unmarked,
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
-from .rpg_grief import MISSING, losses
+from .rpg_grief import GRIEF_SINCE, MISSING, losses
 from .rpg_ground_crew import GROUND_CREW, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION
 from .rpg_outcomes import CAREER_ENDED
 from .rpg_social import RESTING_REGARD, Memory, memory_band, project_social, regard_band
+from .rpg_squadron import project_squadron
+from .rpg_squadron import word as squadron_word
 from .rpg_story import (
     ENCOUNTER,
     Cause,
@@ -46,7 +50,9 @@ from .rpg_story import (
     already_ended,
     band_causes,
     moving_cause,
+    squadron_causes,
     standings,
+    traced,
 )
 from .rpg_traits import held_traits
 from .ui_contracts import PilotId
@@ -56,6 +62,8 @@ _STATES = (StorySubject.STRESS, StorySubject.MORALE, StorySubject.FATIGUE)
 _CONDITION_CAUSES = 2
 _REGARD_CAUSES = 3
 _MEMORIES = 3
+_SQUADRON_CAUSES = 3
+_GAINS = (("grief", GRIEF_SINCE), ("squadron", SQUADRON_SINCE))
 _BEGUN = {StoryState.ACTIVE, StoryState.NEWER_RULES}
 
 _Trace = dict[tuple[str, str, str], list[TracedChange]]
@@ -101,8 +109,10 @@ class _Telling:
         self._world = str(world["id"])
         self._activation = date.fromisoformat(str(world["activation"]))
         self._today = str(world["projectedAt"] or world["activation"])
-        self._own_rules = world["rulesetVersion"] == RULESET_VERSION
-        self._older_rules = isinstance(world["rulesetVersion"], int) and world["rulesetVersion"] < RULESET_VERSION
+        ruleset = world["rulesetVersion"]
+        self._own_rules = ruleset == RULESET_VERSION
+        self._older_rules = isinstance(ruleset, int) and ruleset < RULESET_VERSION
+        self._gains = tuple(name for name, since in _GAINS if isinstance(ruleset, int) and ruleset < since)
         self._owner = StoryOwner(career, self._world)
         self._ledger = reader.story_events(self._world)
         self._pilot, self._events = career_events(self._ledger, self._today)
@@ -118,6 +128,7 @@ class _Telling:
         self._standings = standings(self._pilot, self._events)
         self._held = held_traits(self._ledger, self._today)
         self._losses = losses(self._ledger, self._today)
+        self._squadron = project_squadron(self._ledger, self._today)
         self._people = companions(self._ledger, self._today)
         self._names = {person: made.name for person, made in self._people.items() if made.name}
         for row in reader.names(self._career):
@@ -143,7 +154,23 @@ class _Telling:
             () if ended else self._changes(told),
             tuple(HeldTrait(self._owner, trait, date.fromisoformat(event.effective_at))
                   for trait, event in sorted(self._held.items(), key=lambda item: item[1].effective_at)),
-            tuple(told), self._encounters())
+            tuple(told), self._encounters(), None if ended else self._spirits(), self._gains)
+
+    def _spirits(self) -> SquadronSpirits | None:
+        word = self._squadron.word(self._today)
+        if not word:
+            return None
+        causes = squadron_causes(
+            word, traced(self._squadron.standing(self._today), self._pilot), self._by_id, _SQUADRON_CAUSES)
+        return SquadronSpirits(self._owner, StoryBand(word, self._causes(causes)))
+
+    def _weighs(self) -> str:
+        """What he notices of the squadron. A grief is said instead, and a wound stops his spirits."""
+        weight = self._squadron.weight(self._today)
+        if not weight or self._losses.mourned(self._pilot, self._today) or (
+                self._standing(self._pilot).status == "wounded"):
+            return ""
+        return "weighs" if weight > 0 else "lifts"
 
     def _encounters(self) -> tuple[StoryEncounter, ...]:
         """The answers are of the rules of this application, so an older story shows none."""
@@ -200,7 +227,7 @@ class _Telling:
                 word, self._trace.get(place, ()), self._by_id, _CONDITION_CAUSES)))
 
         return PilotCondition(self._owner, told("fatigue"), told("morale"), told("stress"),
-                              self._mourned(self._pilot))
+                              self._mourned(self._pilot), self._weighs())
 
     def _mourned(self, mourner: str) -> str:
         """The man of the largest grief. One without a name is never shown."""
@@ -284,6 +311,7 @@ class _Telling:
         first = max(flown)
         before = (date.fromisoformat(first) - timedelta(days=1)).isoformat()
         return (*self._trait_changes(before, first), *self._state_changes(before, first),
+                *self._squadron_changes(before, first),
                 *self._regard_changes(before, first, told))
 
     def _trait_changes(self, before: str, first: str) -> list[StoryChange]:
@@ -309,6 +337,15 @@ class _Telling:
                 cause = moving_cause(was, now, self._since(place, first), self._by_id)
                 found.append(StoryChange(self._owner, subject, *words, self._shown(cause)))
         return found
+
+    def _squadron_changes(self, before: str, first: str) -> list[StoryChange]:
+        was, now = self._squadron.value(before), self._squadron.value(self._today)
+        if was is None or now is None or squadron_word(was) == squadron_word(now) or any(
+                event.event_type == "squadron_changed" and event.effective_at >= first for event in self._events):
+            return []  # Two squadrons are not compared.
+        since = traced((change for change in self._squadron.changes if change.date >= first), self._pilot)
+        return [StoryChange(self._owner, StorySubject.SQUADRON, squadron_word(was), squadron_word(now),
+                            self._shown(moving_cause(was, now, since, self._by_id)))]
 
     def _regard_changes(self, before: str, first: str, told: Sequence[CompanionStory]) -> list[StoryChange]:
         earlier = project_social(self._ledger, before)

@@ -156,7 +156,7 @@ says so before the press.
 - **Causes** on this card come only from the days compared. A flight before them is never counted.
 - **What appears:** only changes of band, and Traits gained or lost. If nothing changed, the card
   is absent. No text says that nothing changed.
-- **Order and limit:** Traits, then stress, morale and fatigue, then companions in the order of the
+- **Order and limit:** Traits, then stress, morale and fatigue, then the squadron, then companions in the order of the
   Squadron screen. At most three. A link, `See 1 more change` or `See {n} more changes`, opens the rest in the same card.
 - The card stays while the comparison shows a change. A later campaign date may remove it, because
   recovery counts. It is not a notification, has no counter and is not marked as read.
@@ -169,6 +169,7 @@ says so before the press.
 | Fatigue | `You are {tired}` | `Before, you were {rested}.` |
 | Morale | `Your spirits are {low}` | `Before, they were {steady}.` |
 | Stress | `Your nerves are {uneasy}` | `Before, you were {calm}.` |
+| Squadron | `The squadron is {subdued}` | `Before, it was {steady}.` |
 | Regard | `{Name} is {friendly} now` | `Before, he was {neutral} toward you.` |
 | Trait gained | `New reputation: {Ace}` | None |
 | Trait lost | `Reputation lost: {Braggart}` | None. The title stands alone, without a cause. |
@@ -208,6 +209,8 @@ The order comes from the [bands](../architecture/rpg-psychological-state.md#comm
 - At most two causes under each scale, one sentence each. With no cause, no sentence.
 - While the pilot mourns, `You are mourning {name}.` comes first below `Spirits`, also in Operations and besides the two causes.
   The [rules of grief](../architecture/rpg-grief.md#on-screen) say whom it names.
+- When he does not mourn and is not wounded, `The spirits of the squadron weigh on you.` or `The spirits of the squadron lift you.`
+  takes that place while the squadron is not steady.
 - **Traits** appear with the sentence of their cause. Without any Trait, the heading and the
   section are absent.
 - When a career ends, `How you are bearing up` disappears, because a dead, captured or retired
@@ -245,6 +248,9 @@ after it began. Below the list, one line says
 | Member without complete identity | Empty. He has no page. No text explains it. |
 | Dead companion | Empty in the list. His page says `Toward you, until {date}` above the last band, with the date when his death became known. If his first known status was already dead, his page shows only the game records. |
 
+**The squadron as a whole** has a card on ruled paper below the members: `The squadron is {subdued}.` and at most three causes, by the
+[rules of squadron morale](../architecture/rpg-squadron-morale.md#on-screen).
+
 **Ground crew** has its own card, on ruled paper, below the members. Each row has the name, then
 `Your mechanic, created by WoFF Mate` or `Squadron adjutant, created by WoFF Mate`. They never enter the members list or a count.
 
@@ -280,7 +286,7 @@ When a newer ruleset exists for an active career, Operations shows a card on rul
 | Part | Text |
 |---|---|
 | Title | `The squadron story has new rules` |
-| Body | `WoFF Mate can replay your story with them. What happened stays the same, but your condition and what your companions think of you may change. A backup is made first.` Then `From now on, losing a companion who was close to you weighs on you for longer. Others mourn him too, and may come to talk to you about him.` |
+| Body | `WoFF Mate can replay your story with them. What happened stays the same, but your condition and what your companions think of you may change. A backup is made first.` Then `From now on, losing a companion who was close to you weighs on you for longer. Others mourn him too, and may come to talk to you about him.` and `From now on, the squadron has spirits of its own. Losses lower them, victories raise them, and some of what you say to the men counts too.` A story reads only about the rules that it does not have yet. |
 | Actions | `Use the new rules`, `Keep the current rules` |
 | It worked | `Your story now uses the new rules.` |
 | It failed | `The rules were not changed. Your story is as it was.` |
@@ -363,6 +369,10 @@ was first known, so their sentence says `by {date}` and never `on {date}`.
 | Claim confirmed | `Your victory had been confirmed by {date}.` | `Your victory was confirmed.` | `Your confirmed victory` |
 | Claim rejected | `Your claim had been rejected by {date}.` | `Your claim was rejected.` | |
 | Companion killed | `{Name} had been killed by {date}.` | `You both lost {Name}.` | `The death of {Name}` |
+| Companion missing | `{Name} was missing by {date}.` (squadron) | | |
+| Companion captured | `{Name} had been captured by {date}.` (squadron) | | |
+| Companion wounded | `{Name} had been wounded by {date}.` (squadron) | | |
+| Victory of the formation | `Your formation reported a victory on {date}.` (squadron) | | |
 | Pilot wounded | `You had been wounded by {date}.` | `You were wounded.` | `Your wound` |
 | Pilot promoted | | `You were promoted.` | |
 | Another companion wounded | | | `The wound of {Name}` |

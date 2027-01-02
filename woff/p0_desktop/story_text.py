@@ -53,6 +53,10 @@ _CONDITION = {
     "claim confirmed": "Your victory had been confirmed by {date}.",
     "claim rejected": "Your claim had been rejected by {date}.",
     "companion killed": "{name} had been killed by {date}.",
+    "companion missing": "{name} was missing by {date}.",
+    "companion captured": "{name} had been captured by {date}.",
+    "companion wounded": "{name} had been wounded by {date}.",
+    "formation victory": "Your formation reported a victory on {date}.",
     "missing man alive": "You knew by {date} that {name} was alive.",
     "wounded": "You had been wounded by {date}.",
     "minor injury": "You were bruised on {date}.",
@@ -96,11 +100,16 @@ _TRAITS = {
     "Good Comrade": "By {date}, you had stood by people in most of your last ten talks.",
     "Aloof": "By {date}, you had turned people away in most of your last ten talks.",
 }
+WEIGHT: Mapping[str, str] = {
+    "weighs": "The spirits of the squadron weigh on you.",
+    "lifts": "The spirits of the squadron lift you.",
+}
 _TITLES = {
     StorySubject.FATIGUE: ("You are {now}", "Before, you were {before}."),
     StorySubject.MORALE: ("Your spirits are {now}", "Before, they were {before}."),
     StorySubject.STRESS: ("Your nerves are {now}", "Before, you were {before}."),
     StorySubject.REGARD: ("{name} is {now} now", "Before, he was {before} toward you."),
+    StorySubject.SQUADRON: ("The squadron is {now}", "Before, it was {before}."),
 }
 
 
@@ -124,6 +133,10 @@ def condition_sentence(cause: StoryCause) -> str | None:
     origin = _ROLES.get(cause.role, "")
     name = f"{cause.person} ({origin[0].lower()}{origin[1:]})" if origin else cause.person
     return _filled(_CONDITION, cause.kind, day, name)
+
+
+def squadron_sentence(word: str) -> str:
+    return f"The squadron is {word.lower()}."
 
 
 def regard_sentence(cause: StoryCause) -> str | None:

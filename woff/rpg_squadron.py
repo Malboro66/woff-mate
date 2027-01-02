@@ -75,6 +75,19 @@ class SquadronMorale:
         """What it takes from the resting morale of the pilot. Below 0, it lifts him."""
         return WEIGHTS.get(self.word(day), 0)
 
+    def standing(self, day: str) -> list[SquadronChange]:
+        """The changes since the value was last at rest, or on the other side of it."""
+        now = self.value(day)
+        if now is None or now == RESTING:
+            return []
+        first = date.fromisoformat(day)
+        while True:
+            value = self.value((first - timedelta(1)).isoformat())
+            if value is None or (value - RESTING) * (now - RESTING) <= 0:
+                break
+            first -= timedelta(1)
+        return [change for change in self.changes if first.isoformat() <= change.date <= day]
+
     def days_low(self, day: str) -> int:
         """The days passed since the squadron stopped being steady, or -1 if it is steady."""
         passed, today = -1, date.fromisoformat(day)

@@ -10,6 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
+- The squadron has spirits of its own in the squadron story: losses lower them, victories raise them, and three new encounters let you help or make things worse. Squadron says how the men are and why, and Operations says when it weighs on your pilot or lifts him. A story in progress changes only when you accept the new rules.
 - The Pilot Dossier, in the experimental window, shows the insignia of your pilot's rank beside his name, with the rank below it, for the ranks that the game gives to British, American, French, Belgian and German pilots, those of the two naval services included. The stars of the British naval flight and squadron commanders appear in June 1917.
 - Squadron, in the experimental window, shows the medals of the best known historical aces, under the portrait and, with the day of each, in the profile: Boelcke has the Pour le Merite from 12 January 1916. The game lists none for them, so the list is WoFF Mate's own, with its sources. It covers German, British and French aces, and only medals whose date is known.
 - An officer of the Royal Flying Corps who trained from May 1916 has his graduation certificate in the Pilot Dossier, filled in with his name, rank, date and number.

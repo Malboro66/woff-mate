@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from .rpg_events import UNKNOWN, Event, normalize_service_status
 from .rpg_outcomes import CAREER_ENDED, died
 from .rpg_social import INFLUENCE
+from .rpg_squadron import HIGH, STEADY, SquadronChange
 
 FLIGHTS = "flights"
 RECOVERY = "recovery"
@@ -202,6 +203,26 @@ def moving_cause(
     if not found or (time if raised else -time) > abs(found[0].amount):
         return Cause(RECOVERY, raised)
     return found[0].cause
+
+
+_LOST = {"killed": "companion killed", "missing": "companion missing", "prisoner": "companion captured",
+         "wounded": "companion wounded"}
+
+
+def traced(changes: Iterable[SquadronChange], pilot: str) -> list[TracedChange]:
+    """The changes of the squadron as lines of a trace, with the kind of each cause."""
+    return [TracedChange(change.date, change.rule if change.person == pilot else _LOST.get(change.rule, change.rule),
+                         change.amount, "", change.event_id) for change in changes]
+
+
+def squadron_causes(word: str, changes: Iterable[TracedChange], events: Mapping[str, Event],
+                    limit: int) -> tuple[Cause, ...]:
+    """What moved the squadron in the direction of its word, the largest first and then the latest."""
+    if word == STEADY:
+        return ()
+    found = _grouped(((change, change.amount) for change in changes if (change.amount > 0) == (word == HIGH)),
+                     events, (), False)
+    return tuple(item.cause for item in found[:limit])
 
 
 @dataclass(frozen=True)
