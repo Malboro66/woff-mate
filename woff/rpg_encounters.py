@@ -33,6 +33,7 @@ from .rpg_ground_crew import ADJUTANT, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION, flies_two_seaters
 from .rpg_outcomes import CAREER_ENDED, died, fatal_missions, landing_of
 from .rpg_social import project_social
+from .rpg_squadron import HIGH, SHAKEN, SUBDUED, SquadronMorale, project_squadron
 
 SUPPORTIVE, NEUTRAL, DISMISSIVE = "supportive", "neutral", "dismissive"
 FAMILIARITY = 3
@@ -58,10 +59,13 @@ FAVOUR, WHAT_YOU_SAID, AS_YOU_TOLD, WHOSE_SIDE = range(9, 13)
 STILL_HANDS, SIT_DOWN, QUIET_MAN = range(13, 16)
 ALL_DAY, IN_A_FIGHT, BETWEEN_TWO, AWAKE, REPORTS = EVERYDAY = tuple(range(16, 21))
 FEW_WORDS, HIS_THINGS, HIS_GLASS, HIS_NAME = GRIEF = tuple(range(21, 25))
+WORDS_AT_DINNER, WHISTLE, GRAMOPHONE = SQUADRON = tuple(range(25, 28))
 # The groups before everyday life, in their order.
-FIRST = (*range(EMPTY_BED, NEW_COMRADE), *GRIEF, *range(NEW_COMRADE, ALL_DAY))
+FIRST = (*range(EMPTY_BED, NEW_COMRADE), *GRIEF, *SQUADRON, *range(NEW_COMRADE, ALL_DAY))
 DAYS_BETWEEN_GRIEFS = 5
 NAME_WAITS = 5
+QUIET_DAYS = 5
+"""The mechanic speaks when the squadron has been low for more days than these."""
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,8 @@ class Answer:
     remembered: bool = False
     eases: bool = False
     """Whether it shortens the grief for the man whom the opening names."""
+    squadron: int = 0
+    """What it gives the spirits of the squadron."""
 
 
 @dataclass(frozen=True)
@@ -88,16 +94,17 @@ class Encounter:
 
 
 def _s(regard: int, f: int = 0, m: int = 0, s: int = 0, mark: str = "", memory: bool = False,
-       eases: bool = False) -> Answer:
-    return Answer(SUPPORTIVE, regard, f, m, s, mark, memory, eases)
+       eases: bool = False, q: int = 0) -> Answer:
+    return Answer(SUPPORTIVE, regard, f, m, s, mark, memory, eases, q)
 
 
 def _n(regard: int, f: int = 0, m: int = 0, s: int = 0, mark: str = "", memory: bool = False) -> Answer:
     return Answer(NEUTRAL, regard, f, m, s, mark, memory)
 
 
-def _d(regard: int, f: int = 0, m: int = 0, s: int = 0, mark: str = "", memory: bool = False) -> Answer:
-    return Answer(DISMISSIVE, regard, f, m, s, mark, memory)
+def _d(regard: int, f: int = 0, m: int = 0, s: int = 0, mark: str = "", memory: bool = False,
+       q: int = 0) -> Answer:
+    return Answer(DISMISSIVE, regard, f, m, s, mark, memory, squadron=q)
 
 
 ENCOUNTERS: dict[int, Encounter] = {
@@ -135,11 +142,14 @@ ENCOUNTERS: dict[int, Encounter] = {
     REPORTS: Encounter(
         (_s(6, f=6, mark="E"), _n(2, f=3), _d(-6, f=-3, memory=True)), "credit", "high", {2: 0}),
     FEW_WORDS: Encounter(
-        (_s(5, f=3, mark="E", eases=True), _n(1), _d(-5, s=-3)), "sociability", "low", {2: 3}),
+        (_s(5, f=3, mark="E", eases=True, q=4), _n(1), _d(-5, s=-3)), "sociability", "low", {2: 3}),
     HIS_THINGS: Encounter(
         (_s(6, s=5, mark="O", eases=True), _n(0), _d(-3, s=-3)), "priority", "high", {2: 2}),
     HIS_GLASS: Encounter((_s(6, f=5, mark="E", eases=True), _n(2), _d(-6)), "warmth", "low", {3: 0}),
     HIS_NAME: Encounter((_s(6, s=5, mark="O", eases=True), _n(2), _d(-6)), "discipline", "high", {3: 2}),
+    WORDS_AT_DINNER: Encounter((_s(5, f=3, mark="B", q=6), _n(0), _d(-4, q=-3)), "sociability", "low", {2: 3}),
+    WHISTLE: Encounter((_s(6, f=3, mark="E", q=4), _n(1), _d(-5, q=-2)), "discipline", "high", {3: -1}),
+    GRAMOPHONE: Encounter((_s(5, f=8, mark="E", q=3), _n(0), _d(-6, q=-5)), "discipline", "high", {3: 0}),
 }
 # The answers of the mechanic's encounter that also reach the adjutant.
 _ADJUTANT_REGARD = {1: -4, 3: 5}
@@ -221,6 +231,10 @@ class _Campaign:
     def losses(self) -> Losses:
         return losses(self.ledger, self.until)
 
+    @cached_property
+    def squadron(self) -> SquadronMorale:
+        return project_squadron(self.ledger, self.until)
+
     # ── People ──
 
     def status(self, person: str, day: str) -> str:
@@ -280,6 +294,8 @@ class _Campaign:
         """Everybody who could speak now, each with the latest thing to speak about."""
         if encounter in GRIEF:
             return self._about_the_dead(encounter, day, begins)
+        if encounter in SQUADRON:
+            return [_Trigger(person) for person in self._about_the_squadron(encounter, day)]
         # A death that the group Grief told still serves encounter 1.
         used = {offer.cause for offer in self.offers if offer.encounter not in GRIEF}
         if encounter <= REFUSED:
@@ -355,6 +371,22 @@ class _Campaign:
                 found.append(_Trigger(speaker, griefs[0].cause, griefs[0].person))
         return found
 
+    def _about_the_squadron(self, encounter: int, day: str) -> list[str]:
+        word = self.squadron.word(day)
+        if encounter == WORDS_AT_DINNER:
+            return [ADJUTANT] if word == SHAKEN else []
+        if encounter == WHISTLE:
+            return [MECHANIC] if word == SUBDUED and self.squadron.days_low(day) > QUIET_DAYS else []
+        if word != HIGH or self.losses.mourned(self.pilot, day) or any(
+            event.effective_at == day and self._killed(event) for event in self.events
+        ):
+            return []
+        return [person for person in self.fliers(day) if not self.losses.mourned(person, day)]
+
+    def _killed(self, event: Event) -> bool:
+        """Whether an event states the death of a companion, as encounter 1 reads it."""
+        return self.serves(EMPTY_BED, event)
+
     def _speakers(
         self, encounter: int, day: str, formations: Mapping[str, Collection[str]]
     ) -> list[str]:
@@ -416,6 +448,7 @@ class _Campaign:
             or self._left(offer, day)
             or not self._holds(offer)
             or offer.encounter in GRIEF and self._alive(offer, day)
+            or offer.encounter in SQUADRON and self._over(offer, day)
         ):
             return CLOSED
         return SUSPENDED if self.status(self.pilot, day) in AWAY else OPEN
@@ -482,6 +515,15 @@ class _Campaign:
         return any(
             event.event_type == "status_changed" and event.aggregate_id == offer.about and not event.withdrawn
             and death < event.effective_at <= day and event.facts["after"] in ALIVE
+            for event in [*current_events(self.ledger[:made]), *self.ledger[made:]]
+        )
+
+    def _over(self, offer: Offer, day: str) -> bool:
+        """Whether what was known at the offer, or read after it, ever ended its occasion."""
+        made = self._made(offer)
+        return any(
+            not event.withdrawn and offer.date <= event.effective_at <= day
+            and (event.event_type == "squadron_changed" or offer.encounter == GRAMOPHONE and self._killed(event))
             for event in [*current_events(self.ledger[:made]), *self.ledger[made:]]
         )
 
@@ -673,6 +715,8 @@ def resolve(
         payload["about"] = offer.about
         if answer.eases:
             payload["grief"] = EASED_BY
+    if offer.encounter in {FEW_WORDS, *SQUADRON}:
+        payload["squadron"] = answer.squadron
     draft = Draft(
         "encounter_resolved", (offer.key,), day, payload,
         ("relationship", "|".join(sorted((campaign.pilot, offer.speaker)))), "Player choice",

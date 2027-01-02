@@ -23,14 +23,16 @@ from .rpg_observers import OBSERVER_COMPANION, first_two_seater
 from .rpg_ranks import is_promotion
 
 EVENT_SCHEMA_VERSION = 1
-RULESET_VERSION = 3
+RULESET_VERSION = 4
+SQUADRON_SINCE = 4
+"""The first ruleset with the morale of the squadron, and with the transfers of the pilot as events."""
 
 # The order of the types within one date and time.
 EVENT_TYPES = (
     "world_started", "character_created", "mission_flown", "claim_submitted",
     "claim_decided", "encounter_resolved", "days_together", "shared_missions",
-    "flown_together", "rank_changed", "status_changed", "trait_changed", "rules_changed",
-    "encounter_considered",
+    "flown_together", "rank_changed", "status_changed", "squadron_changed", "trait_changed",
+    "rules_changed", "encounter_considered",
 )
 # Traits come from the other events. Encounters are offered once and lived by the player,
 # so nothing withdraws them.
@@ -170,7 +172,7 @@ class Evidence:
     dossiers: list[DossierRecord] = field(default_factory=list)
     flights: dict[MissionKey, FlightRecord] = field(default_factory=dict)
     transfers: tuple[str, ...] = ()
-    """The dates on which PilotSquads states another squadron than before."""
+    """The dates at whose end PilotSquads states another squadron than before them."""
     names: dict[str, str] = field(default_factory=dict)
     """The full name of each companion of the Dossiers."""
     # When a decision was first read, by claim and decision. Never calculated again.
@@ -503,6 +505,15 @@ def derive(world: World, evidence: Evidence, ledger: Iterable[Event] = ()) -> li
     for person, stated in observers.items():
         drafts += _days_together(created[person], pilot | {person: stated}, evidence, crew=())
     drafts += _shared_missions(world, people, missions)
+    known = list(ledger)
+    # A story that begins now has the rules of this application.
+    since = rules_since(known, current_events(known), SQUADRON_SINCE) if known else ""
+    if since is not None:
+        drafts += [
+            Draft("squadron_changed", (world.career_id, moved), moved, {}, ("character", world.career_id),
+                  "WoFF", (("PilotSquads", moved),))
+            for moved in sorted(set(evidence.transfers)) if moved > max(start, since)
+        ]
     return drafts
 
 
@@ -731,6 +742,21 @@ def career_events(ledger: Iterable[Event], until: str = "") -> tuple[str, list[E
     ]
     started = (event.aggregate_id for event in events if event.event_type == "world_started")
     return next(started, ""), events
+
+
+def rules_since(ledger: Iterable[Event], events: Iterable[Event], ruleset: int) -> str | None:
+    """The last date before the rules of a ruleset, empty when the story began with them.
+
+    Nothing when the story still has older rules. ``events`` are the current ones of the ledger.
+    """
+    begun = [event.ruleset_version for event in ledger if event.event_type == "world_started"]
+    if begun and min(begun) >= ruleset:
+        return ""
+    moves = [
+        event.effective_at for event in events
+        if event.event_type == "rules_changed" and event.facts["ruleset"] >= ruleset
+    ]
+    return min(moves, default=None)
 
 
 def reconcile(

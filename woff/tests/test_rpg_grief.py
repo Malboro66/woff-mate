@@ -88,11 +88,11 @@ def friend_killed(**pilot) -> Mess:
 
 
 @pytest.mark.parametrize(("a", "expected"), [
-    ({}, {0: 67, 8: 75}),
+    ({}, {0: 67, 8: 73, 10: 75}),
     ({"familiarity": 40}, {1: 66, 2: 66, 5: 69, 11: 75}),
     ({"regard": 10}, {1: 66, 2: 66, 5: 69, 11: 75}),
     (FRIEND, {0: 67, 1: 65, 6: 60, 10: 64, 21: 75}),
-    ({"familiarity": 39, "regard": 9}, {0: 67, 8: 75}),
+    ({"familiarity": 39, "regard": 9}, {0: 67, 8: 73, 10: 75}),
 ])
 def test_cases_1_to_4_the_closer_the_man_the_longer_the_loss(a, expected):
     career = killed_on(squadron(a=a), DEATH, "A")
@@ -334,9 +334,13 @@ def test_cases_27_28_and_31_what_changes_nothing():
 # ── The move to these rules ──
 
 
-def of_ruleset_2(career: SomeMess) -> SomeMess:
-    career.ledger = [replace(event, ruleset_version=2) for event in career.ledger]
+def of_ruleset(career: SomeMess, number: int) -> SomeMess:
+    career.ledger = [replace(event, ruleset_version=number) for event in career.ledger]
     return career
+
+
+def of_ruleset_2(career: SomeMess) -> SomeMess:
+    return of_ruleset(career, 2)
 
 
 def moved(career: SomeMess, number: int) -> SomeMess:
@@ -414,6 +418,7 @@ def test_without_a_loss_the_numbers_are_those_of_the_old_rules(seed):
     for action, records in random_career(seed):
         for one in (career, old):
             getattr(one, action)(*(item for item in records if action != "dossiers" or _no_deaths(item)))
+    of_ruleset(career, 3)
     of_ruleset_2(old)
     assert project_condition(career.ledger).condition == project_condition(old.ledger).condition
 

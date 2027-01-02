@@ -354,17 +354,20 @@ class RpgWorldRepository(BaseRepository):
         return evidence
 
     def _transfers(self, pilot_id: str) -> tuple[str, ...]:
-        """The dates on which PilotSquads states another squadron than the record before.
+        """The dates at whose end PilotSquads states another squadron than before them.
 
         A squadron that only changed its name, with the birth of the RAF, is the same.
         """
-        found, before = [], ""
+        found: dict[str, str] = {}
+        """The squadron before each of those dates."""
+        before = ""
         for day, squadron in self._fetch_all(
             "SELECT date, squadron FROM service_records WHERE pilotId = ? ORDER BY position", (pilot_id,)
         ):
             name = _unit(str(squadron or ""))
             if before and name and name != before and day:
-                found.append(str(day))
+                if found.setdefault(str(day), before) == name:
+                    del found[str(day)]
             before = name or before
         return tuple(found)
 

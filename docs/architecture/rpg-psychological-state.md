@@ -180,11 +180,12 @@ For one day, with every fraction rounded up:
 - Stress falls by 20% of its value.
 - Morale moves toward 75 by 10% of the distance, from above or below. During a
   [grief](rpg-grief.md#what-it-changes-in-the-pilot) it moves toward 75 less what remains of the largest one.
+  The [spirits of the squadron](rpg-squadron-morale.md#what-it-does-to-the-pilot) can also lower or raise that 75.
 
 | Pilot status | Effect on recovery |
 |---|---|
 | Active | One recovery step per day |
-| Leave | Two recovery steps per day. Leave itself does not lower morale. |
+| Leave | Two recovery steps per day. Leave itself does not lower morale. During a grief, or with a low squadron, neither does its second step. |
 | Wounded | Fatigue and stress recover. Morale does not. |
 | Unknown | One step per day, and the trace records that the status is unknown |
 | Dead, prisoner, retired or another end of career | No further changes |

@@ -40,6 +40,7 @@ from .test_rpg_world import catalogue_draw, contents, rows
 
 DOCUMENT = Path(__file__).parents[2] / "docs/architecture/rpg-encounters.md"
 GRIEF = DOCUMENT.with_name("rpg-grief.md")
+SQUADRON = DOCUMENT.with_name("rpg-squadron-morale.md")
 
 
 @pytest.fixture
@@ -213,6 +214,25 @@ def test_a_squadron_with_a_new_name_is_no_transfer(game, before, after, stayed):
     assert ("transferred" in told) is stayed
 
 
+def test_the_story_keeps_the_transfers_of_pilotsquads(game):
+    def dates() -> list[str]:
+        return [event.effective_at for event in game.current("squadron_changed")]
+
+    game.log(flight(1))
+    first, second, third = "No. 56 Squadron", "No. 60 Squadron", "No. 85 Squadron"
+    squads(game, (0, first), (5, second))
+    assert dates() == [day(5)]
+    # Back in the old squadron at the end of the same date.
+    squads(game, (0, first), (5, second), (5, first), (8, third))
+    assert dates() == [day(8)]
+    ledger = game.ledger
+    squads(game, (0, first), (5, second), (5, first), (8, third))
+    assert game.ledger == ledger
+    [moved] = game.current("squadron_changed")
+    assert (moved.aggregate_type, moved.event_origin, moved.source_evidence) == (
+        "character", "WoFF", (("PilotSquads", day(8)),))
+
+
 def test_an_offer_of_the_old_squadron_closes():
     talks = with_dossier()
     talks.chance = (0, 3000, 0)
@@ -344,30 +364,37 @@ def test_a_dead_pilot_begins_no_story(tmp_path):
 def _documented() -> dict[int, list[tuple]]:
     text = DOCUMENT.read_text(encoding="utf-8")
     text = text[text.index("## The twenty encounters"):text.index("### Rules for the lines")]
-    grief = GRIEF.read_text(encoding="utf-8")
+    grief, squadron = GRIEF.read_text(encoding="utf-8"), SQUADRON.read_text(encoding="utf-8")
     text += grief[grief.index("**21. "):grief.index("## On screen")]
+    # The first answer of 21 also gives the squadron something, in the text of its own document.
+    given = re.search(r"^\*\*21\. .*?gives the squadron \+(\d+)", squadron, flags=re.MULTILINE)
+    assert given is not None
+    text += squadron[squadron.index("**25. "):squadron.index("**21. ")]
     choices = {"S": "supportive", "N": "neutral", "D": "dismissive"}
     found = {}
-    for part in re.split(r"\n\*\*(?=\d+\. )", text)[1:]:
-        answers = []
+    for part in re.split(r"\n\*\*(?=\d+\. )", "\n" + text)[1:]:
+        answers, number = [], int(part.split(".")[0])
         for row in (line for line in part.splitlines() if line.startswith('| "')):
-            kind, regard, effects, marks = (cell.strip() for cell in row.strip("|").split("|")[-4:])
+            cells = [cell.strip() for cell in row.strip("|").split("|")][1:]
+            spirits = int(cells.pop(3)) if number in range(25, 28) else 0
+            kind, regard, effects, marks = cells
             amount = re.match(r"[+-]?\d+", regard)
             assert amount is not None
             stated = {name: int(value) for name, value in re.findall(r"([Fms]) ([+-]\d+)", effects)}
             kept = [mark.strip() for mark in marks.split(",") if mark.strip()]
             answers.append((
                 choices[kind], int(amount.group()), *(stated.get(name, 0) for name in "Fms"),
-                "".join(mark for mark in kept if mark not in {"M", "G"}), "M" in kept, "G" in kept,
+                "".join(mark for mark in kept if mark not in {"M", "G"}), "M" in kept, "G" in kept, spirits,
             ))
-        found[int(part.split(".")[0])] = answers
+        found[number] = answers
+    found[21][0] = (*found[21][0][:-1], int(given.group(1)))
     return found
 
 
 def test_every_answer_changes_what_the_document_says():
     assert {number: [
         (answer.choice, answer.regard, answer.fatigue, answer.morale, answer.stress, answer.mark, answer.remembered,
-         answer.eases)
+         answer.eases, answer.squadron)
         for answer in encounter.answers
     ] for number, encounter in ENCOUNTERS.items()} == _documented()
 
@@ -385,6 +412,7 @@ def test_the_exceptions_of_the_document():
         19: ("discipline", "high", {3: 0}), 20: ("credit", "high", {2: 0}),
         21: ("sociability", "low", {2: 3}), 22: ("priority", "high", {2: 2}), 23: ("warmth", "low", {3: 0}),
         24: ("discipline", "high", {3: 2}),
+        25: ("sociability", "low", {2: 3}), 26: ("discipline", "high", {3: -1}), 27: ("discipline", "high", {3: 0}),
     }
 
 

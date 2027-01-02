@@ -921,7 +921,10 @@ They have no issue, so they have no entry in the graph's eval registry, which ne
 The second version adds the [cases of grief](../architecture/rpg-grief.md#evaluation-cases) 1 to 32 and their properties, in
 memory, in `woff/tests/test_rpg_grief.py`, and the move of a story to ruleset 3 through the complete import in
 `woff/tests/test_rpg_import.py`. What the window shows of a grief, and the lines of the four encounters, are in
-`woff/tests/test_rpg_story.py` and `tests/test_story_desktop.py`.
+`woff/tests/test_rpg_story.py` and `tests/test_story_desktop.py`. The
+[cases of squadron morale](../architecture/rpg-squadron-morale.md#evaluation-cases) 1 to 39 and their properties are in
+`woff/tests/test_rpg_squadron.py`, and the transfers of PilotSquads through the complete import in
+`woff/tests/test_rpg_gate_c.py`.
 
 ### Implemented confirmation and duration semantic evals
 

@@ -116,6 +116,7 @@ returns, which is 75 without it.
   a rest would make the pilot worse.
 - **Wounded:** morale does not move, as today. The days of the grief pass all the same.
 - Fatigue and stress do not change.
+- Since ruleset 4 the [squadron](rpg-squadron-morale.md#what-it-does-to-the-pilot) also has a weight. Only the larger of the two counts.
 
 ### What it changes in a companion
 
@@ -263,7 +264,7 @@ Unless stated, the pilot is Active, starts at morale 75 and flies nothing, and t
 
 | # | Given | Event | Expected |
 |---:|---|---|---|
-| 1 | An acquaintance | He is killed | Morale 67 on day 0 and 75 on day 8, as today |
+| 1 | An acquaintance | He is killed | Morale 67 on day 0 and 75 on day 8, as today. Since ruleset 4 the squadron delays it to day 10. |
 | 2 | Familiarity 60 and Regard 50 | He is killed | Grief 10. Morale 66 on days 1 and 2, 69 on day 5, 75 on day 11 |
 | 3 | Familiarity 20 and Regard 60 | He is killed | The same as case 2 |
 | 4 | Familiarity 60 and Regard 60 | He is killed | Grief 20. Morale 65 on day 1, 60 on day 6, 64 on day 10, 75 on day 21 |

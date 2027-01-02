@@ -1,7 +1,7 @@
 # RPG Squadron Morale
 
 Status: Rules approved by the maintainer on 2027-01-01, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have).
-The lines still need his review. Nothing is programmed.
+The calculation of step 2 is programmed, in `woff/rpg_squadron.py`. The lines still need his review, and no screen shows the squadron yet.
 
 Date: 2027-01-01
 
@@ -114,6 +114,7 @@ answers, draws and repetition apply, with these additions:
 - They leave no memory, so none comes back in "What you said".
 - An open offer stays when the word changes, like the others, except that of encounter 27. It closes when
   a companion is known to have been killed on or after the date of the offer, by a change from another known status. A death dated before the offer does not close it.
+  For the same reason it is not offered on the date of such a death.
 - As with every offer, one that closed never opens again, also if the evidence is corrected.
 
 S, N and D, and the marks E and B, have the [approved meaning](rpg-encounters.md#condition-closes-answers). The openings
@@ -154,6 +155,7 @@ Exception: with high Discipline, the third answer is 0.
 
 **21. A few words.** The first answer of the approved [farewell](rpg-grief.md#the-four-encounters) also gives the squadron +4, unless a transfer of the pilot is dated
 on the date of the death or after it, up to the answer. The 4 is always stored, and the transfer is checked each time the value is calculated. Its lines and its other effects stay as they are.
+A transfer dated up to the move to these rules is not an event, so it does not take the 4 away.
 
 ### Second openings and replies
 
@@ -194,7 +196,7 @@ Drafts for step 3, in words and without a number:
   move has no such amount and gives nothing.
 - The formation needs no new fact. `mission_flown` already states enemy contact as probable when the report says that the formation shot down aircraft
   and no claim is linked to the mission.
-- No change of the database schema is expected. Step 2 confirms it.
+- The database schema does not change.
 
 ## Details that the proposal did not have
 
@@ -210,7 +212,7 @@ The maintainer approved these with the document:
 
 ## What this changes in the approved rules
 
-Step 2 updates the approved documents with these changes.
+The approved documents have these changes.
 
 | Approved today | With this document |
 |---|---|
@@ -313,4 +315,6 @@ Each is a draft pull request and needs the maintainer's authorization to enter `
 2. Victories of the companions: the application does not store them as dated facts.
 3. Command and replacements: the game does not say who leads well, and the arrival of a man does not prove that he replaces another.
 4. The deaths of historical aces come from the history of the war, not from the campaign, so they do not count.
-5. How often the group is offered in a busy story. Step 2 measures it, because "What happened" and Grief come first.
+5. How often the group is offered: in 12 invented careers of 90 days for each sector, with 20 companions and no answers,
+   0.5 times in the usual sector and 2.0 in the hard one, of 20 and 23 offers in a career. "What happened" and Grief come first.
+   The playtest decides whether that is enough.

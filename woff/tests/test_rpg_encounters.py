@@ -609,7 +609,7 @@ def test_enc_24_the_same_offers_whatever_is_read_again():
 
 
 def test_the_table_of_the_encounters():
-    assert list(ENCOUNTERS) == list(range(1, 25)) and EVERYDAY == (16, 17, 18, 19, 20)
+    assert list(ENCOUNTERS) == list(range(1, 28)) and EVERYDAY == (16, 17, 18, 19, 20)
     for encounter in ENCOUNTERS.values():
         assert sum(bool(answer.mark) for answer in encounter.answers) <= 1
         assert {answer.mark for answer in encounter.answers} <= {"", *MARKS}
@@ -617,6 +617,8 @@ def test_the_table_of_the_encounters():
             assert abs(answer.regard) <= 8
             assert max(map(abs, (answer.fatigue, answer.morale, answer.stress))) <= 10
         assert all(abs(regard) <= 8 for regard in encounter.exception.values())
+    assert {number for number, one in ENCOUNTERS.items() if any(answer.squadron for answer in one.answers)} == {
+        21, 25, 26, 27}
 
 
 @pytest.mark.parametrize("seed", range(6))

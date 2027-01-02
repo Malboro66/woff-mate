@@ -1,6 +1,7 @@
-"""The lines of the encounters, from docs/architecture/rpg-encounters.md and rpg-grief.md. None is generated.
+"""The lines of the encounters, from the documents docs/architecture/rpg-*.md. None is generated.
 
-The maintainer approved 1 to 20 on 2026-12-26, and those of grief, 21 to 24, on 2027-01-01. A change needs his review. A test keeps both places equal.
+The maintainer approved 1 to 20 on 2026-12-26, and those of grief, 21 to 24, on 2027-01-01.
+Those of the squadron, 25 to 27, are drafts that wait for his review. A change needs his review. A test keeps both places equal.
 """
 from __future__ import annotations
 
@@ -283,6 +284,39 @@ LINES: Mapping[int, Lines] = {
          "People keep telling me so. Perhaps they are right.",
          "I know what I need."),
         {3: "You are right. The work is still there."},
+    ),
+    25: Lines(  # A few words at dinner.
+        ("They hardly speak at dinner now. A few words from you might do more than any order of mine.",
+         "They are quiet at dinner. I have asked you before, and I am asking again."),
+        ("I will speak to them tonight.",
+         "Give them time. It is not words they need.",
+         "That is your work, not mine."),
+        ("Thank you. I will see that they are all there.",
+         "Perhaps. I had hoped for something quicker.",
+         "Then I will do it, as well as I can."),
+        {2: "I think so too. Let them be quiet."},
+    ),
+    26: Lines(  # Nobody whistles.
+        ("Nobody whistles in the hangar any more. I never thought I would miss it.",
+         "It is very quiet in the hangar. You could hear a spanner drop."),
+        ("Then I will stay a while. Tell them to come over.",
+         "It will come back.",
+         "They are here to work, not to whistle."),
+        ("They will like that. So will I.",
+         "I hope so. It is a long day without it.",
+         "They work. That was not what I meant."),
+        {3: "True enough. The work comes first."},
+    ),
+    27: Lines(  # The gramophone.
+        ("Somebody has found a gramophone, and nobody is asking where. Are you coming?",
+         "The gramophone is out again. They sent me to fetch you."),
+        ("Of course. Bed can wait.",
+         "Enjoy it. I am going to bed.",
+         "Turn it off. That is enough for tonight."),
+        ("Good. I will keep you a chair.",
+         "Sleep well, if you can with this noise.",
+         "As you wish. I will tell them."),
+        {3: "You are right. It is late enough."},
     ),
 }
 # When the adjutant himself speaks of the empty bed.
