@@ -20,6 +20,8 @@ PORTUGUESE = re.compile(
 SOURCE_VOCABULARY = {
     ("maps.py", "aeronautique"),
     ("discovery.py", "SESSÃO DE DESCOBERTA"),
+    # The French title of a source.
+    ("squadron_past.py", "Source: Albin Denis, Les escadrilles françaises, albindenis.free.fr"),
 }
 
 

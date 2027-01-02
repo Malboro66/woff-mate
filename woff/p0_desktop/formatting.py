@@ -83,6 +83,10 @@ def month_name(moment: date) -> str:
     return f"{_LONG_MONTHS[moment.month - 1]} {moment.year}"
 
 
+def short_month_text(moment: date) -> str:
+    return f"{_MONTHS[moment.month - 1]} {moment.year}"
+
+
 def month_text(value: FieldValue[datetime]) -> str:
     return month_name(value.value) if value.value is not None else "Date unknown"
 

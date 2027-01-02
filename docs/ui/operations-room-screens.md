@@ -331,7 +331,7 @@ MIS-02 is outside this specification.
 - A pinned board holds one card for each man, two to five in a row: portrait, name, rank and what the record counts. The groups are `In your career`, with the career's own pilot first in a brass frame, `Historical pilots of the squadron` and `Observers`.
 - A companion's status appears only when he is not in ordinary service. The rest of his record, such as the day he was born, is in the tooltip and in the accessible description.
 - A man without a photo has the neutral tile. The whole card opens his page or profile, and his name is its one keyboard stop.
-- `Squadron history`, below, has the emblem, the base and the aircraft; `Read the squadron history` shows the rest in place.
+- `Squadron history`, below, has the emblem, the base and the aircraft; `Read the squadron history` shows the rest in place. For a squadron in the project's own record ([rules](../squadron-past.md)) it also shows `In the real war, up to {day}`, with one card for each name of the squadron. The card of the day has a brass border and its last commander and base in bold. The cards are stacked when there is less than 240 px for each.
 
 ## 9. Acceptance criteria
 
