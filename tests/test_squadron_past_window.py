@@ -60,6 +60,10 @@ for width, rows in ((1440, 1), (640, 3)):
     assert len({c.y() for c in chapters()}) == rows, width
     assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
 card().read.click(); assert 'N 112' not in said()
+# Without the project's drawing, the game's picture stays.
+import woff.p0_desktop.squadron as module
+module._DRAWINGS = Path('absent'); w._render(False); app.processEvents()
+assert emblem().pixmap().height() > emblem().pixmap().width()
 """)
 
 

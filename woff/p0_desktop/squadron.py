@@ -49,6 +49,7 @@ _MEDAL, _MEDALS = QSize(28, 44), 5  # As many in a row as the narrowest card hol
 _EMBLEM, _DRAWN_EMBLEM = QSize(96, 110), QSize(190, 131)
 _CHAPTER = 200  # The least width of a chapter beside the others, before they are stacked.
 _PHOTO_SHAPE = 200 / 173
+_DRAWINGS = ASSETS.parent / "squadrons"
 _UNKNOWN_MAN = ASSETS / "portraits/ui_portrait_unavailable.svg"
 
 
@@ -151,7 +152,10 @@ class SquadronHistory(PaperCard):
         self._columns.align(self.read, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         picture, box = period.emblem, _EMBLEM
         if past is not None and past.emblem:
-            picture, box = (ASSETS.parent / "squadrons" / past.emblem).read_bytes(), _DRAWN_EMBLEM
+            try:
+                picture, box = (_DRAWINGS / past.emblem).read_bytes(), _DRAWN_EMBLEM
+            except OSError:
+                pass  # A damaged installation keeps the game's picture.
         self._emblem, self._box = game_picture(picture, box, f"Emblem of {name}", image), box
         layout.addWidget(_beside(self._emblem, self._columns))
         if past is not None:
