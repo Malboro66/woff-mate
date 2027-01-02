@@ -314,8 +314,8 @@ Each is a draft pull request and needs the maintainer's authorization to enter `
 3. The sentences and the four encounters on screen, after his review of all the lines. With them go the new words of the card that offers new rules to a story
    in progress, and the sentence for news of a missing man, `You knew by {date} that {name} was alive.`
 
-[Product Gate C](../engineering/product-gate-c-decision.md) approved the RPG without grief. The new check of
-steps 2 and 3 is [in the same record](../engineering/product-gate-c-decision.md#grief-check-of-2027-01-01) and waits for the maintainer's decision.
+[Product Gate C](../engineering/product-gate-c-decision.md) approved the RPG without grief. After a new check of
+steps 2 and 3, the maintainer [approved them too](../engineering/product-gate-c-decision.md#grief-check-of-2027-01-01) on 2027-01-01.
 
 ## Open points
 

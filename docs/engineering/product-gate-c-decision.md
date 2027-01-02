@@ -9,6 +9,7 @@
 Gate C asks whether the small social core is coherent and testable: a deterministic model, persistent
 relationships and safe simulation. The core is steps 1 to 15 of the [first version](../architecture/rpg-first-version-plan.md).
 A change of code after this revision is outside the approval until a check of what it affects.
+Grief has its [own approval](#grief-check-of-2027-01-01), for a later revision.
 
 The approval covers Gate C alone. Gate A stays [approved](product-gate-a-decision.md) for its own revision. Gates B and D stay unapproved,
 and with Gate B, P1 stays unauthorized.
@@ -85,12 +86,12 @@ Passing `SEC-GATE` approves no Product Gate. The maintainer's explicit approval 
 
 ## Grief: check of 2027-01-01
 
-Grief (#331 to #334, and the correction #337) came after the approved revision. This section records the check of that part. It does not change the decision above.
+Grief (#331 to #334, and the correction #337) came after the approved revision. This section records the check of that part, and extends the decision above to it. A later change of code is outside the approval until a check of what it affects.
 
 | Field | Recorded value |
 |---|---|
-| Decision | **PENDING.** Only the maintainer can extend the approval to this part |
-| Revision checked | `1068ff009ec78ea241d1494b753006f6539938c8` (`main`, schema 3.22, story rules 3) |
+| Decision | **APPROVED by the maintainer on 2027-01-01**, who accepted the points below. The question named G1 to G7 in short form and linked this record |
+| Approved revision | `1068ff009ec78ea241d1494b753006f6539938c8` (`main`, schema 3.22, story rules 3) |
 | Scope | The [rules of grief](../architecture/rpg-grief.md), their four encounters, the move of a story to these rules, and whatever else changed in the story since `91574d9` |
 
 The same reviewer examined the five revisions, with synthetic data on Linux.
@@ -101,7 +102,7 @@ The same reviewer examined the five revisions, with synthetic data on Linux.
 | `0ad59615404022233d7665278fec230943d0f0e2` | The corrections | The rules passed. One P2 in the demonstration, which failed with two active careers |
 | `b39cf839a917d12f284db40c01f28c4a01fe52fe` | The corrections on `main` (#334) | **PASS only if the maintainer accepts the points below.** No P0, P1 or P2 |
 | `882f0d2a3434a35931a8063ae36a1b443a33b309` | The retry of a story without flights (#337) | No defect. Seven invented databases failed the demonstration before and pass now |
-| `1068ff009ec78ea241d1494b753006f6539938c8` | What #336 (refused careers, pages of companions) changes for the story | **PASS only if the maintainer accepts the points below.** No change to grief; G7 is a P2 of the import |
+| `1068ff009ec78ea241d1494b753006f6539938c8` | What #336 (refused careers, pages of companions) changes for the story | **PASS only if the maintainer accepts the points below.** No change to grief; G7 is a P2 of the import. The maintainer accepted them on 2027-01-01 |
 
 What the review tested:
 
@@ -117,7 +118,7 @@ What the review tested:
 
 Full suites at the tree of `1068ff0`: 4042 passed in `woff/tests` and 1227 in `tests`. The 12 checks of GitHub passed for #337, also on Windows.
 
-### What the maintainer is asked to accept for grief
+### What the maintainer accepted for grief
 
 | # | Priority | What remains |
 |---|---|---|
@@ -143,7 +144,7 @@ evidence waiting, its states are not compared after the move, so a wrong date wo
 
 ### SEC-GATE for grief
 
-1. The threat model was reviewed for this revision. Grief adds no network use, credential, file or table. It adds one stored event, the
+1. The threat model was reviewed for this revision. #336 and #337 add no network use, credential, dependency or table. Grief adds no network use, credential, file or table. It adds one stored event, the
    move of a story to new rules, which the threat model already covers as part of the story.
 2. `test_security_governance.py` and `test_dependency_policy.py` passed at this revision. The latest `Dependency audit` run (2026-12-28,
    at `31d4939d`) passed, and no dependency changed after it.
