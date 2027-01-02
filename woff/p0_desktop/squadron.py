@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from datetime import date
 from functools import partial
 
 from PySide6.QtCore import QSize, Qt
@@ -17,11 +18,13 @@ from PySide6.QtWidgets import (
 )
 
 from ..career_views import HistoricalPilot, SquadronGap, SquadronPeriod
+from ..squadron_past import Chapter, DatedName, SquadronPast, squadron_past
 from ..ui_theme import SIZES
 from .formatting import (
     RosterRow,
     day_text,
     medal_day_text,
+    short_month_text,
     squadron_history_card,
     victories_text,
 )
@@ -43,7 +46,10 @@ from .widgets import (
 _MOST, _FEWEST = 5, 2  # Cards in a row.
 _CARD = 180  # The least width that a card needs, before a row takes one more.
 _MEDAL, _MEDALS = QSize(28, 44), 5  # As many in a row as the narrowest card holds.
+_EMBLEM, _DRAWN_EMBLEM = QSize(96, 110), QSize(190, 131)
+_CHAPTER = 200  # The least width of a chapter beside the others, before they are stacked.
 _PHOTO_SHAPE = 200 / 173
+_DRAWINGS = ASSETS.parent / "squadrons"
 _UNKNOWN_MAN = ASSETS / "portraits/ui_portrait_unavailable.svg"
 
 
@@ -69,6 +75,49 @@ def _column(*parts: QWidget) -> QWidget:
     return column
 
 
+def _dated(title: str, entries: Sequence[DatedName], now: bool) -> QWidget:
+    """A short list with the day of each; the last one of the current chapter is the one in force."""
+    table = QWidget()
+    grid = QGridLayout(table)
+    grid.setContentsMargins(0, SIZES["space.2"], 0, 0)
+    grid.setSpacing(SIZES["space.1"])
+    grid.setColumnStretch(0, 1)
+    grid.addWidget(text(title, "paperMuted"), 0, 0, 1, 2)
+    for row, entry in enumerate(entries, 1):
+        in_force = now and row == len(entries)
+        name = text(entry.name, "paperStrong" if in_force else "paper")
+        day = text(day_text(entry.since) if entry.whole_day else short_month_text(entry.since), "paperMuted")
+        day.setWordWrap(False)
+        name.setAccessibleName(f"{entry.name}, since {day.text()}")
+        grid.addWidget(name, row, 0)
+        grid.addWidget(day, row, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+    return table
+
+
+class _ChapterCard(QFrame):
+    """The squadron under one of its names."""
+
+    def __init__(self, chapter: Chapter) -> None:
+        super().__init__()
+        now = chapter.ends_on is None
+        self.setObjectName("chapter")
+        self.setProperty("now", "true" if now else "false")
+        self.setAccessibleName(chapter.name)
+        start = day_text(chapter.starts_on) if chapter.whole_start else short_month_text(chapter.starts_on)
+        days = f"Since {start}"
+        if chapter.ends_on is not None:
+            days = f"{start} to {(day_text if chapter.whole_end else short_month_text)(chapter.ends_on)}"
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(*(SIZES["space.4"],) * 4)
+        layout.setSpacing(SIZES["space.1"])
+        commanders = "Commander" if len(chapter.commanders) == 1 else "Commanders"
+        for part in (text(chapter.name, "paperHeading"), text(days, "paperMuted"), text(chapter.work, "paper"),
+                     _dated(commanders, chapter.commanders, now),
+                     _dated("Base" if len(chapter.bases) == 1 else "Bases", chapter.bases, now)):
+            layout.addWidget(part)
+        layout.addStretch(1)
+
+
 class SquadronHistory(PaperCard):
     """What the simulator records of the squadron: where it stands, and the rest on request."""
 
@@ -76,6 +125,10 @@ class SquadronHistory(PaperCard):
                  opened: bool = False, told: Callable[[bool], None] | None = None) -> None:
         super().__init__()
         self.name, self._told = name, told
+        self._emblem: GamePicture | None = None
+        self._columns: Columns | None = None
+        self._chapters: Columns | None = None
+        self._cards: list[_ChapterCard] = []
         layout = QVBoxLayout(self)
         pad(layout)
         title, lines = squadron_history_card(period)
@@ -86,16 +139,39 @@ class SquadronHistory(PaperCard):
             parts += [text(line, "paper") for line in lines]
             layout.addWidget(_column(*parts))
             return
+        past = squadron_past(name, period.seen_on) or squadron_past(period.name, period.seen_on)
         base = ", ".join(part for part in (period.base or "Not available", period.sector) if part)
-        parts.append(text(f"Base: {base}. Aircraft: {', '.join(period.aircraft) or 'Not available'}.", "paper"))
-        self._rest = [text(line, "paper") for line in (f"{title.partition(', ')[2]}: {lines[0]}", *lines[3:])]
+        place = "Base" if past is None else "In your campaign"  # Apart from the bases of the real war.
+        parts.append(text(f"{place}: {base}. Aircraft: {', '.join(period.aircraft) or 'Not available'}.", "paper"))
+        self._rest: list[QWidget] = [text(line, "paper") for line in (f"{title.partition(', ')[2]}: {lines[0]}", *lines[3:])]
+        if past is not None and past.emblem_text:
+            self._rest.append(text(past.emblem_text, "paperMuted"))
         parts += self._rest
         self.read = link("Read the squadron history", self._open)
         self._columns = Columns([(_column(*parts), 1), (self.read, 0)])
         self._columns.align(self.read, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        layout.addWidget(_beside(game_picture(period.emblem, QSize(96, 110), f"Emblem of {name}", image),
-                                 self._columns))
+        picture, box = period.emblem, _EMBLEM
+        if past is not None and past.emblem:
+            try:
+                picture, box = (_DRAWINGS / past.emblem).read_bytes(), _DRAWN_EMBLEM
+            except OSError:
+                pass  # A damaged installation keeps the game's picture.
+        self._emblem, self._box = game_picture(picture, box, f"Emblem of {name}", image), box
+        layout.addWidget(_beside(self._emblem, self._columns))
+        if past is not None:
+            self._tell(past, period.seen_on, layout)
         self._show_rest(opened)
+
+    def _tell(self, past: SquadronPast, on: date, layout: QVBoxLayout) -> None:
+        """What the squadron did in the real war, below what the simulator says of it."""
+        layout.setSpacing(SIZES["space.4"])
+        self._cards = [_ChapterCard(chapter) for chapter in past.chapters]
+        self._chapters = Columns([(one, 1) for one in self._cards], "space.4", below=1)  # `adapt` decides.
+        below: list[QWidget] = [text(f"In the real war, up to {day_text(on)}", "paperTitle"), self._chapters,
+                                text(past.source, "paperMuted")]
+        for part in below:
+            layout.addWidget(part)
+        self._rest += below
 
     def _open(self) -> None:
         shown = self._rest[0].isHidden()
@@ -109,9 +185,16 @@ class SquadronHistory(PaperCard):
         self.read.setText("Close the squadron history" if shown else "Read the squadron history")
 
     def adapt(self, width: int) -> None:
-        columns = getattr(self, "_columns", None)
-        if columns is not None:
-            columns.adapt(width)
+        if self._emblem is not None:  # The wide drawing leaves room for the text beside it.
+            self._emblem.fit(self._box if width >= NARROW else self._box.boundedTo(_EMBLEM))
+        if self._columns is not None:
+            self._columns.adapt(width)
+        if self._chapters is not None:
+            # Names and dates that do not break set the least width, which depends on the font. The edges of
+            # the paper and the scroll bar of the page take some too.
+            needed = (sum(max(_CHAPTER, one.minimumSizeHint().width()) + SIZES["space.4"] for one in self._cards)
+                      + 3 * SIZES["space.6"])
+            self._chapters.adapt(width if width >= needed else 0)
 
 
 class PilotProfile(PaperCard):

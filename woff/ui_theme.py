@@ -223,6 +223,9 @@ QFrame#man {{ background: {c["color.surface.paper"]}; border: {focus}px solid {c
   border-radius: {s["radius.control"]}px; }}
 QFrame#man[own="true"] {{ background: {c["color.surface.paper-raised"]};
   border: {marker}px solid {c["color.accent.brass"]}; }}
+QFrame#chapter {{ background: {c["color.surface.paper-raised"]}; border: {hairline}px solid {c["color.border.paper"]};
+  border-radius: {s["radius.control"]}px; }}
+QFrame#chapter[now="true"] {{ border: {focus}px solid {c["color.accent.brass"]}; }}
 QLabel#photo {{ background: {c["color.surface.felt"]}; }}
 
 QPushButton#link {{ min-height: {s["space.8"] - 2 * focus}px; padding: 0 {focus}px {hairline}px 0;
