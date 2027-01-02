@@ -94,7 +94,7 @@ Each date with a mission is good, bad or silent. A good one adds 1, a bad one re
 
 | Goal | Waits, for at most 30 days after the last day | If nothing came, it closes. Otherwise it is missed |
 |---|---|---|
-| Victories | While the claims without a decision, of missions in the term, could still complete the number | The same claims are still undecided |
+| Victories | While the claims without a decision, or whose mission is unknown or in doubt, of dates in the term, could still complete the number | The same claims are still undecided |
 | Medal, promotion | Until a Dossier dated on or after the last day states his medals, even if none, or his rank | There was none |
 | Companions | Until every man is known to be alive | One is still unknown. This goal is never missed. |
 | In a row | It does not wait | It closes if the silent dates, counted as good, would have completed ten in a row |
@@ -361,6 +361,7 @@ Each is a draft pull request and needs the maintainer's authorization to enter `
 
 1. This document.
 2. The calculation, with the cases above, the four event types, the medals in the Dossier record and the new ruleset. No screen changes.
+   It should enter `main` with step 3: until the player accepts the new rules, an active story waits, and only step 3 tells him what they bring.
 3. The card, the sentences and the three encounters on screen, after his review of all the lines.
 
 [Product Gate C](../engineering/product-gate-c-decision.md) does not cover this part. It needs a new check after step 3.

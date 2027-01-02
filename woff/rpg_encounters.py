@@ -66,6 +66,7 @@ YOU_DID_IT, HARD_THING, WORTH_IT = GOAL = tuple(range(28, 31))
 FIRST = (*range(EMPTY_BED, NEW_COMRADE), *GRIEF, *SQUADRON, *GOAL, *range(NEW_COMRADE, ALL_DAY))
 DAYS_BETWEEN_GRIEFS = 5
 NAME_WAITS = 5
+_ABOUT_A_GOAL = frozenset({"goal_set", "goal_given_up", "goal_ended", "status_changed", "mission_flown"})
 QUIET_DAYS = 5
 """The mechanic speaks when the squadron has been low for more days than these."""
 
@@ -566,17 +567,19 @@ class _Campaign:
         """Whether what was known at the offer, or after any later reading, ever said that its goal was over."""
         made = self.ledger[self._made(offer)].recorded_at
         known: dict[str, Event] = {}
-        since = False
+        since, latest = False, ""
         for recorded_at, read in groupby(self.ledger, key=lambda event: event.recorded_at):
-            known.update((event.event_key, event) for event in read if event.effective_at <= day)
+            seen = [event for event in read if event.effective_at <= day]
+            relevant = [event for event in seen if event.event_type in _ABOUT_A_GOAL]
+            before, latest = latest, max([latest, *(event.effective_at for event in seen)])
+            known.update((event.event_key, event) for event in relevant)
             since = since or recorded_at == made
-            if since and self._ended([event for event in known.values() if not event.withdrawn], offer.cause):
+            if since and (relevant or latest > before) and self._ended(known.values(), offer.cause, latest):
                 return True
-        return self._ended(self.events, offer.cause, day)
+        return self._ended(known.values(), offer.cause, day)
 
-    def _ended(self, events: list[Event], goal: str, day: str = "") -> bool:
-        day = day or max(event.effective_at for event in events)
-        events = sorted(events, key=lambda event: event.order)
+    def _ended(self, known: Iterable[Event], goal: str, day: str) -> bool:
+        events = sorted((event for event in known if not event.withdrawn), key=lambda event: event.order)
         one = next((one for one in chosen(events) if one.key == goal), None)
         return one is None or bool(one.end) or day > last_day(one, self.pilot, events, day)
 

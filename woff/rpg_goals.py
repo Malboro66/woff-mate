@@ -216,11 +216,20 @@ class _Case:
 
 
 def _victories(case: _Case) -> list[_End]:
-    """The claims of the missions in the term. Each one may be decided until the wait is over."""
+    """The claims of the missions in the term. Each one may be decided until the wait is over.
+
+    A claim whose mission is not in the log, or is in doubt, has no event. It waits too, unless it was rejected.
+    """
     wanted = case.one.goal.count
     decided = {event.key_parts: event for event in case.since_the_choice("claim_decided")}
     claims = [event.key_parts for event in case.since_the_choice("claim_submitted")
               if event.effective_at <= case.last]
+    without_mission = [
+        (*group, number) for group, records in sorted(case.evidence.claims.items())
+        if case.one.date < group[0] <= case.last
+        for number, record in enumerate(records, start=1)
+        if record.confirmed is not False and (*group, number) not in claims
+    ]
     confirmed = sorted(
         (event for parts in claims if (event := decided.get(parts)) and event.facts["decision"] == "confirmed"
          and event.effective_at <= case.limit), key=lambda event: event.order)
@@ -231,6 +240,7 @@ def _victories(case: _Case) -> list[_End]:
         until = min(day, case.limit)
         won = [event.event_key for event in confirmed if event.effective_at <= until]
         waiting = [parts for parts in claims if parts not in decided or decided[parts].effective_at > until]
+        waiting += without_mission
         if len(won) + len(waiting) < wanted:
             return [_missed(day, "too few victories", *won)]
         if day > case.limit:
@@ -369,7 +379,8 @@ def reconcile_goals(world: World, ledger: Iterable[Event], evidence: Evidence, r
         if end is not None and end.end != GIVEN_UP:
             drafts.append(Draft(
                 "goal_ended", (one.key,), end.date,
-                {"goal": one.name, "end": end.end, "why": end.why, "by": list(end.events)},
+                {"goal": one.name, "end": end.end, "why": end.why, "by": list(end.events),
+                 "records": [list(record) for record in end.evidence]},
                 ("character", pilot), "Rule", end.evidence,
             ))
     return reconcile(world, ledger, drafts, no_draw, recorded_at, GOAL_EVENTS)

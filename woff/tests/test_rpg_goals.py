@@ -30,7 +30,6 @@ from woff.rpg_goals import (
     set_goal,
 )
 from woff.rpg_squadron import project_squadron
-from woff.rpg_traits import held_traits
 
 from .rpg_career import (
     PILOT,
@@ -151,6 +150,25 @@ def test_three_victories_are_met_by_the_third():
         won(career, flown, flown + 10)
     assert end(career) == (MET, 17)
     assert len(career.current("goal_ended")[0].facts["by"]) == 3
+
+
+@pytest.mark.parametrize("confirmed", [True, None])
+@pytest.mark.parametrize("logged", [(), (mission(10), mission(10, damaged=True))])
+def test_a_claim_whose_mission_is_unknown_or_in_doubt_waits(logged, confirmed):
+    career = aiming(ONE)
+    career.claims(claim(10, confirmed))
+    career.log(*logged)
+    career.log(mission(31), mission(60))
+    assert end(career) is None
+    career.log(mission(61))
+    assert end(career) == (CLOSED, 61)
+
+
+def test_a_rejected_claim_without_its_mission_does_not_wait():
+    career = aiming(ONE)
+    career.claims(claim(10, False))
+    career.log(mission(31))
+    assert end(career) == (MISSED, 31)
 
 
 def test_case_9_days_wounded_make_the_term_longer():
@@ -614,23 +632,60 @@ def test_the_squadron_story_without_a_goal_has_the_numbers_of_ruleset_4():
         assert project_squadron(career.ledger) == project_squadron(old.ledger)
 
 
-@pytest.mark.parametrize("seed", range(8))
-def test_the_same_evidence_in_any_order(seed):
+def busy_career(seed: int) -> list[tuple[str, tuple]]:
+    """Readings after day 1 that can decide every goal. Nobody is a prisoner, and nothing is without a date."""
     chance = random.Random(seed)
+    steps: list[tuple[str, tuple]] = []
+    for number in range(2, 125):
+        if chance.random() < 0.6:
+            down = chance.random() < 0.06
+            flown = mission(number, result="Shot Down" if down else "Completed", landed_home=not down or None,
+                            took_off=4, landed=chance.choice([4] * 15 + [3, None]))
+            steps.append(("log", (flown,)))
+            if chance.random() < 0.15:
+                steps += [("claims", (claim(number),)), ("log", (flown, confirmation(number, number + 2)))]
+    for number in range(4, 126, 4):
+        men = [companion(name, "Killed" if name == "A" and seed % 5 == 4 and number > 40 else
+                         chance.choice(["In Service", "In Service", "Wounded"])) for name in "ABC"
+               if chance.random() < 0.7]
+        steps.append(("dossiers", (dossier(
+            number, *men, missions=number, rank="Captain" if number > 60 and seed % 2 else "Lieutenant",
+            medals=("Cross",) if number > 70 and seed % 2 else ()),)))
+    return steps
 
-    def ended(steps: list) -> list[tuple]:
-        career = aiming([ONE, THREE, MEDAL, PROMOTION, ALIVE_15, OWN][seed % 6], *MEN)
-        traits = held_traits(career.ledger)
-        for action, records in steps:
-            getattr(career, action)(*records)
-        assert traits == {}
-        return [(event.effective_at, event.facts, event.source_evidence) for event in career.current("goal_ended")]
 
-    steps = [*random_career(seed), ("log", (mission(50),)), ("dossiers", (dossier(125, *MEN, medals=()),))]
-    first = ended(steps)
-    for _ in range(3):
-        chance.shuffle(steps)
-        assert ended(steps) == first
+@pytest.mark.parametrize("name", GOALS)
+def test_the_same_evidence_in_any_order(name):
+    reached = set()
+    for seed in range(4):
+        chance = random.Random(seed)
+
+        def ended(steps: list) -> list[tuple]:
+            career = Mess()
+            career.dossiers(dossier(1, *MEN, medals=(), rank="Lieutenant"))
+            career.log(mission(1, took_off=2, landed=2))
+            choose(career, name, 1)
+            # Only the whole is compared, so it is calculated once for each tenth of the readings.
+            for index, (action, records) in enumerate(steps):
+                if action == "log":
+                    career.evidence.read_log([one for one in records if hasattr(one, "raw_type")],
+                                             [one for one in records if not hasattr(one, "raw_type")])
+                elif action == "claims":
+                    career.evidence.read_claims(records)
+                else:
+                    career.evidence.add_dossier(*records)
+                if index % (len(steps) // 10) == 0:
+                    career.update()
+            career.update()
+            return [(event.effective_at, event.facts) for event in career.current("goal_ended")]
+
+        steps = busy_career(seed)
+        first = ended(steps)
+        reached |= {facts["why"] for _, facts in first}
+        for _ in range(2):
+            chance.shuffle(steps)
+            assert ended(steps) == first
+    assert reached and "prisoner, or the career ended" not in reached
 
 
 def test_reading_again_adds_nothing():

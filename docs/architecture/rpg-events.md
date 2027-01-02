@@ -91,7 +91,7 @@ This inventory describes `main` at `dea23a6`.
 | `medal_received` | Pilot, name of the medal | The first Dossier that states it, after the first whose record keeps medals | The name. Since ruleset 5 |
 | `goal_set` | Pilot, date, number of the choice on that date | The player sets a [personal goal](rpg-personal-goals.md) | The goal, its term, and the men of the companions' goal |
 | `goal_given_up` | The key of `goal_set` | The player gives it up | None |
-| `goal_ended` | The key of `goal_set` | The [rules of the goals](rpg-personal-goals.md#how-a-goal-ends) | Met, missed or closed, why, and the keys of the events that decided it |
+| `goal_ended` | The key of `goal_set` | The [rules of the goals](rpg-personal-goals.md#how-a-goal-ends) | Met, missed or closed, why, and the keys of the events and the evidence records that decided it |
 | `rules_changed` | Number of the ruleset | The player accepts newer rules for a story | That number. It has no effect. [Grief](rpg-grief.md#events-and-rules-in-use) counts only what happens after its date, the latest known one |
 | `encounter_considered` | Campaign date | The [rules of the encounters](rpg-encounters.md#when-an-encounter-happens) | Three draws and the offer, or none |
 | `encounter_resolved` | The key of the offer | The answer of the player | Answer, class, and effects on people and on the pilot. In the group [Grief](rpg-grief.md#the-four-encounters), also the dead man and what the answer takes from the grief. In encounter 21 and the group [The squadron](rpg-squadron-morale.md#three-encounters), also what it gives the squadron |
