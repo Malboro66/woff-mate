@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from .rpg_events import SQUADRON_SINCE, UNKNOWN, Event, career_events, rules_since
+from .rpg_goals import GOALS, MET
 from .rpg_outcomes import CAREER_ENDED, died
 
 RESTING = 70
@@ -164,6 +165,8 @@ def _effect(event: Event, pilot: str) -> tuple[str, int]:
         return after, -max(0, LOSSES.get(after, 0) - LOSSES.get(before, 0))
     if event.event_type == "claim_decided" and facts["decision"] == "confirmed":
         return "claim confirmed", VICTORY
+    if event.event_type == "goal_ended" and facts["end"] == MET:
+        return "goal met", GOALS[facts["goal"]].squadron
     # Probable contact is the word of the report, and the pilot has no claim in the mission.
     if event.event_type == "mission_flown" and facts["contact"] == "probable":
         return "formation victory", FORMATION

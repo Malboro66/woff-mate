@@ -128,9 +128,9 @@ The three draws go from 0 to 9999 and are made together. A choice adds the weigh
 first candidate whose sum is above `draw * total // 10000`. Everyday encounters are in the order of the list
 and have weight 1. People are in the order of their stable identity.
 
-Order of the groups: what happened, [grief](rpg-grief.md#the-four-encounters), [the squadron](rpg-squadron-morale.md#three-encounters), a new comrade, what he remembers,
+Order of the groups: what happened, [grief](rpg-grief.md#the-four-encounters), [the squadron](rpg-squadron-morale.md#three-encounters), [your goal](rpg-personal-goals.md#three-encounters), a new comrade, what he remembers,
 how you are, everyday life. The group Grief has encounters 21 to 24 and limits of its own. The maintainer
-approved their lines on 2027-01-01. The group The squadron has encounters 25 to 27, whose lines he approved on the same date. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
+approved their lines on 2027-01-01. The group The squadron has encounters 25 to 27, whose lines he approved on the same date. The group Your goal has encounters 28 to 30, whose lines are drafts. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
 candidate for everyday life.
 
 ### Offers and answers
@@ -142,6 +142,7 @@ candidate for everyday life.
   be dead or no longer in service, which includes one who
   [stayed in the old squadron](rpg-character-social-state.md#evidence-that-the-game-supplies). That of an observer also closes on the first date when the
   squadron flies single-seaters. A flight companion who is only absent does not close it.
+  That of encounter 30 also closes when its [goal](rpg-personal-goals.md#three-encounters) ends, or its last day has passed.
   An offer that closed never opens again, also if the companion returns.
 - While the pilot is wounded or on leave, an open offer stays closed to answers, and its days go on.
 - An answer is final. Its campaign date is the latest known one when the player gives it.

@@ -28,6 +28,7 @@ from .rpg_events import (
     reconcile,
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
+from .rpg_goals import MET, MISSED, Chosen, chosen, last_day
 from .rpg_grief import ALIVE, EASED_BY, Losses, losses
 from .rpg_ground_crew import ADJUTANT, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION, flies_two_seaters
@@ -60,10 +61,12 @@ STILL_HANDS, SIT_DOWN, QUIET_MAN = range(13, 16)
 ALL_DAY, IN_A_FIGHT, BETWEEN_TWO, AWAKE, REPORTS = EVERYDAY = tuple(range(16, 21))
 FEW_WORDS, HIS_THINGS, HIS_GLASS, HIS_NAME = GRIEF = tuple(range(21, 25))
 WORDS_AT_DINNER, WHISTLE, GRAMOPHONE = SQUADRON = tuple(range(25, 28))
+YOU_DID_IT, HARD_THING, WORTH_IT = GOAL = tuple(range(28, 31))
 # The groups before everyday life, in their order.
-FIRST = (*range(EMPTY_BED, NEW_COMRADE), *GRIEF, *SQUADRON, *range(NEW_COMRADE, ALL_DAY))
+FIRST = (*range(EMPTY_BED, NEW_COMRADE), *GRIEF, *SQUADRON, *GOAL, *range(NEW_COMRADE, ALL_DAY))
 DAYS_BETWEEN_GRIEFS = 5
 NAME_WAITS = 5
+_ABOUT_A_GOAL = frozenset({"goal_set", "goal_given_up", "goal_ended", "status_changed", "mission_flown"})
 QUIET_DAYS = 5
 """The mechanic speaks when the squadron has been low for more days than these."""
 
@@ -150,6 +153,9 @@ ENCOUNTERS: dict[int, Encounter] = {
     WORDS_AT_DINNER: Encounter((_s(5, f=3, mark="B", q=6), _n(0), _d(-4, q=-3)), "sociability", "low", {2: 3}),
     WHISTLE: Encounter((_s(6, f=3, mark="E", q=4), _n(1), _d(-5, q=-2)), "discipline", "high", {3: -1}),
     GRAMOPHONE: Encounter((_s(5, f=8, mark="E", q=3), _n(0), _d(-6, q=-5)), "discipline", "high", {3: 0}),
+    YOU_DID_IT: Encounter((_s(5), _n(1, m=2), _d(-5)), "credit", "high", {3: 0}),
+    HARD_THING: Encounter((_s(5, m=3, mark="B"), _n(1), _d(-5)), "discipline", "high", {2: 3}),
+    WORTH_IT: Encounter((_s(5, m=3, mark="B"), _n(0), _d(-5)), "sociability", "low", {2: 3}),
 }
 # The answers of the mechanic's encounter that also reach the adjutant.
 _ADJUTANT_REGARD = {1: -4, 3: 5}
@@ -235,6 +241,10 @@ class _Campaign:
     def squadron(self) -> SquadronMorale:
         return project_squadron(self.ledger, self.until)
 
+    @cached_property
+    def goals(self) -> list[Chosen]:
+        return chosen(self.events)
+
     # ── People ──
 
     def status(self, person: str, day: str) -> str:
@@ -284,6 +294,8 @@ class _Campaign:
                     and event.event_key not in self._fatal)
         if encounter == SHORT_TABLE:
             return kind == "mission_flown" and bool(facts["not_returned"])
+        if encounter in {YOU_DID_IT, HARD_THING}:
+            return kind == "goal_ended" and facts["end"] == (MET if encounter == YOU_DID_IT else MISSED)
         wanted = {CONFIRMED: "confirmed", REFUSED: "rejected"}.get(encounter)
         return kind == "claim_decided" and facts["decision"] == wanted
 
@@ -296,6 +308,8 @@ class _Campaign:
             return self._about_the_dead(encounter, day, begins)
         if encounter in SQUADRON:
             return [_Trigger(person) for person in self._about_the_squadron(encounter, day)]
+        if encounter in GOAL:
+            return self._about_the_goal(encounter, day, begins)
         # A death that the group Grief told still serves encounter 1.
         used = {offer.cause for offer in self.offers if offer.encounter not in GRIEF}
         if encounter <= REFUSED:
@@ -383,6 +397,27 @@ class _Campaign:
             return []
         return [person for person in self.fliers(day) if not self.losses.mourned(person, day)]
 
+    def _about_the_goal(self, encounter: int, day: str, begins: str) -> list[_Trigger]:
+        if self.losses.mourned(self.pilot, day):
+            return []
+        # What was missed by the records of one day may turn out to be met, so each encounter counts for itself.
+        told = {offer.cause for offer in self.offers if offer.encounter == encounter}
+        if encounter == WORTH_IT:
+            return [
+                _Trigger(ADJUTANT, one.key) for one in self.goals
+                if one.date < day and one.key not in told and not (one.end and one.ended <= day)
+                and day <= (last := last_day(one, self.pilot, self.events, day))
+                and 2 * _days(one.date, day) >= _days(one.date, last)
+            ][-1:]
+        causes = [
+            event for event in self.events
+            if begins < event.effective_at <= day and event.event_key not in told
+            and _days(event.effective_at, day) <= EVENT_WAITS and self.serves(encounter, event)
+        ]
+        people = [MECHANIC] if encounter == HARD_THING else [
+            person for person in self.fliers(day) if not self.losses.mourned(person, day)] or [MECHANIC]
+        return [_Trigger(person, causes[-1].event_key) for person in people] if causes else []
+
     def _killed(self, event: Event) -> bool:
         """Whether an event states the death of a companion, as encounter 1 reads it."""
         return self.serves(EMPTY_BED, event)
@@ -449,6 +484,7 @@ class _Campaign:
             or not self._holds(offer)
             or offer.encounter in GRIEF and self._alive(offer, day)
             or offer.encounter in SQUADRON and self._over(offer, day)
+            or offer.encounter == WORTH_IT and self._decided(offer, day)
         ):
             return CLOSED
         return SUSPENDED if self.status(self.pilot, day) in AWAY else OPEN
@@ -499,7 +535,7 @@ class _Campaign:
 
     def _holds(self, offer: Offer) -> bool:
         """Whether the evidence never took back what brought the offer."""
-        if offer.encounter > REFUSED and offer.encounter not in GRIEF:
+        if offer.encounter > REFUSED and offer.encounter not in {*GRIEF, YOU_DID_IT, HARD_THING}:
             return True
         served = EMPTY_BED if offer.encounter in GRIEF else offer.encounter
         latest = [event for event in self.events if event.event_key == offer.cause]
@@ -526,6 +562,26 @@ class _Campaign:
             and (event.event_type == "squadron_changed" or offer.encounter == GRAMOPHONE and self._killed(event))
             for event in [*current_events(self.ledger[:made]), *self.ledger[made:]]
         )
+
+    def _decided(self, offer: Offer, day: str) -> bool:
+        """Whether what was known at the offer, or after any later reading, ever said that its goal was over."""
+        made = self.ledger[self._made(offer)].recorded_at
+        known: dict[str, Event] = {}
+        since, latest = False, ""
+        for recorded_at, read in groupby(self.ledger, key=lambda event: event.recorded_at):
+            seen = [event for event in read if event.effective_at <= day]
+            relevant = [event for event in seen if event.event_type in _ABOUT_A_GOAL]
+            before, latest = latest, max([latest, *(event.effective_at for event in seen)])
+            known.update((event.event_key, event) for event in relevant)
+            since = since or recorded_at == made
+            if since and (relevant or latest > before) and self._ended(known.values(), offer.cause, latest):
+                return True
+        return self._ended(known.values(), offer.cause, day)
+
+    def _ended(self, known: Iterable[Event], goal: str, day: str) -> bool:
+        events = sorted((event for event in known if not event.withdrawn), key=lambda event: event.order)
+        one = next((one for one in chosen(events) if one.key == goal), None)
+        return one is None or bool(one.end) or day > last_day(one, self.pilot, events, day)
 
 
 def _in_single_seaters(events: Iterable[Event], day: str) -> bool:

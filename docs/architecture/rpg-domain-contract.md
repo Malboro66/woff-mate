@@ -175,10 +175,10 @@ initial state, causes, recovery and decay, update boundary, bounds, interactions
 unknown-data behavior, provenance, explainability, evaluation and version behavior.
 
 These concepts stay
-listed and undefined: confidence, competence, interests, motivations, goals,
+listed and undefined: confidence, competence, interests, motivations, goals of the companions,
 learned behavior, reputation beyond Pilot Traits, social effects and NPC behavior.
-Encounters were defined later, in [their own document](rpg-encounters.md), and so were [grief](rpg-grief.md)
-and [squadron morale](rpg-squadron-morale.md).
+Encounters were defined later, in [their own document](rpg-encounters.md), and so were [grief](rpg-grief.md),
+[squadron morale](rpg-squadron-morale.md) and the [personal goals](rpg-personal-goals.md) that the player sets for his pilot.
 
 ## Explainability
 

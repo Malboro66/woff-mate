@@ -175,6 +175,7 @@ ALLOWED_MIGRATIONS: dict[str, dict[str, str]] = {
         "medals": "TEXT"
     },
     "pilot_papers": {"kingdom": "TEXT"},
+    "dossier_records": {"medals": "TEXT"},
     "victories": {
         "sector": "TEXT", "aircraft": "TEXT", "account": "TEXT",
         "enemyUnit": "TEXT", "enemyAirman": "TEXT"
@@ -198,7 +199,7 @@ SCHEMA_TABLES: dict[str, dict[str, str]] = {
     "squad_members": {"id": "TEXT", "pilotId": "TEXT", "rank": "TEXT", "fName": "TEXT", "sName": "TEXT", "skill": "INTEGER", "morale": "INTEGER", "status": "TEXT", "missions": "INTEGER", "flminutes": "INTEGER", "bio": "TEXT", "birthDate": "TEXT", "evidenceDate": "TEXT", "evidenceLocation": "TEXT", "role": "TEXT", "medals": "TEXT"},
     "medals_catalog": {"id": "TEXT", "country": "TEXT", "name": "TEXT", "filename": "TEXT"},
     "squadrons": {"id": "TEXT", "name": "TEXT", "raw_data": "BLOB", "source_file": "TEXT"},
-    "dossier_records": {"id": "TEXT", "pilotId": "TEXT", "campaign_date": "TEXT", "content_digest": "TEXT", "missions": "INTEGER", "status": "TEXT", "rank": "TEXT"},
+    "dossier_records": {"id": "TEXT", "pilotId": "TEXT", "campaign_date": "TEXT", "content_digest": "TEXT", "missions": "INTEGER", "status": "TEXT", "rank": "TEXT", "medals": "TEXT"},
     "dossier_record_members": {"recordId": "TEXT", "wingmanId": "TEXT", "rank": "TEXT", "status": "TEXT", "missions": "INTEGER"},
     "mission_companions": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "squadron": "TEXT", "position": "INTEGER", "name": "TEXT", "companionAircraft": "TEXT"},
     "mission_other_airmen": {"date": "TEXT", "time": "TEXT", "aircraft": "TEXT", "squadron": "TEXT", "position": "INTEGER", "formation": "TEXT", "name": "TEXT", "companionAircraft": "TEXT"},
@@ -236,7 +237,7 @@ SCHEMA_REQUIRED_NOT_NULL: dict[str, tuple[str, ...]] = {
 SCHEMA_REQUIRED_NULLABLE: dict[str, tuple[str, ...]] = {
     "pilots": ("status",),
     "squad_members": ("status",),
-    "dossier_records": ("missions", "status", "rank"),
+    "dossier_records": ("missions", "status", "rank", "medals"),
     "dossier_record_members": ("missions", "status", "rank"),
     "leaves": ("back",),
     "pilot_papers": ("number", "date", "kingdom"),
@@ -807,6 +808,7 @@ class DatabaseManager:
                     missions INTEGER,
                     status TEXT,
                     rank TEXT,
+                    medals TEXT,
                     UNIQUE(pilotId, campaign_date, content_digest),
                     FOREIGN KEY(pilotId) REFERENCES pilots(id)
                 )
@@ -3398,17 +3400,18 @@ class DatabaseManager:
             return tuple(members)
 
     def record_dossier(
-        self, pilot_id: str, pilot: WoFFPilot, wingmen: Sequence[WoFFWingman]
+        self, pilot_id: str, pilot: WoFFPilot, wingmen: Sequence[WoFFWingman],
+        decorations: Sequence[WoFFDecoration] | None = None,
     ) -> bool:
         """Keep what this Dossier stated, once per campaign date and content.
 
-        Says whether the squadron story has something new to read.
+        Without ``decorations``, the Dossier said nothing of the pilot's medals. Says whether the squadron story has something new to read.
         """
         with self.transaction():
             learned = self._wingmen.learn_roles(pilot_id, wingmen)
             self._wingmen.learn_medals(pilot_id, wingmen)
             return self._dossiers.record(
-                pilot_id, pilot, wingmen, self._wingmen.active_wingmen(pilot_id)
+                pilot_id, pilot, wingmen, self._wingmen.active_wingmen(pilot_id), decorations
             ) or learned
 
     def record_flight(self, mission: WoFFMission, companions: Sequence[MissionCompanion],

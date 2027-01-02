@@ -1,6 +1,6 @@
 # RPG Personal Goals
 
-Status: Rules approved by the maintainer on 2027-01-02, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have). The lines still need his review. Nothing here is programmed.
+Status: Rules approved by the maintainer on 2027-01-02, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have). The calculation of step 2 is programmed, in `woff/rpg_goals.py`. The lines still need his review, and no screen offers a goal yet.
 
 Date: 2027-01-02
 
@@ -94,7 +94,7 @@ Each date with a mission is good, bad or silent. A good one adds 1, a bad one re
 
 | Goal | Waits, for at most 30 days after the last day | If nothing came, it closes. Otherwise it is missed |
 |---|---|---|
-| Victories | While the claims without a decision, of missions in the term, could still complete the number | The same claims are still undecided |
+| Victories | While the claims without a decision, or whose mission is unknown or in doubt, of dates in the term, could still complete the number | The same claims are still undecided |
 | Medal, promotion | Until a Dossier dated on or after the last day states his medals, even if none, or his rank | There was none |
 | Companions | Until every man is known to be alive | One is still unknown. This goal is never missed. |
 | In a row | It does not wait | It closes if the silent dates, counted as good, would have completed ten in a row |
@@ -230,7 +230,7 @@ Drafts for step 3. Counts and dates of real flights are allowed, and no amount o
 - **Order on one date:** `medal_received` comes after `rank_changed`. `goal_given_up`, `goal_ended` and `goal_set`, in this order, come after `trait_changed` and before `rules_changed`.
   A `goal_given_up` names its `goal_set` by the key, so it also cancels one of the same date. A goal chosen after the move to ruleset 5, still on the date of the move, is valid.
 - The last day is not stored. It is calculated from the term and the statuses.
-- **Evidence:** the dated Dossier record does not keep the medals today, so step 2 needs them there, which changes the schema. The counts of the
+- **Evidence:** the dated Dossier record keeps the medals since [schema 3.23](../database-migrations.md#schema-323-medals-in-the-dossier-history). The counts of the
   formation and the landing at home are already in the mission record, and `mission_flown` does not change.
 - A medal stated by the first record that keeps medals is known, not new. So a goal of a medal is offered only after there is such a record.
 
@@ -251,7 +251,7 @@ The maintainer approved these with the document:
 
 ## What this changes in the approved rules
 
-The approved documents change with step 2.
+The approved documents have these changes.
 
 | Approved today | With this document |
 |---|---|
@@ -361,6 +361,7 @@ Each is a draft pull request and needs the maintainer's authorization to enter `
 
 1. This document.
 2. The calculation, with the cases above, the four event types, the medals in the Dossier record and the new ruleset. No screen changes.
+   It should enter `main` with step 3: until the player accepts the new rules, an active story waits, and only step 3 tells him what they bring.
 3. The card, the sentences and the three encounters on screen, after his review of all the lines.
 
 [Product Gate C](../engineering/product-gate-c-decision.md) does not cover this part. It needs a new check after step 3.

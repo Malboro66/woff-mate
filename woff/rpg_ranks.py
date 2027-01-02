@@ -4,6 +4,8 @@ Sources and doubts are in docs/architecture/rpg-rank-order.md.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 # Lowest first. Ranks in one group are equal. The names are the exact words of
 # the game's rank lists, as in parsers/dossier_parser.py.
 RANK_ORDER: dict[str, tuple[tuple[str, ...], ...]] = {
@@ -39,6 +41,17 @@ _LEVELS = [
     {rank.casefold(): level for level, ranks in enumerate(order) for rank in ranks}
     for order in RANK_ORDER.values()
 ]
+
+
+def comparable(one: str, other: str) -> bool:
+    """Whether some service lists both ranks."""
+    old, new = one.strip().casefold(), other.strip().casefold()
+    return any(old in levels and new in levels for levels in _LEVELS)
+
+
+def has_higher(rank: str, orders: Iterable[str] = RANK_ORDER) -> bool:
+    """Whether one of these lists has a higher rank than this one."""
+    return any(is_promotion(rank, higher) for order in orders for ranks in RANK_ORDER[order] for higher in ranks)
 
 
 def is_promotion(before: str, after: str) -> bool:

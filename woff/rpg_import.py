@@ -178,6 +178,16 @@ class RpgImport:
         self._update(pilot_id, lambda evidence: None)
         self._db.rpg_worlds.answer(pilot_id, offer, number, self._moment(pilot_id))
 
+    def set_goal(self, pilot_id: str, name: str) -> None:
+        """Keep the goal that the player sets, after what the files already say is read."""
+        self._update(pilot_id, lambda evidence: None)
+        self._db.rpg_worlds.set_goal(pilot_id, name, self._moment(pilot_id))
+
+    def give_up_goal(self, pilot_id: str, key: str) -> None:
+        """Keep that the player gives up his open goal."""
+        self._update(pilot_id, lambda evidence: None)
+        self._db.rpg_worlds.give_up_goal(pilot_id, key, self._moment(pilot_id))
+
     def _moment(self, pilot_id: str) -> str:
         """The time now, always after that of the last events: each reading can be told from every other."""
         now, last = self._now(), self._db.rpg_worlds.last_recorded(pilot_id)

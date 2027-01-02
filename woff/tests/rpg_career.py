@@ -24,6 +24,7 @@ from woff.rpg_events import (
     reconcile,
 )
 from woff.rpg_formation import companions_in_flight, formation_drafts
+from woff.rpg_goals import reconcile_goals
 from woff.rpg_social import SocialState, project_social
 from woff.rpg_traits import reconcile_traits
 
@@ -96,6 +97,8 @@ class Career:
         self.ledger += added
         traits = reconcile_traits(self.world, self.ledger, recorded_at)
         self.ledger += traits
+        goals = reconcile_goals(self.world, self.ledger, self.evidence, recorded_at)
+        self.ledger += goals
         if self.encounters:
             offered = consider(
                 self.world, self.ledger, self.draw, recorded_at,
@@ -103,7 +106,7 @@ class Career:
             )
             self.ledger += offered
             added += offered
-        return added + traits
+        return added + traits + goals
 
     def log(self, *records: MissionRecord | ConfirmationRecord) -> list[Event]:
         self.evidence.read_log(

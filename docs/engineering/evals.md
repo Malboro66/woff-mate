@@ -924,7 +924,10 @@ memory, in `woff/tests/test_rpg_grief.py`, and the move of a story to ruleset 3 
 `woff/tests/test_rpg_story.py` and `tests/test_story_desktop.py`. The
 [cases of squadron morale](../architecture/rpg-squadron-morale.md#evaluation-cases) 1 to 39 and their properties are in
 `woff/tests/test_rpg_squadron.py`, and the transfers of PilotSquads through the complete import in
-`woff/tests/test_rpg_gate_c.py`. Its card and sentences are in `woff/tests/test_rpg_story.py` and `tests/test_story_desktop.py`.
+`woff/tests/test_rpg_gate_c.py`. Its card and sentences are in `woff/tests/test_rpg_story.py` and `tests/test_story_desktop.py`. The
+[cases of the personal goals](../architecture/rpg-personal-goals.md#evaluation-cases) 1 to 56 and their properties are in
+`woff/tests/test_rpg_goals.py`, and a goal through the complete import, with the medals of the Dossier and the migration to
+schema 3.23, in `woff/tests/test_rpg_goals_import.py`.
 
 ### Implemented confirmation and duration semantic evals
 

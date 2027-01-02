@@ -42,6 +42,13 @@ from ..rpg_events import (
     reconcile,
 )
 from ..rpg_formation import companions_in_flight, formation_drafts
+from ..rpg_goals import (
+    Possible,
+    give_up_goal,
+    possible_goals,
+    reconcile_goals,
+    set_goal,
+)
 from ..rpg_grief import losses
 from ..rpg_social import project_social
 from ..rpg_traits import reconcile_traits
@@ -221,15 +228,48 @@ class RpgWorldRepository(BaseRepository):
     def answer(self, pilot_id: str, offer: str, number: int, recorded_at: str) -> list[Event]:
         """Keep the final answer of the player to an open encounter, and what it changes."""
         with self._db.transaction(immediate=True):
-            stored = self._required(pilot_id)
-            if stored.ruleset_version != RULESET_VERSION or stored.projected_at is None:
-                raise ValueError("this world uses other rules than the application")
-            world, ledger = stored.world, self.ledger(stored.world.world_id)
-            added = resolve(world, ledger, offer, number, stored.projected_at, recorded_at)
+            world, today = self._current(pilot_id)
+            ledger = self.ledger(world.world_id)
+            added = resolve(world, ledger, offer, number, today, recorded_at)
             added += reconcile_traits(world, [*ledger, *added], recorded_at)
             self._add_events(added)
-            self._save_projections(world.world_id, [*ledger, *added], stored.projected_at)
+            self._save_projections(world.world_id, [*ledger, *added], today)
             return added
+
+    def possible_goals(self, pilot_id: str) -> list[Possible]:
+        """The goals that the player can set now, on the latest known campaign date."""
+        world, today = self._current(pilot_id)
+        return possible_goals(world, self.ledger(world.world_id), self.evidence(world), today)
+
+    def set_goal(self, pilot_id: str, name: str, recorded_at: str) -> list[Event]:
+        """Keep the goal that the player sets for his pilot."""
+        return self._choose(pilot_id, recorded_at, lambda world, ledger, evidence, today: set_goal(
+            world, ledger, evidence, name, today, recorded_at))
+
+    def give_up_goal(self, pilot_id: str, key: str, recorded_at: str) -> list[Event]:
+        """Keep that the player gives up his open goal."""
+        return self._choose(pilot_id, recorded_at, lambda world, ledger, evidence, today: give_up_goal(
+            world, ledger, key, today, recorded_at))
+
+    def _choose(
+        self, pilot_id: str, recorded_at: str,
+        choice: Callable[[World, list[Event], Evidence, str], list[Event]],
+    ) -> list[Event]:
+        with self._db.transaction(immediate=True):
+            world, today = self._current(pilot_id)
+            ledger, evidence = self.ledger(world.world_id), self.evidence(world)
+            added = choice(world, ledger, evidence, today)
+            added += reconcile_goals(world, [*ledger, *added], evidence, recorded_at)
+            self._add_events(added)
+            self._save_projections(world.world_id, [*ledger, *added], today)
+            return added
+
+    def _current(self, pilot_id: str) -> tuple[World, str]:
+        """A world with the rules of this application, and its latest known campaign date."""
+        stored = self._required(pilot_id)
+        if stored.ruleset_version != RULESET_VERSION or stored.projected_at is None:
+            raise ValueError("this world uses other rules than the application")
+        return stored.world, stored.projected_at
 
     def wait(self, pilot_id: str) -> None:
         """Have the next update calculate the story again, also if the files state nothing new."""
@@ -265,6 +305,7 @@ class RpgWorldRepository(BaseRepository):
         drafts = derive(world, evidence, ledger) + formation_drafts(world, evidence, ledger)
         added = reconcile(world, ledger, drafts, draw, recorded_at)
         added += reconcile_traits(world, [*ledger, *added], recorded_at)
+        added += reconcile_goals(world, [*ledger, *added], evidence, recorded_at)
         dates = {key[0] for key in evidence.flights}
         added += consider(
             world, [*ledger, *added], draw, recorded_at,
@@ -418,9 +459,12 @@ class RpgWorldRepository(BaseRepository):
             members.setdefault(record_id, []).append(CompanionRecord(
                 person, status, rank, missions, role == OBSERVER))
         return [
-            DossierRecord(*values, companions=tuple(members.get(record_id, ())))
-            for record_id, *values in self._fetch_all(
-                "SELECT id, campaign_date, missions, status, rank FROM dossier_records "
+            DossierRecord(
+                *values, companions=tuple(members.get(record_id, ())),
+                medals=None if medals is None else tuple(medals.splitlines()),
+            )
+            for record_id, *values, medals in self._fetch_all(
+                "SELECT id, campaign_date, missions, status, rank, medals FROM dossier_records "
                 "WHERE pilotId = ? ORDER BY campaign_date, id", (pilot_id,),
             )
         ]

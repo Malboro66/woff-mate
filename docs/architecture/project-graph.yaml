@@ -49,6 +49,7 @@ modules:
       - woff/rpg_encounters.py
       - woff/rpg_events.py
       - woff/rpg_formation.py
+      - woff/rpg_goals.py
       - woff/rpg_grief.py
       - woff/rpg_outcomes.py
       - woff/rpg_observers.py

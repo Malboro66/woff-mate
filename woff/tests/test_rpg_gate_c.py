@@ -41,6 +41,7 @@ from .test_rpg_world import catalogue_draw, contents, rows
 DOCUMENT = Path(__file__).parents[2] / "docs/architecture/rpg-encounters.md"
 GRIEF = DOCUMENT.with_name("rpg-grief.md")
 SQUADRON = DOCUMENT.with_name("rpg-squadron-morale.md")
+GOALS = DOCUMENT.with_name("rpg-personal-goals.md")
 
 
 @pytest.fixture
@@ -370,6 +371,8 @@ def _documented() -> dict[int, list[tuple]]:
     given = re.search(r"^\*\*21\. .*?gives the squadron \+(\d+)", squadron, flags=re.MULTILINE)
     assert given is not None
     text += squadron[squadron.index("**25. "):squadron.index("**21. ")]
+    goals = GOALS.read_text(encoding="utf-8")
+    text += goals[goals.index("**28. "):goals.index("### Second openings and replies")]
     choices = {"S": "supportive", "N": "neutral", "D": "dismissive"}
     found = {}
     for part in re.split(r"\n\*\*(?=\d+\. )", "\n" + text)[1:]:
@@ -413,6 +416,7 @@ def test_the_exceptions_of_the_document():
         21: ("sociability", "low", {2: 3}), 22: ("priority", "high", {2: 2}), 23: ("warmth", "low", {3: 0}),
         24: ("discipline", "high", {3: 2}),
         25: ("sociability", "low", {2: 3}), 26: ("discipline", "high", {3: -1}), 27: ("discipline", "high", {3: 0}),
+        28: ("credit", "high", {3: 0}), 29: ("discipline", "high", {2: 3}), 30: ("sociability", "low", {2: 3}),
     }
 
 
