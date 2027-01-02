@@ -1,6 +1,6 @@
 # RPG Personal Goals
 
-Status: Draft. The maintainer liked the proposal on 2027-01-02. This document, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have), waits for his approval. Nothing here is programmed.
+Status: Rules approved by the maintainer on 2027-01-02, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have). The lines still need his review. Nothing here is programmed.
 
 Date: 2027-01-02
 
@@ -236,7 +236,7 @@ Drafts for step 3. Counts and dates of real flights are allowed, and no amount o
 
 ## Details that the proposal did not have
 
-The maintainer approves these with the document:
+The maintainer approved these with the document:
 
 1. On the date of the choice, giving up is free, and he may choose again.
 2. A claim that is still undecided 30 days after the last day closes the goal without effect, if it could have decided it.
@@ -251,7 +251,7 @@ The maintainer approves these with the document:
 
 ## What this changes in the approved rules
 
-The approved documents change with step 2, when this one is approved.
+The approved documents change with step 2.
 
 | Approved today | With this document |
 |---|---|
