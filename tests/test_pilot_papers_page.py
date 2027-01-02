@@ -5,6 +5,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -79,7 +80,10 @@ def test_a_promotion_does_not_change_the_document(path: Path) -> None:
     before = _papers(path)
     change(path, record, "r-2", OWNER, "1917-04-02", "2nd Lieutenant")
     change(path, "UPDATE pilots SET rank = '2nd Lieutenant' WHERE id = ?", OWNER)
-    assert _papers(path) == before and before.document == "RFC flying certificate"
+    after = _papers(path)
+    assert (after.rank_now, after.insignia) == ("2nd Lieutenant", "rfc-2nd-lieutenant")
+    assert replace(after, rank_now=before.rank_now, insignia=before.insignia) == before
+    assert before.document == "RFC flying certificate"
 
 
 def test_what_is_not_known_is_left_out(path: Path) -> None:

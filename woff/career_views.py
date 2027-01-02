@@ -120,6 +120,8 @@ class PilotPapers:
     items: StartingItems = StartingItems()
     kingdom: str = ""  # Prussian or Bavarian, for a pilot of the German army.
     suggested_kingdom: str = ""
+    rank_now: str = ""  # The one he holds; empty for a companion.
+    insignia: str = ""  # Its drawing, if there is one.
 
 
 @dataclass(frozen=True)

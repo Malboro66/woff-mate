@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 from PySide6.QtCore import QPointF, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..career_views import PilotPapers
@@ -15,7 +16,7 @@ from ..ui_theme import SIZES
 from .painting import FONTS, PaperCard, load_fonts
 from .widgets import Columns, GamePicture, ImageHook, NameButton, link, pad, text
 
-ITEMS = FONTS.parent / "items"
+ITEMS, INSIGNIA = FONTS.parent / "items", FONTS.parent / "insignia"
 _THUMBNAIL = QSize(300, 190)
 _SHEET_WIDTH = 860
 _PEN, _TYPEWRITER = ("La Belle Aurore", "Segoe Script", "cursive"), ("Cutive Mono", "Courier New", "monospace")
@@ -169,6 +170,45 @@ def _picture(name: str) -> QPixmap | None:
 
 def paper_caption(papers: PilotPapers) -> str:
     return ", ".join(part for part in (f"No. {papers.number}" if papers.number else "", papers.date) if part)
+
+
+class RankCard(QWidget):
+    """The insignia of the pilot's rank above its name."""
+
+    WIDE = 150
+
+    def __init__(self, picture: QPixmap, rank: str, image: ImageHook) -> None:
+        super().__init__()
+        self._shown = GamePicture(picture, QSize(self.WIDE, self.WIDE * 2), f"Insignia of the rank {rank}")
+        image(self._shown.draw)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SIZES["space.2"])
+        layout.addWidget(self._shown, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._name = text(rank, "paperTitle")
+        self._name.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self._name)
+        self.fit(self.WIDE)
+
+    def fit(self, width: int) -> None:
+        self._shown.fit(QSize(width, width * 2))
+        self.setFixedWidth(width)
+        # The layouts around it do not ask how tall a rank of two lines is.
+        self._name.ensurePolished()
+        self._name.setMinimumHeight(self._name.heightForWidth(width))
+
+
+def rank_card(papers: PilotPapers, image: ImageHook) -> RankCard | None:
+    """None when the rank has no drawing, or its file is absent or damaged."""
+    drawing = QSvgRenderer(str(INSIGNIA / f"{papers.insignia}.svg")) if papers.insignia else None
+    if drawing is None or not drawing.isValid():
+        return None
+    picture = QPixmap(drawing.defaultSize() * 2)  # Sharp on a screen of any usual scale.
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    drawing.render(painter)
+    painter.end()
+    return RankCard(picture, papers.rank_now, image)
 
 
 class ItemsCard(PaperCard):

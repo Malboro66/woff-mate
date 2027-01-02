@@ -56,6 +56,7 @@ from .normalization import (
     status_group,
 )
 from .pilot_papers import Document, suggested_document
+from .rank_insignia import rank_insignia
 from .repositories.career_reader import CareerReader, Row
 from .repositories.mission import is_pilot_claims
 from .rpg_ranks import is_promotion
@@ -438,6 +439,7 @@ def _papers(owner: PilotId, pilot: Row, written: Row | None, ranks: Sequence[Row
             missions: Sequence[Row], records: Sequence[Row]) -> PilotPapers:
     joined, today = _date(pilot["enlisted"]), _day_seen(pilot, missions)[0]
     nation, enlisted = str(pilot["nation"] or ""), date.fromisoformat(joined) if joined else None
+    rank = str(pilot["rank"] or "").strip()
     # Neither a promotion nor a transfer changes what he came with.
     first_rank = str((ranks[0]["rank"] if ranks else pilot["rank"]) or "")
     first = next((row for row in records if row["squadron"]), None)
@@ -460,7 +462,8 @@ def _papers(owner: PilotId, pilot: Row, written: Row | None, ranks: Sequence[Row
         number if own["number"] is None else str(own["number"]),
         paper.date if own["date"] is None else str(own["date"]), number, paper.date, str(own["biography"]),
         _text(pilot["name"]).value or "", first_rank,
-        starting_items(nation, first_rank, paper.name, enlisted, today, kingdom, unit), kingdom, suggested)
+        starting_items(nation, first_rank, paper.name, enlisted, today, kingdom, unit), kingdom, suggested,
+        rank, rank_insignia(nation, rank, today))
 
 
 def _companion_papers(pilot: Row, member: Row, records: Sequence[Row], today: date | None) -> PilotPapers:
