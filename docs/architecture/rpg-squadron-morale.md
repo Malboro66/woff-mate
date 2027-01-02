@@ -1,7 +1,7 @@
 # RPG Squadron Morale
 
-Status: Draft. The maintainer approved the proposal on 2027-01-01. The [details that it did not have](#details-that-the-proposal-did-not-have)
-and the lines still need his review. Nothing is programmed.
+Status: Rules approved by the maintainer on 2027-01-01, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have).
+The lines still need his review. Nothing is programmed.
 
 Date: 2027-01-01
 
@@ -198,7 +198,7 @@ Drafts for step 3, in words and without a number:
 
 ## Details that the proposal did not have
 
-These are new, and the maintainer decides them with this document:
+The maintainer approved these with the document:
 
 1. The formation counts only in a mission without a claim of the pilot.
 2. A wounded man who is then killed, missing or captured counts only the difference, like the missing man of the proposal.
