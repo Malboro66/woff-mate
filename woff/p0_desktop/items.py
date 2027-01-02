@@ -6,7 +6,7 @@ from functools import partial
 from typing import NamedTuple
 
 from PySide6.QtCore import QPointF, QRect, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPixmap, QShowEvent
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -172,15 +172,33 @@ def paper_caption(papers: PilotPapers) -> str:
     return ", ".join(part for part in (f"No. {papers.number}" if papers.number else "", papers.date) if part)
 
 
+def insignia_picture(name: str) -> QPixmap | None:
+    """None when the rank has no drawing, or its file is absent or damaged."""
+    drawing = QSvgRenderer(str(INSIGNIA / f"{name}.svg")) if name else None
+    if drawing is None or not drawing.isValid():
+        return None
+    picture = QPixmap(drawing.defaultSize() * 2)  # Sharp on a screen of any usual scale.
+    picture.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(picture)
+    drawing.render(painter)
+    painter.end()
+    return picture
+
+
+def insignia_shown(picture: QPixmap, rank: str, box: QSize, image: ImageHook) -> GamePicture:
+    shown = GamePicture(picture, box, f"Insignia of the rank {rank.removesuffix(', observer')}")
+    image(shown.draw)
+    return shown
+
+
 class RankCard(QWidget):
-    """The insignia of the pilot's rank above its name."""
+    """The insignia of a rank above its name."""
 
     WIDE = 150
 
     def __init__(self, picture: QPixmap, rank: str, image: ImageHook) -> None:
         super().__init__()
-        self._shown = GamePicture(picture, QSize(self.WIDE, self.WIDE * 2), f"Insignia of the rank {rank}")
-        image(self._shown.draw)
+        self._shown = insignia_shown(picture, rank, QSize(self.WIDE, self.WIDE * 2), image)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SIZES["space.2"])
@@ -190,7 +208,13 @@ class RankCard(QWidget):
         layout.addWidget(self._name)
         self.fit(self.WIDE)
 
+    def showEvent(self, event: QShowEvent) -> None:
+        """Only inside the window does the name have the font of the theme, which its room depends on."""
+        super().showEvent(event)
+        self.fit(self._room)
+
     def fit(self, width: int) -> None:
+        self._room = width
         self._shown.fit(QSize(width, width * 2))
         self._name.ensurePolished()
         # No word of the rank is broken: some German ones are wider than the small insignia.
@@ -200,20 +224,23 @@ class RankCard(QWidget):
         self.setFixedWidth(width)
         # The layouts around it do not ask how tall a rank of two lines is.
         self._name.setMinimumHeight(0)
-        self._name.setMinimumHeight(self._name.heightForWidth(width))
+        tall = self._name.heightForWidth(width)
+        self._name.setMinimumHeight(tall)
+        self.setFixedHeight(self._shown.height() + SIZES["space.2"] + tall)
 
 
-def rank_card(papers: PilotPapers, image: ImageHook) -> RankCard | None:
-    """None when the rank has no drawing, or its file is absent or damaged."""
-    drawing = QSvgRenderer(str(INSIGNIA / f"{papers.insignia}.svg")) if papers.insignia else None
-    if drawing is None or not drawing.isValid():
-        return None
-    picture = QPixmap(drawing.defaultSize() * 2)  # Sharp on a screen of any usual scale.
-    picture.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(picture)
-    drawing.render(painter)
-    painter.end()
-    return RankCard(picture, papers.rank_now, image)
+def rank_card(insignia: str, rank: str, image: ImageHook) -> RankCard | None:
+    picture = insignia_picture(insignia)
+    return RankCard(picture, rank, image) if picture is not None else None
+
+
+def beside_rank(body: QWidget, rank: RankCard | None) -> QWidget:
+    """The body with the insignia at its right, or below it in a narrow window."""
+    if rank is None:
+        return body
+    columns = Columns([(body, 1), (rank, 0)])
+    columns.align(rank, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+    return columns
 
 
 class ItemsCard(PaperCard):
