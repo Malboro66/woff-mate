@@ -10,7 +10,7 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0
 
 ### Added
 
-- The Pilot Dossier, in the experimental window, shows the insignia of your pilot's rank beside his name, with the rank below it, for the ranks that the game gives to the pilots of the Royal Flying Corps, the Royal Naval Air Service and the United States. The stars of the naval flight and squadron commanders appear in June 1917. The other nations have none yet.
+- The Pilot Dossier, in the experimental window, shows the insignia of your pilot's rank beside his name, with the rank below it, for the ranks that the game gives to British, American, French, Belgian and German pilots, those of the two naval services included. The stars of the British naval flight and squadron commanders appear in June 1917.
 - Squadron, in the experimental window, shows the medals of the best known historical aces, under the portrait and, with the day of each, in the profile: Boelcke has the Pour le Merite from 12 January 1916. The game lists none for them, so the list is WoFF Mate's own, with its sources. It covers German, British and French aces, and only medals whose date is known.
 - An officer of the Royal Flying Corps who trained from May 1916 has his graduation certificate in the Pilot Dossier, filled in with his name, rank, date and number.
 - Every companion in Squadron, in the experimental window, has a page, also in a career without a squadron story: click his card to read his rank, status, missions, birth, medals with their pictures, and biography. A pilot also shows his badge and his paper, filled in with what the game says of him; the date and the number stay blank, because the game does not give them.

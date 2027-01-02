@@ -17,11 +17,12 @@ LATE = date(1918, 3, 1)
 
 @pytest.mark.parametrize(("nation", "service"), [
     ("RFC", "British RFC and RAF"), ("RAF", "British RFC and RAF"), ("Britain", "British RNAS"),
-    ("RNAS", "British RNAS"), ("American", "American")])
-def test_every_rank_of_these_services_has_its_own_drawing(nation: str, service: str) -> None:
-    ranks = [rank for group in RANK_ORDER[service] for rank in group]
-    found = {rank_insignia(nation, rank, LATE) for rank in ranks}
-    assert len(found) == len(ranks) and all((DRAWINGS / f"{name}.svg").is_file() for name in found)
+    ("RNAS", "British RNAS"), ("American", "American"), ("French", "French"), ("Belgian", "Belgian"), ("German", "German"),
+    ("German", "German naval")])
+def test_every_step_of_these_services_has_its_own_drawing(nation: str, service: str) -> None:
+    found = [{rank_insignia(nation, rank, LATE) for rank in group} for group in RANK_ORDER[service]]
+    assert all(len(names) == 1 for names in found) and len(set.union(*found)) == len(found)
+    assert all((DRAWINGS / f"{name}.svg").is_file() for name in set.union(*found))
 
 
 @pytest.mark.parametrize(("rank", "day", "drawing"), [
@@ -36,7 +37,7 @@ def test_the_stars_of_the_navy_begin_in_june_1917(rank: str, day: str, drawing: 
 
 
 @pytest.mark.parametrize(("nation", "rank"), [
-    ("French", "Lieutenant"), ("German", "Leutnant"), ("Atlantis", "Captain"), ("RFC", ""), ("RFC", "1st Lieutenant")])
+    ("Belgian", "Lieutenant"), ("French", "Captain"), ("German", "Lieutenant"), ("Atlantis", "Captain"), ("RFC", ""), ("RFC", "1st Lieutenant")])
 def test_a_rank_without_a_drawing_has_none(nation: str, rank: str) -> None:
     assert rank_insignia(nation, rank, LATE) == ""
 
@@ -57,7 +58,7 @@ for width in (1440, 1280, 1160, 1056, 900, 680, 1280):
     assert name.y() >= shown.y() + shown.height() and name.height() >= name.heightForWidth(name.width())
     assert 'Squadron Commander' in said() and not w.scroll_area.horizontalScrollBar().maximum()
 """)
-    change(path, "UPDATE pilots SET nation = 'French', rank = 'Capitaine' WHERE id = ?", OWNER)
+    change(path, "UPDATE pilots SET nation = 'Belgian', rank = 'Captain' WHERE id = ?", OWNER)
     _window(path, """
 from woff.p0_desktop.widgets import GamePicture
 app.processEvents()
