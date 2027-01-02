@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from .rpg_companions import familiarities_after, level
-from .rpg_events import IN_SERVICE, UNKNOWN, Event, career_events
+from .rpg_events import IN_SERVICE, UNKNOWN, Event, career_events, rules_since
 from .rpg_outcomes import CAREER_ENDED, died
 from .rpg_social import SocialState, project_social
 
@@ -69,18 +69,6 @@ class Losses:
         return found
 
 
-def _applies(ledger: Iterable[Event], events: Iterable[Event]) -> str | None:
-    """The last date of the older rules, empty without one, or nothing if the story still has them."""
-    begun = [event.ruleset_version for event in ledger if event.event_type == "world_started"]
-    if begun and min(begun) >= GRIEF_SINCE:
-        return ""
-    moves = [
-        event.effective_at for event in events
-        if event.event_type == "rules_changed" and event.facts["ruleset"] >= GRIEF_SINCE
-    ]
-    return min(moves, default=None)
-
-
 def losses(ledger: Iterable[Event], until: str = "", social: SocialState | None = None) -> Losses:
     """Every grief, and the news of missing men, known on a campaign date.
 
@@ -88,7 +76,7 @@ def losses(ledger: Iterable[Event], until: str = "", social: SocialState | None 
     """
     ledger = list(ledger)
     pilot, events = career_events(ledger, until)
-    since = _applies(ledger, events)
+    since = rules_since(ledger, events, GRIEF_SINCE)
     if since is None:
         return Losses()
     on_date = {

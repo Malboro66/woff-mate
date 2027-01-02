@@ -128,9 +128,9 @@ The three draws go from 0 to 9999 and are made together. A choice adds the weigh
 first candidate whose sum is above `draw * total // 10000`. Everyday encounters are in the order of the list
 and have weight 1. People are in the order of their stable identity.
 
-Order of the groups: what happened, [grief](rpg-grief.md#the-four-encounters), a new comrade, what he remembers,
+Order of the groups: what happened, [grief](rpg-grief.md#the-four-encounters), [the squadron](rpg-squadron-morale.md#three-encounters), a new comrade, what he remembers,
 how you are, everyday life. The group Grief has encounters 21 to 24 and limits of its own. The maintainer
-approved their lines on 2027-01-01. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
+approved their lines on 2027-01-01. The group The squadron has encounters 25 to 27, whose lines are drafts. A companion [in mourning](rpg-grief.md#what-it-changes-in-a-companion) is not a
 candidate for everyday life.
 
 ### Offers and answers

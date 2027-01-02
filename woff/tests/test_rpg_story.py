@@ -455,10 +455,12 @@ def test_the_lines_of_the_encounters_are_those_of_the_definition():
     folder = Path(__file__).resolve().parents[2] / "docs/architecture"
     definition = (folder / "rpg-encounters.md").read_text(encoding="utf-8")
     grief = (folder / "rpg-grief.md").read_text(encoding="utf-8")
+    squadron = (folder / "rpg-squadron-morale.md").read_text(encoding="utf-8")
     first = (definition[definition.index("## The twenty encounters"):definition.index("### Rules for the lines")]
-             + grief[grief.index("## The four encounters"):grief.index("### Second openings and replies of grief")])
+             + grief[grief.index("## The four encounters"):grief.index("### Second openings and replies of grief")]
+             + squadron[squadron.index("## Three encounters"):squadron.index("**21. ")])
     parts = re.split(r"^\*\*(\d+)\. ", first, flags=re.MULTILINE)
-    rows = {int(row.split("|")[1]): row for row in (definition + grief).splitlines() if re.match(r'\| \d+ \| "', row)}
+    rows = {int(row.split("|")[1]): row for row in (definition + grief + squadron).splitlines() if re.match(r'\| \d+ \| "', row)}
     assert set(LINES) == set(ENCOUNTERS) == {int(number) for number in parts[1::2]} == set(rows)
     for number, text in zip(map(int, parts[1::2]), parts[2::2], strict=True):
         lines = LINES[number]

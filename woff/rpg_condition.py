@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from .rpg_events import RULESET_VERSION, UNKNOWN, Event, career_events
 from .rpg_grief import Grief, Losses, losses
 from .rpg_outcomes import CAREER_ENDED, DANGEROUS_TASKS, died, landing_of
+from .rpg_squadron import SquadronMorale, project_squadron
 
 # What each cause adds to fatigue, morale and stress.
 EFFECTS = {
@@ -96,27 +97,27 @@ class Change:
     ruleset_version: int = RULESET_VERSION
 
 
-def recover(condition: Condition, status: str, days: int, grief: Sequence[int] = ()) -> Condition:
+def recover(condition: Condition, status: str, days: int, weights: Sequence[int] = ()) -> Condition:
     """The condition after some days, the same as advancing them one by one.
 
-    ``grief`` is what remains of the largest grief on the first day of each step.
+    ``weights`` are what the first day of each step takes from the resting morale. Below 0, it rises.
     """
     if status in CAREER_ENDED:
         return condition
     for day in range(days):
-        remains = grief[day] if day < len(grief) else 0
+        weight = weights[day] if day < len(weights) else 0
         before = condition
         for step in range(2 if status == "leave" else 1):
-            condition = _rested(condition, status, remains, falls=not (step and remains))
-        if condition == before and not remains:
+            condition = _rested(condition, status, weight, falls=not (step and weight > 0))
+        if condition == before and not any(weights[day:]):
             break
     return condition
 
 
-def _rested(condition: Condition, status: str, grief: int, *, falls: bool) -> Condition:
-    """One step of recovery. The second one of a leave does not lower morale during a grief."""
+def _rested(condition: Condition, status: str, weight: int, *, falls: bool) -> Condition:
+    """One step of recovery. The second one of a leave does not lower morale under a weight."""
     # Every fraction is rounded up, in whole numbers.
-    distance = 0 if status == "wounded" else RESTING_MORALE - grief - condition.morale
+    distance = 0 if status == "wounded" else RESTING_MORALE - weight - condition.morale
     step = -(-abs(distance) // 10)
     return Condition(
         condition.fatigue - -(-condition.fatigue * 30 // 100),
@@ -129,6 +130,7 @@ def _rested(condition: Condition, status: str, grief: int, *, falls: bool) -> Co
 class _Projection:
     condition: Condition = field(default_factory=Condition)
     griefs: tuple[Grief, ...] = ()
+    squadron: SquadronMorale = field(default_factory=SquadronMorale)
     news: frozenset[str] = frozenset()
     """The changes of status by which a missing man is known to be alive."""
     on_date: Mapping[str, str] = field(default_factory=dict)
@@ -142,15 +144,20 @@ class _Projection:
         if self.date and day > self.date:
             first = date.fromisoformat(self.date)
             days = (date.fromisoformat(day) - first).days
-            grief = [
-                max(one.remaining((first + timedelta(passed)).isoformat()) for one in self.griefs)
-                for passed in range(days)
-            ] if self.griefs else []
+            weights = [
+                self._weight((first + timedelta(passed)).isoformat()) for passed in range(days)
+            ] if self.griefs or self.squadron.changes else []
             self._record(
                 Change(day, "recovery", self.condition,
-                       recover(self.condition, self.status, days, grief), basis=self.status)
+                       recover(self.condition, self.status, days, weights), basis=self.status)
             )
         self.date = max(self.date, day)
+
+    def _weight(self, day: str) -> int:
+        """The larger of the grief and the squadron, because one death is often behind both."""
+        grief = max((one.remaining(day) for one in self.griefs), default=0)
+        squadron = self.squadron.weight(day)
+        return max(grief, squadron) if grief else squadron
 
     def apply(self, rule: str, event: Event, basis: str = "", times: int = 1) -> None:
         after = self.condition.changed(*(value * times for value in EFFECTS[rule]))
@@ -206,6 +213,7 @@ def project_condition(
     if character == pilot:
         lost = lost or losses(ledger, until)
         state.griefs = tuple(grief for grief in lost.griefs if grief.mourner == pilot)
+        state.squadron = project_squadron(ledger, until)
         state.news, state.on_date = lost.news, lost.pilot_status
     for event in events:
         state.advance(event.effective_at)

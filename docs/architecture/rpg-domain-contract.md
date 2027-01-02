@@ -174,10 +174,11 @@ Each definition covers meaning, class and origin, stored or derived status, scal
 initial state, causes, recovery and decay, update boundary, bounds, interactions,
 unknown-data behavior, provenance, explainability, evaluation and version behavior.
 
-Squadron morale is defined before the stage that introduces it. These concepts stay
+These concepts stay
 listed and undefined: confidence, competence, interests, motivations, goals,
 learned behavior, reputation beyond Pilot Traits, social effects and NPC behavior.
-Encounters were defined later, in [their own document](rpg-encounters.md), and so was [grief](rpg-grief.md).
+Encounters were defined later, in [their own document](rpg-encounters.md), and so were [grief](rpg-grief.md)
+and [squadron morale](rpg-squadron-morale.md).
 
 ## Explainability
 

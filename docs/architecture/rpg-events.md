@@ -87,9 +87,10 @@ This inventory describes `main` at `dea23a6`.
 | `shared_missions` | Companion, start date, end date | Two consecutive Dossier records that also state his mission count, with every known status between them in service, and the missions of the pilot | Number of missions |
 | `flown_together` | Flight companion, mission key | A flight record | One mission |
 | `trait_changed` | Trait, date | The Trait rules | Gained or lost, and the event keys that caused it |
+| `squadron_changed` | Pilot, date | PilotSquads states another squadron at the end of that date than before it | None. Since ruleset 4. The [squadron morale](rpg-squadron-morale.md#transfer-of-the-pilot) begins again |
 | `rules_changed` | Number of the ruleset | The player accepts newer rules for a story | That number. It has no effect. [Grief](rpg-grief.md#events-and-rules-in-use) counts only what happens after its date, the latest known one |
 | `encounter_considered` | Campaign date | The [rules of the encounters](rpg-encounters.md#when-an-encounter-happens) | Three draws and the offer, or none |
-| `encounter_resolved` | The key of the offer | The answer of the player | Answer, class, and effects on people and on the pilot. In the group [Grief](rpg-grief.md#the-four-encounters), also the dead man and what the answer takes from the grief |
+| `encounter_resolved` | The key of the offer | The answer of the player | Answer, class, and effects on people and on the pilot. In the group [Grief](rpg-grief.md#the-four-encounters), also the dead man and what the answer takes from the grief. In encounter 21 and the group [The squadron](rpg-squadron-morale.md#three-encounters), also what it gives the squadron |
 
 - The career pilot is one of the people in `status_changed` and `rank_changed`.
 - `mission_flown` always stores both draws, for the minor injury and the aftermath, even
@@ -189,7 +190,7 @@ Events are sorted by these four parts, all taken from the evidence:
 2. time of day, with events without a time after the others;
 3. type, in this order: `world_started`, `character_created`, `mission_flown`,
    `claim_submitted`, `claim_decided`, `encounter_resolved`, `days_together`,
-   `shared_missions`, `flown_together`, `rank_changed`, `status_changed`, `trait_changed`,
+   `shared_missions`, `flown_together`, `rank_changed`, `status_changed`, `squadron_changed`, `trait_changed`,
    `rules_changed`, `encounter_considered`;
 4. the parts of the key, compared one by one in the order of the event types table. A claim
    decision also uses the number that separates equal claims.

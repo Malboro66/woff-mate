@@ -59,6 +59,7 @@ modules:
       - woff/rank_insignia.py
       - woff/rpg_ranks.py
       - woff/rpg_social.py
+      - woff/rpg_squadron.py
       - woff/rpg_story.py
       - woff/rpg_system.py
       - woff/rpg_traits.py
