@@ -76,7 +76,7 @@ Each date with a mission is good, bad or silent. A good one adds 1, a bad one re
 | His own machine | The report says that he landed at the home field | Shot down, crash landing or forced landing |
 | The whole formation | At least two machines took off, and as many landed safely | Fewer landed safely than took off |
 
-- Anything else is silent: wording that is not recognized, a missing count, a formation of one machine, and `Never Got Going`.
+- These are silent for both goals, whatever the table says: a mission that `Never Got Going`, and, for the formation, one of a single machine. So is anything else, as wording that is not recognized or a missing count.
 - A date with several missions is bad if one is bad, and otherwise good if one is good.
 - Test Flight and Free Flight are ignored, as [quiet tasks](rpg-psychological-state.md#deductions). A date with only these is not even silent.
 - The goal of the formation is offered only after a report of this story stated both counts. It never says that a man was lost, because a machine may have landed elsewhere.
@@ -103,15 +103,15 @@ It is missed on the first known campaign date after the last day, on which the w
 A goal that waited in vain closes on the first known campaign date more than 30 days after the last day. That limit holds: what is dated after it changes nothing.
 One that does not wait closes on the first known campaign date after the last day.
 
-**The first end by date is the only one.** On one date, a closing of the list below comes first, then met, then given up. So if a late file shows that
+**The first end by date is the only one.** On one date, any closing comes first, then met, then missed, then given up. Only the closing by a newer choice comes after all of them. So if a late file shows that
 a goal was met before the player gave it up, it was met, and giving it up has no effect. The player may also give up a goal that waits.
 
 **A goal also closes:**
 
-- when the pilot is a prisoner or his career ends. His last status of a date decides, as in [grief](rpg-grief.md#the-pilot).;
+- when the pilot is a prisoner or his career ends. His last status of a date decides, as in [grief](rpg-grief.md#the-pilot);
 - for the companions and the formation, when PilotSquads dates a [transfer](rpg-squadron-morale.md#transfer-of-the-pilot). A British squadron that only
   took its RAF name is no transfer. The other goals go on;
-- when corrected evidence reopens an earlier goal after the player chose another. It closes on the date of the newer choice.
+- when corrected evidence reopens an earlier goal after the player chose another: if it then has no other end up to the date of the newer choice, it closes on that date.
 
 ## What it does
 
@@ -257,10 +257,13 @@ The approved documents change with step 2.
 |---|---|
 | Goals are listed in the contract and not defined | This document. Goals of the companions stay undefined |
 | The morale of the pilot returns to 75 less the larger of grief and squadron, or to 80 | Also to 85, less the weight of the squadron, while he is lifted and does not mourn |
+| What moves the morale of the pilot | Also a goal that is met, missed or given up |
 | The player chooses only answers | And goals |
 | What moves the squadron | Also two demanding goals, +4 |
 | Seven groups and twenty-seven encounters | Eight groups and thirty encounters |
 | Fifteen event types | Nineteen |
+| `trait_changed` comes after all the others except `encounter_considered` | `goal_given_up`, `goal_ended` and `goal_set` come after it |
+| When an open offer closes | That of encounter 30 also closes when its goal ends, or its last day has passed |
 | The Dossier record keeps mission count, status and rank | And the medals of the pilot |
 
 ## Balance check
@@ -341,10 +344,13 @@ numbers were calculated from the rules above and the functions in `woff/rpg_cond
 | 51 | Case 16, but only up to the Dossier of day 16 | The Dossier of day 20 states one of the two killed, and the third in service | Met on day 20 |
 | 52 | A lifted pilot at 88 on leave, with the squadron Subdued | One day | 87 |
 | 53 | The player accepts ruleset 5 on day 0 and chooses on day 0 | | The goal is valid |
+| 54 | The companions' goal, 30 days, given up on day 9 | A Dossier of day 9, read later, states one of the men killed | Closed on day 9, without effect |
+| 55 | One victory, missed on day 31, and another goal chosen on day 31 | A late file shows that the first was met on day 31 | The first is met on day 31, and the second goes on |
+| 56 | One victory, missed on day 31, and another goal chosen on day 35 | A late file states a claim of day 20 without a decision | The first closes on day 35, without effect, and the second goes on |
 
 These properties must also hold:
 
-- The same evidence in any order, with the same choices, gives the same latest `goal_ended`.
+- The same evidence in any order, with the same choices and the same first observed dates, gives the same latest `goal_ended`. Changed records are read in the same order.
 - A story without a goal has the same numbers as in ruleset 4.
 - No goal changes a record of the game, a Trait or another career.
 - No text blames a man for a loss, or says that the pilot failed anybody.
