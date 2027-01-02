@@ -17,8 +17,11 @@ from ..career_queries import CareerQueries
 from ..career_views import (
     CareerStory,
     CompanionStory,
+    OpenGoal,
+    PilotGoals,
     StoryBand,
     StoryCause,
+    StoryGoal,
     StoryMemory,
     StoryOwner,
     StoryState,
@@ -42,6 +45,8 @@ from .test_rpg_import import (
     B,
     Game,
     catalogue_draw,
+    claimed,
+    confirmed,
     flight,
     member,
     played,
@@ -70,6 +75,11 @@ def told(game: Game) -> CareerStory:
 
 def companion(story: CareerStory, name: tuple[str, str]) -> CompanionStory:
     return next(one for one in story.companions if one.name == " ".join(name))
+
+
+def window_of(game: Game) -> closing[StoryService]:
+    """The actions of the window on this database, which wait for their work when they close."""
+    return closing(StoryService(game.database_path, lambda db: RpgImport(db, game.draw, lambda: game.clock)))
 
 
 def on(number: int) -> date:
@@ -637,7 +647,7 @@ def test_another_squadron_is_not_compared_with_the_one_before(game):
     assert not [one for one in story.changes if one.subject is StorySubject.SQUADRON]
 
 
-@pytest.mark.parametrize(("ruleset", "gains"), [(2, ("grief", "squadron")), (3, ("squadron",))])
+@pytest.mark.parametrize(("ruleset", "gains"), [(2, ("grief", "squadron", "goals")), (3, ("squadron", "goals")), (4, ("goals",))])
 def test_an_older_story_says_which_rules_it_lacks(game, ruleset, gains):
     game.dossier(0, member(A))
     game.activate()
@@ -665,6 +675,129 @@ def test_the_sentences_of_the_squadron_are_those_of_the_definition(caplog):
         said = words.condition_sentence(StoryCause(kind, False, on(1), "Alex Able"))
         assert said is not None and f"`{words._CONDITION[kind]}`" in text
     assert not caplog.records
+
+
+# ── What he has set himself ──
+
+
+def goals(game: Game) -> PilotGoals:
+    found = told(game).goals
+    assert found is not None
+    return found
+
+
+def now(game: Game) -> OpenGoal:
+    found = goals(game).current
+    assert found is not None
+    return found
+
+
+def test_a_goal_from_the_choice_to_the_screen(game):
+    queries = CareerQueries(lambda: _connect(game.database_path))
+
+    def read() -> PilotGoals:  # The same window all the time, which keeps what did not change.
+        story = queries.story(PilotId(game.pilot))
+        assert story is not None and story.goals is not None
+        return story.goals
+
+    game.dossier(0, member(A), member(B))
+    game.activate()
+    game.log(flight(1))
+    offered = read()
+    assert offered.current is None and offered.closed == ""
+    assert {one.name: one.last_day for one in offered.possible}["three victories"] == on(61)
+    assert "no companion lost, 15 days" not in {one.name for one in offered.possible}
+    with window_of(game) as actions:
+        assert actions.set_goal(game.pilot, "one victory").result(20)
+        assert not actions.set_goal(game.pilot, "a promotion").result(20)
+    chosen = read()
+    assert chosen.possible == () and chosen.current is not None
+    assert (chosen.current.goal.name, chosen.current.goal.last_day) == ("one victory", on(31))
+    assert chosen.current.free and not chosen.current.overdue and chosen.current.count == chosen.current.waiting == 0
+    # A claim whose mission is not in the log gives no event, and waits too.
+    game.claims(claimed(3))
+    waits = read().current
+    assert waits is not None and waits.waiting == 1
+    game.log(flight(3), flight(33))
+    late = now(game)
+    assert late.overdue and not late.free and (late.count, late.waiting) == (0, 1)
+    game.log(flight(3), flight(33), confirmed(3, 5))
+    story = told(game)
+    assert story.goals is not None and story.goals.current is None and story.goals.closed == ""
+    # The victory came before the last flight, so that card does not tell it.
+    assert not [one for one in story.changes if one.subject is StorySubject.GOAL]
+
+
+def test_the_end_of_a_goal_since_the_last_flight_and_the_names_of_the_men(game):
+    men = [(name, "Cole") for name in ("Cyd", "Ada", "Ben")]
+    game.dossier(0, *map(member, men))
+    game.activate()
+    [fifteen, _] = [one for one in goals(game).possible if "companion" in one.name]
+    assert fifteen.men == ("Ada Cole", "Ben Cole", "Cyd Cole")
+    with window_of(game) as actions:
+        assert actions.set_goal(game.pilot, fifteen.name).result(20)
+    assert now(game).goal == fifteen and now(game).kind == "companions"
+    game.log(flight(2))
+    game.dossier(3, member(men[0], "Killed"), member(men[1]), member(men[2]))
+    lost = goals(game)
+    assert lost.current is None and lost.closed == fifteen.name
+    with window_of(game) as actions:
+        assert actions.set_goal(game.pilot, "one victory").result(20)
+    assert goals(game).closed == ""
+    game.log(flight(2), flight(34))
+    [change] = [one for one in told(game).changes if one.subject is StorySubject.GOAL]
+    assert (change.before, change.now) == ("one victory", "missed")
+    with window_of(game) as actions:
+        assert actions.set_goal(game.pilot, "a promotion").result(20)
+        key = now(game).key
+        assert actions.give_up_goal(game.pilot, key).result(20)
+        assert not actions.give_up_goal(game.pilot, key).result(20)
+    assert goals(game).current is None and goals(game).possible
+
+
+def test_flying_days_in_a_row_are_counted(game):
+    game.dossier(0, member(A))
+    game.activate()
+    with window_of(game) as actions:
+        assert actions.set_goal(game.pilot, "his own machine home").result(20)
+    flown = [flight(number) for number in (1, 2, 3)]
+    game.log(*flown)
+    assert now(game).count == 3
+    game.log(*flown, flight(4, SHOT), flight(5))
+    assert now(game).count == 1
+
+
+def test_no_goals_in_an_older_story_or_after_the_end(game):
+    game.dossier(0, member(A))
+    game.activate()
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE rpg_worlds SET rulesetVersion = 4")
+    assert told(game).goals is None
+    with game.db.transaction() as connection:
+        connection.execute("UPDATE rpg_worlds SET rulesetVersion = ?", (RULESET_VERSION,))
+    game.dossier(2, member(A), status="Killed")
+    assert told(game).goals is None
+
+
+def test_the_sentences_of_the_goals_are_those_of_the_definition():
+    pytest.importorskip("PySide6")
+    from ..p0_desktop import story_text as words
+    from ..p0_desktop.story import NEW_RULES
+    from ..rpg_goals import GOALS
+
+    folder = Path(__file__).resolve().parents[2] / "docs/architecture"
+    text = " ".join((folder / "rpg-personal-goals.md").read_text(encoding="utf-8").split())
+    assert words.GOALS.keys() == GOALS.keys()
+    goal = StoryGoal("one victory", on(0), ("A", "B", "C"))
+    rows = {line for kind in ("victories", "own machine", "companions") for count in (0, 1, 6) if count != 6 or kind == "own machine"
+            for line in words.progress_lines(OpenGoal(goal, "", kind, count, count))}
+    assert words.progress_lines(OpenGoal(goal, "", "victories", 2, 11)) == [
+        "Two so far.", "More than ten claims are still waiting."]
+    assert words.men_text(goal) == "These men count: A, B and C."
+    said = {*words.GOALS.values(), *words.GOAL_ENDS.values(), words.WHAT_TO_DO, words.SET_HIMSELF, words.GOAL_OVERDUE,
+            words.GOAL_CLOSED, words.LEAVE_FREE, words.LEAVE_LATER, NEW_RULES["goals"],
+            *(one for one in rows if not one.startswith("Six claims"))}
+    assert not [one for one in said if f"`{one}`" not in text]
 
 
 # ── Encounters ──

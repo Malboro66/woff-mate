@@ -527,16 +527,17 @@ class StorySubject(Enum):
     FATIGUE = "fatigue"
     REGARD = "regard"
     SQUADRON = "squadron"
+    GOAL = "goal"
 
 
 @dataclass(frozen=True)
 class StoryChange:
-    """A change of band, or of a Trait, since the last day with a flight."""
+    """A change of band, or of a Trait, or the end of a goal, since the last day with a flight."""
 
     owner: StoryOwner
     subject: StorySubject
-    before: str  # Empty for a Trait gained.
-    now: str  # Empty for a Trait lost.
+    before: str  # Empty for a Trait gained. For a goal, which one it was.
+    now: str  # Empty for a Trait lost. For a goal, ``met`` or ``missed``.
     cause: StoryCause | None = None
     person: str = ""  # The identity of the companion of a regard.
 
@@ -597,6 +598,38 @@ class StoryEncounter:
 
 
 @dataclass(frozen=True)
+class StoryGoal:
+    """A goal of the pilot, set or possible. The window has the words for its name."""
+
+    name: str
+    last_day: date
+    men: tuple[str, ...] = ()  # The companions who count for it.
+
+
+@dataclass(frozen=True)
+class OpenGoal:
+    """The goal that the pilot has set himself, and how far he is."""
+
+    goal: StoryGoal
+    key: str
+    kind: str  # What counts for it: ``victories``, ``companions``, ``own machine``...
+    count: int = 0  # The victories confirmed, or the flying days in a row.
+    waiting: int = 0  # The claims without a decision.
+    overdue: bool = False  # Its last day has passed, and a record is still missing.
+    free: bool = False  # He chose it on this same date, so he may still choose again.
+
+
+@dataclass(frozen=True)
+class PilotGoals:
+    """What the pilot has set himself, or what he can set now."""
+
+    owner: StoryOwner
+    current: OpenGoal | None = None
+    possible: tuple[StoryGoal, ...] = ()
+    closed: str = ""  # The name of his last goal, when it was closed and counts for nothing.
+
+
+@dataclass(frozen=True)
 class CareerStory:
     """The social RPG of one career, in words. It holds no simulated number."""
 
@@ -611,6 +644,7 @@ class CareerStory:
     encounters: tuple[StoryEncounter, ...] = ()  # Those open to an answer and those answered.
     squadron: SquadronSpirits | None = None
     gains: tuple[str, ...] = ()  # What the newer rules would bring to this story.
+    goals: PilotGoals | None = None
 
     def __post_init__(self) -> None:
         parts = [*self.changes, *self.traits, *self.companions, *self.encounters]
@@ -618,6 +652,8 @@ class CareerStory:
             parts.append(self.condition)
         if self.squadron is not None:
             parts.append(self.squadron)
+        if self.goals is not None:
+            parts.append(self.goals)
         if any(part.owner != self.owner for part in parts):
             raise ValueError("a part of the story belongs to another career or world")
         if self.owner is not None and self.owner.career != self.career:

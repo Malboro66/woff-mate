@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import sqlite3
 
-from ..rpg_events import Event
+from ..rpg_events import Event, Evidence, World
 from .rpg_world import Row as StoredRow
-from .rpg_world import latest_campaign_date, read_ledger, world_rows
+from .rpg_world import latest_campaign_date, read_evidence, read_ledger, world_rows
 from .wingman import WingmanRepository
 
 Row = dict[str, object]
@@ -233,7 +233,7 @@ class CareerReader:
         """
         rows = self._rows(
             """
-            SELECT id, activation, rulesetVersion,
+            SELECT id, activation, nation, rulesetVersion,
                    COALESCE(projectedAt, (SELECT MAX(effectiveAt) FROM rpg_events WHERE worldId = rpg_worlds.id))
                        AS projectedAt,
                    (SELECT COUNT(*) FROM rpg_events WHERE worldId = rpg_worlds.id) AS events
@@ -243,6 +243,18 @@ class CareerReader:
 
     def story_events(self, world_id: str) -> list[Event]:
         return read_ledger(self._connection, world_id)
+
+    def story_evidence(self, world: World) -> Evidence:
+        return read_evidence(self._connection, world)
+
+    def story_evidence_key(self, pilot_id: str, world_id: str) -> tuple[object, ...]:
+        """What changes when the files state something about a goal that gives no event."""
+        return tuple(tuple(self._rows(sql, owner)[0].values()) for sql, owner in (
+            ("SELECT COUNT(*), TOTAL(landedHome), TOTAL(tookOff), TOTAL(landed) FROM rpg_mission_records "
+             "WHERE worldId = ?", world_id),
+            ("SELECT COUNT(*) AS every, COUNT(confirmed) AS decided, TOTAL(confirmed) FROM rpg_claim_records "
+             "WHERE worldId = ?", world_id),
+            ("SELECT COUNT(*) AS every, COUNT(medals) AS stated FROM dossier_records WHERE pilotId = ?", pilot_id)))
 
     def story_rows(self, table: str, world_id: str, order: str) -> list[StoredRow]:
         return world_rows(self._connection, table, world_id, order)

@@ -13,12 +13,15 @@ from .career_views import (
     CareerStory,
     CompanionStory,
     HeldTrait,
+    OpenGoal,
     PilotCondition,
+    PilotGoals,
     SquadronSpirits,
     StoryBand,
     StoryCause,
     StoryChange,
     StoryEncounter,
+    StoryGoal,
     StoryMemory,
     StoryOwner,
     StoryState,
@@ -29,12 +32,24 @@ from .rpg_companions import Companion, companions, familiarity_band, level
 from .rpg_condition import band, project_condition
 from .rpg_encounters import ANSWERED, OPEN, closed_by, offers
 from .rpg_events import (
+    GOALS_SINCE,
     RULESET_VERSION,
     SQUADRON_SINCE,
+    World,
     career_events,
     unmarked,
 )
 from .rpg_formation import FLIGHT_COMPANION, flights_together, is_present
+from .rpg_goals import (
+    CLOSED,
+    MET,
+    MISSED,
+    Chosen,
+    chosen,
+    last_day,
+    possible_goals,
+    progress,
+)
 from .rpg_grief import GRIEF_SINCE, MISSING, losses
 from .rpg_ground_crew import GROUND_CREW, MECHANIC
 from .rpg_observers import OBSERVER_COMPANION
@@ -63,7 +78,7 @@ _CONDITION_CAUSES = 2
 _REGARD_CAUSES = 3
 _MEMORIES = 3
 _SQUADRON_CAUSES = 3
-_GAINS = (("grief", GRIEF_SINCE), ("squadron", SQUADRON_SINCE))
+_GAINS = (("grief", GRIEF_SINCE), ("squadron", SQUADRON_SINCE), ("goals", GOALS_SINCE))
 _BEGUN = {StoryState.ACTIVE, StoryState.NEWER_RULES}
 
 _Trace = dict[tuple[str, str, str], list[TracedChange]]
@@ -85,7 +100,10 @@ def story_key(reader: CareerReader, career: PilotId) -> object | None:
     world = reader.story_world(career.value) if reader.has_stories() else None
     if world is None:
         return None
-    return world, reader.names(career.value), [row["id"] for row in reader.members(career.value)]
+    # The progress of a goal also follows evidence that gives no event.
+    stated = (reader.story_evidence_key(career.value, str(world["id"]))
+              if world["rulesetVersion"] == RULESET_VERSION else ())
+    return world, reader.names(career.value), [row["id"] for row in reader.members(career.value)], stated
 
 
 def _without_story(reader: CareerReader, career: PilotId, pilot: Row) -> CareerStory:
@@ -108,6 +126,7 @@ class _Telling:
         self._career = career.value
         self._world = str(world["id"])
         self._activation = date.fromisoformat(str(world["activation"]))
+        self._nation = str(world["nation"])
         self._today = str(world["projectedAt"] or world["activation"])
         ruleset = world["rulesetVersion"]
         self._own_rules = ruleset == RULESET_VERSION
@@ -155,7 +174,8 @@ class _Telling:
             () if ended else self._changes(told),
             tuple(HeldTrait(self._owner, trait, date.fromisoformat(event.effective_at))
                   for trait, event in sorted(self._held.items(), key=lambda item: item[1].effective_at)),
-            tuple(told), self._encounters(), None if ended else self._spirits(), self._gains)
+            tuple(told), self._encounters(), None if ended else self._spirits(), self._gains,
+            None if ended or not self._own_rules else self._goals())
 
     def _spirits(self) -> SquadronSpirits | None:
         word = self._squadron.word(self._today)
@@ -164,6 +184,34 @@ class _Telling:
         causes = squadron_causes(
             word, traced(self._squadron.standing(self._today), self._pilot), self._by_id, _SQUADRON_CAUSES)
         return SquadronSpirits(self._owner, StoryBand(word, self._causes(causes)))
+
+    # ── What he has set himself ──
+
+    def _goals(self) -> PilotGoals:
+        world = World(self._world, self._career, self._activation.isoformat(), self._nation)
+        evidence, set_by_him = self._reader.story_evidence(world), chosen(self._events)
+        last = set_by_him[-1] if set_by_him else None
+        if last is not None and not last.end:
+            until = last_day(last, self._pilot, self._events, self._today)
+            so_far = progress(last, self._pilot, self._events, evidence, self._today)
+            return PilotGoals(self._owner, OpenGoal(
+                self._goal(last.name, until, last.men), last.key, last.goal.kind, so_far.count, so_far.waiting,
+                until < self._today, last.date == self._today))
+        return PilotGoals(
+            self._owner, None,
+            tuple(self._goal(one.name, one.last_day, one.men)
+                  for one in possible_goals(world, self._ledger, evidence, self._today)),
+            last.name if last is not None and last.end == CLOSED else "")
+
+    def _goal(self, name: str, last: str, men: Sequence[str]) -> StoryGoal:
+        named = [self._names.get(person, "") for person in men]
+        if not all(named):
+            log.warning("a companion of a goal is not shown, because he has no name")
+        return StoryGoal(name, date.fromisoformat(last), tuple(sorted(filter(None, named))))
+
+    def _goal_changes(self, first: str) -> list[StoryChange]:
+        ended: list[Chosen] = [one for one in chosen(self._events) if one.end in {MET, MISSED} and one.ended >= first]
+        return [StoryChange(self._owner, StorySubject.GOAL, one.name, one.end) for one in ended]
 
     def _weighs(self) -> str:
         """What he notices of the squadron. A grief is said instead, and a wound stops his spirits."""
@@ -311,7 +359,7 @@ class _Telling:
             return ()  # The states of a day before need the rules that gave the stored ones.
         first = max(flown)
         before = (date.fromisoformat(first) - timedelta(days=1)).isoformat()
-        return (*self._trait_changes(before, first), *self._state_changes(before, first),
+        return (*self._goal_changes(first), *self._trait_changes(before, first), *self._state_changes(before, first),
                 *self._squadron_changes(before, first),
                 *self._regard_changes(before, first, told))
 

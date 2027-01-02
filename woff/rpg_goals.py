@@ -215,16 +215,31 @@ class _Case:
                 if event.event_type == event_type and event.effective_at > self.one.date]
 
 
-def _victories(case: _Case) -> list[_End]:
+@dataclass(frozen=True)
+class _Claims:
     """The claims of the missions in the term. Each one may be decided until the wait is over.
 
     A claim whose mission is not in the log, or is in doubt, has no event. It waits too, unless it was rejected.
     """
-    wanted = case.one.goal.count
+
+    submitted: list[tuple[Part, ...]]
+    decided: dict[tuple[Part, ...], Event]
+    without_mission: list[tuple[Part, ...]]
+    confirmed: list[Event]
+
+    def won(self, until: str) -> list[str]:
+        return [event.event_key for event in self.confirmed if event.effective_at <= until]
+
+    def waiting(self, until: str) -> list[tuple[Part, ...]]:
+        return [parts for parts in self.submitted
+                if parts not in self.decided or self.decided[parts].effective_at > until] + self.without_mission
+
+
+def _claims(case: _Case) -> _Claims:
     decided = {event.key_parts: event for event in case.since_the_choice("claim_decided")}
     claims = [event.key_parts for event in case.since_the_choice("claim_submitted")
               if event.effective_at <= case.last]
-    without_mission = [
+    without_mission: list[tuple[Part, ...]] = [
         (*group, number) for group, records in sorted(case.evidence.claims.items())
         if case.one.date < group[0] <= case.last
         for number, record in enumerate(records, start=1)
@@ -233,14 +248,17 @@ def _victories(case: _Case) -> list[_End]:
     confirmed = sorted(
         (event for parts in claims if (event := decided.get(parts)) and event.facts["decision"] == "confirmed"
          and event.effective_at <= case.limit), key=lambda event: event.order)
-    if len(confirmed) >= wanted:
-        return [_met(confirmed[wanted - 1].effective_at, "victories",
-                     *(event.event_key for event in confirmed[:wanted]))]
+    return _Claims(claims, decided, without_mission, confirmed)
+
+
+def _victories(case: _Case) -> list[_End]:
+    wanted, claims = case.one.goal.count, _claims(case)
+    if len(claims.confirmed) >= wanted:
+        return [_met(claims.confirmed[wanted - 1].effective_at, "victories",
+                     *(event.event_key for event in claims.confirmed[:wanted]))]
     for day in case.known:
         until = min(day, case.limit)
-        won = [event.event_key for event in confirmed if event.effective_at <= until]
-        waiting = [parts for parts in claims if parts not in decided or decided[parts].effective_at > until]
-        waiting += without_mission
+        won, waiting = claims.won(until), claims.waiting(until)
         if len(won) + len(waiting) < wanted:
             return [_missed(day, "too few victories", *won)]
         if day > case.limit:
@@ -322,7 +340,8 @@ def _flying_days(case: _Case) -> dict[str, bool | None]:
     return {day: False if False in found[day] else True if True in found[day] else None for day in sorted(found)}
 
 
-def _in_a_row(case: _Case) -> list[_End]:
+def _row(case: _Case) -> tuple[list[str], int]:
+    """The flying days in a row at the end of the term, or the first ten, and how many the silent ones could have made."""
     row: list[str] = []
     perhaps = longest = 0
     for day, good in _flying_days(case).items():
@@ -330,7 +349,14 @@ def _in_a_row(case: _Case) -> list[_End]:
         longest = max(longest, perhaps)
         row = [] if good is False else [*row, day] if good else row
         if len(row) == IN_A_ROW:
-            return [_met(day, case.one.goal.kind, evidence=(("PilotLog", flown) for flown in row))]
+            break
+    return row, longest
+
+
+def _in_a_row(case: _Case) -> list[_End]:
+    row, longest = _row(case)
+    if len(row) == IN_A_ROW:
+        return [_met(row[-1], case.one.goal.kind, evidence=(("PilotLog", flown) for flown in row))]
     if not case.known:
         return []
     return [_closed(case.known[0], "silent reports") if longest >= IN_A_ROW
@@ -384,6 +410,25 @@ def reconcile_goals(world: World, ledger: Iterable[Event], evidence: Evidence, r
                 ("character", pilot), "Rule", end.evidence,
             ))
     return reconcile(world, ledger, drafts, no_draw, recorded_at, GOAL_EVENTS)
+
+
+@dataclass(frozen=True)
+class Progress:
+    """How far an open goal is, for the screen."""
+
+    count: int = 0
+    """The victories confirmed, or the flying days in a row."""
+    waiting: int = 0
+    """The claims without a decision."""
+
+
+def progress(one: Chosen, pilot: str, events: Sequence[Event], evidence: Evidence, today: str) -> Progress:
+    """What the current events and the evidence say of a goal until a date."""
+    case = _Case(one, pilot, events, evidence, last_day(one, pilot, events, today), ())
+    if one.goal.kind == VICTORIES:
+        claims, until = _claims(case), min(today, case.limit)
+        return Progress(len(claims.won(until)), len(claims.waiting(until)))
+    return Progress(len(_row(case)[0])) if one.goal.kind in {OWN_MACHINE, FORMATION} else Progress()
 
 
 # ── What can be chosen ────────────────────────────────────────────────────

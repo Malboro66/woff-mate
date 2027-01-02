@@ -5,6 +5,8 @@ Specification: docs/ui/rpg-story-screens.md. Everything here is already decided 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from textwrap import fill
+from typing import Protocol
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
@@ -19,9 +21,11 @@ from PySide6.QtGui import (
     QTextDocument,
 )
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QRadioButton,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -32,11 +36,14 @@ from ..career_views import (
     CareerStory,
     CompanionStory,
     HeldTrait,
+    OpenGoal,
     PilotCondition,
+    PilotGoals,
     SquadronSpirits,
     StoryBand,
     StoryChange,
     StoryEncounter,
+    StoryGoal,
 )
 from ..ui_theme import COLORS, SIZES
 from .encounter_lines import CLOSED, lines_of
@@ -47,15 +54,24 @@ from .story_text import (
     ABSENT,
     FOOTNOTE,
     FROM_FLIGHTS,
+    GOAL_CLOSED,
+    GOALS,
+    LEAVE_FREE,
+    LEAVE_LATER,
     NO_DATE,
     SCALES,
+    SET_HIMSELF,
     UNREADABLE,
     WEIGHT,
+    WHAT_TO_DO,
     change_lines,
     condition_sentence,
     descriptors_text,
     familiarity_text,
+    last_day_text,
     memory_lines,
+    men_text,
+    progress_lines,
     regard_sentence,
     role_text,
     scale_name,
@@ -80,6 +96,8 @@ _NAMELESS = "Name not available"
 RULE = SIZES["size.rule"]
 SHOWN_CHANGES = 3
 _BLANK = SIZES["space.3"]
+_NARROW_GOAL = 32
+"""The characters in a line of a goal when space is short."""
 
 
 def _high_contrast() -> bool:
@@ -335,6 +353,7 @@ NEW_RULES: Mapping[str, str] = {
              "and may come to talk to you about him.",
     "squadron": "From now on, the squadron has spirits of its own. Losses lower them, victories raise them, and some "
                 "of what you say to the men counts too.",
+    "goals": "From now on, you can set your pilot a goal. What comes of it counts for his spirits.",
 }
 
 
@@ -561,6 +580,36 @@ def condition_states(condition: PilotCondition) -> list[QWidget]:
             for caption, state, shown in states]
 
 
+class GoalActs(Protocol):
+    """What the window does for the card of the goal, and what it remembers between two drawings."""
+
+    @property
+    def chosen(self) -> str:
+        """The goal marked in the list."""
+        ...
+
+    @property
+    def leaving(self) -> bool:
+        """Whether the player was asked to confirm that he gives up."""
+        ...
+
+    @property
+    def working(self) -> bool: ...
+
+    @property
+    def failed(self) -> bool: ...
+
+    def choose(self, name: str) -> None: ...
+
+    def set_goal(self, name: str) -> None: ...
+
+    def ask(self) -> None: ...
+
+    def keep(self) -> None: ...
+
+    def give_up(self, key: str) -> None: ...
+
+
 class DossierStoryCard(RuledCard):
     """The condition of the pilot, while there is one to follow, and what he is known for."""
 
@@ -580,6 +629,106 @@ class DossierStoryCard(RuledCard):
             self.add(RuledColumns(pair, MEDIUM, 2))
         self.blank()
         self.footnote()
+
+
+class _GoalRow(Columns):
+    """A goal that can be marked, and its last day beside it, or right below it when space is short."""
+
+    def __init__(self, goal: StoryGoal) -> None:
+        self._name = GOALS[goal.name]
+        self.choice = QRadioButton(self._name)
+        self.choice.setAccessibleName(f"{self._name}. {last_day_text(goal)}")
+        # The theme of the system may write in white, which the paper would hide.
+        self.choice.setStyleSheet(f"color: {COLORS['color.text.ink']}; padding-top: {SIZES['space.1']}px;")
+        self.choice.setFixedHeight(RULE)
+        super().__init__([(self.choice, 3), (ruled(last_day_text(goal), "paperMuted"), 2)], below=MEDIUM)
+
+    def adapt(self, width: int) -> None:
+        super().adapt(width)
+        stacked = width < self._below
+        self._box.setSpacing(0 if stacked else SIZES["space.6"])
+        said = fill(self._name, _NARROW_GOAL) if stacked else self._name  # A radio button does not wrap.
+        self.choice.setText(said)
+        self.choice.setFixedHeight(RULE * (said.count("\n") + 1))
+
+
+class GoalCard(RuledCard):
+    """The goal that the pilot has set himself, or those that he can set. Without ``act`` it only tells."""
+
+    def __init__(self, goals: PilotGoals, act: GoalActs | None) -> None:
+        offered = goals.possible if act is not None else ()
+        super().__init__(WHAT_TO_DO if goals.current is None and offered else SET_HIMSELF)
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # A one-time target after a press.
+        self.choices: dict[str, QRadioButton] = {}
+        self.failure: RuledText | None = None
+        if goals.current is not None:
+            self._tell(goals.current)
+        elif goals.closed:
+            self.add(ruled(GOALS[goals.closed], "paperStrong"))
+            self.add(ruled(GOAL_CLOSED))
+            if offered:
+                self.blank()
+        if act is not None and goals.current is not None:
+            self._leave(goals.current, act)
+        elif act is not None and offered:
+            self._offer(offered, act)
+        self.blank()
+        self.footnote()
+
+    def _tell(self, told: OpenGoal) -> None:
+        self.add(ruled(GOALS[told.goal.name], "paperStrong"))
+        self.add(ruled(last_day_text(told.goal), "paperMuted"))
+        if told.goal.men:
+            self.add(ruled(men_text(told.goal)))
+        for line in progress_lines(told):
+            self.add(ruled(line))
+
+    def _leave(self, told: OpenGoal, act: GoalActs) -> None:
+        self._say_failure(act, "Your goal was not given up. Your records were not changed.")
+        if not act.leaving and not act.working:
+            self.add(_on_line(link("Give it up", act.ask)))
+            return
+        self.blank()
+        self.add(ruled(LEAVE_FREE if told.free else LEAVE_LATER))
+        give, keep = QPushButton("Giving it up\u2026" if act.working else "Give it up"), QPushButton("Keep it")
+        give.clicked.connect(lambda: act.give_up(told.key))
+        keep.clicked.connect(lambda: act.keep())
+        for button in (give, keep):
+            button.setEnabled(not act.working)
+        self.add(_in_row(give, keep))
+
+    def _offer(self, possible: Sequence[StoryGoal], act: GoalActs) -> None:
+        group, men = QButtonGroup(self), ruled("")
+        button = QPushButton("Setting it\u2026" if act.working else "Set this goal")
+
+        def choose(goal: StoryGoal) -> None:
+            act.choose(goal.name)
+            button.setEnabled(not act.working)
+            men.setText(men_text(goal) if goal.men else "")
+            men.setVisible(bool(goal.men))
+
+        for goal in possible:
+            row = _GoalRow(goal)
+            row.choice.setEnabled(not act.working)
+            group.addButton(row.choice)
+            self.choices[goal.name] = row.choice
+            self.add(row)
+        self.add(men)
+        men.hide()
+        button.setEnabled(False)
+        for goal in possible:
+            if goal.name == act.chosen:
+                self.choices[goal.name].setChecked(True)
+                choose(goal)
+            self.choices[goal.name].toggled.connect(lambda on, goal=goal: choose(goal) if on else None)
+        button.clicked.connect(lambda: act.set_goal(act.chosen))
+        self._say_failure(act, "Your goal was not set. Your records were not changed.")
+        self.add(_in_row(button))
+
+    def _say_failure(self, act: GoalActs, said: str) -> None:
+        if act.failed:
+            self.failure = outcome(said)
+            self.add(self.failure)
 
 
 # ── Squadron ──

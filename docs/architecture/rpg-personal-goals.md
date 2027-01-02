@@ -1,6 +1,6 @@
 # RPG Personal Goals
 
-Status: Rules approved by the maintainer on 2027-01-02, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have). The calculation of step 2 is programmed, in `woff/rpg_goals.py`. The lines still need his review, and no screen offers a goal yet.
+Status: Rules approved by the maintainer on 2027-01-02, with the [details that the proposal did not have](#details-that-the-proposal-did-not-have). The calculation of step 2 is programmed, in `woff/rpg_goals.py`. The card and the sentences of step 3 are programmed too. All the lines and sentences are drafts until he reviews them.
 
 Date: 2027-01-02
 
@@ -191,23 +191,27 @@ Exception: with low Sociability, the second answer is +3.
 
 ## On screen
 
-Drafts for step 3. Counts and dates of real flights are allowed, and no amount of morale is shown.
+Drafts until the maintainer reviews them. Counts and dates of real flights are allowed, and no amount of morale is shown.
 
 | Place | Text |
 |---|---|
-| Pilot Dossier, a card on ruled paper, without a goal | `What do you want to do?`, then each possible goal with its last day, and `Set this goal` |
+| Pilot Dossier, a card on ruled paper, without a goal | `What do you want to do?`, then each possible goal with `Last day: {date}`, of which he marks one, and `Set this goal` |
 | The same card, with a goal | `What you have set yourself`, the goal and its last day, the progress, and `Give it up` |
-| Below `Give it up`, before it is confirmed | On the date of the choice, `You have only just chosen it. You may choose again.` Later, `This will weigh on you as if you had missed it.` |
-| Progress | `One so far.`, `One claim is still waiting.`, `Six flying days in a row.`, `Nobody lost so far.`, or nothing for a medal or a promotion |
+| With either of them, for a goal of the companions | `These men count: {names}.` In the list, only while that goal is marked |
+| Below `Give it up`, before it is confirmed | On the date of the choice, `You have only just chosen it. You may choose again.` Later, `This will weigh on you as if you had missed it.` Then `Give it up` and `Keep it` |
+| Progress of victories | `None so far.`, `One so far.`, and `One claim is still waiting.` or `{Two} claims are still waiting.`, up to `More than ten claims are still waiting.` |
+| Progress of flying days | `None so far.`, `One flying day so far.` or `Six flying days in a row.` |
+| Progress of the companions | `Nobody lost so far.` A medal and a promotion have no progress |
 | While it waits after the last day | `The last day has passed. The records are not complete yet.` |
-| `Since your last flight` | `You did what you set out to do.`, or `You did not do what you set out to do.` |
+| `Since your last flight` | `You did what you set out to do.`, or `You did not do what you set out to do.`, and the goal below it |
 | As a cause below the spirits | `You met your goal on {date}.`, `You missed your goal on {date}.` or `You gave up your goal on {date}.` |
-| When it closed | `This goal was closed. It does not count against you.`, until the next choice |
+| When it closed | The goal and `This goal was closed. It does not count against you.`, until the next choice |
+| The choice was not kept | `Your goal was not set. Your records were not changed.` or `Your goal was not given up. Your records were not changed.` |
 | The card that offers the new rules | `From now on, you can set your pilot a goal. What comes of it counts for his spirits.` |
 
 - The goals read `One confirmed victory`, `Three confirmed victories`, `Five confirmed victories`, `A medal`, `A promotion`, `No companion lost for 15 days`,
   `No companion lost for 30 days`, `Home in your own machine, ten flying days in a row` and `Every machine home, ten flying days in a row`.
-- The card of the companions' goal names the men.
+- When no goal can be set, as while he is wounded or on leave, the card is absent, or only tells of the goal that closed.
 - The card carries the line `Part of the WoFF Mate story, not a game record.`
 - `woff_desktop.py`, which only reads, shows the goal without buttons. After the career has ended the card is absent.
 

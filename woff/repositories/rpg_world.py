@@ -126,6 +126,109 @@ def latest_campaign_date(connection: sqlite3.Connection, pilot_id: str) -> str:
     ), default="")
 
 
+def read_evidence(connection: sqlite3.Connection, world: World) -> Evidence:
+    """Everything that the files of the career have stated so far."""
+    evidence = Evidence()
+    world_id = world.world_id
+    order = "recordKey, number"
+    for text, rows in groupby(
+        world_rows(connection, "rpg_mission_records", world_id, order), key=lambda row: row[1]
+    ):
+        day, time, aircraft = _tuples(text)
+        evidence.missions[day, time, aircraft] = tuple(
+            MissionRecord(
+                *row[3:8], damaged=_bool(row[8]), landed_home=_bool(row[9]),
+                took_off=row[10], landed=row[11], shot_down_enemy=_bool(row[12]),
+            )
+            for row in rows
+        )
+    for _, text, number, *values, confirmed, confirmation, rejection in world_rows(
+        connection, "rpg_claim_records", world_id, order
+    ):
+        group = _group(text)
+        evidence.claims.setdefault(group, []).append(
+            ClaimRecord(*values, confirmed=_bool(confirmed))
+        )
+        for decision, seen in ((True, confirmation), (False, rejection)):
+            if seen is not None:
+                evidence.first_observed[group, number, decision] = seen
+    for _, text, _, *values in world_rows(connection, "rpg_confirmation_records", world_id, order):
+        evidence.confirmations.setdefault(_group(text), []).append(
+            ConfirmationRecord(*values)
+        )
+    evidence.flights = _flights(connection, world_id)
+    evidence.transfers = _transfers(connection, world.career_id)
+    evidence.names = {
+        person: f"{first or ''} {last or ''}" for person, first, last in connection.execute(
+            "SELECT id, fName, sName FROM squad_members WHERE pilotId = ?", (world.career_id,)
+        )
+    }
+    for dossier in _dossiers(connection, world.career_id):
+        evidence.add_dossier(dossier)
+    return evidence
+
+
+def _transfers(connection: sqlite3.Connection, pilot_id: str) -> tuple[str, ...]:
+    """The dates at whose end PilotSquads states another squadron than before them.
+
+    A squadron that only changed its name, with the birth of the RAF, is the same.
+    """
+    found: dict[str, str] = {}
+    """The squadron before each of those dates."""
+    before = ""
+    for day, squadron in connection.execute(
+        "SELECT date, squadron FROM service_records WHERE pilotId = ? ORDER BY position", (pilot_id,)
+    ):
+        name = _unit(str(squadron or ""))
+        if before and name and name != before and day:
+            if found.setdefault(str(day), before) == name:
+                del found[str(day)]
+        before = name or before
+    return tuple(found)
+
+
+def _flights(connection: sqlite3.Connection, world_id: str) -> dict[MissionKey, FlightRecord]:
+    """The formations read so far."""
+    found: dict[MissionKey, FlightRecord] = {}
+    for text, rows in groupby(
+        world_rows(connection, "rpg_flight_records", world_id, "recordKey, number"), key=lambda row: row[1]
+    ):
+        day, time, aircraft = _tuples(text)
+        airmen = list(rows)
+        found[day, time, aircraft] = FlightRecord(
+            airmen[0][3], tuple((row[4], bool(row[5])) for row in airmen)
+        )
+    return found
+
+
+def _group(text: str) -> ClaimGroup:
+    day, time, aircraft, enemy = _tuples(text)
+    return day, time, aircraft, enemy
+
+
+def _dossiers(connection: sqlite3.Connection, pilot_id: str) -> list[DossierRecord]:
+    members: dict[str, list[CompanionRecord]] = {}
+    for record_id, person, status, rank, missions, role in connection.execute(
+        "SELECT member.recordId, member.wingmanId, member.status, member.rank, "
+        "member.missions, squad.role FROM dossier_record_members AS member "
+        "LEFT JOIN squad_members AS squad ON squad.id = member.wingmanId "
+        "JOIN dossier_records AS record ON record.id = member.recordId "
+        "WHERE record.pilotId = ? ORDER BY member.wingmanId", (pilot_id,),
+    ):
+        members.setdefault(record_id, []).append(CompanionRecord(
+            person, status, rank, missions, role == OBSERVER))
+    return [
+        DossierRecord(
+            *values, companions=tuple(members.get(record_id, ())),
+            medals=None if medals is None else tuple(medals.splitlines()),
+        )
+        for record_id, *values, medals in connection.execute(
+            "SELECT id, campaign_date, missions, status, rank, medals FROM dossier_records "
+            "WHERE pilotId = ? ORDER BY campaign_date, id", (pilot_id,),
+        )
+    ]
+
+
 class RpgWorldRepository(BaseRepository):
     """One world for each career that the player activates."""
 
@@ -355,75 +458,11 @@ class RpgWorldRepository(BaseRepository):
 
     def evidence(self, world: World) -> Evidence:
         """Everything that the files of the career have stated so far."""
-        evidence = Evidence()
-        world_id = world.world_id
-        order = "recordKey, number"
-        for text, rows in groupby(
-            self._rows("rpg_mission_records", world_id, order), key=lambda row: row[1]
-        ):
-            day, time, aircraft = _tuples(text)
-            evidence.missions[day, time, aircraft] = tuple(
-                MissionRecord(
-                    *row[3:8], damaged=_bool(row[8]), landed_home=_bool(row[9]),
-                    took_off=row[10], landed=row[11], shot_down_enemy=_bool(row[12]),
-                )
-                for row in rows
-            )
-        for _, text, number, *values, confirmed, confirmation, rejection in self._rows(
-            "rpg_claim_records", world_id, order
-        ):
-            group = self._group(text)
-            evidence.claims.setdefault(group, []).append(
-                ClaimRecord(*values, confirmed=_bool(confirmed))
-            )
-            for decision, seen in ((True, confirmation), (False, rejection)):
-                if seen is not None:
-                    evidence.first_observed[group, number, decision] = seen
-        for _, text, _, *values in self._rows("rpg_confirmation_records", world_id, order):
-            evidence.confirmations.setdefault(self._group(text), []).append(
-                ConfirmationRecord(*values)
-            )
-        evidence.flights = self.flights(world_id)
-        evidence.transfers = self._transfers(world.career_id)
-        evidence.names = {
-            person: f"{first or ''} {last or ''}" for person, first, last in self._fetch_all(
-                "SELECT id, fName, sName FROM squad_members WHERE pilotId = ?", (world.career_id,)
-            )
-        }
-        for dossier in self._dossiers(world.career_id):
-            evidence.add_dossier(dossier)
-        return evidence
-
-    def _transfers(self, pilot_id: str) -> tuple[str, ...]:
-        """The dates at whose end PilotSquads states another squadron than before them.
-
-        A squadron that only changed its name, with the birth of the RAF, is the same.
-        """
-        found: dict[str, str] = {}
-        """The squadron before each of those dates."""
-        before = ""
-        for day, squadron in self._fetch_all(
-            "SELECT date, squadron FROM service_records WHERE pilotId = ? ORDER BY position", (pilot_id,)
-        ):
-            name = _unit(str(squadron or ""))
-            if before and name and name != before and day:
-                if found.setdefault(str(day), before) == name:
-                    del found[str(day)]
-            before = name or before
-        return tuple(found)
+        return read_evidence(self._conn, world)
 
     def flights(self, world_id: str) -> dict[MissionKey, FlightRecord]:
         """The formations read so far."""
-        found: dict[MissionKey, FlightRecord] = {}
-        for text, rows in groupby(
-            self._rows("rpg_flight_records", world_id, "recordKey, number"), key=lambda row: row[1]
-        ):
-            day, time, aircraft = _tuples(text)
-            airmen = list(rows)
-            found[day, time, aircraft] = FlightRecord(
-                airmen[0][3], tuple((row[4], bool(row[5])) for row in airmen)
-            )
-        return found
+        return _flights(self._conn, world_id)
 
     def missions_with_formation(self, world: World) -> list[Row]:
         """Identity, date, time and aircraft of the missions that mission.log may describe."""
@@ -441,33 +480,6 @@ class RpgWorldRepository(BaseRepository):
             "JOIN missions ON missions.pilotId = world.pilotId "
             "WHERE missions.date = ? AND missions.time = ?", (day, time),
         )]
-
-    @staticmethod
-    def _group(text: str) -> ClaimGroup:
-        day, time, aircraft, enemy = _tuples(text)
-        return day, time, aircraft, enemy
-
-    def _dossiers(self, pilot_id: str) -> list[DossierRecord]:
-        members: dict[str, list[CompanionRecord]] = {}
-        for record_id, person, status, rank, missions, role in self._fetch_all(
-            "SELECT member.recordId, member.wingmanId, member.status, member.rank, "
-            "member.missions, squad.role FROM dossier_record_members AS member "
-            "LEFT JOIN squad_members AS squad ON squad.id = member.wingmanId "
-            "JOIN dossier_records AS record ON record.id = member.recordId "
-            "WHERE record.pilotId = ? ORDER BY member.wingmanId", (pilot_id,),
-        ):
-            members.setdefault(record_id, []).append(CompanionRecord(
-                person, status, rank, missions, role == OBSERVER))
-        return [
-            DossierRecord(
-                *values, companions=tuple(members.get(record_id, ())),
-                medals=None if medals is None else tuple(medals.splitlines()),
-            )
-            for record_id, *values, medals in self._fetch_all(
-                "SELECT id, campaign_date, missions, status, rank, medals FROM dossier_records "
-                "WHERE pilotId = ? ORDER BY campaign_date, id", (pilot_id,),
-            )
-        ]
 
     def _save_evidence(self, world_id: str, evidence: Evidence) -> None:
         self._sync("rpg_mission_records", world_id, (

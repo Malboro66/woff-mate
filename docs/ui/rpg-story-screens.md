@@ -156,7 +156,7 @@ says so before the press.
 - **Causes** on this card come only from the days compared. A flight before them is never counted.
 - **What appears:** only changes of band, and Traits gained or lost. If nothing changed, the card
   is absent. No text says that nothing changed.
-- **Order and limit:** Traits, then stress, morale and fatigue, then the squadron, then companions in the order of the
+- **Order and limit:** the end of a goal, then Traits, then stress, morale and fatigue, then the squadron, then companions in the order of the
   Squadron screen. At most three. A link, `See 1 more change` or `See {n} more changes`, opens the rest in the same card.
 - The card stays while the comparison shows a change. A later campaign date may remove it, because
   recovery counts. It is not a notification, has no counter and is not marked as read.
@@ -170,6 +170,7 @@ says so before the press.
 | Morale | `Your spirits are {low}` | `Before, they were {steady}.` |
 | Stress | `Your nerves are {uneasy}` | `Before, you were {calm}.` |
 | Squadron | `The squadron is {subdued}` | `Before, it was {steady}.` |
+| Goal | `You did what you set out to do.` or `You did not do what you set out to do.` | The goal, and no cause |
 | Regard | `{Name} is {friendly} now` | `Before, he was {neutral} toward you.` |
 | Trait gained | `New reputation: {Ace}` | None |
 | Trait lost | `Reputation lost: {Braggart}` | None. The title stands alone, without a cause. |
@@ -216,6 +217,15 @@ The order comes from the [bands](../architecture/rpg-psychological-state.md#comm
 - When a career ends, `How you are bearing up` disappears, because a dead, captured or retired
   pilot has no condition to follow. `What you were known for` stays.
 - Companions have no condition on screen in the first version.
+
+**The goal** has a card of its own on ruled paper, below the condition, with the texts of the [personal goals](../architecture/rpg-personal-goals.md#on-screen).
+
+- Without a goal, it lists the possible ones, as radio buttons with the last day beside each, or below it when space is short. `Set this goal` needs one marked.
+- With a goal, it says how far he is, in words. `Give it up` asks once more in the same card, where `Keep it` goes back.
+- While the choice is being kept, the buttons are disabled. Then the focus goes to the card, or to the sentence that says it failed, which also
+  waits for the next visit when the player left the page.
+- The mark stays when an import draws the page again. It goes when the player leaves the page.
+- `woff_desktop.py` shows a goal without buttons, and no list. The card is absent after the career has ended, and while the pilot is a prisoner.
 
 ## 7. Squadron: people and what they think
 
@@ -286,7 +296,7 @@ When a newer ruleset exists for an active career, Operations shows a card on rul
 | Part | Text |
 |---|---|
 | Title | `The squadron story has new rules` |
-| Body | `WoFF Mate can replay your story with them. What happened stays the same, but your condition and what your companions think of you may change. A backup is made first.` Then `From now on, losing a companion who was close to you weighs on you for longer. Others mourn him too, and may come to talk to you about him.` and `From now on, the squadron has spirits of its own. Losses lower them, victories raise them, and some of what you say to the men counts too.` A story reads only about the rules that it does not have yet. |
+| Body | `WoFF Mate can replay your story with them. What happened stays the same, but your condition and what your companions think of you may change. A backup is made first.` Then `From now on, losing a companion who was close to you weighs on you for longer. Others mourn him too, and may come to talk to you about him.` and `From now on, the squadron has spirits of its own. Losses lower them, victories raise them, and some of what you say to the men counts too.` and `From now on, you can set your pilot a goal. What comes of it counts for his spirits.` A story reads only about the rules that it does not have yet. |
 | Actions | `Use the new rules`, `Keep the current rules` |
 | It worked | `Your story now uses the new rules.` |
 | It failed | `The rules were not changed. Your story is as it was.` |

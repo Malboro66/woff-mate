@@ -240,7 +240,7 @@ for size in ((1440, 900), (1056, 700), (680, 520)):
         for card in cards():
             for part in (card, *card.findChildren(QWidget)):
                 for t in (getattr(part, 'text', str)(), part.accessibleName(), part.toolTip()):
-                    t = re.sub(r'\\b\\d{1,2} [A-Z][a-z]{2} \\d{4}|^\\d+ flights since|^See \\d+ more', '', t or '')
+                    t = re.sub(r'\\b\\d{1,2} [A-Z][a-z]{2} \\d{4}|^\\d+ flights since|^See \\d+ more|for (15|30) days', '', t or '')
                     assert not re.search(r'\\d', t), t
             for label in card.findChildren(RuledText):  # On the lines, and never cut.
                 if label.isVisibleTo(w): assert label.height() % 28 == 0 and label.width() >= label.minimumSizeHint().width()
@@ -442,6 +442,69 @@ source.story = lambda career: replace(whole, changes=(StoryChange(
 w.navigate('OPR-01'); text = said(cards(SinceCard)[0])
 assert text[text.index('The squadron is in high spirits') + 1] == (
     'Your victory had been confirmed by 13 Apr 1917. Before, it was steady.')
+''')
+
+
+def test_the_goal_from_the_list_to_the_end(tmp_path: Path) -> None:
+    _window(tmp_path, '''
+actions.begin(career.value).result(20); game.log(flight(1)); refresh()
+w.navigate('OPR-01'); assert not cards(GoalCard); w.navigate('DOS-01')
+def button(caption): return next(b for b in w.page.findChildren(QPushButton) if b.text() == caption)
+[card] = cards(GoalCard); assert said(card)[0] == 'What do you want to do?' and said(card).count(FOOTNOTE) == 1
+assert not button('Set this goal').isEnabled()
+card.choices['three victories'].click(); assert button('Set this goal').isEnabled()
+assert card.choices['three victories'].accessibleName() == 'Three confirmed victories. Last day: 1 Nov 1916'
+# An import draws the page again, and the mark stays.
+game.log(flight(1), flight(2)); refresh(); [card] = cards(GoalCard); assert card.choices['three victories'].isChecked()
+# A failure keeps the card and the mark.
+whole = RpgImport.set_goal
+def fails(self, *_): time.sleep(.3); raise sqlite3.OperationalError('injected')
+RpgImport.set_goal = fails; press('Set this goal'); assert not button('Setting it\\u2026').isEnabled()
+assert not any(one.isEnabled() for one in cards(GoalCard)[0].choices.values())
+failure = 'Your goal was not set. Your records were not changed.'
+until(lambda: failure in said()); assert focused() == failure and cards(GoalCard)[0].choices['three victories'].isChecked()
+# What came of it on another page is told on the next visit, once.
+press('Set this goal'); w.navigate('SQD-01'); until(lambda: not any(d.working for d in w._desks.values()))
+w.navigate('DOS-01'); assert failure in said(); w.navigate('SQD-01'); w.navigate('DOS-01'); assert failure not in said()
+RpgImport.set_goal = whole; cards(GoalCard)[0].choices['three victories'].click(); press('Set this goal')
+until(lambda: 'What you have set yourself' in said()); assert focused() == 'What you have set yourself'
+text = said(cards(GoalCard)[0]); assert text[1:] == ['Three confirmed victories', 'Last day: 2 Nov 1916', 'None so far.', FOOTNOTE]
+# A window that only reads tells the goal, without a button.
+plain = P0Window(live=source); plain.show(); plain.navigate('DOS-01'); app.processEvents()
+[told] = plain.page.findChildren(GoalCard); assert not told.findChildren(QPushButton); plain.close()
+# Giving up asks first.
+press('Give it up'); assert 'You have only just chosen it. You may choose again.' in said()
+press('Keep it'); assert 'Keep it' not in buttons()
+game.log(flight(1), flight(2), flight(3)); refresh(); press('Give it up')
+assert 'This will weigh on you as if you had missed it.' in said(); press('Give it up')
+until(lambda: 'What do you want to do?' in said()); assert focused() == 'What do you want to do?'
+assert 'three victories' not in cards(GoalCard)[0].choices  # Not again so soon.
+with sqlite3.connect(path) as db: assert db.execute("SELECT COUNT(*) FROM rpg_changes WHERE rule LIKE 'goal given up%'").fetchone() == (1,)
+''')
+
+
+def test_every_goal_fits_and_its_end_is_told(tmp_path: Path) -> None:
+    _window(tmp_path, RICH + '''
+from woff.rpg_goals import GOALS
+men = ('Alexander Fotheringham-Able', 'Blair Baker', 'Casey Cole')
+every = tuple(StoryGoal(name, when, men if 'companion' in name else ()) for name in GOALS)
+for size in ((1440, 900), (680, 520)):
+    w.resize(*size)
+    for goals in (PilotGoals(o, None, every, 'a medal'), PilotGoals(o, closed='a medal'),
+                  *(PilotGoals(o, OpenGoal(one, 'k', GOALS[one.name].kind, 1, 2, True)) for one in every)):
+        tell(0, goals=goals); w.navigate('OPR-01'); w.navigate('DOS-01'); [card] = cards(GoalCard)
+        if goals.possible:
+            card.choices['no companion lost, 15 days'].click()
+            assert 'These men count: Alexander Fotheringham-Able, Blair Baker and Casey Cole.' in said(card)
+            card.choices['a medal'].click(); assert not any('men count' in t for t in said(card))
+        assert w.scroll_area.horizontalScrollBar().maximum() == 0, (size, goals)
+        assert ('This goal was closed. It does not count against you.' in said(card)) == bool(goals.closed)
+        for label in card.findChildren(RuledText):
+            if label.isVisibleTo(w): top = label.mapTo(card, label.rect().topLeft()).y(); assert (top - 24) % 28 == 0, (size, label.text(), top)
+tell(0, goals=PilotGoals(o)); w.navigate('OPR-01'); w.navigate('DOS-01'); assert not cards(GoalCard)
+for end, line in (('met', 'You did what you set out to do.'), ('missed', 'You did not do what you set out to do.')):
+    source.story = lambda career, end=end: replace(whole, changes=(StoryChange(o, StorySubject.GOAL, 'a medal', end),))
+    w.navigate('DOS-01'); w.navigate('OPR-01'); text = said(cards(SinceCard)[0]); assert text[text.index(line) + 1] == 'A medal.'
 ''')
 
 

@@ -57,6 +57,16 @@ class StoryService:
         return self._worker.submit(
             self._write, "squadron story, answer", lambda db: self._rpg(db).answer(career, encounter, number))
 
+    def set_goal(self, career: str, name: str) -> Future[bool]:
+        """Keep the goal that the player sets for his pilot. False when it was not set."""
+        return self._worker.submit(
+            self._write, "squadron story, goal", lambda db: self._rpg(db).set_goal(career, name))
+
+    def give_up_goal(self, career: str, key: str) -> Future[bool]:
+        """Keep that the player gives up the goal. False when it stays."""
+        return self._worker.submit(
+            self._write, "squadron story, goal given up", lambda db: self._rpg(db).give_up_goal(career, key))
+
     def keep_papers(self, career: str, number: str | None, day: str | None, biography: str,
                     kingdom: str | None = None) -> Future[bool]:
         """Keep the player's words about his pilot. False when they were not kept."""
