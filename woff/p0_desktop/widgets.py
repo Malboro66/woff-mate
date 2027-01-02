@@ -1,7 +1,7 @@
 """Small read-only building blocks shared by the screens."""
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from textwrap import fill
 from typing import Protocol, runtime_checkable
 
@@ -53,6 +53,7 @@ class Adaptive(Protocol):
     def adapt(self, width: int) -> None: ...
 
 
+_MEDAL = QSize(56, 88)
 _TONES = {
     Tone.INFO: COLORS["color.state.info"],
     Tone.WARNING: COLORS["color.state.warning"],
@@ -192,6 +193,19 @@ def game_picture(data: bytes | None, box: QSize, name: str, image: ImageHook) ->
     picture = GamePicture(pixmap, box, name)
     image(picture.draw)
     return picture
+
+
+def medal_line(name: str, pictures: Mapping[str, bytes], image: ImageHook, day: str = "") -> QWidget:
+    """A medal and its name, with its day when it is known; only named when the game has no picture."""
+    row = QWidget()
+    line = QHBoxLayout(row)
+    line.setContentsMargins(0, 0, 0, 0)
+    line.setSpacing(SIZES["space.3"])
+    picture = game_picture(pictures.get(name), _MEDAL, name, image)
+    if picture is not None:
+        line.addWidget(picture)
+    line.addWidget(text(f"{name}, {day}" if day else name, "paper"), 1)
+    return row
 
 
 def restyle(widget: QWidget, name: str, value: object) -> None:

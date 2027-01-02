@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from typing import NamedTuple
 
+from ..ace_medals import AceMedal
 from ..career_views import (
     CareerMember,
     CareerStory,
@@ -281,11 +282,25 @@ def victories_text(pilot: HistoricalPilot) -> str:
     return str(pilot.victories) if pilot.victories is not None else "Not available"
 
 
+def worn_medals(pilot: HistoricalPilot) -> tuple[str, ...]:
+    """The names for the portrait, where a medal with a bar stands for the medal and its earlier bars."""
+    names = [medal.name for medal in pilot.medals]
+    barred = {name: name.partition(" with the ")[0] for name in names}
+    last = {medal: name for name, medal in barred.items()}  # Oldest first, so the last one stays.
+    return tuple(name for name in names if last[barred[name]] == name)
+
+
+def medal_day_text(medal: AceMedal) -> str:
+    return day_text(medal.day) if medal.whole_day else day_text(medal.day).partition(" ")[2]
+
+
 def _historical_row(pilot: HistoricalPilot) -> RosterRow:
+    medals = worn_medals(pilot)
+    said = f" {'Medal' if len(medals) == 1 else 'Medals'}: {', '.join(medals)}." if medals else ""
     return RosterRow(pilot.name, pilot.rank or "Rank not available", victories_text(pilot),
-                     "Historical pilot.", pilot.identifier, group="Historical pilots of the squadron",
+                     f"Historical pilot.{said}", pilot.identifier, group="Historical pilots of the squadron",
                      lines=(_count_text(pilot.victories, "victory", "victories")
-                            or "Victories: Not available",), photo=pilot.photo)
+                            or "Victories: Not available",), photo=pilot.photo, medals=medals)
 
 
 def squadron_roster(members: Sequence[CareerMember] | None, period: SquadronPeriod | SquadronGap,

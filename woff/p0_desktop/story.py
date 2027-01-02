@@ -66,13 +66,12 @@ from .widgets import (
     ImageHook,
     NameButton,
     Prose,
-    game_picture,
     link,
+    medal_line,
     pad,
     text,
 )
 
-_MEDAL = QSize(56, 88)
 _NAMELESS = "Name not available"
 
 RULE = SIZES["size.rule"]
@@ -635,15 +634,7 @@ def _record(name: str, member: CareerMember | None, back: QWidget, image: ImageH
     if member.medals:
         inside.addWidget(text("Medals", "paperTitle"))
         for medal in member.medals:
-            row = QWidget()
-            line = QHBoxLayout(row)
-            line.setContentsMargins(0, 0, 0, 0)
-            line.setSpacing(SIZES["space.3"])
-            picture = game_picture(medals.get(medal), _MEDAL, medal, image)
-            if picture is not None:
-                line.addWidget(picture)
-            line.addWidget(text(medal, "paper"), 1)
-            inside.addWidget(row)
+            inside.addWidget(medal_line(medal, medals, image))
     if member.biography:
         inside.addWidget(text("Biography", "paperTitle"))
         inside.addWidget(text(member.biography, "paper"))

@@ -1,6 +1,6 @@
 # The pilot's badge and papers
 
-Pictures of the Pilot Dossier's "Badge and papers". The maintainer supplied them on 2026-12-31 and stated that they come from public-domain repositories; the address of each source was not recorded. They were only cropped and made smaller. No picture of the game is here: the pilot's photo on the Belgian and American booklets is read from the installed game when the page opens.
+Pictures of the Pilot Dossier's "Badge and papers". The maintainer supplied them on 2026-12-31 and stated that they come from public-domain repositories; the address of each source was not recorded. They were only cropped and made smaller. He supplied `paper-rfc.jpg` on 2027-01-01. No picture of the game is here: the pilot's photo on the Belgian and American booklets is read from the installed game when the page opens.
 
 `woff/starting_items.py` says who gets which, and [pilot-papers.md](../../../docs/pilot-papers.md) says why. The places where `woff/p0_desktop/items.py` writes on the papers are in the pixels of these files, so a new picture of a paper needs new places.
 
@@ -21,6 +21,7 @@ b1384774e594683fbcdcdc5d4fb5843596dc267d1276527ce8e68126195001a1  badge-usa.png
 a3c8d36f54c0b086bbb35371e989177d9ba2b344e59de5eac509a7fb5f301a8f  paper-belgium.jpg
 4a6e53ab1d611370bdcc8813c907aef0e94ac8171d50f0e4a534157e6df467fa  paper-france.jpg
 e4957be553ef3655b47df5176dd4cf7c61ae48cc754605fdb9dcc2293c1872e2  paper-germany.jpg
+4924e3aed75f090b904734f1ce9925065b926c67f679351a09c75976e290b56e  paper-rfc.jpg
 b05afcb3cfdbc84a12ed07e110e20be9dee2bbf5a13eb8326e2c92305c19bebe  paper-royal-aero-club.jpg
 ea2432926a4c163db2560d6c039da1f43b7fa0ea2686997b60cf18f1666e5027  paper-usa.png
 ```

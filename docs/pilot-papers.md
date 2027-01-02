@@ -39,11 +39,11 @@ The Pilot Dossier shows the badge of the pilot and his paper, filled in with his
 | United States | Wings, on a career that has reached August 1917 ([source](https://www.airandspaceforces.com/article/0191wings/)) | Booklet of the Aero Club of America, with the pilot's photo. The date is that of his military rating. |
 | Germany, army | Prussian, or Bavarian when his first squadron is Bavarian: a small b after its number, or Jasta 16, 23, 32, 34, 35 and 76 to 80. The player can choose the other one. | The Prussian certificate for both. The maintainer found no source for a Bavarian one. |
 | Germany, navy | Naval badge | None: the certificate is the army's |
-| RFC | Wings | Letter of the Royal Aero Club, for those with its certificate. There is no picture of the graduation certificate. |
+| RFC | Wings | Letter of the Royal Aero Club, for those with its certificate; then, for an officer, the graduation certificate of the Central Flying School. It has his rank when he came; his regiment stays blank, and neither "long" nor "short" is struck out. The form was printed in September 1916 and May 1917, so that of the summer of 1916 may have looked different. A sergeant has none: the form is for officers. |
 | RNAS | Eagle | Letter of the Royal Aero Club |
 | RAF: an RFC pilot trained from April 1918, or an RNAS pilot who joined his squadron from then on | Badge of the RAF, a cap badge, as the maintainer chose | That of his service: none, or for the RNAS the letter |
 
-A companion who is a pilot has the same two on his page in Squadron, with his name, birth date and birthplace. The game does not say when he came or what his certificate was: he gets what a pilot who joined on the day of the career's own pilot would have, and the date and the number stay blank. An observer has none, nor a man whose seat is not known yet, and neither has a historical pilot, about whom nothing is invented.
+A companion who is a pilot has the same two on his page in Squadron, with his name, birth date and birthplace. The game does not say when he came or what his certificate was: he gets what a pilot who joined on the day of the career's own pilot would have, and the date and the number stay blank. An observer has none, nor a man whose seat is not known yet, and neither has a historical pilot, about whom nothing is invented: only his [dated medals](ace-medals.md) are shown.
 
 The flights of the RNAS that defended Britain, such as Yarmouth, hold army ranks in the game, so the name of the unit tells their service.
 
