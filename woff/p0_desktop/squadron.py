@@ -45,7 +45,7 @@ _MOST, _FEWEST = 5, 2  # Cards in a row.
 _CARD = 180  # The least width that a card needs, before a row takes one more.
 _MEDAL, _MEDALS = QSize(28, 44), 5  # As many in a row as the narrowest card holds.
 _EMBLEM, _DRAWN_EMBLEM = QSize(96, 110), QSize(190, 131)
-_CHAPTER = 240  # The least width that a chapter needs, before they are stacked.
+_CHAPTER = 200  # The least width of a chapter beside the others, before they are stacked.
 _PHOTO_SHAPE = 200 / 173
 _UNKNOWN_MAN = ASSETS / "portraits/ui_portrait_unavailable.svg"
 
@@ -125,6 +125,7 @@ class SquadronHistory(PaperCard):
         self._emblem: GamePicture | None = None
         self._columns: Columns | None = None
         self._chapters: Columns | None = None
+        self._cards: list[_ChapterCard] = []
         layout = QVBoxLayout(self)
         pad(layout)
         title, lines = squadron_history_card(period)
@@ -158,8 +159,8 @@ class SquadronHistory(PaperCard):
     def _tell(self, past: SquadronPast, on: date, layout: QVBoxLayout) -> None:
         """What the squadron did in the real war, below what the simulator says of it."""
         layout.setSpacing(SIZES["space.4"])
-        cards = [(_ChapterCard(chapter), 1) for chapter in past.chapters]
-        self._chapters = Columns(cards, "space.4", below=_CHAPTER * len(cards))
+        self._cards = [_ChapterCard(chapter) for chapter in past.chapters]
+        self._chapters = Columns([(one, 1) for one in self._cards], "space.4", below=1)  # `adapt` decides.
         below: list[QWidget] = [text(f"In the real war, up to {day_text(on)}", "paperTitle"), self._chapters,
                                 text(past.source, "paperMuted")]
         for part in below:
@@ -180,9 +181,14 @@ class SquadronHistory(PaperCard):
     def adapt(self, width: int) -> None:
         if self._emblem is not None:  # The wide drawing leaves room for the text beside it.
             self._emblem.fit(self._box if width >= NARROW else self._box.boundedTo(_EMBLEM))
-        for columns in (self._columns, self._chapters):
-            if columns is not None:
-                columns.adapt(width)
+        if self._columns is not None:
+            self._columns.adapt(width)
+        if self._chapters is not None:
+            # Names and dates that do not break set the least width, which depends on the font. The edges of
+            # the paper and the scroll bar of the page take some too.
+            needed = (sum(max(_CHAPTER, one.minimumSizeHint().width()) + SIZES["space.4"] for one in self._cards)
+                      + 3 * SIZES["space.6"])
+            self._chapters.adapt(width if width >= needed else 0)
 
 
 class PilotProfile(PaperCard):

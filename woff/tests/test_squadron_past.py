@@ -18,7 +18,7 @@ def _past(day: str, name: str = "Escadrille N 112") -> SquadronPast:
 
 
 @pytest.mark.parametrize("name", ["Escadrille N 112", "Esc N 112", "esc spa 112", "Esc 112", "Esc N 112 GC 15",
-                                  "Escadrille VB 112", "Esc V 29"])
+                                  "Escadrille VB 112", "Esc V 29", "Escadrille N.112", "Esc N  112"])
 def test_every_name_of_the_squadron_finds_it(name: str) -> None:
     assert _past("1917-04-20", name).chapters[-1].name == "N 112"
 

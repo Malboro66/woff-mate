@@ -63,6 +63,24 @@ card().read.click(); assert 'N 112' not in said()
 """)
 
 
+@pytest.mark.parametrize(("day", "cards"), [("1917-11-30", 3), ("1918-10-10", 4)])
+def test_the_page_never_scrolls_sideways(tmp_path: Path, day: str, cards: int) -> None:
+    _run(tmp_path, "Esc N 112", f"""
+from dataclasses import replace
+from datetime import date
+later = replace(w._period, seen_on=date.fromisoformat({day!r}))
+w._live.squadron_period = lambda career_id: later
+card().read.click(); w._render(False); app.processEvents()
+assert len(chapters()) == {cards}, said()
+seen = set()
+for width in range(680, 1700, 40):
+    w.resize(width, 900); [app.processEvents() for _ in range(6)]
+    seen.add(len({{c.y() for c in chapters()}}))
+    assert w.scroll_area.horizontalScrollBar().maximum() == 0, width
+assert seen == {{1, {cards}}}, seen
+""")
+
+
 def test_another_squadron_keeps_its_card(tmp_path: Path) -> None:
     _run(tmp_path, "Esc N 57", """
 card().read.click(); shown = said()

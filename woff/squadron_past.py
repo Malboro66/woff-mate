@@ -58,7 +58,7 @@ class _Record:
 
 _RECORDS = (
     _Record(
-        names=re.compile(r"\besc(?:adrille)? ?(?:(?:VB|N|SPA)? ?112|V ?29)\b", re.IGNORECASE),
+        names=re.compile(r"\besc(?:adrille)?[ .]*(?:(?:VB|N|SPA)?[ .]*112|V[ .]*29)\b", re.IGNORECASE),
         chapters=(("1914-09-01", "V 29"), ("1915-05-15", "VB 112"), ("1916-06-11", "N 112"), ("1917-12", "SPA 112")),
         work=(
             ("1914-09-01", "Two-seaters. Voisin L."),
