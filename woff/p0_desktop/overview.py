@@ -30,6 +30,7 @@ from .formatting import (
     mission_text,
     service_field,
 )
+from .items import RankCard
 from .painting import ASSETS, MedalOutline, PaperCard, portrait_pixmap
 from .widgets import (
     NARROW,
@@ -46,6 +47,7 @@ from .widgets import (
 
 OpenMission = Callable[[MissionId], None]
 MEDAL_SIZE = QSize(60, 100)
+_ROOM_FOR_INSIGNIA = 900
 _CARD_SIZE = QSize(922, 768)  # The game's own size.
 
 
@@ -147,7 +149,8 @@ class IdentityCard(PaperCard):
 
     def __init__(self, snapshot: PilotDossierSnapshot, pilot: PilotIdentityView, exemplar: bool,
                  image: ImageHook, coverage: bool, photo: bytes | None = None,
-                 papers: Sequence[Field] = (), change: QWidget | None = None) -> None:
+                 papers: Sequence[Field] = (), change: QWidget | None = None,
+                 insignia: RankCard | None = None) -> None:
         super().__init__()
         name = field_text(pilot.display_name)
         chosen = game_picture(photo, Portrait.WIDE, f"Portrait of {name}", image)
@@ -187,12 +190,28 @@ class IdentityCard(PaperCard):
         layout.addLayout(body, 0, 1)
         layout.setColumnStretch(1, 1)
         self._sheet, self._body, self._change = layout, body, change
-        self._columns = 0
+        self._frame, self._insignia = frame, insignia
+        self._columns, self._beside = 0, False
         self._arrange(2)
+        self._place_insignia(True)
 
     def adapt(self, width: int) -> None:
         self._portrait.fit(Portrait.SMALL if width < NARROW else Portrait.WIDE)
         self._arrange(1 if width < NARROW else 2)
+        self._place_insignia(width >= _ROOM_FOR_INSIGNIA)
+
+    def _place_insignia(self, beside: bool) -> None:
+        """On the right of the name, or below the portrait when there is no room for a third column."""
+        if self._insignia is None or beside == self._beside:
+            return
+        self._beside = beside
+        self._insignia.fit(RankCard.WIDE if beside else Portrait.SMALL.width())
+        if beside:
+            self._frame.removeWidget(self._insignia)
+            self._sheet.addWidget(self._insignia, 0, 2, Qt.AlignmentFlag.AlignTop)
+        else:
+            self._sheet.removeWidget(self._insignia)
+            self._frame.insertWidget(self._frame.count() - 1, self._insignia, 0, Qt.AlignmentFlag.AlignLeft)
 
     def _arrange(self, columns: int) -> None:
         if columns == self._columns:
